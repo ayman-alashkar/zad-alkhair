@@ -120,11 +120,13 @@ test("paging through the mushaf keeps only nearby page fonts and their colours",
   const { page, errors, context } = await readerPage();
   await page.goto(BASE + "/quran-read/?page=20");
   await page.locator('.page[data-page="20"] .word').first().waitFor();
-  for (let i = 0; i < 24; i++) {
+  /* يُقلَّب حتى تُرسم الصفحة ٤٤ لا عددًا ثابتًا من الضغطات: قد يتجاهل WebKit ضغطة أثناء انتقال سابق. */
+  const page44 = page.locator('.page[data-page="44"] .word').first();
+  for (let i = 0; i < 80 && !(await page44.isVisible()); i++) {
     await page.evaluate(() => document.getElementById("nextBtn").click());
-    await page.waitForTimeout(90);
+    await page.waitForTimeout(120);
   }
-  await page.locator('.page[data-page="44"] .word').first().waitFor();
+  await page44.waitFor();
   /* التحرير يلي جلب الصفحات المجاورة، وتُعدّ الصفحة الحالية في WebKit بموضع التمرير
      فقد تكون ٤٣ لحظة آخر تحرير؛ فيُفحص أن الباقي نافذة صغيرة حول الصفحة لا عددها المطلق. */
   await page.waitForTimeout(800);
