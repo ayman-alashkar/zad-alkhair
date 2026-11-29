@@ -257,6 +257,8 @@ function syncTopUser(){
    skipped; a redraw of the same screen with new content does not replay the
    entry animations (the juz cells rising, the progress ring). */
 let lastRendered={screen:"",html:""};
+/* حفظ إعداد المواقيت أو حذفه (prayer.mjs) يعيد رسم الرئيسية. */
+onPrayerSettingsChange(()=>render());
 function render(){
   const v={boot:viewBoot,home:viewHome,create:viewSetup,share:viewShare,
            gate:viewGate,main:viewMain,notfound:viewNotFound,linking:viewLinking}[appState.screen]||viewBoot;

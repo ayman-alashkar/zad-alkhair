@@ -2,6 +2,13 @@
    الحساب يجري على جهاز القارئ بمكتبة adhan، بلا نداء شبكة.
    البلدان: [الاسم، المنطقة الزمنية، طريقة الحساب المعتادة، [المدن]]
    المدينة: [الاسم، خط العرض، خط الطول، منطقة زمنية خاصة (اختيارية)] */
+import { closeLayer, modal, toast } from "./ui.mjs";
+import { ar, esc, fmtClockG, fmtClockH, fmtTime } from "./format.mjs";
+
+/* حفظ إعداد المواقيت أو حذفه يعيد رسم الرئيسية؛ تسجّل الرئيسية ذلك عبر onPrayerSettingsChange. */
+let settingsChangedHandler=()=>{};
+export function onPrayerSettingsChange(handler){ settingsChangedHandler=handler; }
+function settingsChanged(){ settingsChangedHandler(); }
 const PT_KEY="zad:prayer";
 const PRAYER_ICON=`<svg class="zk-icon" viewBox="0 0 25 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M9.15309 9C5.68214 5.5 11.0125 3.75 12.5 2C13.9875 3.75 19.3179 5.5 15.8469 9H9.15309Z"/>
@@ -10,10 +17,10 @@ const PRAYER_ICON=`<svg class="zk-icon" viewBox="0 0 25 24" fill="none" stroke="
   <path d="M10.0001 22V19C9.98279 16 12.5 15 12.5 15C12.5 15 15.0172 16 14.9999 19V22"/>
 </svg>`;
 
-const PT_NAMES={fajr:"الفجر",sunrise:"الشروق",dhuhr:"الظهر",asr:"العصر",maghrib:"المغرب",isha:"العشاء"};
-const PT_ORDER=["fajr","sunrise","dhuhr","asr","maghrib","isha"];
+export const PT_NAMES={fajr:"الفجر",sunrise:"الشروق",dhuhr:"الظهر",asr:"العصر",maghrib:"المغرب",isha:"العشاء"};
+export const PT_ORDER=["fajr","sunrise","dhuhr","asr","maghrib","isha"];
 /* ظهر يوم الجمعة يُسمّى «الجمعة»، بيوم المدينة المختارة. */
-function ptName(key,at,tz){
+export function ptName(key,at,tz){
   if(key==="dhuhr"&&at){
     try{if(new Intl.DateTimeFormat("en-US",{weekday:"short",timeZone:tz||undefined}).format(at)==="Fri")return "الجمعة"}catch(_){}
   }
@@ -92,12 +99,12 @@ const PT_LANDS=[
 ["البرازيل","America/Sao_Paulo","MuslimWorldLeague",[["ساو باولو",-23.5505,-46.6333],["ريو دي جانيرو",-22.9068,-43.1729]]],
 ];
 
-const ptReady=()=>typeof adhan!=="undefined";
-function ptGet(){try{const v=JSON.parse(localStorage.getItem(PT_KEY));return v&&v.lat!=null?v:null;}catch(e){return null;}}
+export const ptReady=()=>typeof adhan!=="undefined";
+export function ptGet(){try{const v=JSON.parse(localStorage.getItem(PT_KEY));return v&&v.lat!=null?v:null;}catch(e){return null;}}
 function ptSave(v){try{localStorage.setItem(PT_KEY,JSON.stringify(v));}catch(e){}}
 
 /* نبني تاريخ الحساب في المنطقة المختارة، لا في منطقة جهاز المستخدم. */
-function dateISOInZone(date,tz){
+export function dateISOInZone(date,tz){
   const parts=new Intl.DateTimeFormat("en-CA",{
     timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit"
   }).formatToParts(date||new Date());
@@ -107,21 +114,22 @@ function dateISOInZone(date,tz){
 }
 const dateForZone=(date,tz)=>new Date(dateISOInZone(date||new Date(),tz)+"T12:00:00");
 
-function ptTimes(cfg,when){
+export function ptTimes(cfg,when){
+  const adhan=globalThis.adhan;  /* مكتبة الحساب، يحمّلها وسم <script> في index.html قبل التطبيق */
   const p=adhan.CalculationMethod[cfg.method]();
   p.madhab=adhan.Madhab[cfg.madhab==="Hanafi"?"Hanafi":"Shafi"];
   return new adhan.PrayerTimes(
     new adhan.Coordinates(cfg.lat,cfg.lng),dateForZone(when,cfg.tz),p);
 }
 /* التوقيت يُعرض بساعة المدينة المختارة لا بساعة الجهاز */
-function ptFmt(d,tz,withPeriod=true){
+export function ptFmt(d,tz,withPeriod=true){
   const s=new Intl.DateTimeFormat("en-GB",
     {timeZone:tz,hour:"2-digit",minute:"2-digit",hour12:false}).format(d);
   const [h,m]=s.split(":").map(Number);
   return fmtTime(h,m,withPeriod);
 }
 /* الصلاة القادمة: إن مضى العشاء فهي فجر الغد */
-function ptNext(cfg){
+export function ptNext(cfg){
   const t=ptTimes(cfg), now=Date.now();
   for(const k of PT_ORDER) if(t[k].getTime()>now) return {key:k,at:t[k],today:true};
   const tm=ptTimes(cfg,new Date(Date.now()+864e5));
@@ -129,10 +137,10 @@ function ptNext(cfg){
 }
 
 /* ── الوقت المتبقّي بصيغة عربية سليمة (تثنية وجمع) ── */
-function arCount(n,one,two,few,many){
+export function arCount(n,one,two,few,many){
   return n===1?one : n===2?two : (n>=3&&n<=10)?`${ar(n)} ${few}` : `${ar(n)} ${many}`;
 }
-function arDur(mins,tight){
+export function arDur(mins,tight){
   mins=Math.max(0,Math.round(mins));
   const h=Math.floor(mins/60), m=mins%60;
   const M=()=>arCount(m,"دقيقة","دقيقتين","دقائق","دقيقة");
@@ -145,7 +153,7 @@ function arDur(mins,tight){
 }
 /* دقائق اليوم بساعة المدينة المختارة لا بساعة الجهاز */
 /* الصلاة القائم وقتها الآن. بين الشروق والظهر لا فريضة، فلا تعليم. */
-function ptCurrent(cfg){
+export function ptCurrent(cfg){
   const t=ptTimes(cfg), now=Date.now();
   for(const k of ["isha","maghrib","asr","dhuhr","sunrise","fajr"])
     if(t[k].getTime()<=now) return k==="sunrise"?null:k;
@@ -195,7 +203,7 @@ function prayerDialog(){
 function ptMethodHint(L,method){
   return method===L[2]?`الطريقة المعتمدة في ${L[0]}.`:`المعتمدة في ${L[0]}: ${PT_METHODS[L[2]]}.`;
 }
-function ptSetupDialog(){
+export function ptSetupDialog(){
   const cur=ptGet();
   let li=cur?PT_LANDS.findIndex(L=>L[0]===cur.land):-1;
   if(li<0) li=0;
@@ -247,10 +255,10 @@ function ptSetupDialog(){
     $("pt-ok").onclick=()=>{
       const L2=PT_LANDS[li], c=L2[3][ci];
       ptSave({land:L2[0],city:c[0],lat:c[1],lng:c[2],tz:c[3]||L2[1],method,madhab});
-      render(); closeLayer();
+      settingsChanged(); closeLayer();
     };
     if($("pt-del")) $("pt-del").onclick=()=>{
-      localStorage.removeItem(PT_KEY); closeLayer(); render();
+      localStorage.removeItem(PT_KEY); closeLayer(); settingsChanged();
     };
     $("pt-cancel").onclick=closeLayer;
   };

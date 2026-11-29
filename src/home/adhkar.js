@@ -18,7 +18,7 @@ const ZA_CHEVRON='<svg class="za-chev" viewBox="0 0 24 24" aria-hidden="true"><p
 const ZA_CHECK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
 function zaCfg(){return typeof ptGet==="function"&&typeof ptReady==="function"&&ptReady()?ptGet():null}
-/* الصلاة القائم وقتها (prayer.js): من أذانها إلى أذان التي بعدها، والفجر إلى الشروق فقط. */
+/* الصلاة القائم وقتها (prayer.mjs): من أذانها إلى أذان التي بعدها، والفجر إلى الشروق فقط. */
 function zaCurrentPrayer(){
   const cfg=zaCfg();
   if(!cfg)return null;
