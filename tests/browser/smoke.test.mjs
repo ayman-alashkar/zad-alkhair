@@ -1003,6 +1003,26 @@ test("the prayer card marks the current prayer and links to its adhkar, with Faj
 });
 
 
+/* تعديل بداية الشهر في شاشة المواقيت يغيّر التاريخ الهجري فيها وفي «اليوم» معًا
+   (onDatesChange في prayer-screen.mjs تعيد رسمهما). */
+test("adjusting the Hijri date on the prayer screen moves the date there and on the home page", async () => {
+  const prayer = JSON.stringify({ land: "اليابان", city: "ناها", lat: 26.2124, lng: 127.6809, tz: "Asia/Tokyo", method: "MuslimWorldLeague", madhab: "Shafi" });
+  const { page, errors, context } = await appPage({ storage: { "zad:prayer": prayer } });
+  await page.clock.setFixedTime(new Date("2026-11-10T12:00:00+09:00"));
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  await page.waitForSelector("#zt-hijri:not(:empty)");
+  const homeBefore = await page.textContent("#zt-hijri");
+  await page.click("#zk-launch-prayer");
+  await page.click("[data-zp-adj-toggle]");
+  const screenBefore = await page.textContent(".zp-daytitle .zt-hijri");
+  await page.click('[data-zp-adj="1"]');
+  assert.notEqual(await page.textContent(".zp-daytitle .zt-hijri"), screenBefore, "the prayer screen date moves");
+  assert.notEqual(await page.textContent("#zt-hijri"), homeBefore, "the home date moves with it");
+  assert.equal(await page.evaluate(() => localStorage.getItem("zad:hijri-adjust")), "1");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test("a reload stays on the screen that is showing (home, khatmahs or prayer times)", async () => {
   const { page, errors, context } = await appPage();
   await page.goto(BASE + "/?section=khatmahs", { waitUntil: "load" });

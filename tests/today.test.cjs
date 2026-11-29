@@ -38,7 +38,7 @@ test("khatmah screens rely on the bottom tabs: no duplicate brand, Quran link or
   const home=read("index.html");
   assert.doesNotMatch(home,/class="tb-brand"|class="tb-reader"/);
   // The old floating prayer button is gone from the source, not merely hidden.
-  assert.doesNotMatch(read("src/home/prayer.js")+read("src/home/views.js"),/prayer-fab|btn-prayer/);
+  assert.doesNotMatch(read("src/home/prayer.mjs")+read("src/home/views.js"),/prayer-fab|btn-prayer/);
   assert.match(read("src/home/views.js"),/data-home>صفحة الختمات<\/button>/);
   assert.doesNotMatch(read("src/home/views.js"),/data-home>الصفحة الرئيسية</);
   // One pattern everywhere: the rosette, never the old hexagonal lattice on top.
@@ -65,9 +65,11 @@ test("the reader records the furthest page only inside the user's unfinished juz
 });
 
 /* ── Prayer-times screen ── */
+/* وحدة شاشة المواقيت تُشغَّل في vm بعد حذف import وexport، فيُختبر جزء منها دون متصفح. */
+const asScript=src=>src.replace(/^import .*;\n/gm,"").replace(/^export /gm,"");
 function loadHijri(official,adj){
-  const src=read("src/home/prayer-screen.js");
-  const ctx={Intl,Date,Math,Number,String,Object,JSON,ztArabic:v=>String(v),
+  const src=asScript(read("src/home/prayer-screen.mjs"));
+  const ctx={Intl,Date,Math,Number,String,Object,JSON,ar:v=>String(v),
     localStorage:{getItem:k=>k==="zad:hijri-adjust"?String(adj||0):null}};
   vm.createContext(ctx);
   vm.runInContext(src.slice(0,src.indexOf("/* ── حالة الشاشة ── */"))+";this.setOfficial=v=>{zpOfficialMonths=v};this.hijri=zpHijri;this.valid=zpValidOfficial",ctx);
@@ -111,10 +113,10 @@ test("the prayer tab opens the in-app prayer screen, not the old dialog",()=>{
   assert.match(html,/id="zt-prayer-page" hidden/);
   assert.match(boot,/zk-launch-prayer"\)\?\.addEventListener\("click",\(\)=>\{\s*if\(!zkLaunchVisible\(\)\)zkShowLaunch\(\);\s*ztSetView\("prayer"\)/);
   assert.match(boot,/if\(ztView!=="today"\)\{ztSetView\("today"\)/);
-  assert.match(read("src/home/app.js"),/@include today\.js \*\/\n\/\* @include prayer-screen\.js/);
+  assert.match(read("src/home/app.js"),/import \{[^}]*\bzpRender\b[^}]*\} from "\.\/prayer-screen\.mjs"/);
 });
 test("calendar occasions: nights sit on the evening before, ranges list once",()=>{
-  const src=read("src/home/prayer-screen.js");
+  const src=asScript(read("src/home/prayer-screen.mjs"));
   const ctx={};vm.createContext(ctx);
   vm.runInContext(src.slice(src.indexOf("const ZP_EVENTS"),src.indexOf("const ZP_WEEKDAYS"))+";this.on=zpEventsOn",ctx);
   const names=(m,d)=>[...ctx.on({m,d}).map(e=>e[2])];

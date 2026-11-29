@@ -1,8 +1,16 @@
 /* ═══════════ شاشة مواقيت الصلاة ═══════════
    صفحة ثانية داخل طبقة الرئيسية (#zk-launch)، يفتحها تبويب «مواقيت الصلاة».
-   المواقيت من حاسبة prayer.js، والتقويم الهجري من تقويم أم القرى في المتصفح
+   المواقيت من حاسبة prayer.mjs، والتقويم الهجري من تقويم أم القرى في المتصفح
    مع تصحيحات الإعلانات الرسمية في data/hijri-adjustments.json، ثم تعديل
    القارئ نفسه (±يومين) إن اختاره. */
+import { ar, esc } from "./format.mjs";
+import { PT_ORDER, arDur, ptCurrent, ptFmt, ptGet, ptName, ptNext, ptReady, ptSetupDialog, ptTimes } from "./prayer.mjs";
+
+/* تغيّر بدايات الأشهر (المعلنة أو تعديل المستخدم) يغيّر التاريخ في «اليوم» وهذه الشاشة معًا.
+   الرئيسية تسجّل ما يعيد رسمهما (ztRefresh) عبر onDatesChange. */
+let datesChangedHandler=()=>{};
+export function onDatesChange(handler){ datesChangedHandler=handler; }
+function datesChanged(){ datesChangedHandler(); }
 const ZP_DAY=864e5;
 const ZP_ADJ_KEY="zad:hijri-adjust";
 const ZP_OFFICIAL_KEY="zad:hijri-official-v1";
@@ -51,7 +59,7 @@ async function zpLoadOfficial(){
     const changed=JSON.stringify(months)!==JSON.stringify(zpOfficialMonths);
     zpOfficialMonths=months;
     try{localStorage.setItem(ZP_OFFICIAL_KEY,JSON.stringify(months))}catch(_){}
-    if(changed)ztRefresh();
+    if(changed)datesChanged();
   }catch(_){}
 }
 function zpAdj(){
@@ -84,10 +92,10 @@ function zpHijriOfficial(ts){
   return {y:prev[0],m:prev[1],d:Math.round((ts-prevStart)/ZP_DAY)+1};
 }
 function zpHijri(ts){return zpHijriOfficial(ts+zpAdj()*ZP_DAY)}
-const zpHijriLong=ts=>{const h=zpHijri(ts);return `${ztArabic(h.d)} ${ZP_MONTHS[h.m-1]} ${ztArabic(h.y)}`};
+export const zpHijriLong=ts=>{const h=zpHijri(ts);return `${ar(h.d)} ${ZP_MONTHS[h.m-1]} ${ar(h.y)}`};
 const zpGreg=(ts,options)=>new Intl.DateTimeFormat("ar-EG",{timeZone:"UTC",...options}).format(new Date(ts));
 /* ظهر اليوم الحالي، بتوقيت المدينة المختارة إن وُجدت، وإلا بتوقيت الجهاز. */
-function zpTodayNoon(tz){
+export function zpTodayNoon(tz){
   const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:tz||undefined,year:"numeric",month:"numeric",day:"numeric"})
     .formatToParts(new Date()).filter(x=>x.type!=="literal").map(x=>[x.type,parseInt(x.value,10)]));
   return Date.UTC(parts.year,parts.month-1,parts.day,12);
@@ -168,25 +176,25 @@ function zpCalendarHtml(todayNoon){
     const label=zpHijriLong(ts)+(names.length?`، ${names.join("، ")}`:"");
     const cls=[ts===selected&&"sel",ts===todayNoon&&"today"].filter(Boolean).join(" ");
     cells.push(`<button type="button" class="${cls}" data-zp-pick="${Math.round((ts-todayNoon)/ZP_DAY)}" aria-label="${label}" aria-pressed="${ts===selected}">
-      <b>${ztArabic(h.d)}</b><small>${zpGreg(ts,{day:"numeric"})}</small>${ev?'<i class="ev" aria-hidden="true"></i>':white?'<i class="wh" aria-hidden="true"></i>':""}</button>`);
+      <b>${ar(h.d)}</b><small>${zpGreg(ts,{day:"numeric"})}</small>${ev?'<i class="ev" aria-hidden="true"></i>':white?'<i class="wh" aria-hidden="true"></i>':""}</button>`);
     /* تحت التقويم: مناسبات اليوم المختار وحده. */
     if(ts!==selected)continue;
     for(const e of events){
-      const span=e[3]===30?`من ${ztArabic(e[1])} ${ZP_MONTHS[h.m-1]} إلى آخره`:e[3]?`${ztArabic(e[1])}–${ztArabic(e[3])} ${ZP_MONTHS[h.m-1]}`:zpHijriLong(ts);
+      const span=e[3]===30?`من ${ar(e[1])} ${ZP_MONTHS[h.m-1]} إلى آخره`:e[3]?`${ar(e[1])}–${ar(e[3])} ${ZP_MONTHS[h.m-1]}`:zpHijriLong(ts);
       legend.push(`<li><i class="ev" aria-hidden="true"></i><span>${e[2]}</span><small>${e[4]?"مساء ":""}${span}</small></li>`);
     }
-    if(white)legend.push(`<li><i class="wh" aria-hidden="true"></i><span>من الأيام البيض</span><small>${ztArabic(h.m===12?14:13)}–${ztArabic(15)} ${ZP_MONTHS[h.m-1]}</small></li>`);
+    if(white)legend.push(`<li><i class="wh" aria-hidden="true"></i><span>من الأيام البيض</span><small>${ar(h.m===12?14:13)}–${ar(15)} ${ZP_MONTHS[h.m-1]}</small></li>`);
   }
   const month=ZP_MONTHS[m0.m-1];
   const last=days[days.length-1],g1=zpGreg(first,{month:"long"}),g2=zpGreg(last,{month:"long"});
   const greg=`${g1===g2?g1:`${g1} – ${g2}`} ${zpGreg(last,{year:"numeric"})}`;
   const adj=zpAdj();
-  const adjNote=adj?`، معدّل ${adj>0?"+":"−"}${ztArabic(Math.abs(adj))}`:"";
+  const adjNote=adj?`، معدّل ${adj>0?"+":"−"}${ar(Math.abs(adj))}`:"";
   const adjLabel=!adj?"بلا تعديل":`${adj>0?"متقدّم":"متأخّر"} ${Math.abs(adj)===1?"يومًا":"يومين"}`;
   return `<section class="zp-cal" aria-label="التقويم الهجري">
     <div class="zp-cal-head">
       <button class="zp-step flat" type="button" data-zp-month="-1" aria-label="الشهر السابق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-      <div><h3>${month} ${ztArabic(m0.y)}</h3><span>${greg}</span></div>
+      <div><h3>${month} ${ar(m0.y)}</h3><span>${greg}</span></div>
       <button class="zp-step flat" type="button" data-zp-month="1" aria-label="الشهر التالي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
     </div>
     <div class="zp-week" aria-hidden="true">${ZP_WEEKDAYS.map(d=>`<span>${d}</span>`).join("")}</div>
@@ -201,8 +209,8 @@ function zpCalendarHtml(todayNoon){
   </section>`;
 }
 
-function zpRender(){
-  const host=ztEl("zt-prayer-page");
+export function zpRender(){
+  const host=document.getElementById("zt-prayer-page");
   if(!host)return;
   const cfg=zpSafeCfg();
   const todayNoon=zpTodayNoon(cfg&&cfg.tz);
@@ -219,27 +227,27 @@ function zpRender(){
   host.innerHTML=`${head}<div class="zp-grid"><div class="zp-col zt-rise">${day}${back}</div><div class="zp-col zt-rise">${zpCalendarHtml(todayNoon)}</div></div>`;
   zpTick();
 }
-function zpTick(){
+export function zpTick(){
   if(!zpHero)return;
   const now=Date.now(),left=zpHero.at-now;
   if(left<=0){zpRender();return}
   const s=Math.floor(left/1000),two=n=>String(n).padStart(2,"0");
-  const countdown=ztEl("zp-countdown");
-  if(countdown)countdown.innerHTML='بعد <bdi dir="ltr">'+ztArabic(Math.floor(s/3600)+":"+two(Math.floor(s/60)%60)+":"+two(s%60))+"</bdi>";
-  const clock=ztEl("zp-clock");
+  const countdown=document.getElementById("zp-countdown");
+  if(countdown)countdown.innerHTML='بعد <bdi dir="ltr">'+ar(Math.floor(s/3600)+":"+two(Math.floor(s/60)%60)+":"+two(s%60))+"</bdi>";
+  const clock=document.getElementById("zp-clock");
   if(clock)clock.textContent="الآن "+ptFmt(new Date(),zpHero.tz);
   const elapsed=Math.min(1,Math.max(0,(now-zpHero.prevAt)/Math.max(1,zpHero.at-zpHero.prevAt)));
-  const fill=ztEl("zp-arc-fill");
+  const fill=document.getElementById("zp-arc-fill");
   if(fill)fill.style.strokeDashoffset=(301.6*(1-elapsed)).toFixed(1);
-  const sun=ztEl("zp-sun");
+  const sun=document.getElementById("zp-sun");
   if(sun){const a=Math.PI*elapsed;sun.style.transform=`translate(${(110+96*Math.cos(a)).toFixed(1)}px,${(110-96*Math.sin(a)).toFixed(1)}px)`}
 }
-function zpReset(){zpDayOff=0;zpMonthOff=0;zpAdjOpen=false;zpAnimate=true}
+export function zpReset(){zpDayOff=0;zpMonthOff=0;zpAdjOpen=false;zpAnimate=true}
 
 (function zpInit(){
   zpReadOfficialCache();
   zpLoadOfficial();
-  const host=ztEl("zt-prayer-page");
+  const host=document.getElementById("zt-prayer-page");
   if(!host)return;
   host.addEventListener("click",event=>{
     const el=event.target.closest("button");
@@ -250,6 +258,6 @@ function zpReset(){zpDayOff=0;zpMonthOff=0;zpAdjOpen=false;zpAnimate=true}
     if(el.dataset.zpDay){zpDayOff+=Number(el.dataset.zpDay);zpMonthOff=0;return zpRender()}
     if(el.dataset.zpMonth){zpMonthOff+=Number(el.dataset.zpMonth);return zpRender()}
     if(el.dataset.zpPick!=null){zpDayOff=Number(el.dataset.zpPick);return zpRender()}
-    if(el.dataset.zpAdj){zpSetAdj(Math.max(-2,Math.min(2,zpAdj()+Number(el.dataset.zpAdj))));ztPaintDates();return zpRender()}
+    if(el.dataset.zpAdj){zpSetAdj(Math.max(-2,Math.min(2,zpAdj()+Number(el.dataset.zpAdj))));return datesChanged()}
   });
 })();

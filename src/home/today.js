@@ -1,5 +1,5 @@
 /* ═══════════ الصفحة الرئيسية «اليوم» ═══════════
-   بطاقة الصلاة القادمة من حاسبة المواقيت الموجودة (prayer.js)، وبطاقة القراءة
+   بطاقة الصلاة القادمة من حاسبة المواقيت الموجودة (prayer.mjs)، وبطاقة القراءة
    من الختمة النشطة لهذا الجهاز أو من آخر صفحة في القارئ. لا تغيّر هذه الشاشة
    حالة الختمات العامة (code و viewer و state)؛ تقرأ بياناتها في متغيرات خاصة. */
 const ZT_THEME_KEY="zad:qcf4:theme";
@@ -23,7 +23,7 @@ function ztApplyTheme(){
 /* ── التاريخ ── */
 function ztPaintDates(){
   const now=new Date();
-  /* التاريخ الهجري نفسه الذي تعرضه شاشة المواقيت (prayer-screen.js). */
+  /* التاريخ الهجري نفسه الذي تعرضه شاشة المواقيت (prayer-screen.mjs). */
   try{ztEl("zt-hijri").textContent=zpHijriLong(zpTodayNoon())+" هـ"}catch(_){}
   try{ztEl("zt-greg").textContent=new Intl.DateTimeFormat("ar-EG",{weekday:"long",day:"numeric",month:"long"}).format(now)}catch(_){}
   /* من مغرب الخميس إلى مغرب الجمعة (friday-wird.js). */
@@ -279,6 +279,8 @@ function ztOnLaunchChange(){
   ztPaintTabs();ztMenu(false);
   if(document.body.classList.contains("zk-launch-open"))ztRefresh();
 }
+/* تغيّر بدايات الأشهر في شاشة المواقيت (prayer-screen.mjs) يعيد رسم التاريخين. */
+onDatesChange(()=>ztRefresh());
 function ztRefresh(){
   ztPaintDates();
   if(ztView==="prayer")zpRender();

@@ -13,6 +13,9 @@ import { KUNYA, NEAR, coreTokens, jaro, jw, nameScore, similarTo, tokensOf } fro
 import { ZA_LISTS, ZA_TEXT } from "./adhkar-data.mjs";
 import { zuDeviceId, zuPackFresh, zuPlatform, zuSurface, zuTrackAudio } from "../shared/usage.mjs";
 import { JUZ_PAGES, SURAH_NAMES, SURAH_START_PAGES, surahForPage } from "./quran-map.mjs";
+import { PT_NAMES, PT_ORDER, arCount, arDur, dateISOInZone, onPrayerSettingsChange, ptCurrent, ptFmt, ptGet, ptName, ptNext, ptReady, ptSetupDialog, ptTimes } from "./prayer.mjs";
+import { onDatesChange, zpHijriLong, zpRender, zpReset, zpTick, zpTodayNoon } from "./prayer-screen.mjs";
+import { deadlineDialog, zLoop, zTick } from "./khatmah-deadline.mjs";
 
 
 
@@ -20,10 +23,8 @@ import { JUZ_PAGES, SURAH_NAMES, SURAH_START_PAGES, surahForPage } from "./quran
 
 
 
-/* @include prayer.js */
 
 
-/* @include formatting-clock.js */
 
 
 /* @include account.js */
@@ -44,7 +45,6 @@ import { JUZ_PAGES, SURAH_NAMES, SURAH_START_PAGES, surahForPage } from "./quran
 /* @include ui-bindings.js */
 
 /* @include today.js */
-/* @include prayer-screen.js */
 /* @include friday-wird.js */
 /* @include adhkar.js */
 
