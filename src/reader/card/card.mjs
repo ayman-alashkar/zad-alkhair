@@ -228,6 +228,17 @@ export function goTo(page, gi) {
   if (current) return moveTo(current, page, gi);
 }
 
+/** هل النافذة في «المزيد» (بكل الأقسام)؟ في النافذة المركّزة تعرض الأقسام القريبة اختياراتٍ فوق النص. */
+export const isFull = () => !!(current && current.full);
+/** الانتقال إلى قسم آخر في المستوى نفسه (اختيارات المعنى والتصريف والإعراب في النافذة المركّزة). */
+export function switchSection(id) {
+  const s = sectionById(id);
+  if (!current || !s) return;
+  current.level = s.level;
+  current.tab[s.level] = id;
+  render();
+}
+
 /** إعادة رسم النافذة (بعد تغيير خيار داخل القسم، كاختيار التفسير). */
 export function refresh() { if (current) render(); }
 

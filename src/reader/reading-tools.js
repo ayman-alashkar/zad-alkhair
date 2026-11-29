@@ -100,17 +100,29 @@ function selectVerse(k,anchor,force=false,point=null){
    الإصبع (القراءات، المعنى، تظليل، تعليق، والمتشابهات إن وُجدت). كل زر يفتح نافذة لموضوعه،
    وفي كل نافذة «المزيد» لبقية الأقسام (src/reader/card). */
 onGesture("tap",({ayah,anchor,gi,point})=>{
+  clearWordPick();
   if(gi!=null&&markOf(gi)?.n){openNote(gi,anchor);return}
 
   const on=selectVerse(ayah,anchor,false,point);if(on)showToolsFor(2800);
 });
 onGesture("longPress",({ayah,anchor,gi,point,event})=>{
-  clearTimeout(reading.toolsTimer);selectVerse(ayah,anchor,true,point);
+  clearTimeout(reading.toolsTimer);clearWordPick();
   /* على علامة الآية: نافذة رقمها في عدّ الرواية وسبب اختلافه عن حفص. */
   const end=event?.target?.closest?.(".dk-end,.word.end");
-  if(end&&openMarkerCard(end,ayah))return;
+  if(end){selectVerse(ayah,anchor,true,point);if(openMarkerCard(end,ayah))return}
+  /* على كلمة: تتحدد الكلمة وحدها، والآية مختارة في الخلفية لأزرار الآية في القائمة. */
+  else if(gi!=null)pickWord(ayah,anchor,gi);
+  else selectVerse(ayah,anchor,true,point);
   openPrimaryMenu(anchor,gi);
 });
+function clearWordPick(){document.querySelectorAll(".word-picked").forEach(e=>e.classList.remove("word-picked"))}
+function pickWord(ayah,anchor,gi){
+  reading.selectedKey=ayah;reading.selectedAnchor=anchor;
+  clearAyahHighlight();
+  const el=wordElement(pageOfElement(anchor),gi)||anchor?.closest?.("[data-gi]");
+  if(el)el.classList.add("word-picked");
+  showVerseContext(verseParts(ayah));
+}
 function pageOfElement(el){return Number(el?.closest?.(".page")?.dataset.page)||reading.currentPage}
 function wordElement(page,gi){return document.querySelector(`.page[data-page="${page}"] [data-gi="${gi}"]`)}
 function openWordCard(gi,anchor,section,extra={}){
@@ -159,20 +171,35 @@ function openHighlightPicker(gi,anchor){
   menu.querySelectorAll("[data-hz]").forEach(b=>b.onclick=async()=>{closeMenu();setHighlight(gi,Number(b.dataset.hz),await markMeta(gi,anchor))});
   placeMenu(anchor);
 }
+/* نافذة التعليق: الكلمة وموضعها، ولون التظليل، والتعليق. بأسلوب نوافذ زاد الخير، وتُحفظ معًا. */
 function openNote(gi,anchor){
   closeMenu();
-  const page=pageOfElement(anchor);
-  const cur=markOf(gi)?.n||"";
-  const b=sheet("تعليق",`<div class="hz-note-view">
-    <div class="hz-note-word"></div>
-    <textarea class="hz-note-text" rows="5" maxlength="2000" placeholder="اكتب ملاحظتك على هذه الكلمة">${escapeHtml(cur)}</textarea>
-    <div class="hz-note-actions"><button type="button" class="hz-note-save">حفظ</button>${cur?`<button type="button" class="hz-note-del">حذف التعليق</button>`:""}</div>
-    <div class="hz-note-hint">التعليق محفوظ في هذا المتصفح، والضغط على الكلمة يفتحه.</div></div>`);
+  const page=pageOfElement(anchor),m=markOf(gi)||{},el=wordElement(page,gi)||anchor,at=el&&ayahAt(el);
+  let color=m.c||0;
+  const k=at?.ayah||m.k||reading.selectedKey||"",v=k?verseParts(k):null;
+  const when=m.t&&m.n?new Intl.DateTimeFormat("ar",{day:"numeric",month:"long",year:"numeric"}).format(new Date(m.t)):"";
+  const sw=(id,label)=>`<button type="button" class="hz-swatch${color===id?" on":""}" data-c="${id}" aria-label="${label}" aria-pressed="${color===id}">${id?`<i class="hz-sw hz-c${id}"></i>`:'<i class="hz-sw hz-none"></i>'}<span>${label}</span></button>`;
+  const b=sheet(m.n?"تعليقك":"تعليق جديد",`<div class="hz-note-view">
+    <div class="hz-note-head"><div class="hz-note-word"></div>${v?`<div class="ref">سورة ${escapeHtml(v.sname)} · الآية ${ar(shownAyah(v.s,v.a))}</div>`:""}</div>
+    <div class="hz-label">التظليل</div>
+    <div class="hz-swatches">${sw(0,"بلا")}${HIGHLIGHTS.map(h=>sw(h.id,h.name)).join("")}</div>
+    <div class="hz-label">التعليق</div>
+    <textarea class="hz-note-text" rows="6" maxlength="2000" placeholder="ما تريد أن تتذكره عند هذه الكلمة: خطأ تكرر، أو متشابه، أو فائدة…">${escapeHtml(m.n||"")}</textarea>
+    <div class="hz-note-meta"><span class="hz-count"></span>${when?`<span>آخر تعديل: ${when}</span>`:""}</div>
+    <div class="hz-note-actions"><button type="button" class="hz-note-save">حفظ</button><button type="button" class="hz-note-cancel">إلغاء</button>${m.n||m.c?`<button type="button" class="hz-note-del">حذف</button>`:""}</div>
+    <div class="hz-note-hint">محفوظ في هذا المتصفح، ويظهر في «تظليلاتي وتعليقاتي» من الفهرس.</div></div>`);
   wordText(page,gi).then(t=>{const w=b.querySelector(".hz-note-word");if(w)w.textContent=t});
-  const ta=b.querySelector("textarea");
-  b.querySelector(".hz-note-save").onclick=async()=>{const v=ta.value;b.remove();setNote(gi,v,await markMeta(gi,anchor));showToast(v.trim()?"حُفظ التعليق":"حُذف التعليق")};
-  const del=b.querySelector(".hz-note-del");if(del)del.onclick=()=>{setNote(gi,"");b.remove();showToast("حُذف التعليق")};
-  if(!cur)setTimeout(()=>ta.focus(),60);
+  const ta=b.querySelector("textarea"),count=b.querySelector(".hz-count");
+  const upd=()=>{count.textContent=`${ar(ta.value.length)} / ${ar(2000)}`};upd();ta.addEventListener("input",upd);
+  b.querySelectorAll("[data-c]").forEach(x=>x.onclick=()=>{color=Number(x.dataset.c);b.querySelectorAll("[data-c]").forEach(y=>{const on=y===x;y.classList.toggle("on",on);y.setAttribute("aria-pressed",String(on))})});
+  b.querySelector(".hz-note-save").onclick=async()=>{
+    const text=ta.value,meta=await markMeta(gi,anchor);b.remove();
+    setHighlight(gi,color,meta);setNote(gi,text,meta);
+    showToast(text.trim()?"حُفظ التعليق":color?"حُفظ التظليل":"أُزيل التعليق");
+  };
+  b.querySelector(".hz-note-cancel").onclick=()=>b.remove();
+  const del=b.querySelector(".hz-note-del");if(del)del.onclick=()=>{b.remove();setNote(gi,"");setHighlight(gi,0);showToast("حُذف")};
+  if(!m.n)setTimeout(()=>ta.focus(),60);
 }
 window.addEventListener("online",()=>reportTarget.flush());
 bindGestures(track);
@@ -318,6 +345,7 @@ const WORD_ICONS={
   mutashabihat:'<rect x="3" y="5" width="10" height="6" rx="1.5"/><rect x="11" y="13" width="10" height="6" rx="1.5"/>',
   highlight:'<path d="M9 15l-4 4h6l1-1"/><path d="M8.5 14.5l8-8 3 3-8 8z"/>',
   note:'<path d="M5 5h14v10H9l-4 4z"/>',
+  more:'<rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/>',
 };
 function openPrimaryMenu(anchor,gi=null){
   const ayahRow=`<div class="menu-row">
@@ -325,7 +353,7 @@ function openPrimaryMenu(anchor,gi=null){
     <button type="button" class="menu-btn" data-act="tafsir"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path d="M5.333 3c2.46-.003 4.836.887 6.667 2.5V21a10.07 10.07 0 0 0-6.667-2.5c-1.562 0-2.343 0-2.688-.22a1.160 1.160 0 0 1-.424-.425C2 17.51 2 16.895 2 15.663v-9.26c0-1.428 0-2.141.549-2.72c.548-.579 1.11-.609 2.234-.668Q5.056 3 5.333 3m13.334 0A10.07 10.07 0 0 0 12 5.5V21a10.07 10.07 0 0 1 6.667-2.5c1.562 0 2.343 0 2.688-.22c.207-.133.291-.218.424-.425c.221-.345.221-.96.221-2.192v-9.26c0-1.428 0-2.141-.549-2.72s-1.11-.609-2.234-.668Q18.944 3 18.667 3"/></g></svg><span class="menu-label">التفسير</span></button>
     <button type="button" class="menu-btn" data-act="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.4"/><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="19" r="2.4"/><path d="M8.2 10.9l7.6-4.7M8.2 13.1l7.6 4.7"/></svg><span class="menu-label">مشاركة</span></button></div>`;
   const wordBtn=(k,label)=>`<button type="button" class="menu-btn" data-word="${k}"><svg viewBox="0 0 24 24">${WORD_ICONS[k]}</svg><span class="menu-label">${label}</span></button>`;
-  const wordRow=gi==null?"":`<div class="menu-row word-row">${wordBtn("qiraat","القراءات")}${wordBtn("meaning","المعنى")}${wordBtn("highlight","تظليل")}${wordBtn("note","تعليق")}</div>`;
+  const wordRow=gi==null?"":`<div class="menu-row word-row">${wordBtn("qiraat","القراءات")}${wordBtn("meaning","المعنى")}${wordBtn("highlight","تظليل")}${wordBtn("note","تعليق")}${wordBtn("more","المزيد")}</div>`;
   menu.classList.toggle("word",gi!=null);
   menu.innerHTML=ayahRow+wordRow;
   bindPrimaryMenu();
@@ -333,7 +361,7 @@ function openPrimaryMenu(anchor,gi=null){
     const k=b.dataset.word;
     if(k==="highlight")return openHighlightPicker(gi,anchor);
     if(k==="note")return openNote(gi,anchor);
-    openWordCard(gi,anchor,k);
+    openWordCard(gi,anchor,k==="more"?null:k);
   });
   placeMenu(anchor);
   /* المتشابهات زر خامس حين تكون الكلمة في عبارة متشابهة. */

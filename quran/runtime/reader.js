@@ -1308,6 +1308,14 @@ async function share(section) {
 function goTo(page, gi) {
   if (current2) return moveTo(current2, page, gi);
 }
+var isFull = () => !!(current2 && current2.full);
+function switchSection(id) {
+  const s = sectionById(id);
+  if (!current2 || !s) return;
+  current2.level = s.level;
+  current2.tab[s.level] = id;
+  render();
+}
 function refresh() {
   if (current2) render();
 }
@@ -1465,42 +1473,33 @@ registerSection({
     return shareBlock(`القراءات في «${D.word.map((s) => s[0]).join("")}»`, body, SOURCE_CENTER, ctx);
   }
 });
-var PARTS = [["meaning", "المعنى"], ["sarf", "التصريف"], ["irab", "الإعراب"]];
-var part = "meaning";
-var partOf = (L) => L[part] ? part : (PARTS.find(([f]) => L[f]) || PARTS[0])[0];
-registerSection({
-  id: "meaning",
+var PARTS = [["meaning", "المعنى", 20], ["sarf", "التصريف", 22], ["irab", "الإعراب", 24]];
+for (const [f, label2, order] of PARTS) registerSection({
+  id: f,
   level: "word",
-  label: "المعنى",
-  order: 20,
+  label: label2,
+  order,
   nav: "word",
-  async title(ctx) {
-    const cur = partOf(await wordLayers(ctx.page, ctx.gi) || {});
-    return PARTS.find(([f]) => f === cur)[1];
-  },
   async available(ctx) {
     const L = await wordLayers(ctx.page, ctx.gi);
-    return !!(L && (L.meaning || L.sarf || L.irab));
+    return !!(L && L[f]);
   },
   source: () => SOURCE_CENTER,
   async render(ctx) {
-    const L = await wordLayers(ctx.page, ctx.gi), cur = partOf(L), label2 = PARTS.find(([f]) => f === cur)[1];
-    const box = node(`<div class="zc-stack"><div class="zc-chips"></div><div class="zc-word">${esc(L.text)}</div><div class="ref">${esc(await ref(ctx))}</div>${para(esc(L[cur]), label2)}</div>`);
+    const L = await wordLayers(ctx.page, ctx.gi);
+    const box = node(`<div class="zc-stack">${isFull() ? "" : '<div class="zc-chips"></div>'}<div class="zc-word">${esc(L.text)}</div><div class="ref">${esc(await ref(ctx))}</div>${para(esc(L[f]), label2)}</div>`);
     const chips = box.querySelector(".zc-chips");
-    for (const [f, name] of PARTS) {
-      if (!L[f]) continue;
-      const b = node(`<button type="button" class="zc-chip${f === cur ? " on" : ""}">${name}</button>`);
-      b.onclick = () => {
-        part = f;
-        refresh();
-      };
+    if (chips) for (const [g, name] of PARTS) {
+      if (!L[g]) continue;
+      const b = node(`<button type="button" class="zc-chip${g === f ? " on" : ""}">${name}</button>`);
+      b.onclick = () => switchSection(g);
       chips.appendChild(b);
     }
     return box;
   },
   async shareText(ctx) {
-    const L = await wordLayers(ctx.page, ctx.gi), cur = partOf(L);
-    return shareBlock(`${PARTS.find(([f]) => f === cur)[1]} «${L.text}»`, L[cur], SOURCE_CENTER, ctx);
+    const L = await wordLayers(ctx.page, ctx.gi);
+    return shareBlock(`${label2} «${L.text}»`, L[f], SOURCE_CENTER, ctx);
   }
 });
 
@@ -2514,6 +2513,8 @@ function searchMatcher(query) {
   function showToolsFor(ms = 2800) {
     clearTimeout(reading.toolsTimer);
     document.body.classList.remove("hidden-tools");
+    const de = document.documentElement;
+    if (de.dataset.tajweed === "on" && (de.dataset.riwaya || "hafs") === "hafs") return;
     reading.toolsTimer = setTimeout(() => {
       if (!menu.classList.contains("show") && !document.querySelector(".backdrop")) hideTools();
     }, ms);
@@ -3041,6 +3042,7 @@ function searchMatcher(query) {
     return true;
   }
   onGesture("tap", ({ ayah, anchor, gi, point }) => {
+    clearWordPick();
     if (gi != null && markOf(gi)?.n) {
       openNote(gi, anchor);
       return;
@@ -3050,11 +3052,26 @@ function searchMatcher(query) {
   });
   onGesture("longPress", ({ ayah, anchor, gi, point, event }) => {
     clearTimeout(reading.toolsTimer);
-    selectVerse(ayah, anchor, true, point);
+    clearWordPick();
     const end = event?.target?.closest?.(".dk-end,.word.end");
-    if (end && openMarkerCard(end, ayah)) return;
+    if (end) {
+      selectVerse(ayah, anchor, true, point);
+      if (openMarkerCard(end, ayah)) return;
+    } else if (gi != null) pickWord(ayah, anchor, gi);
+    else selectVerse(ayah, anchor, true, point);
     openPrimaryMenu(anchor, gi);
   });
+  function clearWordPick() {
+    document.querySelectorAll(".word-picked").forEach((e) => e.classList.remove("word-picked"));
+  }
+  function pickWord(ayah, anchor, gi) {
+    reading.selectedKey = ayah;
+    reading.selectedAnchor = anchor;
+    clearAyahHighlight();
+    const el3 = wordElement(pageOfElement(anchor), gi) || anchor?.closest?.("[data-gi]");
+    if (el3) el3.classList.add("word-picked");
+    showVerseContext(verseParts(ayah));
+  }
   function pageOfElement(el3) {
     return Number(el3?.closest?.(".page")?.dataset.page) || reading.currentPage;
   }
@@ -3108,31 +3125,54 @@ function searchMatcher(query) {
   }
   function openNote(gi, anchor) {
     closeMenu();
-    const page = pageOfElement(anchor);
-    const cur = markOf(gi)?.n || "";
-    const b = sheet("تعليق", `<div class="hz-note-view">
-    <div class="hz-note-word"></div>
-    <textarea class="hz-note-text" rows="5" maxlength="2000" placeholder="اكتب ملاحظتك على هذه الكلمة">${escapeHtml(cur)}</textarea>
-    <div class="hz-note-actions"><button type="button" class="hz-note-save">حفظ</button>${cur ? `<button type="button" class="hz-note-del">حذف التعليق</button>` : ""}</div>
-    <div class="hz-note-hint">التعليق محفوظ في هذا المتصفح، والضغط على الكلمة يفتحه.</div></div>`);
+    const page = pageOfElement(anchor), m = markOf(gi) || {}, el3 = wordElement(page, gi) || anchor, at = el3 && ayahAt(el3);
+    let color = m.c || 0;
+    const k = at?.ayah || m.k || reading.selectedKey || "", v = k ? verseParts(k) : null;
+    const when = m.t && m.n ? new Intl.DateTimeFormat("ar", { day: "numeric", month: "long", year: "numeric" }).format(new Date(m.t)) : "";
+    const sw = (id, label2) => `<button type="button" class="hz-swatch${color === id ? " on" : ""}" data-c="${id}" aria-label="${label2}" aria-pressed="${color === id}">${id ? `<i class="hz-sw hz-c${id}"></i>` : '<i class="hz-sw hz-none"></i>'}<span>${label2}</span></button>`;
+    const b = sheet(m.n ? "تعليقك" : "تعليق جديد", `<div class="hz-note-view">
+    <div class="hz-note-head"><div class="hz-note-word"></div>${v ? `<div class="ref">سورة ${escapeHtml(v.sname)} · الآية ${ar(shownAyah(v.s, v.a))}</div>` : ""}</div>
+    <div class="hz-label">التظليل</div>
+    <div class="hz-swatches">${sw(0, "بلا")}${HIGHLIGHTS.map((h) => sw(h.id, h.name)).join("")}</div>
+    <div class="hz-label">التعليق</div>
+    <textarea class="hz-note-text" rows="6" maxlength="2000" placeholder="ما تريد أن تتذكره عند هذه الكلمة: خطأ تكرر، أو متشابه، أو فائدة…">${escapeHtml(m.n || "")}</textarea>
+    <div class="hz-note-meta"><span class="hz-count"></span>${when ? `<span>آخر تعديل: ${when}</span>` : ""}</div>
+    <div class="hz-note-actions"><button type="button" class="hz-note-save">حفظ</button><button type="button" class="hz-note-cancel">إلغاء</button>${m.n || m.c ? `<button type="button" class="hz-note-del">حذف</button>` : ""}</div>
+    <div class="hz-note-hint">محفوظ في هذا المتصفح، ويظهر في «تظليلاتي وتعليقاتي» من الفهرس.</div></div>`);
     wordText(page, gi).then((t) => {
       const w = b.querySelector(".hz-note-word");
       if (w) w.textContent = t;
     });
-    const ta = b.querySelector("textarea");
-    b.querySelector(".hz-note-save").onclick = async () => {
-      const v = ta.value;
-      b.remove();
-      setNote(gi, v, await markMeta(gi, anchor));
-      showToast(v.trim() ? "حُفظ التعليق" : "حُذف التعليق");
+    const ta = b.querySelector("textarea"), count = b.querySelector(".hz-count");
+    const upd = () => {
+      count.textContent = `${ar(ta.value.length)} / ${ar(2e3)}`;
     };
+    upd();
+    ta.addEventListener("input", upd);
+    b.querySelectorAll("[data-c]").forEach((x) => x.onclick = () => {
+      color = Number(x.dataset.c);
+      b.querySelectorAll("[data-c]").forEach((y) => {
+        const on = y === x;
+        y.classList.toggle("on", on);
+        y.setAttribute("aria-pressed", String(on));
+      });
+    });
+    b.querySelector(".hz-note-save").onclick = async () => {
+      const text = ta.value, meta = await markMeta(gi, anchor);
+      b.remove();
+      setHighlight(gi, color, meta);
+      setNote(gi, text, meta);
+      showToast(text.trim() ? "حُفظ التعليق" : color ? "حُفظ التظليل" : "أُزيل التعليق");
+    };
+    b.querySelector(".hz-note-cancel").onclick = () => b.remove();
     const del = b.querySelector(".hz-note-del");
     if (del) del.onclick = () => {
-      setNote(gi, "");
       b.remove();
-      showToast("حُذف التعليق");
+      setNote(gi, "");
+      setHighlight(gi, 0);
+      showToast("حُذف");
     };
-    if (!cur) setTimeout(() => ta.focus(), 60);
+    if (!m.n) setTimeout(() => ta.focus(), 60);
   }
   window.addEventListener("online", () => reportTarget.flush());
   bindGestures(track);
@@ -3306,7 +3346,8 @@ function searchMatcher(query) {
     meaning: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
     mutashabihat: '<rect x="3" y="5" width="10" height="6" rx="1.5"/><rect x="11" y="13" width="10" height="6" rx="1.5"/>',
     highlight: '<path d="M9 15l-4 4h6l1-1"/><path d="M8.5 14.5l8-8 3 3-8 8z"/>',
-    note: '<path d="M5 5h14v10H9l-4 4z"/>'
+    note: '<path d="M5 5h14v10H9l-4 4z"/>',
+    more: '<rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/>'
   };
   function openPrimaryMenu(anchor, gi = null) {
     const ayahRow = `<div class="menu-row">
@@ -3314,7 +3355,7 @@ function searchMatcher(query) {
     <button type="button" class="menu-btn" data-act="tafsir"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path d="M5.333 3c2.46-.003 4.836.887 6.667 2.5V21a10.07 10.07 0 0 0-6.667-2.5c-1.562 0-2.343 0-2.688-.22a1.160 1.160 0 0 1-.424-.425C2 17.51 2 16.895 2 15.663v-9.26c0-1.428 0-2.141.549-2.72c.548-.579 1.11-.609 2.234-.668Q5.056 3 5.333 3m13.334 0A10.07 10.07 0 0 0 12 5.5V21a10.07 10.07 0 0 1 6.667-2.5c1.562 0 2.343 0 2.688-.22c.207-.133.291-.218.424-.425c.221-.345.221-.96.221-2.192v-9.26c0-1.428 0-2.141-.549-2.72s-1.11-.609-2.234-.668Q18.944 3 18.667 3"/></g></svg><span class="menu-label">التفسير</span></button>
     <button type="button" class="menu-btn" data-act="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.4"/><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="19" r="2.4"/><path d="M8.2 10.9l7.6-4.7M8.2 13.1l7.6 4.7"/></svg><span class="menu-label">مشاركة</span></button></div>`;
     const wordBtn = (k, label2) => `<button type="button" class="menu-btn" data-word="${k}"><svg viewBox="0 0 24 24">${WORD_ICONS[k]}</svg><span class="menu-label">${label2}</span></button>`;
-    const wordRow = gi == null ? "" : `<div class="menu-row word-row">${wordBtn("qiraat", "القراءات")}${wordBtn("meaning", "المعنى")}${wordBtn("highlight", "تظليل")}${wordBtn("note", "تعليق")}</div>`;
+    const wordRow = gi == null ? "" : `<div class="menu-row word-row">${wordBtn("qiraat", "القراءات")}${wordBtn("meaning", "المعنى")}${wordBtn("highlight", "تظليل")}${wordBtn("note", "تعليق")}${wordBtn("more", "المزيد")}</div>`;
     menu.classList.toggle("word", gi != null);
     menu.innerHTML = ayahRow + wordRow;
     bindPrimaryMenu();
@@ -3322,7 +3363,7 @@ function searchMatcher(query) {
       const k = b.dataset.word;
       if (k === "highlight") return openHighlightPicker(gi, anchor);
       if (k === "note") return openNote(gi, anchor);
-      openWordCard(gi, anchor, k);
+      openWordCard(gi, anchor, k === "more" ? null : k);
     });
     placeMenu(anchor);
     if (gi != null) hasMutashabihat(gi).then((yes) => {
@@ -4118,13 +4159,166 @@ function searchMatcher(query) {
     });
     return quranSearchBuildPromise;
   }
+  const SEARCH_RECENT_KEY = "zad:search-recent";
+  const recentSearches = () => {
+    try {
+      return JSON.parse(localStorage.getItem(SEARCH_RECENT_KEY) || "[]").slice(0, 6);
+    } catch (_) {
+      return [];
+    }
+  };
+  function rememberSearch(q, mode) {
+    const list = recentSearches().filter((x) => !(x.q === q && x.m === mode));
+    list.unshift({ q, m: mode });
+    try {
+      localStorage.setItem(SEARCH_RECENT_KEY, JSON.stringify(list.slice(0, 6)));
+    } catch (_) {
+    }
+  }
+  let rootsIndexPromise = null;
+  const rootsIndex = () => rootsIndexPromise || (rootsIndexPromise = fetch("/data/words/roots.json", { cache: "force-cache" }).then((r) => {
+    if (!r.ok) throw new Error("roots");
+    return r.json();
+  }).then((d) => d.roots).catch((e) => {
+    rootsIndexPromise = null;
+    throw e;
+  }));
+  const normRootQuery = (t) => String(t || "").replace(/[\u064B-\u0652\u0670\s]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي");
   async function openQuranSearch() {
-    const b = sheet("البحث في القرآن", `<div class="quran-search-wrap"><input class="quran-search-input" id="quranSearchInput" type="search" inputmode="search" autocomplete="off" placeholder="اكتب كلمة أو عبارة…" aria-label="البحث في القرآن"><div class="quran-search-status" id="quranSearchStatus">اكتب حرفين على الأقل.</div><div class="quran-search-results" id="quranSearchResults"></div></div>`);
-    const input = b.querySelector("#quranSearchInput"), status = b.querySelector("#quranSearchStatus"), results = b.querySelector("#quranSearchResults");
+    let mode = "text";
+    const currentChapter = [...reading.chapterMap.values()].find((ch) => reading.currentPage >= Number(ch.pages?.[0] || 1) && reading.currentPage <= Number(ch.pages?.[1] || 1));
+    const initialS = Number(currentChapter?.id) || 1;
+    const b = sheet("البحث في القرآن", `<div class="quran-search-wrap">
+    <div class="qs-modes" role="tablist"><button type="button" class="qs-mode on" data-mode="text">النص</button><button type="button" class="qs-mode" data-mode="root">الجذر</button></div>
+    <input class="quran-search-input" id="quranSearchInput" type="search" inputmode="search" autocomplete="off" placeholder="اكتب كلمة أو عبارة…" aria-label="البحث في القرآن">
+    <div class="qs-recent"></div>
+    <div class="quran-search-status" id="quranSearchStatus"></div>
+    <div class="quran-search-results" id="quranSearchResults"></div>
+    <div class="qs-jump"><div class="qs-jump-h">انتقل إلى</div>
+      <div class="qs-jump-row"><select id="qsJumpSurah" aria-label="السورة">${playerSurahOptions(initialS)}</select><select id="qsJumpAyah" aria-label="الآية">${opts(maxAyah(initialS), 1)}</select><button type="button" class="qs-go" id="qsJumpGo">انتقال</button></div>
+      <div class="qs-jump-row"><input id="qsJumpPage" type="number" inputmode="numeric" min="1" max="604" placeholder="رقم الصفحة (١–٦٠٤)" aria-label="رقم الصفحة"><button type="button" class="qs-go" id="qsPageGo">انتقال</button></div>
+    </div></div>`);
+    const input = b.querySelector("#quranSearchInput"), status = b.querySelector("#quranSearchStatus"), results = b.querySelector("#quranSearchResults"), recent = b.querySelector(".qs-recent"), jump = b.querySelector(".qs-jump");
+    const goKey = async (key, page) => {
+      b.remove();
+      const hp = document.querySelector(".quran-index");
+      if (hp?.dataset.homeMode === "1") readerReturnToQuranHome = true;
+      hp?.remove();
+      const p = page || await getVersePage(key);
+      if (!p) return;
+      await go(p);
+      await ensurePage(p);
+      const a = key && ayahElements(key, document.querySelector(`.page[data-page="${p}"]`) || document)[0];
+      if (a) selectVerse(key, a, true);
+    };
+    const ss = b.querySelector("#qsJumpSurah"), aa = b.querySelector("#qsJumpAyah"), pp = b.querySelector("#qsJumpPage");
+    ss.onchange = () => {
+      aa.innerHTML = opts(maxAyah(Number(ss.value) || 1), 1);
+    };
+    b.querySelector("#qsJumpGo").onclick = () => goKey(`${Number(ss.value) || 1}:${Number(aa.value) || 1}`);
+    b.querySelector("#qsPageGo").onclick = () => {
+      const p = Math.max(1, Math.min(604, Number(pp.value) || 0));
+      if (p) goKey(null, p);
+    };
+    pp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") b.querySelector("#qsPageGo").click();
+    });
+    const drawRecent = () => {
+      const list = recentSearches();
+      recent.innerHTML = list.map((x, i) => `<button type="button" class="qs-chip" data-i="${i}"><span>${escapeHtml(x.q)}</span>${x.m === "root" ? "<small>جذر</small>" : ""}</button>`).join("");
+      recent.querySelectorAll("[data-i]").forEach((c) => c.onclick = () => {
+        const x = list[Number(c.dataset.i)];
+        setMode(x.m);
+        input.value = x.q;
+        run();
+      });
+    };
+    const idle = () => {
+      const empty = !input.value.trim();
+      recent.hidden = !empty || !recentSearches().length;
+      jump.hidden = !empty;
+      if (empty) {
+        results.replaceChildren();
+        status.textContent = mode === "root" ? "اكتب حروف الجذر، مثل: قول" : "اكتب حرفين على الأقل.";
+      }
+    };
+    const setMode = (m) => {
+      mode = m;
+      b.querySelectorAll(".qs-mode").forEach((x) => x.classList.toggle("on", x.dataset.mode === m));
+      input.placeholder = m === "root" ? "اكتب الجذر، مثل: قول أو علم" : "اكتب كلمة أو عبارة…";
+    };
+    b.querySelectorAll(".qs-mode").forEach((x) => x.onclick = () => {
+      setMode(x.dataset.mode);
+      run();
+      input.focus();
+    });
+    const resultRow = (key, s, a, page, extra = "") => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "quran-search-result";
+      btn.innerHTML = `<b>${escapeHtml(uthmaniVerseNow(key) || "")}</b><small>سورة ${escapeHtml(reading.chapterMap.get(s)?.name_arabic || ar(s))} · الآية ${ar(a)}، الصفحة ${ar(page)}${extra}</small>`;
+      btn.onclick = () => {
+        rememberSearch(input.value.trim(), mode);
+        goKey(key, page);
+      };
+      return btn;
+    };
+    const fillText = (rows, items, mine) => {
+      for (const s of new Set(items.map((x) => x.s))) uthmaniLoad(s).then(() => {
+        if (mine !== token) return;
+        items.forEach((x, i) => {
+          if (x.s === s && rows[i]) {
+            const t = uthmaniVerseNow(x.key);
+            if (t) rows[i].querySelector("b").textContent = t;
+          }
+        });
+      });
+    };
     let token = 0;
     async function run() {
-      const mine = ++token, q = normalizeArabic(input.value.trim()), matcher = searchMatcher(input.value);
+      const mine = ++token;
+      idle();
+      if (!input.value.trim()) return;
       results.replaceChildren();
+      if (mode === "root") {
+        const q2 = normRootQuery(input.value);
+        if (q2.length < 2) {
+          status.textContent = "اكتب حرفين على الأقل من الجذر.";
+          return;
+        }
+        let R;
+        try {
+          status.textContent = "جاري البحث…";
+          R = await rootsIndex();
+        } catch (_) {
+          if (mine === token) status.textContent = "تعذّر تحميل الجذور الآن.";
+          return;
+        }
+        if (mine !== token) return;
+        const list = R[q2];
+        if (!list) {
+          const near = Object.keys(R).filter((r) => r.startsWith(q2)).slice(0, 12);
+          status.textContent = near.length ? "لا يوجد جذر بهذه الحروف تمامًا. هل تقصد:" : "لا يوجد جذر بهذه الحروف.";
+          const box = document.createElement("div");
+          box.className = "qs-recent";
+          box.innerHTML = near.map((r) => `<button type="button" class="qs-chip" data-r="${r}">${r}</button>`).join("");
+          box.querySelectorAll("[data-r]").forEach((c) => c.onclick = () => {
+            input.value = c.dataset.r;
+            run();
+          });
+          results.appendChild(box);
+          return;
+        }
+        const words = list.reduce((n, x) => n + x[3], 0);
+        status.textContent = `الجذر «${q2}»: ${ar(words)} كلمة في ${ar(list.length)} آية${list.length > 150 ? "، وهذه أول ١٥٠" : ""}`;
+        const items = list.slice(0, 150).map(([s, a, page, n]) => ({ key: `${s}:${a}`, s, a, page, n }));
+        const frag2 = document.createDocumentFragment(), rows2 = items.map((x) => resultRow(x.key, x.s, x.a, x.page, x.n > 1 ? ` · ${ar(x.n)} كلمات` : ""));
+        rows2.forEach((r) => frag2.appendChild(r));
+        results.appendChild(frag2);
+        fillText(rows2, items, mine);
+        return;
+      }
+      const q = normalizeArabic(input.value.trim()), matcher = searchMatcher(input.value);
       if (q.length < 2) {
         status.textContent = "اكتب حرفين على الأقل.";
         return;
@@ -4150,40 +4344,27 @@ function searchMatcher(query) {
         }
       }
       status.textContent = matches.length ? `${ar(matches.length)} نتيجة${matches.length >= 80 ? " أولى" : ""}` : "لا توجد نتائج.";
-      const frag = document.createDocumentFragment();
-      for (const item of matches) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "quran-search-result";
-        btn.innerHTML = `<b>${escapeHtml(uthmaniVerseNow(item.key) || cleanSimpleQuranText(item.text))}</b><small>سورة ${escapeHtml(reading.chapterMap.get(item.s)?.name_arabic || ar(item.s))} · الآية ${ar(item.a)}، الصفحة ${ar(item.page)}</small>`;
-        btn.onclick = async () => {
-          b.remove();
-          const hp = document.querySelector(".quran-index");
-          if (hp?.dataset.homeMode === "1") readerReturnToQuranHome = true;
-          hp?.remove();
-          await go(item.page);
-          await ensurePage(item.page);
-          const a = ayahElements(item.key, document.querySelector(`.page[data-page="${item.page}"]`) || document)[0];
-          if (a) selectVerse(item.key, a, true);
-        };
-        frag.appendChild(btn);
-      }
-      results.appendChild(frag);
-      const rows = [...results.children];
-      for (const s of new Set(matches.map((item) => item.s))) uthmaniLoad(s).then((verses) => {
-        if (!verses || mine !== token) return;
-        matches.forEach((item, i) => {
-          if (item.s === s) {
-            const text = uthmaniVerseNow(item.key);
-            if (text && rows[i]) rows[i].querySelector("b").textContent = text;
-          }
-        });
+      const frag = document.createDocumentFragment(), rows = matches.map((item) => {
+        const r = resultRow(item.key, item.s, item.a, item.page);
+        if (!uthmaniVerseNow(item.key)) r.querySelector("b").textContent = cleanSimpleQuranText(item.text);
+        return r;
       });
+      rows.forEach((r) => frag.appendChild(r));
+      results.appendChild(frag);
+      fillText(rows, matches, mine);
     }
+    drawRecent();
+    idle();
     let timer = 0;
     input.addEventListener("input", () => {
       clearTimeout(timer);
       timer = setTimeout(run, 180);
+    });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && input.value.trim()) {
+        rememberSearch(input.value.trim(), mode);
+        drawRecent();
+      }
     });
     setTimeout(() => input.focus(), 80);
   }

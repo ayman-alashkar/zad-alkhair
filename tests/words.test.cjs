@@ -68,3 +68,11 @@ test("mutashabihat: every QUL occurrence maps to words inside its own ayah",()=>
   assert.deepEqual(in157,[[gi(15,7,3),gi(15,7,6)]],"15:7 «إن كنت من الصادقين»: QUL 5–8 on QCF split = words 4–7");
   assert.ok(M["4970"].some(([a,b])=>a===gi(48,10,22)&&b===gi(48,10,24)),"48:10 QUL fix: words 23–25");
 });
+
+test("roots come from the center's «مادة» and cover every ayah of the root",()=>{
+  const R=JSON.parse(fs.readFileSync(path.join(__dirname,"..","data/words/roots.json"),"utf8")).roots;
+  assert.ok(Object.keys(R).length>1500);
+  const qwl=R["قول"];
+  assert.equal(qwl.reduce((n,x)=>n+x[3],0),1722);   // «قال» ومشتقاتها
+  assert.deepEqual(R["رحم"][0].slice(0,3),[1,1,1]);
+});
