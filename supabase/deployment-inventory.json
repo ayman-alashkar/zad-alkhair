@@ -1,48 +1,54 @@
 {
-  "captured_at": "2026-11-23",
+  "captured_at": "2026-11-30",
   "project_ref": "webqpbcijjbawatykoxe",
   "edge_functions": [
     {
       "slug": "telegram-webhook",
-      "version": 26,
+      "version": 28,
       "verify_jwt": false,
-      "bundle_sha256": "d78ea8a70dd2537123c152860235655901e137e0728591d354d3b3ff7a8740ed"
+      "bundle_sha256": "9f7d2a9f1643283df2becd3a5e4450db22e286812cd289fdb7a3776a109d40dc"
     },
     {
       "slug": "send-reminders",
-      "version": 27,
+      "version": 29,
       "verify_jwt": false,
-      "bundle_sha256": "1a22ed35b00f46d67203b336a472f3d21aee835048178cdcb443121cc1fafea7"
+      "bundle_sha256": "c69f5059ba6325b22653a33b531546b2835fa01b14473441be7e4d6fe53a28e4"
     },
     {
       "slug": "notify-done",
-      "version": 13,
+      "version": 15,
       "verify_jwt": false,
-      "bundle_sha256": "7943b2c76b5c6f6a81137277bd632a368215c83968a8eec517eb2c03ff97edbf"
+      "bundle_sha256": "f836b84c68d74fdfc1e7353e92a11e02eb0ee4fc38b4b7caf63c7c2f00eb8339"
     },
     {
       "slug": "cancel-khatmah",
-      "version": 5,
+      "version": 7,
       "verify_jwt": false,
-      "bundle_sha256": "ba847e28a029a0e3f2626b5fd55be3844fcd01697099a3627eab0c3a76e30c97"
+      "bundle_sha256": "0eaa1a15f66ab05a04e024d5fb5613f8c6513d5a17f7bf81a0956ad509d4dac5"
     },
     {
       "slug": "send-message",
-      "version": 12,
+      "version": 14,
       "verify_jwt": false,
-      "bundle_sha256": "1f92f7c63098007998dc096056119dfe346906d24209c6398c9d0dd35d199786"
+      "bundle_sha256": "fbcfea46c91c2c36e76fc4364bcbc0ccd6862ac7fedaf340d9e5ed17e3bd804a"
     },
     {
       "slug": "announce",
-      "version": 13,
+      "version": 15,
       "verify_jwt": false,
-      "bundle_sha256": "a7048423b8185d72ec70554876dd4731c6f0fe68d94cbe8bac3983e28d62ccc0"
+      "bundle_sha256": "7fd6b31a634e3cc5bbf6b2dca370173919fa9d132ca65999fa90b5ce3d0db05b"
     },
     {
       "slug": "send-completions",
-      "version": 3,
+      "version": 5,
       "verify_jwt": false,
-      "bundle_sha256": "34d5d185d33d197003bc19aa83f3b7d780155277637db4dc2c30e502f796167c"
+      "bundle_sha256": "a343fe950aa18e3a89b3e1e42b2e2989dffca9580a1fc6a8fd3db138187f7f64"
+    },
+    {
+      "slug": "report-notify",
+      "version": 1,
+      "verify_jwt": false,
+      "bundle_sha256": "e342ceb6437fbb2373bc8b97d5a9c629d514a3704111b0722b3e78cb2f99b9f0"
     }
   ],
   "migrations": [
@@ -137,6 +143,10 @@
     {
       "version": "20261123014710",
       "name": "retire_domain_migration_leftovers"
+    },
+    {
+      "version": "20261125160000",
+      "name": "content_reports"
     }
   ],
   "tables": [
@@ -148,7 +158,19 @@
     },
     {
       "schema": "private",
+      "name": "content_reports",
+      "rls_enabled": true,
+      "policies": 0
+    },
+    {
+      "schema": "private",
       "name": "login_links",
+      "rls_enabled": true,
+      "policies": 0
+    },
+    {
+      "schema": "private",
+      "name": "organizer_code_attempts",
       "rls_enabled": true,
       "policies": 0
     },
@@ -249,7 +271,7 @@
     }
   ],
   "limits": [
-    "Migration history begins after initial database creation; these files alone do not reconstruct the complete baseline.",
+    "Migration history before 2026-11-23 is archived; supabase/migrations/20261123014710_baseline.sql rebuilds the schema, and supabase/checks/fingerprint.expected matched production on 2026-11-30 (94 objects).",
     "Cron command bodies and secret values are deliberately excluded."
   ]
 }
