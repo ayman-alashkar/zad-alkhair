@@ -14,6 +14,14 @@ const AR = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
 /* الأحجام بلا نقطة ولا فاصلة ملاصقة للرقم: الكسر بالفاصلة العشرية العربية (٢٫٤)، ولا رمز فاصل
    بين رقمين؛ كل رقم في سطره مع ما يوضحه (ملاحظة أيمن). */
 const mb = bytes => { const v = bytes / 1048576; return AR(v >= 10 ? Math.round(v) : v.toFixed(1)).replace(".", "٫") + " ميجا"; };
+/* الملفات تُحفظ على الجهاز مضغوطة كما نزلت (sw.js)، فالحجمان واحد في الغالب: سطر واحد.
+   وإن اختلفا (متصفح لا يضغط) يُذكر كل منهما. */
+const sizesLine = st => {
+  const disk = st.disk || st.bytes;
+  return Math.abs(disk - st.bytes) <= st.bytes * 0.05
+    ? `<span>حجمه ${mb(st.bytes)} ويشغل المساحة نفسها من ذاكرة الجهاز</span>`
+    : `<span>تنزيل ${mb(st.bytes)}</span><span>يشغل ${mb(disk)} من ذاكرة الجهاز</span>`;
+};
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const STATE = { ready: "منزّل", update: "منزّل، ويوجد تحديث", partial: "منزّل جزئيًا", none: "غير منزّل" };
 /* ما يحتاجه كل جزء من التطبيق */
@@ -73,7 +81,7 @@ export function openDownloads() {
       return `<div class="op-pack${st.state === "ready" ? " done" : ""}" data-id="${id}">
         <label class="op-check"><input type="checkbox" ${on ? "checked" : ""} ${st.state === "ready" || lock ? "disabled" : ""}><span></span></label>
         <div class="op-info"><b>${esc(st.title)}${st.optional ? "" : ' <small>أساسي</small>'}</b><small>${esc(st.items.join("، "))}</small>
-          <span class="op-sizes"><span>تنزيل ${mb(st.bytes)} (ملفات مضغوطة)</span><span>تشغل ${mb(st.disk || st.bytes)} من ذاكرة الجهاز (بعد فك الضغط)</span></span>
+          <span class="op-sizes">${sizesLine(st)}</span>
           <span class="op-meta"><span class="op-state s-${st.state}">${STATE[st.state]}</span>${st.state !== "none" ? `<button type="button" class="op-del" data-del="${id}">حذف</button>` : ""}</span></div></div>`;
     };
     const busy = !!job;

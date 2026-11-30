@@ -110,18 +110,16 @@ onGesture("longPress",({ayah,anchor,gi,point,event})=>{
   /* على علامة الآية: نافذة رقمها في عدّ الرواية وسبب اختلافه عن حفص. */
   const end=event?.target?.closest?.(".dk-end,.word.end");
   if(end){selectVerse(ayah,anchor,true,point);if(openMarkerCard(end,ayah))return}
-  /* على كلمة: تتحدد الكلمة وحدها، والآية مختارة في الخلفية لأزرار الآية في القائمة. */
-  else if(gi!=null)pickWord(ayah,anchor,gi);
+  /* على كلمة: تتحدد الآية كلها كما في الضغطة القصيرة، والكلمة نفسها بذهبي زاد الخير. */
+  else if(gi!=null)pickWord(ayah,anchor,gi,point);
   else selectVerse(ayah,anchor,true,point);
   openPrimaryMenu(anchor,gi);
 });
 function clearWordPick(){document.querySelectorAll(".word-picked").forEach(e=>e.classList.remove("word-picked"))}
-function pickWord(ayah,anchor,gi){
-  reading.selectedKey=ayah;reading.selectedAnchor=anchor;
-  clearAyahHighlight();
+function pickWord(ayah,anchor,gi,point){
+  selectVerse(ayah,anchor,true,point);
   const el=wordElement(pageOfElement(anchor),gi)||anchor?.closest?.("[data-gi]");
   if(el)el.classList.add("word-picked");
-  showVerseContext(verseParts(ayah));
 }
 function pageOfElement(el){return Number(el?.closest?.(".page")?.dataset.page)||reading.currentPage}
 function wordElement(page,gi){return document.querySelector(`.page[data-page="${page}"] [data-gi="${gi}"]`)}
