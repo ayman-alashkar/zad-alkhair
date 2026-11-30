@@ -2854,3 +2854,4 @@ html[data-theme="dark"] .op-del{color:#F2A49E}
 .op-actions{display:flex;gap:8px;margin-top:6px}
 .op-actions button{flex:1;min-height:46px;border-radius:999px;font:600 13px Alexandria,system-ui,sans-serif;border:1px solid var(--ui-line);background:var(--ui-surface-2);color:var(--ui-text)}
 .op-actions .op-danger{background:#B3261E;border-color:#B3261E;color:#fff}
+.op-size em{font-style:normal;font-weight:500;color:var(--ui-muted)}

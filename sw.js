@@ -292,10 +292,17 @@ self.addEventListener("activate",event=>{
   })());
 });
 
+/* بيانات المصحف وخطوطه لا تُقرأ من ذاكرة المتصفح العامة ولا تُحفظ فيها: مكانها مخازن التطبيق
+   وحدها (ما نزّله المستخدم، وما حُفظ أثناء القراءة). وإلا بقيت نسخة خفية تعمل دون اتصال بعد أن
+   يحذف المستخدم ما نزّله، وتشغل مساحة لا يراها. */
+function isAppData(request){
+  const url=new URL(request.url);
+  return url.origin===self.location.origin&&request.mode!=="navigate"&&/^\/(data|fonts)\//.test(url.pathname);
+}
 async function cacheFirst(request,primaryCache){
   const hit=await caches.match(request);
   if(hit)return hit;
-  const response=await fetch(request);
+  const response=await fetch(isAppData(request)?new Request(request,{cache:"no-store"}):request);
   if(cacheable(response)){
     const cache=await caches.open(primaryCache);
     await cache.put(request,response.clone());
@@ -629,7 +636,7 @@ async function packsStatus(){
     }
     const complete=have===p.files.length;
     const state=complete?(marker&&marker.version!==p.version?"update":"ready"):(have?"partial":"none");
-    packs[p.id]={state,title:p.title,items:p.items,optional:p.optional,bytes:p.bytes,haveBytes,count:p.files.length,have,chosen:!!marker};
+    packs[p.id]={state,title:p.title,items:p.items,optional:p.optional,bytes:p.bytes,disk:p.disk||p.bytes,haveBytes,count:p.files.length,have,chosen:!!marker};
   }
   return {packs};
 }
