@@ -5,7 +5,9 @@ const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const source = readFileSync(path.join(__dirname, "../src/home/state-sync.js"), "utf8");
+/* الوحدة تُشغَّل في vm بعد حذف import وexport، وما تستورده يُمرَّر في السياق. */
+const source = readFileSync(path.join(__dirname, "../src/home/state-sync.mjs"), "utf8")
+  .replace(/^import [\s\S]*?;\n/gm, "").replace(/^export /gm, "");
 
 for (const fails of [false, true]) {
   test(`a delayed khatmah ${fails ? "error" : "response"} is ignored after leaving it`, async () => {
