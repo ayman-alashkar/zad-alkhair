@@ -17,10 +17,19 @@ import { searchMatcher, searchNormalize } from "./search-text.mjs";
 import { TAFSIR_DATASET, loadTafsirIndex, tafsirAyahRecord, tafsirFadlForSurah } from "./tafsir.mjs";
 import { STORAGE_KEYS, storageGet, storageJsonGet, storageJsonSet, storageSet } from "./storage.mjs";
 import { initAppearance, readerAfterListen, setTheme } from "./appearance.mjs";
-import { registerReader } from "./reader-hooks.mjs";
+import { registerReader, registerReaderValues } from "./reader-hooks.mjs";
 import { playback } from "./player-state.mjs";
 import { JUZ_PAGES, LOCAL_HIZB_QUARTERS, TOTAL_PAGES, hizbPositionForPage, juzForPage, pageMilestoneLabel, verseParts } from "./quran-structure.mjs";
 import { audio, audioPreload, loading, menu, notice, toast, track } from "./reader-dom.mjs";
+import { initPlaylistUi } from "./playlist-ui.mjs";
+import { defaultReciter, isSurahOnly, RECITERS, validateReciterConfig, wholeSurahAudioUrl } from "./reciters.mjs";
+import { ayahAudioSourceId, getMp3Timing, maxAyah } from "./audio-sources.mjs";
+import { initPlayerUi, showPlayer, updatePlayer } from "./player-ui.mjs";
+import { initAudioPlayback, nextAyahRef, playCurrent, previousAyahRef, releaseAudioPreload, startSelected } from "./audio-playback.mjs";
+import { detachQueue, initTransportControls, opts, playerSurahOptions } from "./transport-controls.mjs";
+import { initRiwayaPlayer, shownAyah } from "./riwaya-player.mjs";
+import { initListen, listenOnDownloaded, openListenPage } from "./listen.mjs";
+import { initTayassar, tayassur } from "./tayassar.mjs";
 (()=>{
 "use strict";
 /* v85 Reader Navigation + Hardware Back + Bottom Dock
@@ -52,8 +61,16 @@ let surahHeaderReady=false;
    الفهرس قد يظهر قبل ذلك؛ ومن يغادره إلى المصحف ينتظر هذا الوعد. */
 let readerBooted=false,readerGoPending=false,readerBootDone=()=>{};
 const readerBootReady=new Promise(resolve=>{readerBootDone=()=>{readerBooted=true;resolve()}});
+/* ما تحتاجه الوحدات من الأقسام القديمة أدناه (reader-hooks.mjs). الدوال معرّفة بـfunction، فهي متاحة هنا. */
+registerReader({
+  closeMenu, fitPage, hideTools, placeReaderToolbar, renderSurahHeaderCanvas, showToolsFor,
+  armReaderBackGuard, audioOfflinePackages, bindSurahDownloadButton, clearVerseSelection, directQuranPath,
+  ensureOfflinePlaybackReciter, ensurePage, enterReaderSurface, getVersePage, go, normalizeArabic, openQuranIndex,
+  prefetchAround, refreshAudioDownloadButton, revealVerse, revelationArabic, setIndexPlaybackBoundary,
+  shareHubPayload, sheet, showToast, trimPageDom, updatePage,
+  isReaderBooted: () => readerBooted,
+});
 
-/* @include reciters.js */
 
 /* @include state.js */
 /* @include mushaf.js */
@@ -65,21 +82,19 @@ const readerBootReady=new Promise(resolve=>{readerBootDone=()=>{readerBooted=tru
 /* @include reading-tools.js */
 
 /* @include library.js */
+registerReaderValues({ AUDIO_OFFLINE_UNAVAILABLE, HUB_SHARE_ICON, READER_APP_TABS });
 
-/* @include audio-sources.js */
-/* @include player-ui.js */
+initPlayerUi();
 
 
-/* @include audio-playback.js */
-/* @include transport-controls.js */
-/* @include riwaya-player.js */
+initAudioPlayback();
+initTransportControls();
+initRiwayaPlayer();
 
-/* @include playlist.js */
-/* @include playlist-ui.js */
-/* @include listen.js */
-/* @include tayassar.js */
+initPlaylistUi();
+initListen();
+initTayassar();
 /* المظهر وحدة (appearance.mjs)؛ تهيئتها هنا، في موضعها القديم بعد تعريف المصحف وأدوات القراءة. */
-registerReader({ closeMenu, fitPage, hideTools, placeReaderToolbar, renderSurahHeaderCanvas, showToolsFor });
 initAppearance();
 
 

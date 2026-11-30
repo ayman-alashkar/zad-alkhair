@@ -1,3 +1,12 @@
+import { primeNextEveryAyah, primeNextTimedSurah } from "./audio-playback.mjs";
+import { playback } from "./player-state.mjs";
+import { populateReciters, syncReciterCapabilities } from "./player-ui.mjs";
+import { playQueueEntry, reorderQueue, savePlaybackQueue, setQueuePlayback, syncQueueControls } from "./playlist.mjs";
+import { verseParts } from "./quran-structure.mjs";
+import { sheet, showToast } from "./reader-hooks.mjs";
+import { STORAGE_KEYS, storageSet } from "./storage.mjs";
+import { detachQueue, playerSurahOptions } from "./transport-controls.mjs";
+import { ar, escapeHtml } from "./util.mjs";
 function openPlaybackQueue(){
   const b=sheet("قائمة التشغيل",`<div class="settings">
     <div class="queue-source">
@@ -61,9 +70,13 @@ function openPlaybackQueue(){
   b.querySelector("#queueClear").onclick=()=>{playback.playbackQueue=[];detachQueue();savePlaybackQueue();render();b.querySelector("#queueStatus").textContent="مُسحت القائمة"};
   render();
 }
-document.getElementById("queueBtn").onclick=openPlaybackQueue;
-document.getElementById("queueToggle").onclick=()=>{
-  if(setQueuePlayback(!playback.queueActive))showToast(playback.queueActive?"فُعّل التشغيل من القائمة":"المتابعة حسب ترتيب المصحف. قائمتك محفوظة");
-};
 
-populateReciters();syncReciterCapabilities();
+/* ربط الأزرار والأحداث، يستدعيه app.js في موضع هذا القسم القديم فلا يتغيّر ترتيب الإقلاع. */
+export function initPlaylistUi(){
+  document.getElementById("queueBtn").onclick=openPlaybackQueue;
+  document.getElementById("queueToggle").onclick=()=>{
+    if(setQueuePlayback(!playback.queueActive))showToast(playback.queueActive?"فُعّل التشغيل من القائمة":"المتابعة حسب ترتيب المصحف. قائمتك محفوظة");
+  };
+  populateReciters();
+  syncReciterCapabilities();
+}

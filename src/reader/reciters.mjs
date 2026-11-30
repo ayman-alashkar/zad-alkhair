@@ -1,4 +1,7 @@
-const RECITERS=[
+import { clearSurahBasmalaPrelude } from "./audio-playback.mjs";
+import { playback } from "./player-state.mjs";
+import { pad3 } from "./util.mjs";
+export const RECITERS=[
   {
     id:"Ayman_Sowaid_64kbps",name:"فضيلة الشيخ أيمن سويد",
     provider:"ayah",everyAyahId:"Ayman_Sowaid_64kbps",
@@ -58,21 +61,21 @@ const RECITERS=[
   }
 ].sort((a,b)=>a.name.replace(/^فضيلة الشيخ\s+/,"").localeCompare(b.name.replace(/^فضيلة الشيخ\s+/,""),"ar"));
 const DEFAULT_RECITER_ID="Husary_128kbps";
-const SURAH_ONLY_HINT="هذا القارئ متاح للاستماع إلى السور كاملة، دون متابعة أو تحديد الآيات.";
-function isSurahOnly(r=playback.reciter){return r.provider==="surah"}
-function wholeSurahAudioUrl(s,r=playback.reciter){
+export const SURAH_ONLY_HINT="هذا القارئ متاح للاستماع إلى السور كاملة، دون متابعة أو تحديد الآيات.";
+export function isSurahOnly(r=playback.reciter){return r.provider==="surah"}
+export function wholeSurahAudioUrl(s,r=playback.reciter){
   if(!isSurahOnly(r)||!r.audioBase)throw new Error("whole-surah provider unavailable");
   return r.audioBase+pad3(Math.max(1,Math.min(114,Number(s)||1)))+".mp3";
 }
-function normalizeWholeSurahPlayback(){
+export function normalizeWholeSurahPlayback(){
   playback.play.current=playback.play.from=playback.play.to=1;
   playback.play.repeatAyah=playback.play.repeatAyahLeft=playback.play.repeatGroup=playback.play.repeatGroupLeft=playback.play.repeatSurah=playback.play.repeatSurahLeft=1;
   playback.continuousStopRef=null;clearSurahBasmalaPrelude();
 }
-function defaultReciter(){
+export function defaultReciter(){
   return RECITERS.find(r=>r.id===DEFAULT_RECITER_ID)||RECITERS[0];
 }
-function validateReciterConfig(){
+export function validateReciterConfig(){
   const allowed=new Set(["ayah","mp3quran-timed","surah"]);
   const ids=new Set(),names=new Set();
   for(const r of RECITERS){

@@ -1,5 +1,6 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const root=path.resolve(__dirname,"..");
+const {readerScript}=require('./helpers/reader-script.cjs');
 const read=f=>fs.readFileSync(path.join(root,f),"utf8");
 
 test("both tab bars carry the same five sections, with «التلاوة» third",()=>{
@@ -12,8 +13,8 @@ test("both tab bars carry the same five sections, with «التلاوة» third"
 });
 
 test("the listen page lives in the reader, so playback is shared with the mushaf",()=>{
-  const app=read("src/reader/app.js"),boot=read("src/reader/bootstrap.js"),ui=read("src/reader/player-ui.js");
-  assert.match(app,/@include listen\.js/);
+  const app=read("src/reader/app.js"),boot=read("src/reader/bootstrap.js"),ui=read("src/reader/player-ui.mjs");
+  assert.match(app,/\binitListen\(\);/);
   assert.match(boot,/early\.listen[\s\S]*openListenPage\(\)/);
   // Every engine change repaints the listen page.
   for(const fn of ["updatePlayer","syncPlay","stopPlayer"]){
@@ -25,8 +26,8 @@ test("the listen page lives in the reader, so playback is shared with the mushaf
 });
 
 test("ayah counts use the Arabic plural, and the arc maps back to the same fraction",()=>{
-  const src=read("src/reader/listen.js");
-  const ctx=vm.createContext({ar:n=>String(n).replace(/\d/g,d=>"٠١٢٣٤٥٦٧٨٩"[+d]),READER_APP_TABS:"",window:{addEventListener(){}},audio:{addEventListener(){}},HUB_SHARE_ICON:""});
+  const src=readerScript("listen");
+  const ctx=vm.createContext({ar:n=>String(n).replace(/\d/g,d=>"٠١٢٣٤٥٦٧٨٩"[+d]),readerValues:{READER_APP_TABS:"",HUB_SHARE_ICON:""},window:{addEventListener(){}},audio:{addEventListener(){}}});
   vm.runInContext(src,ctx);
   assert.equal(ctx.listenAyahCount(7),"٧ آيات");
   assert.equal(ctx.listenAyahCount(286),"٢٨٦ آية");
@@ -49,13 +50,13 @@ test("sharing a verse, a juz or a recitation uses its direct Quran route",()=>{
     URL,URLSearchParams,location:{origin:"https://zad-alkhair.net",pathname:"/quran-read/",search:""},
     document:{getElementById:()=>eventTarget,querySelector:()=>null},
     track:eventTarget,window:eventTarget,audio:eventTarget,
-    READER_APP_TABS:"",HUB_SHARE_ICON:"",
+    readerValues:{READER_APP_TABS:"",HUB_SHARE_ICON:""},
     reading:{chapterMap:new Map([[112,{name_arabic:"الإخلاص"}]])},
     onGesture(){},bindGestures(){},
     shareHubPayload:payload=>shared.push(payload)
   });
   vm.runInContext(read("src/reader/reading-tools.js"),ctx);
-  vm.runInContext(read("src/reader/listen.js"),ctx);
+  vm.runInContext(readerScript("listen"),ctx);
   ctx.listenCardState=()=>({r:{id:"Husary_128kbps"}});
 
   assert.equal(ctx.linkFor("112:2"),"https://zad-alkhair.net/quran-read/112/?ayah=2");
