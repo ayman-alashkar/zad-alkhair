@@ -6089,13 +6089,12 @@ function initAppearance() {
     return job2;
   }
   function qcfFontReady(name) {
-    return !name || [...document.fonts].some((f) => f.family === name && f.status !== "error");
+    return !name || qcfFontLoads.has(name) || [...document.fonts].some((f) => f.family === name && f.status !== "error");
   }
   function repairUnfontedPages() {
     document.querySelectorAll('.page[data-loaded="1"]').forEach((root) => {
       if (qcfFontReady(root.dataset.qfont)) return;
       const p = Number(root.dataset.page);
-      qcfFontLoads.delete(root.dataset.qfont);
       root.innerHTML = "";
       delete root.dataset.loaded;
       ensurePage(p).catch(() => {
@@ -6110,11 +6109,16 @@ function initAppearance() {
   function releaseQcfFonts(center) {
     for (const [name, job2] of [...qcfFontLoads]) {
       const p = Number(name.slice(7));
-      if (Math.abs(p - center) <= QCF_FONT_KEEP) continue;
+      if (Math.abs(p - center) <= QCF_FONT_KEEP || pageLoads.has(p)) continue;
       qcfFontLoads.delete(name);
       job2.then((face) => {
+        if (qcfFontLoads.has(name)) return;
+        if (Math.abs(p - reading.currentPage) <= QCF_FONT_KEEP || pageLoads.has(p) || document.querySelector(`.page[data-loaded="1"][data-qfont="${name}"]`)) {
+          qcfFontLoads.set(name, job2);
+          return;
+        }
         document.fonts.delete(face);
-        if (!qcfFontLoads.has(name)) removeQcfPalettes(name);
+        removeQcfPalettes(name);
       }, () => {
       });
     }
@@ -6326,6 +6330,7 @@ function initAppearance() {
     await Promise.all(jobs);
   }
   function trimPageDom(center) {
+    if (center !== reading.currentPage) return;
     document.querySelectorAll('.page[data-loaded="1"]').forEach((root) => {
       const p = Number(root.dataset.page);
       if (Math.abs(p - center) > 2) {
