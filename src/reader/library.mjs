@@ -12,7 +12,7 @@ import { showPlayer, updatePlayer } from "./player-ui.mjs";
 import { JUZ_PAGES, juzForPage, LOCAL_HIZB_QUARTERS, TOTAL_PAGES, verseParts } from "./quran-structure.mjs";
 import { audio, audioPreload, loading } from "./reader-dom.mjs";
 import { reading } from "./reader-state.mjs";
-import { openPageScrubber } from "./page-scrubber.mjs";
+import { surahNameOfPage } from "./page-scrubber.mjs";
 import { copyText, enterReaderSurface, go, loadList, loadPageBookmarks, MARK_KINDS, openNote, publicJuzUrl, publicSurahUrl, RECENT_VISITS_LIMIT, saveReaderSurface, selectVerse, setPageBookmark, sheet } from "./reading-tools.mjs";
 import { isSurahOnly, RECITERS, wholeSurahAudioUrl } from "./reciters.mjs";
 import { shownAyah } from "./riwaya-player.mjs";
@@ -319,7 +319,7 @@ export async function openQuranSearch(){
     <div class="quran-search-results" id="quranSearchResults"></div>
     <div class="qs-jump"><div class="qs-jump-h">انتقل إلى</div>
       <div class="qs-jump-row"><select id="qsJumpSurah" aria-label="السورة">${playerSurahOptions(initialS)}</select><select id="qsJumpAyah" aria-label="الآية">${opts(maxAyah(initialS),1)}</select><button type="button" class="qs-go" id="qsJumpGo">انتقال</button></div>
-      <div class="qs-jump-row"><button type="button" class="qs-go qs-pages" id="qsPageGo">تصفّح الصفحات</button></div>
+      <div class="qs-page"><div class="qs-page-label"><b id="qsPageNo"></b><span id="qsPageSurah"></span></div><input type="range" id="qsPageRange" min="1" max="604" step="1" dir="rtl" aria-label="الصفحة"><div class="qs-page-ends"><span>١</span><span>٦٠٤</span></div></div>
     </div></div>`);
   const input=b.querySelector("#quranSearchInput"),status=b.querySelector("#quranSearchStatus"),results=b.querySelector("#quranSearchResults"),recent=b.querySelector(".qs-recent"),jump=b.querySelector(".qs-jump");
   const goKey=async(key,page)=>{b.remove();const hp=document.querySelector(".quran-index");if(hp?.dataset.homeMode==="1")reading.readerReturnToQuranHome=true;hp?.remove();const p=page||await getVersePage(key);if(!p)return;await go(p);await ensurePage(p);const a=key&&ayahElements(key,document.querySelector(`.page[data-page="${p}"]`)||document)[0];if(a)selectVerse(key,a,true)};
@@ -327,7 +327,12 @@ export async function openQuranSearch(){
   const ss=b.querySelector("#qsJumpSurah"),aa=b.querySelector("#qsJumpAyah");
   ss.onchange=()=>{aa.innerHTML=opts(maxAyah(Number(ss.value)||1),1)};
   b.querySelector("#qsJumpGo").onclick=()=>goKey(`${Number(ss.value)||1}:${Number(aa.value)||1}`);
-  b.querySelector("#qsPageGo").onclick=()=>{b.remove();const hp=document.querySelector(".quran-index");if(hp?.dataset.homeMode==="1")reading.readerReturnToQuranHome=true;hp?.remove();openPageScrubber()};
+  /* الصفحة بالمؤشر: يتغير الرقم واسم السورة أثناء السحب، وترك المؤشر ينقل إلى الصفحة */
+  const pr=b.querySelector("#qsPageRange"),pno=b.querySelector("#qsPageNo"),psu=b.querySelector("#qsPageSurah");
+  const showPage=p=>{pno.textContent=`الصفحة ${ar(p)}`;const n=surahNameOfPage(p);psu.textContent=n?`سورة ${n}`:""};
+  pr.value=String(reading.currentPage||1);showPage(Number(pr.value));
+  pr.addEventListener("input",()=>showPage(Number(pr.value)));
+  pr.addEventListener("change",()=>goKey(null,Number(pr.value)));
   /* آخر ما بُحث عنه */
   const drawRecent=()=>{
     const list=recentSearches();

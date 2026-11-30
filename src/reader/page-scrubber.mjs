@@ -6,11 +6,12 @@ import { reading } from "./reader-state.mjs";
 import { JUZ_PAGES, juzForPage, TOTAL_PAGES } from "./quran-structure.mjs";
 import { ar, escapeHtml } from "./util.mjs";
 
-function surahNameOfPage(p) {
-  let best = null, bestStart = 0;
-  for (const [, ch] of reading.chapterMap || []) {
+/* أول سورة في الصفحة، كما في رأسها */
+export function surahNameOfPage(p) {
+  let best = null, bestId = Infinity;
+  for (const [id, ch] of reading.chapterMap || []) {
     const from = Number(ch?.pages?.[0]), to = Number(ch?.pages?.[1]);
-    if (from <= p && p <= to && from >= bestStart) { best = ch; bestStart = from; }
+    if (from <= p && p <= to && Number(id) < bestId) { best = ch; bestId = Number(id); }
   }
   return best?.name_arabic || "";
 }

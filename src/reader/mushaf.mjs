@@ -293,7 +293,6 @@ function renderPage(data,engine,prepared){
     e.stopPropagation();
     openQuranIndex(btn.dataset.indexTab||"s");
   }));
-  root.querySelector(".page-no").addEventListener("click",e=>{e.stopPropagation();openPageScrubber()});
   decoratePageHeader(root.querySelector(".page-meta"),data.page);
 
   const host=root.querySelector(".mushaf");
@@ -371,6 +370,12 @@ export function surahGlyphAspect(glyph){
 
 /* ربط الأزرار والأحداث، يستدعيه app.js في موضع هذا القسم القديم فلا يتغيّر ترتيب الإقلاع. */
 export function initMushaf(){
+  /* رقم الصفحة يفتح «تصفّح الصفحات» من أول ضغطة: الاستماع على المستند في مرحلة الالتقاط، قبل
+     معالج القارئ الذي يُظهر الأدوات ويخفيها، فلا تذهب الضغطة الأولى إليه. */
+  document.addEventListener("click",e=>{
+    if(!e.target.closest?.(".page-no"))return;
+    e.stopPropagation();e.preventDefault();openPageScrubber();
+  },true);
   window.addEventListener("online",repairUnfontedPages);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&navigator.onLine)repairUnfontedPages()});
   window.addEventListener("popstate",()=>{

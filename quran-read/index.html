@@ -2949,6 +2949,12 @@ html[data-theme="dark"] .op-del{color:#F2A49E}
 .ps-card.on span{font-weight:700}
 .ps-slide{display:flex;align-items:center;gap:10px;padding:10px 6px 2px;font-size:13px;color:var(--ui-muted,#888)}
 .ps-slide input{flex:1;accent-color:var(--green);height:28px}
+.qs-page{padding:4px 2px 0}
+.qs-page-label{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px}
+.qs-page-label b{color:var(--green);font-size:15px}
+.qs-page-label span{color:var(--ui-muted,#777)}
+.qs-page input{width:100%;accent-color:var(--green);height:30px;margin:4px 0 0}
+.qs-page-ends{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ui-muted,#888)}
 </style>
 </head>
 <body class="hidden-tools zad-identity">
@@ -9101,12 +9107,12 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
 
   // src/reader/page-scrubber.mjs
   function surahNameOfPage(p) {
-    let best = null, bestStart = 0;
-    for (const [, ch] of reading.chapterMap || []) {
+    let best = null, bestId = Infinity;
+    for (const [id, ch] of reading.chapterMap || []) {
       const from = Number(ch?.pages?.[0]), to = Number(ch?.pages?.[1]);
-      if (from <= p && p <= to && from >= bestStart) {
+      if (from <= p && p <= to && Number(id) < bestId) {
         best = ch;
-        bestStart = from;
+        bestId = Number(id);
       }
     }
     return best?.name_arabic || "";
@@ -9664,7 +9670,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     <div class="quran-search-results" id="quranSearchResults"></div>
     <div class="qs-jump"><div class="qs-jump-h">انتقل إلى</div>
       <div class="qs-jump-row"><select id="qsJumpSurah" aria-label="السورة">${playerSurahOptions(initialS)}</select><select id="qsJumpAyah" aria-label="الآية">${opts(maxAyah(initialS), 1)}</select><button type="button" class="qs-go" id="qsJumpGo">انتقال</button></div>
-      <div class="qs-jump-row"><button type="button" class="qs-go qs-pages" id="qsPageGo">تصفّح الصفحات</button></div>
+      <div class="qs-page"><div class="qs-page-label"><b id="qsPageNo"></b><span id="qsPageSurah"></span></div><input type="range" id="qsPageRange" min="1" max="604" step="1" dir="rtl" aria-label="الصفحة"><div class="qs-page-ends"><span>١</span><span>٦٠٤</span></div></div>
     </div></div>`);
     const input = b.querySelector("#quranSearchInput"), status = b.querySelector("#quranSearchStatus"), results = b.querySelector("#quranSearchResults"), recent = b.querySelector(".qs-recent"), jump = b.querySelector(".qs-jump");
     const goKey = async (key, page) => {
@@ -9684,13 +9690,16 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       aa.innerHTML = opts(maxAyah(Number(ss.value) || 1), 1);
     };
     b.querySelector("#qsJumpGo").onclick = () => goKey(`${Number(ss.value) || 1}:${Number(aa.value) || 1}`);
-    b.querySelector("#qsPageGo").onclick = () => {
-      b.remove();
-      const hp = document.querySelector(".quran-index");
-      if (hp?.dataset.homeMode === "1") reading.readerReturnToQuranHome = true;
-      hp?.remove();
-      openPageScrubber();
+    const pr = b.querySelector("#qsPageRange"), pno = b.querySelector("#qsPageNo"), psu = b.querySelector("#qsPageSurah");
+    const showPage = (p) => {
+      pno.textContent = `الصفحة ${ar(p)}`;
+      const n = surahNameOfPage(p);
+      psu.textContent = n ? `سورة ${n}` : "";
     };
+    pr.value = String(reading.currentPage || 1);
+    showPage(Number(pr.value));
+    pr.addEventListener("input", () => showPage(Number(pr.value)));
+    pr.addEventListener("change", () => goKey(null, Number(pr.value)));
     const drawRecent = () => {
       const list = recentSearches();
       recent.innerHTML = list.map((x, i) => `<button type="button" class="qs-chip" data-i="${i}"><span>${escapeHtml(x.q)}</span>${x.m === "root" ? "<small>جذر</small>" : ""}</button>`).join("");
@@ -10709,10 +10718,6 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       e.stopPropagation();
       openQuranIndex(btn.dataset.indexTab || "s");
     }));
-    root.querySelector(".page-no").addEventListener("click", (e) => {
-      e.stopPropagation();
-      openPageScrubber();
-    });
     decoratePageHeader(root.querySelector(".page-meta"), data.page);
     const host = root.querySelector(".mushaf");
     engine.renderLines(host, prepared, data);
@@ -10780,6 +10785,12 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     return aspect;
   }
   function initMushaf() {
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest?.(".page-no")) return;
+      e.stopPropagation();
+      e.preventDefault();
+      openPageScrubber();
+    }, true);
     window.addEventListener("online", repairUnfontedPages);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible" && navigator.onLine) repairUnfontedPages();
