@@ -1,6 +1,12 @@
 /* ═══════════ الأذكار ═══════════
    صفحة الأذكار وبطاقتها في الرئيسية، ورابط «أذكار بعد الصلاة» في بطاقة الصلاة.
    النصوص في adhkar-data.js، والعدّ على الجهاز وحده كـ«وردك اليوم». */
+import { ar, esc } from "./format.mjs";
+import { appCopyFallback, toast } from "./ui.mjs";
+import { ZA_LISTS, ZA_TEXT } from "./adhkar-data.mjs";
+import { PT_NAMES, ptCurrent, ptGet, ptName, ptReady, ptTimes } from "./prayer.mjs";
+import { ZW_BIG, ZW_GOAL, zwDayKey, zwIsOpen, zwLoad, zwOpen } from "./friday-wird.mjs";
+import { zkArmRootGuard, zkCountSurface } from "./legacy-hooks.mjs";
 const ZA_KEY="zad:adhkar-v1";
 const ZA_INDEX=["morning","evening","prayer","sleep","waking"];
 const ZA_NAMES={morning:"أذكار الصباح",evening:"أذكار المساء",prayer:"أذكار بعد الصلاة",sleep:"أذكار النوم",waking:"أذكار الاستيقاظ"};
@@ -73,12 +79,12 @@ function zaSave(section,st){
 }
 const zaDoneCount=st=>st.items.filter((it,i)=>st.counts[i]>=it.count).length;
 const zaFirstOpen=st=>{const i=st.items.findIndex((it,k)=>st.counts[k]<it.count);return i<0?0:i};
-const zaCountWord=n=>n<=10?`${ztArabic(n)} أذكار`:`${ztArabic(n)} ذكرًا`;
-const zaProgressText=(done,total)=>done?`أتممت ${ztArabic(done)} من ${ztArabic(total)}`:zaCountWord(total);
+const zaCountWord=n=>n<=10?`${ar(n)} أذكار`:`${ar(n)} ذكرًا`;
+const zaProgressText=(done,total)=>done?`أتممت ${ar(done)} من ${ar(total)}`:zaCountWord(total);
 
 /* ── البطاقة في الرئيسية ── */
-function zaCardRender(){
-  const host=ztEl("zt-adhkar");
+export function zaCardRender(){
+  const host=document.getElementById("zt-adhkar");
   if(!host)return;
   const period=zaPeriod();
   let html;
@@ -106,31 +112,31 @@ function zaCardRender(){
 
 /* ── صفحة الأذكار: الفهرس ثم الأذكار واحدًا واحدًا ── */
 let zaView=null,zaFromIndex=false,zaSection=null,zaPrayer=null,zaPos=0,zaAdvance=0;
-function zaIsOpen(){return !!ztEl("za-screen")&&!ztEl("za-screen").hidden}
+export function zaIsOpen(){return !!document.getElementById("za-screen")&&!document.getElementById("za-screen").hidden}
 function zaShow(){
-  const screen=ztEl("za-screen");
+  const screen=document.getElementById("za-screen");
   if(!screen)return false;
   if(screen.hidden){
     screen.hidden=false;
     document.body.classList.add("za-open");
-    if(typeof zkArmRootGuard==="function")zkArmRootGuard();
-    if(typeof zkCountSurface==="function")zkCountSurface();
+    zkArmRootGuard();
+    zkCountSurface();
   }
   return true;
 }
 function zaClose(){
-  const screen=ztEl("za-screen");
+  const screen=document.getElementById("za-screen");
   if(!screen||screen.hidden)return false;
   clearTimeout(zaAdvance);
   screen.hidden=true;
   zaView=null;
   document.body.classList.remove("za-open");
   zaCardRender();
-  if(typeof zkCountSurface==="function")zkCountSurface();
+  zkCountSurface();
   return true;
 }
 /* الرجوع: من ذكرٍ فُتح من الفهرس إلى الفهرس، وإلا تُغلق الصفحة. */
-function zaBack(){
+export function zaBack(){
   if(!zaIsOpen())return false;
   if(zaView==="reader"&&zaFromIndex){zaOpenIndex();return true}
   zaClose();
@@ -140,11 +146,11 @@ function zaOpenIndex(){
   if(!zaShow())return;
   clearTimeout(zaAdvance);
   zaView="index";zaFromIndex=false;
-  ztEl("za-title").textContent="الأذكار";
+  document.getElementById("za-title").textContent="الأذكار";
   const period=zaPeriod(),current=zaCurrentPrayer();
   const tileState=(section,prayer)=>{
     const st=zaLoad(section,prayer),done=zaDoneCount(st),total=st.items.length;
-    return {done:done>=total,text:done&&done<total?`أتممت ${ztArabic(done)} من ${ztArabic(total)}`:""};
+    return {done:done>=total,text:done&&done<total?`أتممت ${ar(done)} من ${ar(total)}`:""};
   };
   let hero="";
   if(period){
@@ -164,40 +170,40 @@ function zaOpenIndex(){
   const wirdDone=zwLoad().counts.every(n=>n>=ZW_GOAL);
   tiles.push(`<button class="za-tile" type="button" data-za-wird>${zaIcon("wird","za-tile-icon")}<span class="za-tile-name">وردك اليوم</span>
     ${wirdDone?`<span class="za-tile-check" aria-label="أتممته">${ZA_CHECK}</span>`:""}</button>`);
-  const body=ztEl("za-body");
+  const body=document.getElementById("za-body");
   body.innerHTML=`<div class="za-index">${hero}<div class="za-tiles">${tiles.join("")}</div>
     <p class="za-credit">من كتاب «حصن المسلم» للشيخ سعيد بن علي بن وهف القحطاني</p></div>`;
   body.scrollTop=0;
   body.querySelectorAll("[data-za-open]").forEach(b=>b.onclick=()=>zaOpen(b.dataset.zaOpen,{prayer:b.dataset.zaPrayer||null}));
   body.querySelector("[data-za-wird]").onclick=()=>zwOpen(0);
 }
-function zaOpen(section,{direct=false,prayer=null}={}){
+export function zaOpen(section,{direct=false,prayer=null}={}){
   if(!ZA_LISTS[section]||!zaShow())return;
   zaFromIndex=!direct&&zaView==="index";
   zaView="reader";zaSection=section;zaPrayer=section==="prayer"?prayer:null;
   const st=zaLoad(zaSection,zaPrayer);
   zaPos=zaDoneCount(st)>=st.items.length?st.items.length:zaFirstOpen(st);
-  ztEl("za-title").textContent=zaTitle(zaSection,zaPrayer);
+  document.getElementById("za-title").textContent=zaTitle(zaSection,zaPrayer);
   zaRenderReader();
 }
 function zaRenderReader(){
   clearTimeout(zaAdvance);
   const st=zaLoad(zaSection,zaPrayer),total=st.items.length,done=zaDoneCount(st);
-  const body=ztEl("za-body");
+  const body=document.getElementById("za-body");
   if(done>=total&&zaPos>=total){
     body.innerHTML=`<div class="za-done">
       <span class="za-done-badge" aria-hidden="true">${ZA_CHECK}</span>
       <span class="za-done-title">أتممت ${zaTitle(zaSection,zaPrayer)}</span>
       <span class="za-done-sub">تقبّل الله منك</span>
       <button class="zw-reset" type="button" id="za-restart">إعادة من البداية</button></div>`;
-    ztEl("za-restart").onclick=()=>{st.counts=st.items.map(()=>0);zaSave(zaSection,st);zaPos=0;zaRenderReader()};
+    document.getElementById("za-restart").onclick=()=>{st.counts=st.items.map(()=>0);zaSave(zaSection,st);zaPos=0;zaRenderReader()};
     return;
   }
   zaPos=Math.max(0,Math.min(total-1,zaPos));
   const it=st.items[zaPos];
   body.innerHTML=`<div class="za-reader">
     <div class="za-progress">
-      <div class="za-progress-row"><span>الذكر ${ztArabic(zaPos+1)} من ${ztArabic(total)}</span><span id="za-done-count">${done?`أتممت ${ztArabic(done)}`:""}</span></div>
+      <div class="za-progress-row"><span>الذكر ${ar(zaPos+1)} من ${ar(total)}</span><span id="za-done-count">${done?`أتممت ${ar(done)}`:""}</span></div>
       <span class="zt-bar" aria-hidden="true"><i id="za-bar" style="width:${(done/total*100).toFixed(1)}%"></i></span></div>
     <div class="za-text-card"><div class="za-inner">
       ${it.note?`<p class="za-note">${esc(it.note)}</p>`:""}
@@ -207,7 +213,7 @@ function zaRenderReader(){
       <span class="zw-ring">
         <svg viewBox="0 0 260 260" aria-hidden="true"><circle class="disc" cx="130" cy="130" r="110"/><circle class="bg" cx="130" cy="130" r="110"/><circle class="arc" id="za-arc" cx="130" cy="130" r="110"/></svg>
         <span class="zw-ring-mid">
-          <span class="zw-live"><b id="za-count"></b><small>من ${ztArabic(it.count)}</small></span>
+          <span class="zw-live"><b id="za-count"></b><small>من ${ar(it.count)}</small></span>
           <span class="zw-full">${ZA_CHECK}</span>
         </span>
       </span>
@@ -217,23 +223,23 @@ function zaRenderReader(){
       <button type="button" id="za-prev"${zaPos===0?" disabled":""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><span>السابق</span></button>
       <button type="button" id="za-next"><span>التالي</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
     </div></div>`;
-  ztEl("za-tap").onclick=zaTap;
-  ztEl("za-prev").onclick=()=>{if(zaPos>0){zaPos--;zaRenderReader()}};
-  ztEl("za-next").onclick=zaNext;
+  document.getElementById("za-tap").onclick=zaTap;
+  document.getElementById("za-prev").onclick=()=>{if(zaPos>0){zaPos--;zaRenderReader()}};
+  document.getElementById("za-next").onclick=zaNext;
   zaPaintCount(st);
 }
 /* العدّ والدائرة دون إعادة رسم الذكر */
 function zaPaintCount(st){
   const it=st.items[zaPos],n=st.counts[zaPos],full=n>=it.count,done=zaDoneCount(st),total=st.items.length;
-  const tap=ztEl("za-tap");
+  const tap=document.getElementById("za-tap");
   if(!tap)return;
   tap.classList.toggle("done",full);
-  tap.setAttribute("aria-label",full?"اكتمل هذا الذكر":`اضغط للعدّ، ${ztArabic(n)} من ${ztArabic(it.count)}`);
-  ztEl("za-arc").style.strokeDashoffset=(ZW_BIG*(1-n/it.count)).toFixed(1);
-  ztEl("za-count").textContent=ztArabic(n);
-  ztEl("za-hint").textContent=full?(done>=total?"أتممتها كلها":"اكتمل، اضغط «التالي»"):"اضغط على الدائرة للعدّ";
-  ztEl("za-done-count").textContent=done?`أتممت ${ztArabic(done)}`:"";
-  ztEl("za-bar").style.width=(done/total*100).toFixed(1)+"%";
+  tap.setAttribute("aria-label",full?"اكتمل هذا الذكر":`اضغط للعدّ، ${ar(n)} من ${ar(it.count)}`);
+  document.getElementById("za-arc").style.strokeDashoffset=(ZW_BIG*(1-n/it.count)).toFixed(1);
+  document.getElementById("za-count").textContent=ar(n);
+  document.getElementById("za-hint").textContent=full?(done>=total?"أتممتها كلها":"اكتمل، اضغط «التالي»"):"اضغط على الدائرة للعدّ";
+  document.getElementById("za-done-count").textContent=done?`أتممت ${ar(done)}`:"";
+  document.getElementById("za-bar").style.width=(done/total*100).toFixed(1)+"%";
 }
 function zaTap(){
   const st=zaLoad(zaSection,zaPrayer),it=st.items[zaPos],n=st.counts[zaPos];
@@ -291,12 +297,12 @@ function zaOpenFromLink(){
 }
 
 /* بعد إغلاق شاشة الورد فوق صفحة الأذكار */
-function zaOnWirdClose(){if(zaIsOpen()&&zaView==="index")zaOpenIndex()}
+export function zaOnWirdClose(){if(zaIsOpen()&&zaView==="index")zaOpenIndex()}
 (function zaInit(){
-  ztEl("za-back")?.addEventListener("click",()=>{if(zaBack()&&typeof zkArmRootGuard==="function")zkArmRootGuard()});
-  ztEl("za-share")?.addEventListener("click",zaShare);
-  ztEl("zw-share")?.addEventListener("click",zaShare);
-  /* بعد اكتمال الإقلاع (bootstrap.js يأتي بعد هذا الملف). */
+  document.getElementById("za-back")?.addEventListener("click",()=>{if(zaBack())zkArmRootGuard()});
+  document.getElementById("za-share")?.addEventListener("click",zaShare);
+  document.getElementById("zw-share")?.addEventListener("click",zaShare);
+  /* بعد اكتمال الإقلاع (bootstrap.js). */
   setTimeout(zaOpenFromLink,0);
   /* في طور الالتقاط، قبل أن تُغلق شاشة الورد نفسها، فلا يُغلق المفتاح الشاشتين معًا. */
   document.addEventListener("keydown",event=>{if(event.key==="Escape"&&zaIsOpen()&&!zwIsOpen())zaBack()},true);
