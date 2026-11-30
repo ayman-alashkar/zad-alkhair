@@ -550,7 +550,7 @@ export function openQuranIndex(initialTab="s",options={}){
       if(!rows.length)sec.insertAdjacentHTML("beforeend",`<div class="quran-bookmark-empty">${kind==="recent"?"ستظهر هنا مواضع آخر زياراتك.":"لحفظ موضعك، اضغط «أضف علامة» من أدوات القراءة."}</div>`);
       for(const item of rows){
         const row=document.createElement("div");row.className="quran-bookmark-row";
-        row.innerHTML=`<button type="button" class="quran-bookmark-open"><b>${item.mark?`<svg class="mk-ribbon mk-${item.mark}" viewBox="0 0 24 32" aria-hidden="true"><path d="M3 0h18v30l-9-6-9 6Z"/></svg>`:""}${escapeHtml(item.title)}</b><small>${escapeHtml(item.meta)}</small></button>${kind==="recent"?"":`<button type="button" class="quran-bookmark-del" aria-label="إزالة ${escapeHtml(item.title)}">×</button>`}`;
+        row.innerHTML=`<button type="button" class="quran-bookmark-open"><b>${item.mark?`<svg class="mk-ribbon mk-${item.mark}" viewBox="0 0 24 32" aria-hidden="true"><path d="M3 0h18v30l-9-6-9 6Z"/></svg>`:""}${escapeHtml(item.title)}</b><small>${escapeHtml(item.meta)}</small></button>${kind==="recent"?"":`<button type="button" class="quran-bookmark-del" aria-label="إزالة ${escapeHtml(MARK_KINDS.find(([k])=>k===item.mark)?.[1]||"العلامة")} من الصفحة ${ar(item.page)}">×</button>`}`;
         row.querySelector(".quran-bookmark-open").onclick=async()=>{leaveHubForReader();await go(item.page)};
         const del=row.querySelector(".quran-bookmark-del");
         if(del)del.onclick=()=>{if(setPageBookmark(item.page,false,item.mark)){bookmarkHost.dataset.ready="";drawBookmarks();showToast("أُزيلت العلامة")}};

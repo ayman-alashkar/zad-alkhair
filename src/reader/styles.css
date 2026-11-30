@@ -210,7 +210,7 @@ html[data-tajweed="on"] .tj-strip{display:grid}
 .page-no{
   position:absolute;left:22px;bottom:calc(8px + env(safe-area-inset-bottom));
   color:var(--page-label);font-family:"Aref Ruqaa",serif;font-size:var(--page-label-size,24px);line-height:1;
-  background:none;border:0;padding:4px 6px;margin:-4px -6px;cursor:pointer
+  background:none;border:0;padding:0;cursor:pointer
 }
 .loading{
   position:fixed;inset:0;z-index:70;display:grid;place-items:center;
