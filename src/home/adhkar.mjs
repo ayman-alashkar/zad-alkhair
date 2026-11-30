@@ -6,7 +6,7 @@ import { appCopyFallback, toast } from "./ui.mjs";
 import { ZA_LISTS, ZA_TEXT } from "./adhkar-data.mjs";
 import { PT_NAMES, ptCurrent, ptGet, ptName, ptReady, ptTimes } from "./prayer.mjs";
 import { ZW_BIG, ZW_GOAL, zwDayKey, zwIsOpen, zwLoad, zwOpen } from "./friday-wird.mjs";
-import { zkArmRootGuard, zkCountSurface } from "./legacy-hooks.mjs";
+import { zkArmRootGuard, zkCountSurface } from "./bootstrap-hooks.mjs";
 const ZA_KEY="zad:adhkar-v1";
 const ZA_INDEX=["morning","evening","prayer","sleep","waking"];
 const ZA_NAMES={morning:"أذكار الصباح",evening:"أذكار المساء",prayer:"أذكار بعد الصلاة",sleep:"أذكار النوم",waking:"أذكار الاستيقاظ"};
@@ -279,7 +279,7 @@ async function zaShare(){
   try{await navigator.clipboard.writeText(url);toast("نُسخ الرابط")}
   catch(_){appCopyFallback("نسخ الرابط",url)}
 }
-/* يُقرأ ?adhkar= ويُحذف من العنوان فورًا، قبل أن يضيف bootstrap.js خطوة الرجوع،
+/* يُقرأ ?adhkar= ويُحذف من العنوان فورًا، قبل أن يضيف bootstrap.mjs خطوة الرجوع،
    فلا يعود إليه الرجوع ولا إعادة التحميل. */
 const zaLinkSlug=(()=>{
   let slug=null;
@@ -302,7 +302,7 @@ export function zaOnWirdClose(){if(zaIsOpen()&&zaView==="index")zaOpenIndex()}
   document.getElementById("za-back")?.addEventListener("click",()=>{if(zaBack())zkArmRootGuard()});
   document.getElementById("za-share")?.addEventListener("click",zaShare);
   document.getElementById("zw-share")?.addEventListener("click",zaShare);
-  /* بعد اكتمال الإقلاع (bootstrap.js). */
+  /* بعد اكتمال الإقلاع (bootstrap.mjs). */
   setTimeout(zaOpenFromLink,0);
   /* في طور الالتقاط، قبل أن تُغلق شاشة الورد نفسها، فلا يُغلق المفتاح الشاشتين معًا. */
   document.addEventListener("keydown",event=>{if(event.key==="Escape"&&zaIsOpen()&&!zwIsOpen())zaBack()},true);

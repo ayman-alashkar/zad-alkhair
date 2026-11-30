@@ -5,7 +5,7 @@ import { appState } from "./app-state.mjs";
 import { JUZ, MOTIV } from "./content.mjs";
 import { ar, esc, norm, plusDays } from "./format.mjs";
 import { cKey, deviceId, isOrganizer, memberOf, orgCode } from "./identity.mjs";
-import { boot } from "./legacy-hooks.mjs";
+import { boot } from "./bootstrap-hooks.mjs";
 import { assignDialog } from "./organizer.mjs";
 import { readerLink } from "./reader-links.mjs";
 import { mineByPublicId, zkReplaceHash } from "./session.mjs";

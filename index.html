@@ -3655,14 +3655,19 @@ function zLoop() {
   setTimeout(zLoop, 1e3 - Date.now() % 1e3);
 }
 
-// src/home/legacy-hooks.mjs
-var legacy = {};
-function registerLegacy(fns) {
-  Object.assign(legacy, fns);
+// src/home/bootstrap-hooks.mjs
+var bootstrap = {};
+function registerBootstrap(fns) {
+  Object.assign(bootstrap, fns);
 }
-var zkArmRootGuard = (...args) => legacy.zkArmRootGuard(...args);
-var zkCountSurface = (...args) => legacy.zkCountSurface(...args);
-var boot = (...args) => legacy.boot(...args);
+var boot = (...args) => bootstrap.boot(...args);
+var syncState = (...args) => bootstrap.syncState(...args);
+var zkArmRootGuard = (...args) => bootstrap.zkArmRootGuard(...args);
+var zkCountSurface = (...args) => bootstrap.zkCountSurface(...args);
+var zkHideLaunch = (...args) => bootstrap.zkHideLaunch(...args);
+var zkLaunchVisible = (...args) => bootstrap.zkLaunchVisible(...args);
+var zkShowLaunch = (...args) => bootstrap.zkShowLaunch(...args);
+var zkSyncSection = (...args) => bootstrap.zkSyncSection(...args);
 
 // src/home/reading-progress.mjs
 var ZT_JUZ_PROGRESS = "zad:juz-progress-v1";
@@ -6447,179 +6452,7 @@ function zwReset() {
   });
 })();
 
-// src/home/app.js
-registerLegacy({ boot: boot2, zkArmRootGuard: zkArmRootGuard2, zkCountSurface: zkCountSurface2 });
-var ZL_URL = SUPABASE_URL.replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(SUPABASE_KEY) + "&vsn=1.0.0";
-var ZL_HEARTBEAT = 25e3;
-var ZL_BACKOFF = [1e3, 2e3, 5e3, 1e4, 3e4];
-var ZL_DEBOUNCE = 350;
-var zlSocket = null;
-var zlTopic = "";
-var zlJoined = false;
-var zlRef = 0;
-var zlJoinRef = "";
-var zlHeartbeatTimer = null;
-var zlRetryTimer = null;
-var zlRetry = 0;
-var zlDebounceTimer = null;
-var zlPendingTimer = null;
-function zlWantedCode() {
-  const open = typeof appState.code === "string" && appState.code && typeof zkLaunchVisible === "function" && !zkLaunchVisible() ? appState.code : "";
-  return String(open || (typeof activeKhatmahGet === "function" ? activeKhatmahGet() : "") || "").trim().toUpperCase();
-}
-function zlHealthy() {
-  return zlJoined && !!zlSocket && zlSocket.readyState === 1;
-}
-function zlSend(topic, event, payload, joinRef) {
-  if (!zlSocket || zlSocket.readyState !== 1) return "";
-  const ref = String(++zlRef);
-  const msg = { topic, event, payload: payload || {}, ref };
-  if (joinRef) msg.join_ref = joinRef;
-  try {
-    zlSocket.send(JSON.stringify(msg));
-  } catch (_) {
-    return "";
-  }
-  return ref;
-}
-function zlJoin() {
-  const wanted = zlWantedCode();
-  if (!zlSocket || zlSocket.readyState !== 1) return;
-  if (zlTopic && zlTopic !== wanted && zlJoined) zlSend("realtime:khatmah:" + zlTopic, "phx_leave", {}, zlJoinRef);
-  zlJoined = false;
-  zlTopic = wanted;
-  if (!wanted) return;
-  zlJoinRef = String(++zlRef);
-  try {
-    zlSocket.send(JSON.stringify({ topic: "realtime:khatmah:" + wanted, event: "phx_join", ref: zlJoinRef, join_ref: zlJoinRef, payload: {
-      config: { broadcast: { self: false, ack: false }, presence: { key: "", enabled: false }, postgres_changes: [], private: false }
-    } }));
-  } catch (_) {
-    zlRestart();
-  }
-}
-function zlOnMessage(event) {
-  let msg;
-  try {
-    msg = JSON.parse(event.data);
-  } catch (_) {
-    return;
-  }
-  if (!msg || typeof msg !== "object") return;
-  const ours = msg.topic === "realtime:khatmah:" + zlTopic;
-  if (msg.event === "phx_reply" && ours && msg.ref === zlJoinRef) {
-    if (msg.payload?.status === "ok") {
-      zlJoined = true;
-      zlRetry = 0;
-      zlChanged();
-    } else zlRestart();
-    return;
-  }
-  if (ours && (msg.event === "phx_error" || msg.event === "phx_close")) {
-    zlJoined = false;
-    zlRestart();
-    return;
-  }
-  if (ours && msg.event === "broadcast" && msg.payload?.event === "changed") zlChanged();
-}
-function zlConnect() {
-  clearTimeout(zlRetryTimer);
-  zlRetryTimer = null;
-  if (!zlWantedCode() || !("WebSocket" in window) || navigator.onLine === false) return;
-  if (zlSocket && (zlSocket.readyState === 0 || zlSocket.readyState === 1)) {
-    if (zlTopic !== zlWantedCode()) zlJoin();
-    return;
-  }
-  let socket;
-  try {
-    socket = new WebSocket(ZL_URL);
-  } catch (_) {
-    zlScheduleRetry();
-    return;
-  }
-  zlSocket = socket;
-  zlJoined = false;
-  zlTopic = "";
-  socket.onopen = () => {
-    if (zlSocket !== socket) return;
-    clearInterval(zlHeartbeatTimer);
-    zlHeartbeatTimer = setInterval(() => zlSend("phoenix", "heartbeat", {}), ZL_HEARTBEAT);
-    zlJoin();
-  };
-  socket.onmessage = zlOnMessage;
-  socket.onclose = () => {
-    if (zlSocket !== socket) return;
-    clearInterval(zlHeartbeatTimer);
-    zlHeartbeatTimer = null;
-    zlSocket = null;
-    zlJoined = false;
-    zlScheduleRetry();
-  };
-  socket.onerror = () => {
-    try {
-      socket.close();
-    } catch (_) {
-    }
-  };
-}
-function zlScheduleRetry() {
-  clearTimeout(zlRetryTimer);
-  if (document.hidden || !zlWantedCode()) return;
-  const wait = ZL_BACKOFF[Math.min(zlRetry, ZL_BACKOFF.length - 1)];
-  zlRetry++;
-  zlRetryTimer = setTimeout(zlConnect, wait);
-}
-function zlRestart() {
-  const socket = zlSocket;
-  zlSocket = null;
-  zlJoined = false;
-  clearInterval(zlHeartbeatTimer);
-  zlHeartbeatTimer = null;
-  try {
-    socket?.close();
-  } catch (_) {
-  }
-  zlScheduleRetry();
-}
-function zlEnsure() {
-  if (!zlWantedCode()) {
-    if (zlSocket && zlTopic && zlJoined) zlSend("realtime:khatmah:" + zlTopic, "phx_leave", {}, zlJoinRef);
-    zlJoined = false;
-    zlTopic = "";
-    return;
-  }
-  zlConnect();
-}
-function zlChanged() {
-  clearTimeout(zlDebounceTimer);
-  zlDebounceTimer = setTimeout(zlApply, ZL_DEBOUNCE);
-}
-async function zlApply() {
-  clearTimeout(zlPendingTimer);
-  zlPendingTimer = null;
-  if (document.hidden) return;
-  const launch = typeof zkLaunchVisible === "function" && zkLaunchVisible();
-  if (launch) {
-    if (typeof ztView === "undefined" || ztView === "today") ztReadingRender();
-    return;
-  }
-  if (typeof appState.screen !== "undefined" && appState.screen === "main") {
-    if (appState.selected !== null || document.getElementById("layer")?.innerHTML) {
-      zlPendingTimer = setTimeout(zlApply, 1500);
-      return;
-    }
-    await syncState();
-  }
-}
-(function zlInit() {
-  window.addEventListener("online", zlEnsure);
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) {
-      zlRetry = 0;
-      zlEnsure();
-    }
-  });
-})();
+// src/home/today.mjs
 var ZT_THEME_KEY = "zad:qcf4:theme";
 var ZT_KHATMAH_CACHE = "zad:today-khatmah-v1";
 var ZT_LAST_POSITION = "zad:qcf4:last-position";
@@ -6788,7 +6621,7 @@ function ztReadingCard(summary) {
     if (!ztPaintReading(host, html)) return;
     host.querySelectorAll("[data-zt-open-khatmah]").forEach((b) => b.onclick = () => {
       zkHideLaunch();
-      boot2();
+      boot();
     });
     host.querySelectorAll("[data-zt-complete]").forEach((b) => b.onclick = () => ztCompleteJuz(summary.code, Number(b.dataset.ztComplete)));
     return;
@@ -6833,7 +6666,7 @@ function ztPaintReading(host, html) {
 async function ztCompleteJuz(khatmahCode, n) {
   if (activeKhatmahGet() !== khatmahCode) return;
   zkHideLaunch();
-  await boot2();
+  await boot();
   if (!appState.state || !appState.viewer || appState.code !== khatmahCode) return;
   const j = appState.state.juz[n - 1];
   if (!j || j.ownerId !== appState.viewer.id || j.status === "done") return;
@@ -7005,7 +6838,7 @@ function ztMenu(open) {
   ztEl("zk-tab-home")?.addEventListener("click", () => {
     zkShowLaunch();
     ztSetView("today");
-    zkArmRootGuard2();
+    zkArmRootGuard();
   });
   requestAnimationFrame(() => requestAnimationFrame(() => ztEl("zk-tabs")?.classList.add("zk-tabs-ready")));
   const layer = ztEl("layer");
@@ -7025,6 +6858,182 @@ function ztMenu(open) {
     if (document.body.classList.contains("zk-launch-open") && ztView === "today") ztReadingRender();
   });
 })();
+
+// src/home/live-sync.mjs
+var ZL_URL = SUPABASE_URL.replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(SUPABASE_KEY) + "&vsn=1.0.0";
+var ZL_HEARTBEAT = 25e3;
+var ZL_BACKOFF = [1e3, 2e3, 5e3, 1e4, 3e4];
+var ZL_DEBOUNCE = 350;
+var zlSocket = null;
+var zlTopic = "";
+var zlJoined = false;
+var zlRef = 0;
+var zlJoinRef = "";
+var zlHeartbeatTimer = null;
+var zlRetryTimer = null;
+var zlRetry = 0;
+var zlDebounceTimer = null;
+var zlPendingTimer = null;
+function zlWantedCode() {
+  const open = typeof appState.code === "string" && appState.code && typeof zkLaunchVisible === "function" && !zkLaunchVisible() ? appState.code : "";
+  return String(open || (typeof activeKhatmahGet === "function" ? activeKhatmahGet() : "") || "").trim().toUpperCase();
+}
+function zlHealthy() {
+  return zlJoined && !!zlSocket && zlSocket.readyState === 1;
+}
+function zlSend(topic, event, payload, joinRef) {
+  if (!zlSocket || zlSocket.readyState !== 1) return "";
+  const ref = String(++zlRef);
+  const msg = { topic, event, payload: payload || {}, ref };
+  if (joinRef) msg.join_ref = joinRef;
+  try {
+    zlSocket.send(JSON.stringify(msg));
+  } catch (_) {
+    return "";
+  }
+  return ref;
+}
+function zlJoin() {
+  const wanted = zlWantedCode();
+  if (!zlSocket || zlSocket.readyState !== 1) return;
+  if (zlTopic && zlTopic !== wanted && zlJoined) zlSend("realtime:khatmah:" + zlTopic, "phx_leave", {}, zlJoinRef);
+  zlJoined = false;
+  zlTopic = wanted;
+  if (!wanted) return;
+  zlJoinRef = String(++zlRef);
+  try {
+    zlSocket.send(JSON.stringify({ topic: "realtime:khatmah:" + wanted, event: "phx_join", ref: zlJoinRef, join_ref: zlJoinRef, payload: {
+      config: { broadcast: { self: false, ack: false }, presence: { key: "", enabled: false }, postgres_changes: [], private: false }
+    } }));
+  } catch (_) {
+    zlRestart();
+  }
+}
+function zlOnMessage(event) {
+  let msg;
+  try {
+    msg = JSON.parse(event.data);
+  } catch (_) {
+    return;
+  }
+  if (!msg || typeof msg !== "object") return;
+  const ours = msg.topic === "realtime:khatmah:" + zlTopic;
+  if (msg.event === "phx_reply" && ours && msg.ref === zlJoinRef) {
+    if (msg.payload?.status === "ok") {
+      zlJoined = true;
+      zlRetry = 0;
+      zlChanged();
+    } else zlRestart();
+    return;
+  }
+  if (ours && (msg.event === "phx_error" || msg.event === "phx_close")) {
+    zlJoined = false;
+    zlRestart();
+    return;
+  }
+  if (ours && msg.event === "broadcast" && msg.payload?.event === "changed") zlChanged();
+}
+function zlConnect() {
+  clearTimeout(zlRetryTimer);
+  zlRetryTimer = null;
+  if (!zlWantedCode() || !("WebSocket" in window) || navigator.onLine === false) return;
+  if (zlSocket && (zlSocket.readyState === 0 || zlSocket.readyState === 1)) {
+    if (zlTopic !== zlWantedCode()) zlJoin();
+    return;
+  }
+  let socket;
+  try {
+    socket = new WebSocket(ZL_URL);
+  } catch (_) {
+    zlScheduleRetry();
+    return;
+  }
+  zlSocket = socket;
+  zlJoined = false;
+  zlTopic = "";
+  socket.onopen = () => {
+    if (zlSocket !== socket) return;
+    clearInterval(zlHeartbeatTimer);
+    zlHeartbeatTimer = setInterval(() => zlSend("phoenix", "heartbeat", {}), ZL_HEARTBEAT);
+    zlJoin();
+  };
+  socket.onmessage = zlOnMessage;
+  socket.onclose = () => {
+    if (zlSocket !== socket) return;
+    clearInterval(zlHeartbeatTimer);
+    zlHeartbeatTimer = null;
+    zlSocket = null;
+    zlJoined = false;
+    zlScheduleRetry();
+  };
+  socket.onerror = () => {
+    try {
+      socket.close();
+    } catch (_) {
+    }
+  };
+}
+function zlScheduleRetry() {
+  clearTimeout(zlRetryTimer);
+  if (document.hidden || !zlWantedCode()) return;
+  const wait = ZL_BACKOFF[Math.min(zlRetry, ZL_BACKOFF.length - 1)];
+  zlRetry++;
+  zlRetryTimer = setTimeout(zlConnect, wait);
+}
+function zlRestart() {
+  const socket = zlSocket;
+  zlSocket = null;
+  zlJoined = false;
+  clearInterval(zlHeartbeatTimer);
+  zlHeartbeatTimer = null;
+  try {
+    socket?.close();
+  } catch (_) {
+  }
+  zlScheduleRetry();
+}
+function zlEnsure() {
+  if (!zlWantedCode()) {
+    if (zlSocket && zlTopic && zlJoined) zlSend("realtime:khatmah:" + zlTopic, "phx_leave", {}, zlJoinRef);
+    zlJoined = false;
+    zlTopic = "";
+    return;
+  }
+  zlConnect();
+}
+function zlChanged() {
+  clearTimeout(zlDebounceTimer);
+  zlDebounceTimer = setTimeout(zlApply, ZL_DEBOUNCE);
+}
+async function zlApply() {
+  clearTimeout(zlPendingTimer);
+  zlPendingTimer = null;
+  if (document.hidden) return;
+  const launch = typeof zkLaunchVisible === "function" && zkLaunchVisible();
+  if (launch) {
+    if (typeof ztView === "undefined" || ztView === "today") ztReadingRender();
+    return;
+  }
+  if (typeof appState.screen !== "undefined" && appState.screen === "main") {
+    if (appState.selected !== null || document.getElementById("layer")?.innerHTML) {
+      zlPendingTimer = setTimeout(zlApply, 1500);
+      return;
+    }
+    await syncState();
+  }
+}
+(function zlInit() {
+  window.addEventListener("online", zlEnsure);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      zlRetry = 0;
+      zlEnsure();
+    }
+  });
+})();
+
+// src/home/bootstrap.mjs
+registerBootstrap({ boot: boot2, syncState: syncState2, zkArmRootGuard: zkArmRootGuard2, zkCountSurface: zkCountSurface2, zkHideLaunch: zkHideLaunch2, zkLaunchVisible: zkLaunchVisible2, zkShowLaunch: zkShowLaunch2, zkSyncSection: zkSyncSection2 });
 async function boot2() {
   flushOutbox();
   minePruneMissing().then((changed) => {
@@ -7074,7 +7083,7 @@ async function boot2() {
 document.getElementById("btn-help").onclick = helpDialog;
 var tbHome = document.getElementById("tb-home");
 if (tbHome) tbHome.onclick = () => {
-  zkShowLaunch();
+  zkShowLaunch2();
   zkArmRootGuard2();
 };
 var tbReader = document.getElementById("tb-reader");
@@ -7161,7 +7170,7 @@ function zkCaptureIncomingKhatmah() {
   zkReplaceHash("");
   return incoming;
 }
-function zkShowLaunch() {
+function zkShowLaunch2() {
   if (!zkLaunch) return;
   closeTopMenu();
   closeLayer();
@@ -7171,17 +7180,17 @@ function zkShowLaunch() {
   zkLaunch.classList.add("show");
   zkLaunch.setAttribute("aria-hidden", "false");
   ztOnLaunchChange();
-  zkSyncSection();
+  zkSyncSection2();
   zlEnsure();
 }
-function zkHideLaunch() {
+function zkHideLaunch2() {
   if (!zkLaunch) return;
   zkLaunch.classList.remove("show");
   zkLaunch.setAttribute("aria-hidden", "true");
   document.documentElement.classList.remove("zk-launch-open");
   document.body.classList.remove("zk-launch-open");
   ztOnLaunchChange();
-  zkSyncSection();
+  zkSyncSection2();
   zlEnsure();
 }
 var zkRootGuardToken = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -7195,7 +7204,7 @@ function zkArmRootGuard2() {
   } catch (_) {
   }
 }
-function zkLaunchVisible() {
+function zkLaunchVisible2() {
   return !!zkLaunch?.classList.contains("show");
 }
 function zkConfirmNativeExit() {
@@ -7229,8 +7238,8 @@ function zkRootBack() {
     zkArmRootGuard2();
     return;
   }
-  if (!zkLaunchVisible()) {
-    zkShowLaunch();
+  if (!zkLaunchVisible2()) {
+    zkShowLaunch2();
     ztSetView("today");
     zkArmRootGuard2();
     return;
@@ -7253,11 +7262,11 @@ document.getElementById("zk-launch-listen")?.addEventListener("click", (event) =
 });
 document.getElementById("zk-launch-zad")?.addEventListener("click", (event) => {
   event.preventDefault();
-  zkHideLaunch();
+  zkHideLaunch2();
   boot2();
 });
 document.getElementById("zk-launch-prayer")?.addEventListener("click", () => {
-  if (!zkLaunchVisible()) zkShowLaunch();
+  if (!zkLaunchVisible2()) zkShowLaunch2();
   ztSetView("prayer");
   zkArmRootGuard2();
 });
@@ -7267,11 +7276,11 @@ window.addEventListener("hashchange", () => {
     const known = !!localStorage.getItem("zad:viewer:" + incoming);
     activeKhatmahSet(incoming, known);
     zkReplaceHash("");
-    zkHideLaunch();
+    zkHideLaunch2();
     boot2();
     return;
   }
-  if (!zkLaunchVisible()) boot2();
+  if (!zkLaunchVisible2()) boot2();
 });
 window.addEventListener("resize", zkFitLaunch, { passive: true });
 window.visualViewport?.addEventListener("resize", zkFitLaunch, { passive: true });
@@ -7281,9 +7290,9 @@ var zkLoginToken = takeLoginToken();
 var zkLoginReady = zkLoginToken ? redeemLoginLink(zkLoginToken) : null;
 var zkIncomingKhatmah = zkCaptureIncomingKhatmah();
 var zkSection = new URLSearchParams(location.search).get("section");
-function zkSyncSection() {
+function zkSyncSection2() {
   zkCountSurface2();
-  const onKhatmahs = !zkLaunchVisible();
+  const onKhatmahs = !zkLaunchVisible2();
   const section = onKhatmahs ? "khatmahs" : ztView === "prayer" ? "prayer" : "";
   try {
     const url = new URL(location.href);
@@ -7298,15 +7307,15 @@ function zkSyncSection() {
 }
 function zkCountSurface2() {
   if (typeof zaIsOpen === "function" && zaIsOpen()) zuSurface("adhkar");
-  else if (!zkLaunchVisible()) zuSurface("khatmahs");
+  else if (!zkLaunchVisible2()) zuSurface("khatmahs");
   else zuSurface(ztView === "prayer" ? "prayer" : "home");
 }
 if (zkIncomingKhatmah || zkSection === "khatmahs") {
-  zkHideLaunch();
+  zkHideLaunch2();
   const booted = zkLoginReady ? (appState.screen = "boot", render(), zkLoginReady.finally(boot2)) : boot2();
   Promise.resolve(booted).finally(resumeTgLogin);
 } else {
-  zkShowLaunch();
+  zkShowLaunch2();
   if (zkSection === "prayer") ztSetView("prayer");
 }
 zkArmRootGuard2();
@@ -7362,7 +7371,7 @@ if ("serviceWorker" in navigator) {
 var outboxTimer = setInterval(flushOutbox, 3e4);
 zLoop();
 var syncBusy = false;
-async function syncState() {
+async function syncState2() {
   if (syncBusy) return;
   if (appState.screen !== "main") return;
   if (appState.selected !== null || document.getElementById("layer").innerHTML) return;
@@ -7379,7 +7388,7 @@ async function syncState() {
 var lastSyncAt = 0;
 var syncTimer = setInterval(() => {
   if (zlHealthy() && Date.now() - lastSyncAt < 6e4) return;
-  syncState();
+  syncState2();
 }, 15e3);
 </script>
 </body>
