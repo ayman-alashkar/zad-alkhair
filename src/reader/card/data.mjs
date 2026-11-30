@@ -117,8 +117,8 @@ export async function mutashabihatFor(gi) {
 /* ---------- الآية ---------- */
 export const TAFSIRS = [
   { id: "al-mukhtasar", label: "المختصر" },
-  { id: "al-saadi", label: "السعدي" },
   { id: "al-wajeez", label: "الوجيز" },
+  { id: "al-saadi", label: "السعدي" },
   { id: "al-baghawi", label: "البغوي" },
   { id: "al-qurtubi", label: "القرطبي" },
 ];
