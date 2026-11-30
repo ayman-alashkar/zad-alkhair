@@ -19,6 +19,7 @@ import "./prayer.mjs";
 import "./prayer-screen.mjs";
 import "./khatmah-deadline.mjs";
 import "./account.mjs";
+import "./my-account.mjs";
 import "./telegram.mjs";
 import "./state-sync.mjs";
 import "./friday-wird.mjs";

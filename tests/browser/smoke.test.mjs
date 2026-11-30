@@ -1471,3 +1471,52 @@ test("a pending Telegram login resumes after the page reloads", async () => {
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+/* «حسابي»: يظهر في القائمة بعد ?account، والدخول بتيليغرام لحساب جديد يسأل الاسم والكنية
+   مقترحين من تيليغرام، ثم تظهر الشاشة باسمه، والخروج ينسى الرمز. */
+test("my account signs in with Telegram, asks a new account its name, and signs out", async () => {
+  const nonce = "abcdefabcdefabcdefabcdefabcdef12";
+  const token = "c".repeat(64);
+  const finishes = [];
+  const outs = [];
+  const { page, errors, context } = await appPage({ rpc: {
+    account_tg_start: nonce,
+    account_me: { first_name: "سالم", family_name: "العلي", providers: ["telegram"] } } });
+  await context.route(/\/rpc\/account_tg_finish/, route => {
+    const body = JSON.parse(route.request().postData());
+    finishes.push(body);
+    const reply = finishes.length < 2 ? { ok: false, pending: true }
+      : !body.p_first ? { ok: false, need_name: true, first: "Salem", family: "" }
+      : { ok: true, token, new: true, memberships: [] };
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(reply) });
+  });
+  await context.route(/\/rpc\/account_sign_out/, route => {
+    outs.push(JSON.parse(route.request().postData()));
+    route.fulfill({ status: 200, contentType: "application/json", body: "true" });
+  });
+  await page.goto(`${BASE}/`, { waitUntil: "load" });
+  assert.equal(await page.locator("#zt-account").isHidden(), true, "hidden until the trial is opened");
+  await page.goto(`${BASE}/?account`, { waitUntil: "load" });
+  await page.click("#zt-menu-btn");
+  await page.click("#zt-account");
+  await page.click("#ac-tg");
+  await page.waitForSelector("#ac-first", { timeout: 10000 });
+  assert.equal(await page.inputValue("#ac-first"), "Salem", "the Telegram name is suggested");
+  await page.fill("#ac-first", "سالم");
+  await page.click("#ac-create");
+  assert.equal(await page.textContent("#toast"), "اكتب الاسم والكنية", "a missing family name keeps the form open");
+  await page.fill("#ac-family", "العلي");
+  /* الضغطة الثانية على الزر نفسه خلال ٠٫٧ ثانية تُهمل (منع الضغطة المزدوجة في bootstrap.mjs). */
+  await page.waitForTimeout(800);
+  await page.click("#ac-create");
+  await page.waitForSelector("#ac-out");
+  assert.match(await page.textContent("#layer"), /سالم العلي/);
+  assert.equal(finishes.at(-1).p_family, "العلي");
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:account")).token), token);
+  assert.equal(await page.evaluate(() => localStorage.getItem("zad:account-tg")), null, "the pending request is cleared");
+  await page.click("#ac-out");
+  await page.waitForFunction(() => !localStorage.getItem("zad:account"));
+  assert.deepEqual(outs, [{ p_token: token, p_everywhere: false }]);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

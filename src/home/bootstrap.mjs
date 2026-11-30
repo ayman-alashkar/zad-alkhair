@@ -7,6 +7,7 @@ import { registerBootstrap } from "./bootstrap-hooks.mjs";
 import { loadPublicKhatmahs } from "./dialogs.mjs";
 import { zwClose, zwIsOpen } from "./friday-wird.mjs";
 import { memberOf } from "./identity.mjs";
+import { initMyAccount } from "./my-account.mjs";
 import { zLoop } from "./khatmah-deadline.mjs";
 import { zlEnsure, zlHealthy } from "./live-sync.mjs";
 import { flushOutbox, outboxWake } from "./notification-outbox.mjs";
@@ -246,6 +247,7 @@ if(zkIncomingKhatmah||zkSection==="khatmahs"){
   Promise.resolve(booted).finally(resumeTgLogin);
 }
 else{zkShowLaunch();if(zkSection==="prayer")ztSetView("prayer")}
+initMyAccount();
 zkArmRootGuard();
 /* «تعليمات» من قائمة صفحات الدليل تفتح الرئيسية بـ?help: تُعرض التعليمات ويُحذف المعامل. */
 (function zkOpenHelpFromLink(){
