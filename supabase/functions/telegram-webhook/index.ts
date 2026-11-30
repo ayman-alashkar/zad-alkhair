@@ -26,6 +26,7 @@ type TelegramUpdate = {
   callback_query?: {
     id: string;
     data?: string;
+    from?: { first_name?: string; last_name?: string };
     message?: TelegramMessage;
   };
   message?: TelegramMessage;
@@ -99,6 +100,18 @@ async function askLogin(chat: number, nonce: string) {
     [[{ text: "نعم، أدخلني", callback_data: `lg:${nonce}` }]]);
 }
 
+/* «حسابي ← ادخل عبر تيليغرام»: يصل المستخدم بـ /start acct_<رمز>. كدخول الختمات، لا
+   يُدخَل إلا بزر تأكيد صريح. ومن ليس في أي ختمة يدخل أيضًا. */
+async function askAccountLogin(chat: number, nonce: string) {
+  let r: { ok?: boolean; name?: string | null } | null = null;
+  try { r = await rpc("account_tg_confirm", { p_nonce: nonce, p_chat: chat, p_first: null, p_last: null, p_confirm: false }); } catch { /**/ }
+  if (!r?.ok) { await send(chat, LOGIN_EXPIRED); return; }
+  const who = r.name ? ` باسم «${esc(r.name)}»` : "";
+  await sendKb(chat,
+`🕌 <b>زاد الخير</b>\n\nوصل طلب للدخول إلى حسابك في زاد الخير${who} من متصفح.\n\nإن كنت أنت من طلب ذلك الآن فاضغط الزر، وإلا فتجاهل هذه الرسالة.`,
+    [[{ text: "نعم، أدخلني", callback_data: `ac:${nonce}` }]]);
+}
+
 /* رابط عام يحمل رمز الختمة فقط كي تستخرج منه send وجهة زاد الخير. */
 const linkTo = (code?: string) => readerLink(code);
 
@@ -153,6 +166,18 @@ Deno.serve(async (req) => {
         try { r = await rpc("confirm_tg_login", { p_nonce: nonce, p_chat: cChat, p_confirm: true }); } catch { /**/ }
         await send(cChat, r?.ok
           ? `🕌 <b>زاد الخير</b>\n\nتم. ارجع إلى المتصفح الذي طلبت منه الدخول، وستجد نفسك في صفحة الختمات باسم «${esc(r.name)}».`
+          : LOGIN_EXPIRED);
+        return ok();
+      }
+
+      if (data.startsWith("ac:")) {
+        let r: { ok?: boolean } | null = null;
+        try {
+          r = await rpc("account_tg_confirm", { p_nonce: data.slice(3), p_chat: cChat,
+            p_first: cb.from?.first_name ?? null, p_last: cb.from?.last_name ?? null, p_confirm: true });
+        } catch { /**/ }
+        await send(cChat, r?.ok
+          ? `🕌 <b>زاد الخير</b>\n\nتم. ارجع إلى المتصفح الذي طلبت منه الدخول لتكمل.`
           : LOGIN_EXPIRED);
         return ok();
       }
@@ -261,6 +286,7 @@ Deno.serve(async (req) => {
     const code = text.split(/\s+/)[1];
     if (!code) { await send(chat, WELCOME, readerLink()); return ok(); }
     if (/^login_[0-9a-f]{32}$/.test(code)) { await askLogin(chat, code.slice(6)); return ok(); }
+    if (/^acct_[0-9a-f]{32}$/.test(code)) { await askAccountLogin(chat, code.slice(5)); return ok(); }
 
     try {
       const r = await rpc("link_telegram", { p_code: code, p_chat: chat });

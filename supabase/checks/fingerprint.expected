@@ -17,6 +17,9 @@ function public.account_push(p_token text, p_items jsonb) 16139b09388ca8146f12c3
 function public.account_set_name(p_token text, p_first text, p_family text) e0e06611c7c948c0fd8f2d08f79accfe
 function public.account_sign_out(p_token text, p_everywhere boolean) 81843b3e139dcd27b7c77b7c11f9c2ea
 function public.account_start_session(p_provider text, p_subject text, p_first text, p_family text, p_device text) c5dece25b0396eda6cc531e738ef2f39
+function public.account_tg_confirm(p_nonce text, p_chat bigint, p_first text, p_last text, p_confirm boolean) 9802985570ff75904acc2d45f85404eb
+function public.account_tg_finish(p_nonce text, p_device text, p_first text, p_family text) 30fac14ac4ea70fbe92b40e83785bd7a
+function public.account_tg_start(p_device text) e860c19ceaed1be3397e6a41be5c8687
 function public.add_member(p_code text, p_org_code text, p_id text, p_name text, p_device text) 16bdb35302590b256da81770901c218b
 function public.assign_juz(p_code text, p_org_code text, p_num integer, p_to text, p_device text) 4b3c14086275c732d3d18701604f1660
 function public.change_organizer_code(p_code text, p_org_code text, p_device text, p_new_code text) bf9c93be2ba98d8c4adb7e8a0a0eff99
@@ -31,7 +34,7 @@ function public.create_khatmah(p_title text, p_dedication text, p_end date, p_ho
 function public.delete_khatmah(p_code text, p_org_code text, p_device text) c98c3b0c7733f265cd708ad8a14ddf44
 function public.due_reminders(p_local_date date, p_hour integer, p_minute integer) d01ebcb916dfc01686aa0b9c24dd2382
 function public.events_purge() fdc0bd8b32d603efa3c9f86d18d735c3
-function public.finish_tg_login(p_nonce text, p_device text) 73f8cf5bd2aa9ac5917f75ab74104d49
+function public.finish_tg_login(p_nonce text, p_device text) 6429ff614968ce3094fa255c09b53bfd
 function public.gen_code(p_len integer) f8e19ff60d740baee595c5cbca6e0cec
 function public.get_my_history(p_code text, p_id text, p_device text) 70c2638554405aece77fb3a9eaad47d0
 function public.get_state(p_code text) b1b36a646705a1fbe46ee1b40ac3227a
@@ -78,6 +81,7 @@ sequence public.khatmah_creation_log_id_seq 81593569211c5a3d949894cf9145a31a
 table private.account_data 9be988a2e176d10af59e07f5b4b91db5
 table private.account_identities d201a7525d01d11e73ce2706151957de
 table private.account_sessions b35cba1ef9aade4371842da62047e1fd
+table private.account_tg_requests 3b3d542e01f7d615ffee458ad2d07d8d
 table private.accounts c15b5baec5f3d5475afab6f0ab42030d
 table private.completed_khatmahs c428ae9279cc60c28d99e114220d1f9b
 table private.content_reports 95841e86bacde7222849af547d0f7422
