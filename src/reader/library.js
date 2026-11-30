@@ -32,11 +32,11 @@ const AUDIO_OFFLINE_UNAVAILABLE="هذه السورة غير متاحة للتش�
 const MP3QURAN_READS_URL="https://mp3quran.net/api/v3/ayat_timing/reads";
 const audioDownloadJobs=new Map();
 let audioDownloadPreparing=false;
-function audioPackageKey(s,r=reciter){return `${r.id}:${Number(s)||1}`}
+function audioPackageKey(s,r=playback.reciter){return `${r.id}:${Number(s)||1}`}
 function audioOfflinePackages(){const value=storageJsonGet(STORAGE_KEYS.audioOffline,{});return value&&typeof value==="object"&&!Array.isArray(value)?value:{}}
-function getAudioOfflinePackage(s,r=reciter){return audioOfflinePackages()[audioPackageKey(s,r)]||null}
+function getAudioOfflinePackage(s,r=playback.reciter){return audioOfflinePackages()[audioPackageKey(s,r)]||null}
 function putAudioOfflinePackage(pkg){const all=audioOfflinePackages();all[pkg.key]=pkg;storageJsonSet(STORAGE_KEYS.audioOffline,all)}
-function removeAudioOfflinePackage(s,r=reciter){const all=audioOfflinePackages();delete all[audioPackageKey(s,r)];storageJsonSet(STORAGE_KEYS.audioOffline,all)}
+function removeAudioOfflinePackage(s,r=playback.reciter){const all=audioOfflinePackages();delete all[audioPackageKey(s,r)];storageJsonSet(STORAGE_KEYS.audioOffline,all)}
 async function audioPackageCached(pkg){
   if(!pkg||!Array.isArray(pkg.urls)||!pkg.urls.length||!("caches" in window))return false;
   try{
@@ -48,13 +48,13 @@ async function audioPackageCached(pkg){
     return true;
   }catch(_){return false}
 }
-async function isSurahAudioAvailableOffline(s,r=reciter){
+async function isSurahAudioAvailableOffline(s,r=playback.reciter){
   const pkg=getAudioOfflinePackage(s,r);if(!pkg)return false;
   const ok=await audioPackageCached(pkg);
   if(!ok)removeAudioOfflinePackage(s,r);
   return ok;
 }
-function audioDownloadTag(s,r=reciter){return `surah:${r.id}:${Number(s)||1}`}
+function audioDownloadTag(s,r=playback.reciter){return `surah:${r.id}:${Number(s)||1}`}
 function setAudioDownloadButton(btn,state,pct=0){
   if(!btn)return;
   btn.classList.toggle("downloaded",state==="downloaded");
@@ -64,7 +64,7 @@ function setAudioDownloadButton(btn,state,pct=0){
   else if(state==="downloading"){btn.textContent=`${ar(Math.max(0,Math.min(100,Number(pct)||0)))}٪`;btn.setAttribute("aria-label","جارٍ تنزيل السورة للاستماع دون اتصال")}
   else{btn.innerHTML=HUB_DOWNLOAD_ICON;btn.setAttribute("aria-label","تنزيل السورة للاستماع دون اتصال")}
 }
-async function buildSurahAudioPackage(s,r=reciter){
+async function buildSurahAudioPackage(s,r=playback.reciter){
   s=Math.max(1,Math.min(114,Number(s)||1));
   const key=audioPackageKey(s,r),resources=[],ownedUrls=[],sharedUrls=[];
   const add=(url,kind="audio",owned=true)=>{if(!url)return;resources.push({url,kind});(owned?ownedUrls:sharedUrls).push(url)};
@@ -99,15 +99,15 @@ async function downloadedAudioPackagesForSurah(s,verify=true){
    - inside the reader, keep the current reciter if it is available, otherwise
      choose from the downloaded copies instead of blocking playback. */
 function activateOfflineReciter(r){
-  if(!r||r.id===reciter.id)return false;
-  playbackRequestId++;
+  if(!r||r.id===playback.reciter.id)return false;
+  playback.playbackRequestId++;
   try{audio.pause();audioPreload.pause()}catch(_){ }
-  activeSegment=null;activeTimingRows=null;segmentAdvancing=false;
+  playback.activeSegment=null;playback.activeTimingRows=null;playback.segmentAdvancing=false;
   try{releaseAudioPreload()}catch(_){ }
   try{delete audio.dataset.source;delete audio.dataset.playMode;audio.removeAttribute("src");audio.load()}catch(_){ }
-  reciter=r;
-  storageJsonSet(STORAGE_KEYS.qari,reciter);
-  const q=document.getElementById("panelQari");if(q)q.value=reciter.id;
+  playback.reciter=r;
+  storageJsonSet(STORAGE_KEYS.qari,playback.reciter);
+  const q=document.getElementById("panelQari");if(q)q.value=playback.reciter.id;
   try{updatePlayer()}catch(_){ }
   return true;
 }
@@ -127,7 +127,7 @@ async function ensureOfflinePlaybackReciter(s,{chooseWhenMultiple=false,confirmD
   if(navigator.onLine)return true;
   const rows=await downloadedAudioPackagesForSurah(s,true);
   if(!rows.length){showToast(AUDIO_OFFLINE_UNAVAILABLE);return false}
-  const current=rows.find(({r})=>r.id===reciter.id)||null;
+  const current=rows.find(({r})=>r.id===playback.reciter.id)||null;
   if((rows.length>1&&chooseWhenMultiple)||(!current&&confirmDifferent)){
     const chosen=await chooseOfflineReciterForSurah(s,rows);if(!chosen)return false;
     activateOfflineReciter(chosen);return true;
@@ -218,7 +218,7 @@ async function openAudioDownloadPicker(s,btn){
     b.remove();await downloadSurahAudio(s,btn,r);
   });
 }
-async function downloadSurahAudio(s,btn,r=reciter){
+async function downloadSurahAudio(s,btn,r=playback.reciter){
   if(!navigator.onLine){showToast("يلزم الاتصال بالإنترنت لتنزيل السورة");return}
   if(audioDownloadPreparing||audioDownloadJobs.size){showToast("انتظر اكتمال تنزيل السورة الحالية");return}
   const existing=getAudioOfflinePackage(s,r);
@@ -236,7 +236,7 @@ async function downloadSurahAudio(s,btn,r=reciter){
 }
 function bindSurahDownloadButton(btn,s){
   btn.dataset.audioDownload=String(s);setAudioDownloadButton(btn,"available");
-  btn.onclick=async()=>{if(reciter.riwaya){showToast("تنزيل تلاوات الروايات للاستماع دون اتصال لاحقًا");return}const rows=await downloadedAudioPackagesForSurah(s,true);if(rows.length)await openDownloadedSurahAudio(s,btn);else await openAudioDownloadPicker(s,btn)};
+  btn.onclick=async()=>{if(playback.reciter.riwaya){showToast("تنزيل تلاوات الروايات للاستماع دون اتصال لاحقًا");return}const rows=await downloadedAudioPackagesForSurah(s,true);if(rows.length)await openDownloadedSurahAudio(s,btn);else await openAudioDownloadPicker(s,btn)};
   refreshAudioDownloadButton(btn,s).catch(()=>{});
 }
 let quranSearchIndex=storageJsonGet(STORAGE_KEYS.searchIndex,null);
@@ -371,7 +371,7 @@ async function openQuranSearch(){
 }
 function openReaderJump(closeHub=()=>{}){
   const currentChapter=[...reading.chapterMap.values()].find(ch=>reading.currentPage>=Number(ch.pages?.[0]||1)&&reading.currentPage<=Number(ch.pages?.[1]||1));
-  const initialS=Number(currentChapter?.id)||Number(play.surah)||1;
+  const initialS=Number(currentChapter?.id)||Number(playback.play.surah)||1;
   const b=sheet("انتقل إلى",`<div class="settings"><div class="field"><label>السورة</label><select id="readerJumpSurah">${playerSurahOptions(initialS)}</select></div><div class="field"><label>الآية</label><select id="readerJumpAyah">${opts(maxAyah(initialS),1)}</select></div><button type="button" class="apply" id="applyReaderJump">انتقال</button></div>`);
   const ss=b.querySelector("#readerJumpSurah"),aa=b.querySelector("#readerJumpAyah");
   ss.onchange=()=>{aa.innerHTML=opts(maxAyah(Number(ss.value)||1),1)};
@@ -384,31 +384,31 @@ async function shareHubPayload(payload){
   try{if(navigator.share)await navigator.share({title:payload.title,url:payload.url});else await copyText(payload.url,"تم نسخ رابط المشاركة")}
   catch(e){if(e?.name!=="AbortError")showToast("تعذّرت المشاركة الآن")}
 }
-function setIndexPlaybackBoundary(stop){detachQueue();if(stop)repeatMode="off";continuousStopRef=stop||null}
+function setIndexPlaybackBoundary(stop){detachQueue();if(stop)playback.repeatMode="off";playback.continuousStopRef=stop||null}
 async function playSurahFromHub(s,closeHub){
   s=Number(s)||1;
   if(!navigator.onLine&&!await ensureOfflinePlaybackReciter(s,{chooseWhenMultiple:true}))return;
   setIndexPlaybackBoundary(null);
-  continuousMode=true;storageSet(STORAGE_KEYS.continuous,"1");
-  play={surah:s,from:1,to:1,current:1,repeatAyah:1,repeatAyahLeft:1,repeatGroup:1,repeatGroupLeft:1,repeatSurah:1,repeatSurahLeft:1,speed:play.speed||1};
-  pendingSurahBasmala=(s!==1&&s!==9);basmalaFallbackTarget=null;
+  playback.continuousMode=true;storageSet(STORAGE_KEYS.continuous,"1");
+  playback.play={surah:s,from:1,to:1,current:1,repeatAyah:1,repeatAyahLeft:1,repeatGroup:1,repeatGroupLeft:1,repeatSurah:1,repeatSurahLeft:1,speed:playback.play.speed||1};
+  playback.pendingSurahBasmala=(s!==1&&s!==9);playback.basmalaFallbackTarget=null;
   closeHub();const p=Number(reading.chapterMap.get(s)?.pages?.[0]||1);await go(p);await playCurrent(true);
 }
 function prepareSurahFromDeepLink(s){
   s=Number(s)||1;
   setIndexPlaybackBoundary(null);
-  continuousMode=true;storageSet(STORAGE_KEYS.continuous,"1");
-  play={surah:s,from:1,to:1,current:1,repeatAyah:1,repeatAyahLeft:1,repeatGroup:1,repeatGroupLeft:1,repeatSurah:1,repeatSurahLeft:1,speed:play.speed||1};
-  pendingSurahBasmala=(s!==1&&s!==9);basmalaFallbackTarget=null;
+  playback.continuousMode=true;storageSet(STORAGE_KEYS.continuous,"1");
+  playback.play={surah:s,from:1,to:1,current:1,repeatAyah:1,repeatAyahLeft:1,repeatGroup:1,repeatGroupLeft:1,repeatSurah:1,repeatSurahLeft:1,speed:playback.play.speed||1};
+  playback.pendingSurahBasmala=(s!==1&&s!==9);playback.basmalaFallbackTarget=null;
   updatePlayer();showPlayer(true);
-  setTimeout(()=>showToast(`اضغط تشغيل للاستماع بصوت ${reciter.name}`),220);
+  setTimeout(()=>showToast(`اضغط تشغيل للاستماع بصوت ${playback.reciter.name}`),220);
 }
 async function playJuzFromHub(j,closeHub){
   if(isSurahOnly()){showToast("تشغيل الجزء يحتاج قارئاً يدعم تحديد الآيات. يمكنك اختيار سورة كاملة بهذا الصوت.");return}
   j=Math.max(1,Math.min(30,Number(j)||1));const start=LOCAL_HIZB_QUARTERS[(j-1)*8];
   const next=j<30?LOCAL_HIZB_QUARTERS[j*8]:null;const stop=next?previousAyahRef(Number(next[0]),Number(next[1])):{s:114,a:maxAyah(114)};
-  setIndexPlaybackBoundary(stop);continuousMode=true;storageSet(STORAGE_KEYS.continuous,"1");
-  play={surah:Number(start[0]),from:Number(start[1]),to:Number(start[1]),current:Number(start[1]),repeatAyah:1,repeatAyahLeft:1,repeatGroup:1,repeatGroupLeft:1,repeatSurah:1,repeatSurahLeft:1,speed:play.speed||1};
+  setIndexPlaybackBoundary(stop);playback.continuousMode=true;storageSet(STORAGE_KEYS.continuous,"1");
+  playback.play={surah:Number(start[0]),from:Number(start[1]),to:Number(start[1]),current:Number(start[1]),repeatAyah:1,repeatAyahLeft:1,repeatGroup:1,repeatGroupLeft:1,repeatSurah:1,repeatSurahLeft:1,speed:playback.play.speed||1};
   closeHub();await go(Number(start[2]));await playCurrent(true);
 }
 function openQuranHubMenu(closeHub){

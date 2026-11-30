@@ -59,15 +59,15 @@ const RECITERS=[
 ].sort((a,b)=>a.name.replace(/^فضيلة الشيخ\s+/,"").localeCompare(b.name.replace(/^فضيلة الشيخ\s+/,""),"ar"));
 const DEFAULT_RECITER_ID="Husary_128kbps";
 const SURAH_ONLY_HINT="هذا القارئ متاح للاستماع إلى السور كاملة، دون متابعة أو تحديد الآيات.";
-function isSurahOnly(r=reciter){return r.provider==="surah"}
-function wholeSurahAudioUrl(s,r=reciter){
+function isSurahOnly(r=playback.reciter){return r.provider==="surah"}
+function wholeSurahAudioUrl(s,r=playback.reciter){
   if(!isSurahOnly(r)||!r.audioBase)throw new Error("whole-surah provider unavailable");
   return r.audioBase+pad3(Math.max(1,Math.min(114,Number(s)||1)))+".mp3";
 }
 function normalizeWholeSurahPlayback(){
-  play.current=play.from=play.to=1;
-  play.repeatAyah=play.repeatAyahLeft=play.repeatGroup=play.repeatGroupLeft=play.repeatSurah=play.repeatSurahLeft=1;
-  continuousStopRef=null;clearSurahBasmalaPrelude();
+  playback.play.current=playback.play.from=playback.play.to=1;
+  playback.play.repeatAyah=playback.play.repeatAyahLeft=playback.play.repeatGroup=playback.play.repeatGroupLeft=playback.play.repeatSurah=playback.play.repeatSurahLeft=1;
+  playback.continuousStopRef=null;clearSurahBasmalaPrelude();
 }
 function defaultReciter(){
   return RECITERS.find(r=>r.id===DEFAULT_RECITER_ID)||RECITERS[0];

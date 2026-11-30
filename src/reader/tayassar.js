@@ -38,12 +38,12 @@ function tayassurShuffle(list){
    بنفسه (سورة من القائمة، آية من المصحف، التكرار، متابعة التلاوة) يغيّر هذا الحدّ فينتهي. */
 function tayassurActive(){
   if(!tayassur)return false;
-  if(continuousStopRef===tayassur.stop&&!isSurahOnly())return true;
+  if(playback.continuousStopRef===tayassur.stop&&!isSurahOnly())return true;
   tayassur=null;tayassurRetryIndex=null;tayassurForget();return false;
 }
 function tayassurSave(){
   if(!tayassur||!tayassur.stop)return;
-  storageJsonSet(TAYASSUR_KEY,{o:tayassur.order.map(p=>`${p.s}:${p.a}`).join(","),i:tayassur.i,a:Number(play.current)||tayassur.order[tayassur.i].a,q:reciter.id});
+  storageJsonSet(TAYASSUR_KEY,{o:tayassur.order.map(p=>`${p.s}:${p.a}`).join(","),i:tayassur.i,a:Number(playback.play.current)||tayassur.order[tayassur.i].a,q:playback.reciter.id});
 }
 function tayassurForget(){try{localStorage.removeItem(TAYASSUR_KEY)}catch(_){}}
 /* يُستدعى عند فتح مشغّل التلاوة دون تلاوة جارية: يجهّز المشغّل متوقفًا على المقطع المحفوظ. */
@@ -58,13 +58,13 @@ function tayassurRestore(){
   tayassur={order,i,stop:{s:p.s,a:tayassurEnd(p)}};tayassurRetryIndex=null;
   /* قد يبقى في المشغّل ملف من تلاوة سابقة بالقارئ نفسه: يُفصل توقيته فلا يُستأنف، ويبدأ
      التشغيل من الموضع المحفوظ. */
-  activeSegment=null;activeTimingRows=null;
+  playback.activeSegment=null;playback.activeTimingRows=null;
   const a=Number(v.a)>=p.a&&Number(v.a)<=tayassur.stop.a?Number(v.a):p.a;
-  detachQueue();repeatMode="off";
-  continuousMode=true;continuousStopRef=tayassur.stop;
-  play={surah:p.s,from:a,to:a,current:a,repeatAyah:1,repeatAyahLeft:1,repeatGroup:1,repeatGroupLeft:1,repeatSurah:1,repeatSurahLeft:1,speed:play.speed||1};
-  pendingSurahBasmala=a===1&&p.s!==1&&p.s!==9;basmalaFallbackTarget=null;
-  playbackWanted=false;
+  detachQueue();playback.repeatMode="off";
+  playback.continuousMode=true;playback.continuousStopRef=tayassur.stop;
+  playback.play={surah:p.s,from:a,to:a,current:a,repeatAyah:1,repeatAyahLeft:1,repeatGroup:1,repeatGroupLeft:1,repeatSurah:1,repeatSurahLeft:1,speed:playback.play.speed||1};
+  playback.pendingSurahBasmala=a===1&&p.s!==1&&p.s!==9;playback.basmalaFallbackTarget=null;
+  playback.playbackWanted=false;
   updatePlayer();showPlayer(false);
   return true;
 }
@@ -94,7 +94,7 @@ function tayassurNext(){
 }
 /* هل تقف التلاوة الآن عند آخر آية من مقطع «ما تيسّر»؟ */
 function tayassurAtBoundary(){
-  return tayassurActive()&&Number(play.surah)===Number(tayassur.stop.s)&&Number(play.current)===Number(tayassur.stop.a);
+  return tayassurActive()&&Number(playback.play.surah)===Number(tayassur.stop.s)&&Number(playback.play.current)===Number(tayassur.stop.a);
 }
 /* الانتقال إلى مقطع: لا تتغيّر الحالة (وما تعرضه الشاشة) إلا وتوقيت المقطع الجديد في اليد،
    ثم يُبدَّل الملف مباشرة دون إيقاف، كما يحدث بين السور. التوقيت يُجلب مسبقًا أثناء المقطع
@@ -123,12 +123,12 @@ async function tayassurPlay(i){
   tayassur.i=i;tayassur.stop={s:p.s,a:tayassurEnd(p)};
   /* توقيت السورة القديمة يُفصل قبل الانتقال: لو بقي فعّالًا لنقل play.current إلى آية من
      الملف القديم، فيبدأ المقطع الجديد من آية خاطئة أو يقفز مقطعًا. */
-  activeSegment=null;activeTimingRows=null;
-  detachQueue();repeatMode="off";
-  continuousMode=true;continuousStopRef=tayassur.stop;
+  playback.activeSegment=null;playback.activeTimingRows=null;
+  detachQueue();playback.repeatMode="off";
+  playback.continuousMode=true;playback.continuousStopRef=tayassur.stop;
   listenPending=null;listenSeekAfterLoad=null;
-  play={surah:p.s,from:p.a,to:p.a,current:p.a,repeatAyah:1,repeatAyahLeft:1,repeatGroup:1,repeatGroupLeft:1,repeatSurah:1,repeatSurahLeft:1,speed:play.speed||1};
-  pendingSurahBasmala=p.a===1&&p.s!==1&&p.s!==9;basmalaFallbackTarget=null;
+  playback.play={surah:p.s,from:p.a,to:p.a,current:p.a,repeatAyah:1,repeatAyahLeft:1,repeatGroup:1,repeatGroupLeft:1,repeatSurah:1,repeatSurahLeft:1,speed:playback.play.speed||1};
+  playback.pendingSurahBasmala=p.a===1&&p.s!==1&&p.s!==9;playback.basmalaFallbackTarget=null;
   tayassurSave();
   await playCurrent(false);
 }
@@ -145,21 +145,21 @@ async function tayassurStart(){
    أي بمتابعة التلاوة كما تبدأ كل سورة في صفحة الاستماع (listenPlaySurah). */
 function tayassurStop(){
   if(!tayassur)return;
-  const wasActive=continuousStopRef===tayassur.stop;
+  const wasActive=playback.continuousStopRef===tayassur.stop;
   tayassur=null;tayassurRetryIndex=null;tayassurForget();
-  if(wasActive){continuousMode=true;continuousStopRef=null;releaseAudioPreload();primeNextEveryAyah();primeNextTimedSurah()}
+  if(wasActive){playback.continuousMode=true;playback.continuousStopRef=null;releaseAudioPreload();primeNextEveryAyah();primeNextTimedSurah()}
 }
 async function tayassurToggle(){
   if(tayassurActive()){tayassurStop();showToast("أُطفئ «ما تيسّر»، وتكمل السورة الحالية");listenPaint();return}
   await tayassurStart();
-  showToast(`ما تيسّر من القرآن بصوت ${listenReciterName(reciter)}`);
+  showToast(`ما تيسّر من القرآن بصوت ${listenReciterName(playback.reciter)}`);
 }
 /* القوس في هذا الوضع يمثل المقطع لا السورة. */
 function tayassurProgress(){
   const seg=tayassurSegment();if(!seg)return null;
   const d=Number(audio.duration),t=Number(audio.currentTime)||0;
-  if(audio.dataset.playMode==="gapless"&&Array.isArray(activeTimingRows)){
-    const a=activeTimingRows.find(x=>Number(x.ayah)===seg.from),b=activeTimingRows.find(x=>Number(x.ayah)===seg.to);
+  if(audio.dataset.playMode==="gapless"&&Array.isArray(playback.activeTimingRows)){
+    const a=playback.activeTimingRows.find(x=>Number(x.ayah)===seg.from),b=playback.activeTimingRows.find(x=>Number(x.ayah)===seg.to);
     if(a&&b){
       const s0=Number(a.start_time)/1000,s1=Number(b.end_time)/1000,len=Math.max(.001,s1-s0);
       return {f:Math.max(0,Math.min(1,(t-s0)/len)),t:Math.max(0,t-s0),d:len,timed:true};
@@ -167,7 +167,7 @@ function tayassurProgress(){
   }
   const inner=audio.dataset.playMode==="ayah"&&Number.isFinite(d)&&d>0?Math.min(1,t/d):0;
   const count=seg.to-seg.from+1;
-  return {f:Math.max(0,Math.min(1,(Number(play.current)-seg.from+inner)/count)),timed:false};
+  return {f:Math.max(0,Math.min(1,(Number(playback.play.current)-seg.from+inner)/count)),timed:false};
 }
 function tayassurAyahAt(f){
   const seg=tayassurSegment();if(!seg)return null;
@@ -176,20 +176,20 @@ function tayassurAyahAt(f){
 async function tayassurSeekTo(f){
   const seg=tayassurSegment();if(!seg)return false;
   if(f>=TAYASSUR_NEXT_AT){await tayassurPlay(tayassur.i+1);return true}
-  if(audio.dataset.playMode==="gapless"&&Array.isArray(activeTimingRows)){
-    const a=activeTimingRows.find(x=>Number(x.ayah)===seg.from),b=activeTimingRows.find(x=>Number(x.ayah)===seg.to);
+  if(audio.dataset.playMode==="gapless"&&Array.isArray(playback.activeTimingRows)){
+    const a=playback.activeTimingRows.find(x=>Number(x.ayah)===seg.from),b=playback.activeTimingRows.find(x=>Number(x.ayah)===seg.to);
     if(a&&b){
       const target=Number(a.start_time)/1000+f*(Number(b.end_time)-Number(a.start_time))/1000,row=timingRowAt(target);
       if(row){
-        activeSegment={start:Number(row.start_time)/1000,end:Number(row.end_time)/1000};
-        const n=Number(row.ayah);if(n&&n!==play.current){play.current=n;play.repeatAyahLeft=play.repeatAyah;updatePlayer()}
+        playback.activeSegment={start:Number(row.start_time)/1000,end:Number(row.end_time)/1000};
+        const n=Number(row.ayah);if(n&&n!==playback.play.current){playback.play.current=n;playback.play.repeatAyahLeft=playback.play.repeatAyah;updatePlayer()}
       }
       try{audio.currentTime=target}catch(_){ }
       return true;
     }
   }
   const n=tayassurAyahAt(f);
-  if(n!==play.current){pendingSurahBasmala=false;play.current=n;play.repeatAyahLeft=play.repeatAyah;await playCurrent(false)}
+  if(n!==playback.play.current){playback.pendingSurahBasmala=false;playback.play.current=n;playback.play.repeatAyahLeft=playback.play.repeatAyah;await playCurrent(false)}
   return true;
 }
 function tayassurRefLabel(p){return p.a===1?`سورة ${listenSurahName(p.s)}`:`سورة ${listenSurahName(p.s)} من الآية ${ar(p.a)}`}
