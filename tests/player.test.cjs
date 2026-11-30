@@ -3,7 +3,7 @@ const {withPlayback}=require('./helpers/playback-context.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const source=name=>fs.readFileSync(__dirname+'/../src/reader/'+name+'.js','utf8');
+const {readerScript:source}=require('./helpers/reader-script.cjs');
 function fixture(){
   const nodes=new Map();
   const document={addEventListener(){},querySelectorAll:()=>[],body:{classList:{contains:()=>false}},getElementById(id){if(!nodes.has(id))nodes.set(id,{textContent:'',addEventListener(){}});return nodes.get(id)}};

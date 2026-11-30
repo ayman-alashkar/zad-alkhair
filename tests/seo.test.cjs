@@ -89,7 +89,7 @@ test("reciter honorifics are consistent in the public index and the reader UI",(
   const reader=read("quran-read/index.html");
   for(const name of honorifics)assert.ok(index.includes(name),name);
   // الشيفرة في الصفحات المولّدة يعيد esbuild تنسيقها، فالفحص على المصدر
-  const readerSource=appSource("reader");
+  const readerSource=read("src/reader/reciters.mjs");
   assert.ok(reader.includes("فضيلة الشيخ محمد صديق المنشاوي"));
   for(const name of honorifics)assert.match(readerSource,new RegExp(`name:"${name}`));
   assert.match(readerSource,/name:"فضيلة الشيخ محمد صديق المنشاوي — مجود"/);

@@ -1,4 +1,8 @@
-function syncQueueControls(){
+import { playCurrent, primeNextEveryAyah, primeNextTimedSurah, releaseAudioPreload } from "./audio-playback.mjs";
+import { playback } from "./player-state.mjs";
+import { updatePlayer } from "./player-ui.mjs";
+import { STORAGE_KEYS, storageJsonSet, storageSet } from "./storage.mjs";
+export function syncQueueControls(){
   const button=document.getElementById("queueBtn"),toggle=document.getElementById("queueToggle");
   button.classList.toggle("active",playback.queueActive);
   button.title=playback.queueActive?"قائمة التشغيل مفعّلة":"قائمة التشغيل غير مفعّلة";
@@ -9,7 +13,7 @@ function syncQueueControls(){
   if(enabled){enabled.checked=playback.queueActive;enabled.disabled=!playback.playbackQueue.length}
   if(hint)hint.textContent=!playback.playbackQueue.length?"أضف سوراً لتفعيل التشغيل من القائمة.":playback.queueActive?"يتابع المشغّل حسب ترتيب قائمتك بعد السورة الحالية.":"المتابعة حسب ترتيب المصحف، وتبقى قائمتك محفوظة.";
 }
-function setQueuePlayback(enabled){
+export function setQueuePlayback(enabled){
   if(enabled&&!playback.playbackQueue.length)return false;
   if(enabled){
     if(!playback.queueActive)playback.queueIndex=playback.playbackQueue.findIndex(item=>item.s===playback.play.surah);
@@ -21,8 +25,8 @@ function setQueuePlayback(enabled){
   updatePlayer();releaseAudioPreload();primeNextEveryAyah();primeNextTimedSurah();
   return true;
 }
-function savePlaybackQueue(){storageJsonSet("zad:player:queue:v1",{items:playback.playbackQueue});updatePlayer()}
-async function playQueueEntry(index){
+export function savePlaybackQueue(){storageJsonSet("zad:player:queue:v1",{items:playback.playbackQueue});updatePlayer()}
+export async function playQueueEntry(index){
   if(!playback.playbackQueue[index])return;
   playback.queueActive=true;playback.queueIndex=index;playback.continuousMode=true;playback.continuousStopRef=null;
   storageSet(STORAGE_KEYS.continuous,"1");
@@ -31,7 +35,7 @@ async function playQueueEntry(index){
   playback.pendingSurahBasmala=s!==1&&s!==9;playback.basmalaFallbackTarget=null;
   await playCurrent(true);
 }
-function reorderQueue(from,to){
+export function reorderQueue(from,to){
   if(from<0||to<0||from>=playback.playbackQueue.length||to>=playback.playbackQueue.length||from===to)return;
   const current=playback.queueActive?playback.playbackQueue[playback.queueIndex]?.id:null;
   playback.playbackQueue.splice(to,0,playback.playbackQueue.splice(from,1)[0]);

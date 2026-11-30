@@ -1,4 +1,18 @@
-function mediaReady(){
+import { resumePlayback, stepPlayer, syncPlaybackSelectionInBackground } from "./audio-playback.mjs";
+import { ayahElements, clearAyahHighlight } from "./ayah-marks.mjs";
+import { LISTEN_ICONS, listenIsOpen, listenMonogram, listenPaint, listenReciterName } from "./listen.mjs";
+import { playback } from "./player-state.mjs";
+import { syncQueueControls } from "./playlist.mjs";
+import { verseParts } from "./quran-structure.mjs";
+import { audio, audioPreload } from "./reader-dom.mjs";
+import { audioOfflinePackages, clearVerseSelection, ensurePage, getVersePage, prefetchAround, revealVerse, sheet, trimPageDom, updatePage } from "./reader-hooks.mjs";
+import { reading } from "./reader-state.mjs";
+import { isSurahOnly, RECITERS } from "./reciters.mjs";
+import { shownAyah } from "./riwaya-player.mjs";
+import { tayassurActive, tayassurStop } from "./tayassar.mjs";
+import { clearSleepTimer } from "./transport-controls.mjs";
+import { ar, escapeHtml } from "./util.mjs";
+export function mediaReady(){
   if(audio.readyState>=1)return Promise.resolve();
   return new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>bad(),15000);
@@ -8,7 +22,7 @@ function mediaReady(){
   });
 }
 
-function formatAudioTime(seconds){
+export function formatAudioTime(seconds){
   const total=Math.max(0,Math.floor(Number(seconds)||0));
   const h=Math.floor(total/3600),m=Math.floor((total%3600)/60),sec=total%60;
   const raw=h?`${h}:${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`:`${m}:${String(sec).padStart(2,"0")}`;
@@ -23,7 +37,7 @@ function audioProgressScope(){
   if(Number.isFinite(audio.duration)&&audio.duration>0)return {start:0,end:audio.duration,current:audio.currentTime||0,surah:false};
   return {start:0,end:0,current:0,surah:false};
 }
-function paintAudioProgress(value=null){
+export function paintAudioProgress(value=null){
   const scope=audioProgressScope(),span=Math.max(0,scope.end-scope.start);
   const p=value===null?(span?Math.max(0,Math.min(1,(scope.current-scope.start)/span)):0):Math.max(0,Math.min(1,Number(value)||0));
   const fill=document.getElementById("progressFill"),seek=document.getElementById("progressSeek");
@@ -33,14 +47,14 @@ function paintAudioProgress(value=null){
   if(current)current.textContent=formatAudioTime(span*p);
   if(total)total.textContent=formatAudioTime(span);
 }
-function resetAudioProgress(){
+export function resetAudioProgress(){
   playback.progressSeeking=false;
   const seek=document.getElementById("progressSeek");if(seek)seek.value="0";
   const fill=document.getElementById("progressFill");if(fill)fill.style.width="0%";
   const current=document.getElementById("audioTimeCurrent"),total=document.getElementById("audioTimeTotal");
   if(current)current.textContent="٠:٠٠";if(total)total.textContent="٠:٠٠";
 }
-function completeAudioProgress(){
+export function completeAudioProgress(){
   playback.progressSeeking=false;
   const scope=audioProgressScope(),span=Math.max(0,scope.end-scope.start);
   const seek=document.getElementById("progressSeek");if(seek)seek.value="1000";
@@ -48,7 +62,7 @@ function completeAudioProgress(){
   const current=document.getElementById("audioTimeCurrent"),total=document.getElementById("audioTimeTotal");
   if(current)current.textContent=formatAudioTime(span);if(total)total.textContent=formatAudioTime(span);
 }
-function timingRowAt(seconds){
+export function timingRowAt(seconds){
   if(!Array.isArray(playback.activeTimingRows)||!playback.activeTimingRows.length)return null;
   const t=Number(seconds)||0;
   let chosen=playback.activeTimingRows[0];
@@ -60,7 +74,7 @@ function timingRowAt(seconds){
   }
   return chosen;
 }
-function seekAudioProgress(value){
+export function seekAudioProgress(value){
   const scope=audioProgressScope(),span=Math.max(0,scope.end-scope.start);
   if(!(span>0))return;
   const p=Math.max(0,Math.min(1,Number(value)/1000)),target=scope.start+span*p;
@@ -81,11 +95,11 @@ function seekAudioProgress(value){
   paintAudioProgress(p);
 }
 
-function populateReciters(){
+export function populateReciters(){
   const q=document.getElementById("panelQari");
   q.innerHTML=RECITERS.map(r=>`<option value="${escapeHtml(r.id)}" ${r.id===playback.reciter.id?"selected":""}>${escapeHtml(r.name)}</option>`).join("");
 }
-function updateReciterMarquee(){
+export function updateReciterMarquee(){
   const label=document.getElementById("qariName"),wrap=label.parentElement;
   if(label.textContent!==playback.reciter.name){label.textContent=playback.reciter.name;wrap.classList.remove("moving")}
   document.getElementById("panelQari").title=playback.reciter.name;
@@ -96,7 +110,6 @@ function updateReciterMarquee(){
     wrap.classList.toggle("moving",distance>2);
   });
 }
-window.addEventListener("resize",updateReciterMarquee);
 /* اختيار القارئ في المشغّل الداخلي: نافذة القرّاء نفسها في صفحة الاستماع، بدل قائمة الجهاز.
    الاختيار يمرّ بالقائمة المخفية (change)، فيبقى منطق التبديل في audio-playback.js كما هو. */
 function openPanelReciters(){
@@ -116,16 +129,15 @@ function openPanelReciters(){
     const q=document.getElementById("panelQari");q.value=btn.dataset.qari;q.dispatchEvent(new Event("change"));
   });
 }
-document.getElementById("panelQariBtn").onclick=e=>{e.currentTarget.blur();openPanelReciters()};
-function showPlayer(expand=true){
+export function showPlayer(expand=true){
   document.body.classList.add("player-on");
   document.body.classList.toggle("player-expanded",!!expand);
   populateReciters();updateReciterMarquee();
 }
-function collapsePlayer(){document.body.classList.remove("player-expanded")}
+export function collapsePlayer(){document.body.classList.remove("player-expanded")}
 function expandPlayer(){if(document.body.classList.contains("player-on"))document.body.classList.add("player-expanded")}
 /* Move the collapsed control without seeking, pausing, or opening the player. */
-function installAudioFabDrag(){
+export function installAudioFabDrag(){
   const fab=document.getElementById("audioFab");
   let drag=null,suppressClick=false;
   fab.addEventListener("pointerdown",e=>{
@@ -161,7 +173,7 @@ function installAudioFabDrag(){
     expandPlayer();
   };
 }
-function stopPlayer(){
+export function stopPlayer(){
   tayassurStop();
   playback.playbackWanted=false;
   clearTimeout(playback.audioRetryTimer);playback.audioRetryTimer=null;
@@ -193,7 +205,7 @@ function updateMediaSessionMetadata(){
     });
   }catch(_){ }
 }
-function updateMediaSessionPosition(force=false){
+export function updateMediaSessionPosition(force=false){
   if(!("mediaSession" in navigator)||typeof navigator.mediaSession.setPositionState!=="function")return;
   const now=Date.now();if(!force&&now-mediaPositionStamp<900)return;mediaPositionStamp=now;
   try{
@@ -206,7 +218,7 @@ function updateMediaSessionState(){
   try{navigator.mediaSession.playbackState=audio.paused?"paused":"playing"}catch(_){ }
   updateMediaSessionPosition(true);
 }
-function installMediaSession(){
+export function installMediaSession(){
   if(!("mediaSession" in navigator))return;
   const set=(name,fn)=>{try{navigator.mediaSession.setActionHandler(name,fn)}catch(_){ }};
   set("play",async()=>{try{await resumePlayback()}catch(_){ }});
@@ -218,14 +230,14 @@ function installMediaSession(){
   set("seekto",details=>{if(Number.isFinite(details?.seekTime)){try{audio.currentTime=details.seekTime}catch(_){ }}});
   set("stop",()=>stopPlayer());
 }
-function syncReciterCapabilities(){
+export function syncReciterCapabilities(){
   document.getElementById("listenBtn").innerHTML=isSurahOnly()?"<span>▶</span> استماع للسورة":"<span>▶</span> استماع";
   document.getElementById("audioJump").setAttribute("aria-label",isSurahOnly()?"اختيار السورة":"اختيار السورة والآية");
   document.getElementById("audioJump").title=isSurahOnly()?"الانتقال إلى سورة كاملة":"الانتقال إلى سورة وآية";
   document.getElementById("audioPrev").setAttribute("aria-label",playback.queueActive?"السورة السابقة في القائمة":isSurahOnly()?"السورة السابقة":"الآية السابقة");
   document.getElementById("audioNext").setAttribute("aria-label",playback.queueActive?"السورة التالية في القائمة":isSurahOnly()?"السورة التالية":"الآية التالية");
 }
-function updatePlayer(){
+export function updatePlayer(){
   const v=verseParts(`${playback.play.surah}:${playback.play.current}`);
   document.getElementById("audioNow").innerHTML=`<span class="audio-surah-title">سورة ${escapeHtml(v.sname)}</span><span class="audio-ayah-label">${isSurahOnly()?"استماع للسورة كاملة":"الآية "+ar(shownAyah(playback.play.surah,playback.play.current))}</span>`;
   document.getElementById("speedBtn").textContent=(playback.play.speed===1?"1.0":String(playback.play.speed))+"×";
@@ -245,7 +257,7 @@ function updatePlayer(){
   if(!playback.progressSeeking)paintAudioProgress();
   listenPaint();
 }
-function syncPlay(){
+export function syncPlay(){
   const paused=audio.paused;
   document.getElementById("panelPlay").textContent=paused?"▶":"Ⅱ";
   document.body.classList.toggle("audio-playing",!paused);
@@ -254,7 +266,7 @@ function syncPlay(){
 }
 
 /* Keep the visible ayah selection locked to the ayah currently being recited. */
-async function syncPlaybackSelection(requestId){
+export async function syncPlaybackSelection(requestId){
   /* في صفحة الاستماع لا تتحرك صفحات المصحف خلفها، ولا يتغيّر موضع القراءة المحفوظ. */
   if(listenIsOpen())return false;
   const whole=isSurahOnly();
@@ -280,4 +292,10 @@ async function syncPlaybackSelection(requestId){
   reading.selectedKey=k;reading.selectedAnchor=matches[0];
   revealVerse(reading.selectedAnchor);
   return true;
+}
+
+/* ربط الأزرار والأحداث، يستدعيه app.js في موضع هذا القسم القديم فلا يتغيّر ترتيب الإقلاع. */
+export function initPlayerUi(){
+  window.addEventListener("resize",updateReciterMarquee);
+  document.getElementById("panelQariBtn").onclick=e=>{e.currentTarget.blur();openPanelReciters()};
 }

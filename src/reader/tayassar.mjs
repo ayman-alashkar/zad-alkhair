@@ -7,13 +7,25 @@
    القارئ يُغيَّر متى شاء المستخدم ولا يتغيّر الترتيب. الوضع يعيش في المحرّك نفسه:
    continuousStopRef هو نهاية المقطع، وعندها يبدأ المقطع التالي بدل التوقف، دون إيقاف
    الملف (انظر tayassurPlay). */
+import { playCurrent, primeNextEveryAyah, primeNextTimedSurah, releaseAudioPreload } from "./audio-playback.mjs";
+import { isTimedProvider, maxAyah, resolveTimedSource, timedSourceReady } from "./audio-sources.mjs";
+import { listenActive, listenPaint, listenQuietReciter, listenReciterName, listenSurahName } from "./listen.mjs";
+import { playback } from "./player-state.mjs";
+import { showPlayer, syncPlay, timingRowAt, updatePlayer } from "./player-ui.mjs";
+import { LOCAL_HIZB_QUARTERS } from "./quran-structure.mjs";
+import { audio } from "./reader-dom.mjs";
+import { setIndexPlaybackBoundary, showToast } from "./reader-hooks.mjs";
+import { isSurahOnly, RECITERS } from "./reciters.mjs";
+import { storageJsonGet, storageJsonSet } from "./storage.mjs";
+import { detachQueue } from "./transport-controls.mjs";
+import { ar } from "./util.mjs";
 const TAYASSUR_MIN_REMAINING=11;
 /* يبقى الوضع محفوظًا حين يُغادَر مشغّل التلاوة إلى صفحة أخرى (الرئيسية، الختمات،
    المواقيت) فيتوقف الصوت؛ عند العودة يظهر مفعّلًا متوقفًا عند موضعه، والتشغيل يكمل منه. */
 const TAYASSUR_KEY="zad:listen:tayassur-v1";
 /* سحب القوس إلى آخره (آخر ٢٪) ينقل إلى المقطع التالي. */
-const TAYASSUR_NEXT_AT=.98;
-let tayassur=null;
+export const TAYASSUR_NEXT_AT=.98;
+export let tayassur=null;
 /* مقطع تعذّر جلب توقيته عند الانتقال إليه: يُعاد عند العودة إلى التطبيق أو عود الاتصال أو بزر التشغيل. */
 let tayassurRetryIndex=null,tayassurMoveId=0;
 
@@ -36,7 +48,7 @@ function tayassurShuffle(list){
 }
 /* يبقى الوضع مفعّلًا ما دامت نهاية المقطع هي حدّ المحرّك. أي تشغيل يختاره المستخدم
    بنفسه (سورة من القائمة، آية من المصحف، التكرار، متابعة التلاوة) يغيّر هذا الحدّ فينتهي. */
-function tayassurActive(){
+export function tayassurActive(){
   if(!tayassur)return false;
   if(playback.continuousStopRef===tayassur.stop&&!isSurahOnly())return true;
   tayassur=null;tayassurRetryIndex=null;tayassurForget();return false;
@@ -47,7 +59,7 @@ function tayassurSave(){
 }
 function tayassurForget(){try{localStorage.removeItem(TAYASSUR_KEY)}catch(_){}}
 /* يُستدعى عند فتح مشغّل التلاوة دون تلاوة جارية: يجهّز المشغّل متوقفًا على المقطع المحفوظ. */
-function tayassurRestore(){
+export function tayassurRestore(){
   if(tayassur||listenActive())return false;
   const v=storageJsonGet(TAYASSUR_KEY,null);
   const order=String(v?.o||"").split(",").map(x=>{const[s,a]=x.split(":").map(Number);return{s,a}}).filter(p=>p.s>=1&&p.s<=114&&p.a>=1&&p.a<=maxAyah(p.s));
@@ -68,32 +80,23 @@ function tayassurRestore(){
   updatePlayer();showPlayer(false);
   return true;
 }
-/* الموضع داخل المقطع يُحفظ عند مغادرة الصفحة أو إخفائها (الاختبارات تحمّل الملف دون نافذة). */
-if(typeof addEventListener==="function"&&typeof document!=="undefined"){
-  addEventListener("pagehide",()=>{if(tayassurActive())tayassurSave()});
-  document.addEventListener("visibilitychange",()=>{
-    if(document.visibilityState==="hidden"&&tayassurActive())tayassurSave();
-    if(document.visibilityState==="visible")tayassurRetryPending();
-  });
-  addEventListener("online",()=>tayassurRetryPending());
-}
-function tayassurSegment(){
+export function tayassurSegment(){
   if(!tayassurActive())return null;
   const p=tayassur.order[tayassur.i];
   return {s:p.s,from:p.a,to:tayassur.stop.a};
 }
 /* زر التشغيل، والعودة إلى التطبيق، وعود الاتصال: تُكمل انتقالًا تعذّر. */
-async function tayassurRetryPending(){
+export async function tayassurRetryPending(){
   if(tayassurRetryIndex===null||!tayassurActive())return false;
   await tayassurPlay(tayassurRetryIndex);
   return true;
 }
-function tayassurNext(){
+export function tayassurNext(){
   if(!tayassurActive())return null;
   return tayassur.order[(tayassur.i+1)%tayassur.order.length];
 }
 /* هل تقف التلاوة الآن عند آخر آية من مقطع «ما تيسّر»؟ */
-function tayassurAtBoundary(){
+export function tayassurAtBoundary(){
   return tayassurActive()&&Number(playback.play.surah)===Number(tayassur.stop.s)&&Number(playback.play.current)===Number(tayassur.stop.a);
 }
 /* الانتقال إلى مقطع: لا تتغيّر الحالة (وما تعرضه الشاشة) إلا وتوقيت المقطع الجديد في اليد،
@@ -101,7 +104,7 @@ function tayassurAtBoundary(){
    السابق (primeNextTimedSurah)؛ فإن لم يكن جاهزًا يُسكت الملف الحالي عند حدّه وتبقى الحالة على
    مقطعه حتى يصل، وإن تعذّر جلبه بقيت كما هي وأُعيدت المحاولة لاحقًا. فلا تشير الشاشة أبدًا
    إلى مقطع والملف المحمَّل إلى غيره. */
-async function tayassurPlay(i){
+export async function tayassurPlay(i){
   const n=tayassur.order.length;i=((i%n)+n)%n;
   const p=tayassur.order[i],move=++tayassurMoveId;
   tayassurRetryIndex=null;
@@ -143,19 +146,19 @@ async function tayassurStart(){
 }
 /* الإطفاء لا يقطع التلاوة: تكمل السورة الجارية كما لو بدأها المستخدم من هذا الموضع،
    أي بمتابعة التلاوة كما تبدأ كل سورة في صفحة الاستماع (listenPlaySurah). */
-function tayassurStop(){
+export function tayassurStop(){
   if(!tayassur)return;
   const wasActive=playback.continuousStopRef===tayassur.stop;
   tayassur=null;tayassurRetryIndex=null;tayassurForget();
   if(wasActive){playback.continuousMode=true;playback.continuousStopRef=null;releaseAudioPreload();primeNextEveryAyah();primeNextTimedSurah()}
 }
-async function tayassurToggle(){
+export async function tayassurToggle(){
   if(tayassurActive()){tayassurStop();showToast("أُطفئ «ما تيسّر»، وتكمل السورة الحالية");listenPaint();return}
   await tayassurStart();
   showToast(`ما تيسّر من القرآن بصوت ${listenReciterName(playback.reciter)}`);
 }
 /* القوس في هذا الوضع يمثل المقطع لا السورة. */
-function tayassurProgress(){
+export function tayassurProgress(){
   const seg=tayassurSegment();if(!seg)return null;
   const d=Number(audio.duration),t=Number(audio.currentTime)||0;
   if(audio.dataset.playMode==="gapless"&&Array.isArray(playback.activeTimingRows)){
@@ -169,11 +172,11 @@ function tayassurProgress(){
   const count=seg.to-seg.from+1;
   return {f:Math.max(0,Math.min(1,(Number(playback.play.current)-seg.from+inner)/count)),timed:false};
 }
-function tayassurAyahAt(f){
+export function tayassurAyahAt(f){
   const seg=tayassurSegment();if(!seg)return null;
   return Math.min(seg.to,seg.from+Math.floor(Math.max(0,f)*(seg.to-seg.from+1)));
 }
-async function tayassurSeekTo(f){
+export async function tayassurSeekTo(f){
   const seg=tayassurSegment();if(!seg)return false;
   if(f>=TAYASSUR_NEXT_AT){await tayassurPlay(tayassur.i+1);return true}
   if(audio.dataset.playMode==="gapless"&&Array.isArray(playback.activeTimingRows)){
@@ -192,4 +195,17 @@ async function tayassurSeekTo(f){
   if(n!==playback.play.current){playback.pendingSurahBasmala=false;playback.play.current=n;playback.play.repeatAyahLeft=playback.play.repeatAyah;await playCurrent(false)}
   return true;
 }
-function tayassurRefLabel(p){return p.a===1?`سورة ${listenSurahName(p.s)}`:`سورة ${listenSurahName(p.s)} من الآية ${ar(p.a)}`}
+export function tayassurRefLabel(p){return p.a===1?`سورة ${listenSurahName(p.s)}`:`سورة ${listenSurahName(p.s)} من الآية ${ar(p.a)}`}
+
+/* ربط الأزرار والأحداث، يستدعيه app.js في موضع هذا القسم القديم فلا يتغيّر ترتيب الإقلاع. */
+export function initTayassar(){
+  /* الموضع داخل المقطع يُحفظ عند مغادرة الصفحة أو إخفائها (الاختبارات تحمّل الملف دون نافذة). */
+  if(typeof addEventListener==="function"&&typeof document!=="undefined"){
+    addEventListener("pagehide",()=>{if(tayassurActive())tayassurSave()});
+    document.addEventListener("visibilitychange",()=>{
+      if(document.visibilityState==="hidden"&&tayassurActive())tayassurSave();
+      if(document.visibilityState==="visible")tayassurRetryPending();
+    });
+    addEventListener("online",()=>tayassurRetryPending());
+  }
+}

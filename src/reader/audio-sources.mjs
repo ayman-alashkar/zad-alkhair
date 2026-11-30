@@ -1,18 +1,25 @@
 /* ---------- exact per-ayah audio + collapsible player ---------- */
-function ayahAudioSourceId(s,r=playback.reciter){
+import { playback } from "./player-state.mjs";
+import { normalizeArabic } from "./reader-hooks.mjs";
+import { reading } from "./reader-state.mjs";
+import { riwayaFilesFor } from "./riwaya-player.mjs";
+import { pad3 } from "./util.mjs";
+/* توقيتات التلاوات المؤقتة المقروءة، لكل قارئ وسورة */
+const timedReadCache=new Map(),mp3TimingCache=new Map();
+export function ayahAudioSourceId(s,r=playback.reciter){
   if(r.riwaya)return "riwaya-"+r.riwaya;
   if(r.provider==="ayah"&&r.everyAyahId)return r.everyAyahId;
   if(r.id==="Husary_128kbps"&&Number(s)===1&&r.fatihaEveryAyahId)return r.fatihaEveryAyahId;
   return "";
 }
-function audioUrl(s,a){
+export function audioUrl(s,a){
   if(playback.reciter.riwaya)return (riwayaFilesFor(s,a)||[])[0]||"";
   const sourceId=ayahAudioSourceId(s);
   if(!sourceId)throw new Error("ayah provider unavailable");
   return `https://everyayah.com/data/${sourceId}/${pad3(s)}${pad3(a)}.mp3`;
 }
-function maxAyah(s){return Number(reading.chapterMap.get(Number(s))?.verses_count)||({1:7,2:286}[Number(s)]||286)}
-function compactArabic(s){return normalizeArabic(s).replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/\s+/g,"")}
+export function maxAyah(s){return Number(reading.chapterMap.get(Number(s))?.verses_count)||({1:7,2:286}[Number(s)]||286)}
+export function compactArabic(s){return normalizeArabic(s).replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/\s+/g,"")}
 async function loadTimedReads(){
   if(!playback.mp3ReadsPromise){
     playback.mp3ReadsPromise=fetch("https://mp3quran.net/api/v3/ayat_timing/reads",{cache:"force-cache"})
@@ -61,7 +68,7 @@ async function resolveMp3Read(r=playback.reciter){
   timedReadCache.set(r.id,resolved);
   return resolved;
 }
-async function getMp3Timing(s,r=playback.reciter){
+export async function getMp3Timing(s,r=playback.reciter){
   const read=await resolveMp3Read(r);
   if(!read)throw new Error("timed reciter unavailable");
   const key=`${read.id}:${s}`;
@@ -82,11 +89,11 @@ function normalizeTimedRows(raw){
     return {ayah,start_time:start,end_time:end};
   }).filter(x=>x.ayah>0&&Number.isFinite(x.start_time)&&Number.isFinite(x.end_time));
 }
-function isTimedProvider(r=playback.reciter){
+export function isTimedProvider(r=playback.reciter){
   return r.provider==="mp3quran-timed";
 }
 /* ملف السورة وتوقيتها للقارئ الحالي، دون لمس حالة التشغيل. */
-async function resolveTimedSource(s){
+export async function resolveTimedSource(s){
   let src="",rows=[];
   if(playback.reciter.provider==="mp3quran-timed"){
     const timed=await getMp3Timing(s);
@@ -96,11 +103,11 @@ async function resolveTimedSource(s){
   return {src,rows};
 }
 /* هل توقيت السورة في الذاكرة، فيبدأ تشغيلها دون انتظار الشبكة؟ */
-function timedSourceReady(s,r=playback.reciter){
+export function timedSourceReady(s,r=playback.reciter){
   if(r.provider==="mp3quran-timed"){const read=timedReadCache.get(r.id);return !!read&&mp3TimingCache.has(`${read.id}:${s}`)}
   return true;
 }
-async function resolveGaplessForCurrentSurah(){
+export async function resolveGaplessForCurrentSurah(){
   if(!isTimedProvider())return null;
   const {src,rows}=await resolveTimedSource(playback.play.surah);
   const t=rows.find(x=>Number(x.ayah)===Number(playback.play.current));
