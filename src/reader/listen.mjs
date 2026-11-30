@@ -599,4 +599,6 @@ export function initListen(){
   audio.addEventListener("timeupdate",()=>{if(listenIsOpen())listenTick()});
   audio.addEventListener("loadedmetadata",()=>{listenApplyPendingSeek();if(listenIsOpen())listenTick()});
   audio.addEventListener("durationchange",listenApplyPendingSeek);
+  /* المفضّلة تتغيّر من تبويب آخر أو بمزامنة الحساب: تُعاد قوائم الصفحة المفتوحة وقلب المشغّل. */
+  window.addEventListener("storage",e=>{if(e.key===LISTEN_FAVS_KEY||e.key===null)listenRedrawLists()});
 }

@@ -1472,7 +1472,7 @@ test("a pending Telegram login resumes after the page reloads", async () => {
   await context.close();
 });
 
-/* «حسابي»: يظهر في القائمة بعد ?account، والدخول بتيليغرام لحساب جديد يسأل الاسم والكنية
+/* «حسابي» في القائمة: الدخول بتيليغرام لحساب جديد يسأل الاسم والكنية
    (خانتان إلزاميتان، اسم تيليغرام مقترح)، ثم تظهر الشاشة باسمه، والخروج ينسى الرمز،
    والرجوع يغلق الشاشة. */
 test("my account signs in with Telegram, asks a new account its name, and signs out", async () => {
@@ -1482,6 +1482,8 @@ test("my account signs in with Telegram, asks a new account its name, and signs 
   const outs = [];
   const { page, errors, context } = await appPage({ rpc: {
     account_tg_start: nonce,
+    account_pull: { now: "2026-12-01T00:00:00Z", items: [] },
+    account_push: { ok: true, items: [] },
     account_me: { first_name: "سالم", family_name: "العلي", birth_date: "1990-05-01", gender: "m", nationality: "SY", phone: "+963944000111", complete: true, providers: ["telegram"] } } });
   await context.route(/\/rpc\/account_tg_finish/, route => {
     const body = JSON.parse(route.request().postData());
@@ -1496,8 +1498,6 @@ test("my account signs in with Telegram, asks a new account its name, and signs 
     route.fulfill({ status: 200, contentType: "application/json", body: "true" });
   });
   await page.goto(`${BASE}/`, { waitUntil: "load" });
-  assert.equal(await page.locator("#zt-account").isHidden(), true, "hidden until the trial is opened");
-  await page.goto(`${BASE}/?account`, { waitUntil: "load" });
   await page.click("#zt-menu-btn");
   await page.click("#zt-account");
   await page.click("#zc-tg");
@@ -1527,6 +1527,93 @@ test("my account signs in with Telegram, asks a new account its name, and signs 
   await page.waitForSelector("#zc-tg");
   await page.goBack();
   await page.waitForSelector("#zc-screen", { state: "hidden" });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+/* مزامنة الحساب: جهازان بحساب واحد (خادم وهمي في الاختبار). علامة الحفظ على الأول تظهر على
+   الثاني، والوضع الليلي المختار في الحساب يغلب الوضع الافتراضي لجهاز جديد، وإزالة العلامة على
+   الثاني تزيلها من الأول. */
+test("two devices on one account share bookmarks and preferences", async () => {
+  const store = new Map();
+  let clock = Date.now() - 600000;
+  const iso = () => new Date(clock += 1000).toISOString();
+  const server = (fn, body) => {
+    if (fn === "account_me") return { first_name: "سالم", family_name: "العلي", complete: true, providers: ["telegram"] };
+    if (fn === "account_pull") {
+      const since = body.p_since ? Date.parse(body.p_since) - 120000 : -Infinity;
+      return { now: iso(), items: [...store].filter(([, r]) => Date.parse(r.updated_at) > since).map(([key, r]) => ({ key, ...r })) };
+    }
+    if (fn === "account_push") return { ok: true, items: body.p_items.map(it => {
+      const cur = store.get(it.key);
+      if (cur && (!it.base || Date.parse(cur.updated_at) > Date.parse(it.base))) return { key: it.key, conflict: true, ...cur };
+      const updated_at = iso();
+      store.set(it.key, { value: it.value, updated_at });
+      return { key: it.key, updated_at };
+    }) };
+    return null;
+  };
+  const session = JSON.stringify({ token: "d".repeat(64), first: "سالم", family: "العلي", providers: ["telegram"], complete: true });
+  const device = async storage => {
+    const app = await appPage({ storage: { "zad:account": session, ...storage } });
+    await app.context.route(/\/rpc\/account_/, route => {
+      const fn = route.request().url().match(/rpc\/([a-z_]+)/)[1];
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(server(fn, JSON.parse(route.request().postData() || "{}"))) });
+    });
+    await app.page.goto(`${BASE}/`, { waitUntil: "load" });
+    return app;
+  };
+  const read = (page, key) => page.evaluate(k => localStorage.getItem(k), key);
+  /* يطلب مزامنة (حدث «online») حتى يتحقق الشرط: طلب يأتي أثناء مزامنة جارية ينتظر التالية. */
+  const until = async (page, check, arg) => {
+    for (let i = 0; i < 40; i++) {
+      if (await page.evaluate(check, arg)) return;
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await page.waitForTimeout(250);
+    }
+    assert.fail(`sync did not settle: ${check}`);
+  };
+
+  const a = await device({ "zad:qcf4:page-bookmarks": JSON.stringify([{ page: 50, savedAt: clock - 5000, kind: "hifz" }]), "zad:qcf4:theme": "dark" });
+  for (let i = 0; i < 40 && !(store.has("bookmarks.pages") && store.has("prefs.reader")); i++) await a.page.waitForTimeout(250);
+  assert.ok(store.has("bookmarks.pages") && store.has("prefs.reader"), "the first device fills the account");
+
+  const b = await device({ "zad:qcf4:theme": "light" });
+  await b.page.waitForFunction(() => (localStorage.getItem("zad:qcf4:page-bookmarks") || "").includes('"hifz"'), null, { timeout: 8000 });
+  assert.equal(JSON.parse(await read(b.page, "zad:qcf4:page-bookmarks"))[0].page, 50);
+  assert.equal(await read(b.page, "zad:qcf4:theme"), "dark", "the account's theme wins over a new device's default");
+  assert.equal(await b.page.evaluate(() => document.documentElement.dataset.zkTheme), "dark", "and the open page follows it");
+
+  await b.page.evaluate(() => localStorage.setItem("zad:qcf4:page-bookmarks", "[]"));
+  await until(b.page, () => !JSON.parse(localStorage.getItem("zad:account-sync")).groups["bookmarks.pages"].map.hifz.v);
+  await until(a.page, () => !(localStorage.getItem("zad:qcf4:page-bookmarks") || "").includes("hifz"));
+  assert.deepEqual(a.errors, []);
+  assert.deepEqual(b.errors, []);
+  await a.context.close();
+  await b.context.close();
+});
+
+/* «آخر الزيارات»: القفز من الفهرس إلى موضع بعيد يحفظ الموضع المتروك، دون إعادة تحميل، والصفحة
+   الواحدة مرة واحدة. التقليب صفحة صفحة لا يُعدّ زيارة. */
+test("jumping from the index records the place left in recent visits", async () => {
+  const { page, errors, context } = await readerPage();
+  await page.goto(BASE + "/quran-read/?page=300");
+  await page.locator('.page[data-page="300"] .word').first().waitFor();
+  const openSurah = async name => {
+    await page.evaluate(() => document.querySelector('.page[data-page] .page-meta-link[data-index-tab="s"]')?.click());
+    const row = page.locator(".quran-index-row-main", { hasText: name }).first();
+    await row.waitFor();
+    await row.evaluate(el => el.click());
+  };
+  await openSurah("سورة الناس");
+  await page.locator('.page[data-page="604"] .word').first().waitFor();
+  await page.evaluate(() => document.getElementById("nextBtn").click());
+  await openSurah("سورة الفاتحة");
+  await page.locator('.page[data-page="1"] .word').first().waitFor({ timeout: 10000 });
+  await openSurah("سورة الناس");
+  await page.locator('.page[data-page="604"] .word').first().waitFor();
+  const pages = await page.evaluate(() => JSON.parse(localStorage.getItem("zad:qcf4:recent-visits") || "[]").map(v => v.page));
+  assert.deepEqual(pages, [1, 604, 300]);
   assert.deepEqual(errors, []);
   await context.close();
 });

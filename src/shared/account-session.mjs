@@ -1,10 +1,7 @@
 /* جلسة الحساب العام على هذا الجهاز: رمز الجلسة واسم صاحبها، في zad:account.
    الرمز وحده يكفي للدخول إلى الحساب، فلا يُرسل إلا إلى دوال account_* في القاعدة.
-   مشتركة بين الرئيسية والقارئ (المزامنة في الخطوة الثالثة تقرؤها من الاثنين). */
+   مشتركة بين الرئيسية والقارئ (account-sync.mjs تقرؤها من الاثنين). */
 const ACCOUNT_KEY="zad:account";
-/* إلى أن تعمل المزامنة لا يظهر «حسابي» إلا لمن فتح التطبيق بـ?account مرة (للتجربة)،
-   أو لمن دخل فعلًا. ?noaccount يخفيه. */
-const ACCOUNT_BETA_KEY="zad:account-beta";
 
 export function accountSession(){
   try{
@@ -20,12 +17,4 @@ export function accountSave(token,me){
 }
 export function accountClear(){
   try{ localStorage.removeItem(ACCOUNT_KEY); }catch(_){ }
-}
-export function accountVisible(){
-  try{
-    const q=new URLSearchParams(location.search);
-    if(q.has("account")) localStorage.setItem(ACCOUNT_BETA_KEY,"1");
-    else if(q.has("noaccount")) localStorage.removeItem(ACCOUNT_BETA_KEY);
-    return !!accountSession()||localStorage.getItem(ACCOUNT_BETA_KEY)==="1";
-  }catch(_){ return !!accountSession(); }
 }
