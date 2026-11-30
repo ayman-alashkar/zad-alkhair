@@ -582,7 +582,7 @@ function createDigitalKhattEngine(env2) {
 }
 
 // src/reader/offline-packs.mjs
-var STATUS_KEY = "zad:packs-packStatus-v1";
+var STATUS_KEY = "zad:packs-status-v1";
 var listeners = /* @__PURE__ */ new Set();
 var env = null;
 var packStatus = null;
@@ -674,10 +674,11 @@ function openDownloads() {
       else pick.delete(id);
       draw();
     });
-    body.querySelectorAll("[data-del]").forEach((x) => x.onclick = () => {
+    body.querySelectorAll("[data-del]").forEach((x) => x.onclick = async () => {
       const id = x.dataset.del;
-      if (!confirmDelete(id)) return;
+      if (!await confirmDelete(id)) return;
       env.post({ type: "PACKS_DELETE", ids: id === "base" ? ids : [id] });
+      env.showToast("جارٍ الحذف…");
     });
     const go = body.querySelector(".op-primary");
     go.onclick = () => {
@@ -696,7 +697,19 @@ function openDownloads() {
       draw();
     };
   };
-  const confirmDelete = (id) => window.confirm(id === "base" ? "حذف كل ما نزّلته للقراءة دون اتصال؟ سيبقى كل شيء يعمل متصلًا." : `حذف ${NEED[id]} من هذا الجهاز؟`);
+  const confirmDelete = (id) => new Promise((resolve) => {
+    const msg = id === "base" ? "سيُحذف كل ما نزّلته للقراءة دون اتصال، ومعه البنود الاختيارية. يبقى كل شيء يعمل متصلًا بالإنترنت." : `سيُحذف ${NEED[id]} من هذا الجهاز، ويبقى يعمل متصلًا بالإنترنت.`;
+    const c = env.sheet("حذف من الجهاز", `<div class="op-explain"><p>${esc(msg)}</p><div class="op-actions"><button type="button" class="op-danger">حذف</button><button type="button" class="op-cancel">إلغاء</button></div></div>`);
+    const done2 = (v) => {
+      c.remove();
+      resolve(v);
+    };
+    c.querySelector(".op-danger").onclick = () => done2(true);
+    c.querySelector(".op-cancel").onclick = () => done2(false);
+    c.addEventListener("click", (e) => {
+      if (e.target === c) done2(false);
+    });
+  });
   const off = onPacksChange(draw);
   draw();
 }
@@ -2643,6 +2656,24 @@ function initAppearance() {
     qcfFontLoads.set(name, job2);
     return job2;
   }
+  function qcfFontReady(name) {
+    return !name || [...document.fonts].some((f) => f.family === name && f.status !== "error");
+  }
+  function repairUnfontedPages() {
+    document.querySelectorAll('.page[data-loaded="1"]').forEach((root) => {
+      if (qcfFontReady(root.dataset.qfont)) return;
+      const p = Number(root.dataset.page);
+      qcfFontLoads.delete(root.dataset.qfont);
+      root.innerHTML = "";
+      delete root.dataset.loaded;
+      ensurePage(p).catch(() => {
+      });
+    });
+  }
+  window.addEventListener("online", repairUnfontedPages);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && navigator.onLine) repairUnfontedPages();
+  });
   const QCF_FONT_KEEP = 6;
   function releaseQcfFonts(center) {
     for (const [name, job2] of [...qcfFontLoads]) {
@@ -7826,7 +7857,7 @@ function initAppearance() {
       readerBootDone();
       document.querySelector(".quran-index")?.remove();
       loading.classList.remove("hide");
-      loading.innerHTML = `<div class="loading-error"><div>تعذّر تحميل بيانات المصحف. تحقق من الاتصال ثم أعد المحاولة.</div><button class="loading-retry" type="button">إعادة المحاولة</button></div>`;
+      loading.innerHTML = `<div class="loading-error"><div>${navigator.onLine ? "تعذّر تحميل بيانات المصحف. تحقق من الاتصال ثم أعد المحاولة." : "المصحف غير منزّل على هذا الجهاز، ولا يوجد اتصال الآن. اتصل بالإنترنت ليعمل مباشرة، ونزّله من «التنزيل للقراءة دون اتصال» في خيارات الفهرس ليعمل دون اتصال متى شئت."}</div><button class="loading-retry" type="button">إعادة المحاولة</button></div>`;
       loading.querySelector(".loading-retry")?.addEventListener("click", () => location.reload());
     }
   })();

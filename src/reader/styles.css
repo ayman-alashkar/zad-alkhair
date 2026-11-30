@@ -2851,3 +2851,6 @@ html[data-theme="dark"] .op-del{color:#F2A49E}
 .op-notice span{flex:1}
 .op-notice-go{flex:none;min-height:36px;border:0;border-radius:999px;background:var(--ui-accent,#0F5C50);color:#FFF9EA;padding:0 14px;font:600 12px Alexandria,system-ui,sans-serif}
 .op-notice-x{flex:none;width:32px;height:32px;border:0;background:transparent;color:var(--ui-muted,#6B7B74);font-size:20px}
+.op-actions{display:flex;gap:8px;margin-top:6px}
+.op-actions button{flex:1;min-height:46px;border-radius:999px;font:600 13px Alexandria,system-ui,sans-serif;border:1px solid var(--ui-line);background:var(--ui-surface-2);color:var(--ui-text)}
+.op-actions .op-danger{background:#B3261E;border-color:#B3261E;color:#fff}

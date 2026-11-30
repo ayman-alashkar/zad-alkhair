@@ -4,7 +4,7 @@
    وتبهيت ما لم يُنزَّل حين لا يوجد اتصال وشرح ما يفعله المستخدم.
    يُهيَّأ من offline.js: initOfflinePacks({ sheet, showToast, post }). */
 
-const STATUS_KEY = "zad:packs-packStatus-v1";
+const STATUS_KEY = "zad:packs-status-v1";
 const listeners = new Set();
 /* لا تُسمّى «status»: يحوّلها التجميع إلى var في أعلى الملف فتصير window.status (نصًّا). */
 let env = null, packStatus = null, job = null;
@@ -84,10 +84,11 @@ export function openDownloads() {
       if (inp.checked) pick.add(id); else pick.delete(id);
       draw();
     });
-    body.querySelectorAll("[data-del]").forEach(x => x.onclick = () => {
+    body.querySelectorAll("[data-del]").forEach(x => x.onclick = async () => {
       const id = x.dataset.del;
-      if (!confirmDelete(id)) return;
+      if (!await confirmDelete(id)) return;
       env.post({ type: "PACKS_DELETE", ids: id === "base" ? ids : [id] });
+      env.showToast("جارٍ الحذف…");
     });
     const go = body.querySelector(".op-primary");
     go.onclick = () => {
@@ -100,7 +101,15 @@ export function openDownloads() {
       draw();
     };
   };
-  const confirmDelete = id => window.confirm(id === "base" ? "حذف كل ما نزّلته للقراءة دون اتصال؟ سيبقى كل شيء يعمل متصلًا." : `حذف ${NEED[id]} من هذا الجهاز؟`);
+  /* تأكيد الحذف بنافذة زاد الخير لا بنافذة النظام. */
+  const confirmDelete = id => new Promise(resolve => {
+    const msg = id === "base" ? "سيُحذف كل ما نزّلته للقراءة دون اتصال، ومعه البنود الاختيارية. يبقى كل شيء يعمل متصلًا بالإنترنت." : `سيُحذف ${NEED[id]} من هذا الجهاز، ويبقى يعمل متصلًا بالإنترنت.`;
+    const c = env.sheet("حذف من الجهاز", `<div class="op-explain"><p>${esc(msg)}</p><div class="op-actions"><button type="button" class="op-danger">حذف</button><button type="button" class="op-cancel">إلغاء</button></div></div>`);
+    const done = v => { c.remove(); resolve(v); };
+    c.querySelector(".op-danger").onclick = () => done(true);
+    c.querySelector(".op-cancel").onclick = () => done(false);
+    c.addEventListener("click", e => { if (e.target === c) done(false); });
+  });
   const off = onPacksChange(draw);
   draw();
 }

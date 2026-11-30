@@ -599,15 +599,32 @@ async function packMarkerOf(id){
   const hit=await (await caches.open(PACK_META_CACHE)).match(requestFor(packMarker(id)));
   try{return hit?await hit.json():null}catch(_){return null}
 }
+/* مخازن الحزمة نفسها: ما نزّله المستخدم منها. والأساس يشمل مخزني المصحف والوجيز القديمين.
+   ما حُفظ أثناء التصفح (مخزن العمل) لا يُعدّ تنزيلًا، فلا تظهر الحزمة «منزّلة جزئيًا» لأن المستخدم قرأ صفحة. */
+async function packOwnCaches(id){
+  const list=[await caches.open(packCacheName(id))];
+  /* مخزنا المصحف والوجيز القديمان يُعدّان فقط إن اكتمل تنزيلهما سابقًا (علامتهما)؛ فما يُحفظ فيهما
+     أثناء القراءة لا يجعل الأساس «منزّلًا جزئيًا». */
+  if(id==="base"){
+    const [q,t]=await Promise.all([caches.open(QURAN_CACHE),caches.open(TAFSIR_CACHE)]);
+    if(await q.match(requestFor(QURAN_MARKER)))list.push(q);
+    if(await t.match(requestFor(TAFSIR_MARKER)))list.push(t);
+  }
+  return list;
+}
+async function inPack(own,url){
+  for(const c of own){const hit=await c.match(requestFor(url));if(hit)return hit}
+  return null;
+}
 async function packsStatus(){
   const M=await packsManifest();
   if(!M)return null;
   const packs={};
   for(const p of M.packs){
-    const marker=await packMarkerOf(p.id);
+    const marker=await packMarkerOf(p.id),own=await packOwnCaches(p.id);
     let have=0,haveBytes=0;
     for(let i=0;i<p.files.length;i+=64){
-      const batch=p.files.slice(i,i+64),hits=await Promise.all(batch.map(f=>caches.match(requestFor(f[0]))));
+      const batch=p.files.slice(i,i+64),hits=await Promise.all(batch.map(f=>inPack(own,f[0])));
       batch.forEach((f,k)=>{if(hits[k]){have++;haveBytes+=f[2]}});
     }
     const complete=have===p.files.length;
@@ -677,11 +694,15 @@ async function downloadPacks(ids){
 }
 /* حذف حزمة: مخزنها وعلامتها. والأساس يحذف معه مخزني المصحف والوجيز القديمين، فلا يبقى منه شيء. */
 async function deletePacks(ids){
-  const meta=await caches.open(PACK_META_CACHE);
+  const meta=await caches.open(PACK_META_CACHE),M=await packsManifest();
+  const runtime=await caches.open(RUNTIME_CACHE);
   for(const id of ids){
     await caches.delete(packCacheName(id));
     await meta.delete(requestFor(packMarker(id)));
     if(id==="base"){await caches.delete(QURAN_CACHE);await caches.delete(TAFSIR_CACHE);await caches.delete(RETIRED_QURAN_CACHE)}
+    /* ونسخها المحفوظة أثناء التصفح أيضًا، فيعود ما حُذف كما لو لم ينزل قط. */
+    const p=M&&M.packs.find(x=>x.id===id);
+    if(p)for(const f of p.files)await runtime.delete(requestFor(f[0]));
   }
   await notifyPacksStatus();
 }

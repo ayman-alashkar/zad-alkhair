@@ -81,6 +81,20 @@ async function ensureQcfFont(name){
   qcfFontLoads.set(name,job);
   return job;
 }
+/* صفحة رُسمت وخطها غير محمّل (انقطع الاتصال أثناء تحميله، أو حُذف ما نُزّل): تظهر حروف
+   بديلة لا تُقرأ. عند عودة الاتصال أو الرجوع إلى التطبيق تُعاد هذه الصفحات وحدها. */
+function qcfFontReady(name){return !name||[...document.fonts].some(f=>f.family===name&&f.status!=="error")}
+function repairUnfontedPages(){
+  document.querySelectorAll('.page[data-loaded="1"]').forEach(root=>{
+    if(qcfFontReady(root.dataset.qfont))return;
+    const p=Number(root.dataset.page);
+    qcfFontLoads.delete(root.dataset.qfont);
+    root.innerHTML="";delete root.dataset.loaded;
+    ensurePage(p).catch(()=>{});
+  });
+}
+window.addEventListener("online",repairUnfontedPages);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&navigator.onLine)repairUnfontedPages()});
 /* لا يبقى في الذاكرة إلا خطوط الصفحات القريبة من الصفحة الحالية. خط كل صفحة ملوّن،
    وتراكمها كلها (حتى ٦٠٤ خطوط وأكثر من ٤٠٠٠ قاعدة ألوان) يبطئ كل إعادة رسم حتى ينهار
    Chromium على Windows. الصفحات أبعد من ±٢ تُفرَّغ أصلًا (trimPageDom)، فتحرير خطوط ما
