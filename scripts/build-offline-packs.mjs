@@ -31,7 +31,7 @@ function entry(rel, query = "") {
   const buf = fs.readFileSync(path.join(ROOT, rel));
   const hash = crypto.createHash("sha256").update(buf).digest("hex").slice(0, 12);
   const bytes = /\.(woff2?|ttf)$/.test(rel) ? buf.length : zlib.gzipSync(buf, { level: 6 }).length;
-  return ["/" + rel + query, hash, bytes];
+  return ["/" + rel + query, hash, bytes, buf.length];
 }
 
 const Q = "?v=" + MUSHAF_VERSION;
@@ -70,6 +70,8 @@ const PACKS = [
 
 for (const p of PACKS) {
   p.bytes = p.files.reduce((n, f) => n + f[2], 0);
+  p.disk = p.files.reduce((n, f) => n + f[3], 0);   // ما يشغله على الجهاز بعد فكّ الضغط
+  p.files = p.files.map(f => f.slice(0, 3));
   p.version = crypto.createHash("sha256").update(p.files.map(f => f[0] + f[1]).join("\n")).digest("hex").slice(0, 12);
 }
 const text = JSON.stringify({ format: 1, about: "حزم التنزيل للقراءة دون اتصال؛ لكل ملف [الرابط، البصمة، حجم التنزيل]. يبنيها scripts/build-offline-packs.mjs", packs: PACKS }) + "\n";

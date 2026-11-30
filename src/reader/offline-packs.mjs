@@ -71,7 +71,7 @@ export function openDownloads() {
       return `<div class="op-pack${st.state === "ready" ? " done" : ""}" data-id="${id}">
         <label class="op-check"><input type="checkbox" ${on ? "checked" : ""} ${st.state === "ready" || lock ? "disabled" : ""}><span></span></label>
         <div class="op-info"><b>${esc(st.title)}${st.optional ? "" : ' <small>أساسي</small>'}</b><small>${esc(st.items.join("، "))}</small>
-          <span class="op-meta"><span class="op-size">${mb(st.bytes)}</span><span class="op-state s-${st.state}">${STATE[st.state]}</span>${st.state !== "none" ? `<button type="button" class="op-del" data-del="${id}">حذف</button>` : ""}</span></div></div>`;
+          <span class="op-meta"><span class="op-size" title="حجم التنزيل، والمساحة على الجهاز بعد فكّ الضغط">${mb(st.bytes)} <em>· ${mb(st.disk || st.bytes)} على الجهاز</em></span><span class="op-state s-${st.state}">${STATE[st.state]}</span>${st.state !== "none" ? `<button type="button" class="op-del" data-del="${id}">حذف</button>` : ""}</span></div></div>`;
     };
     const busy = !!job;
     const pct = busy ? Math.round((job.done / Math.max(1, job.total)) * 100) : 0;
