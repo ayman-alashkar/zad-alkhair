@@ -88,7 +88,7 @@ export function openMyAccount(){
 
 function showSignedOut(){
   show("حسابي",`<div class="zc-hero">
-      <span class="zc-avatar"><img src="icons/zad-mark.svg" alt="" width="40" height="40"></span>
+      <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
       <h3 class="zc-name">حسابك في زاد الخير</h3>
       <p class="zc-sub">قراءتك وعلاماتك وتفضيلاتك معك على كل أجهزتك</p>
     </div>
@@ -116,7 +116,7 @@ async function startTelegram(){
 function waitForTelegram(p){
   stopPolling();
   show("حسابي",`<div class="zc-hero">
-      <span class="zc-avatar">${TG_ICON}</span>
+      <span class="zc-icon">${TG_ICON}</span>
       <h3 class="zc-name">أكمل في تيليغرام</h3>
       <p class="zc-sub">اضغط «ابدأ» ثم «نعم، أدخلني»، وارجع إلى هنا</p>
     </div>
@@ -198,7 +198,7 @@ const PROVIDER_NAMES={telegram:"تيليغرام",google:"Google"};
 function showAccount(s){
   const chips=(s.providers||[]).map(p=>`<span class="zc-chip">${p==="telegram"?TG_ICON:""}${esc(PROVIDER_NAMES[p]||p)}</span>`).join("");
   show("حسابي",`<div class="zc-hero">
-      <span class="zc-avatar" aria-hidden="true">${esc((s.first||"").trim().charAt(0))}</span>
+      <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
       <h3 class="zc-name" id="zc-name">${esc(s.first)} ${esc(s.family)}</h3>
       ${chips}
     </div>

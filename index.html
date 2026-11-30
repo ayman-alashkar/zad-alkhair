@@ -1709,14 +1709,27 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-hero{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 18px 22px;border-radius:24px;text-align:center;
   background:radial-gradient(circle at 30% 20%,rgba(228,201,128,.16),transparent 18rem),linear-gradient(145deg,#0D3C35,#082D29);color:#FFF9EA;
   box-shadow:0 18px 40px -22px rgba(6,40,35,.65)}
-:root[data-zk-theme="dark"] .zc-hero{box-shadow:inset 0 0 0 1px var(--zt-line)}
-.zc-avatar{width:72px;height:72px;display:grid;place-items:center;border-radius:50%;border:1.5px solid rgba(228,201,128,.55);
-  background:rgba(228,201,128,.12);color:#E4C980;font-family:"Aref Ruqaa",serif;font-weight:700;font-size:32px;line-height:1}
-.zc-avatar img{width:40px;height:40px}
+:root[data-zk-theme="dark"] .zc-hero{color:#173E35;border:1px solid rgba(228,201,128,.32);
+  background:radial-gradient(circle at 100% 0%,rgba(197,154,74,.18),transparent 28rem),linear-gradient(135deg,#FFFEFA 0%,#F4EDDE 100%);
+  box-shadow:0 22px 50px -26px rgba(0,0,0,.7)}
+:root[data-zk-theme="dark"] .zc-sub{color:#6B6350}
+:root[data-zk-theme="dark"] .zc-chip{background:rgba(197,154,74,.16);color:#8E6A28}
+:root[data-zk-theme="dark"] .zc-icon{color:#8E6A28}
+/* الشعار حرًّا كما في ترأس الرئيسية: الشعار المعكوس على الأخضر نهارًا، والأصلي على العاجي ليلًا. */
+.zc-mark{position:relative;display:block;width:60px;height:60px;overflow:hidden}
+.zc-mark img{display:block;width:60px;height:60px}
+:root[data-zk-theme="dark"] .zc-mark img{content:url("icons/zad-mark.svg")}
+.zc-mark::after{content:"";position:absolute;inset:0;transform:translateX(120%);
+  background:linear-gradient(105deg,transparent 30%,rgba(255,244,205,.95) 50%,transparent 70%);
+  -webkit-mask:url("icons/zad-mark.svg") center/contain no-repeat;mask:url("icons/zad-mark.svg") center/contain no-repeat;
+  animation:ztShine 1.4s ease-in-out .3s 1 both}
+.zc-icon{color:#E4C980}
+.zc-icon .tgicon{display:block;width:44px;height:44px}
 .zc-name{margin:0;font-family:"Aref Ruqaa",serif;font-weight:700;font-size:27px;line-height:1.35;overflow-wrap:anywhere}
 .zc-sub{margin:0;font-size:13px;line-height:1.8;color:rgba(255,249,234,.74)}
 .zc-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:rgba(228,201,128,.16);color:#E4C980;font-size:12px;font-weight:600}
 .zc-chip .tgicon{width:14px;height:14px}
+/* بطاقة الحساب ليلًا عاجية كبطاقة المواقيت (.zt-prayer). */
 .zc-tg{width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:16px;
   background:linear-gradient(135deg,#34A6DA,#1F86B9);color:#fff;font:inherit;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;
   box-shadow:0 15px 30px -18px rgba(28,122,167,.75);transition:transform .15s ease}
@@ -3851,7 +3864,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
   }
   function showSignedOut() {
     show("حسابي", `<div class="zc-hero">
-      <span class="zc-avatar"><img src="icons/zad-mark.svg" alt="" width="40" height="40"></span>
+      <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
       <h3 class="zc-name">حسابك في زاد الخير</h3>
       <p class="zc-sub">قراءتك وعلاماتك وتفضيلاتك معك على كل أجهزتك</p>
     </div>
@@ -3882,7 +3895,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
   function waitForTelegram(p) {
     stopPolling();
     show("حسابي", `<div class="zc-hero">
-      <span class="zc-avatar">${TG_ICON}</span>
+      <span class="zc-icon">${TG_ICON}</span>
       <h3 class="zc-name">أكمل في تيليغرام</h3>
       <p class="zc-sub">اضغط «ابدأ» ثم «نعم، أدخلني»، وارجع إلى هنا</p>
     </div>
@@ -3998,7 +4011,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
   function showAccount(s) {
     const chips = (s.providers || []).map((p) => `<span class="zc-chip">${p === "telegram" ? TG_ICON : ""}${esc(PROVIDER_NAMES[p] || p)}</span>`).join("");
     show("حسابي", `<div class="zc-hero">
-      <span class="zc-avatar" aria-hidden="true">${esc((s.first || "").trim().charAt(0))}</span>
+      <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
       <h3 class="zc-name" id="zc-name">${esc(s.first)} ${esc(s.family)}</h3>
       ${chips}
     </div>
