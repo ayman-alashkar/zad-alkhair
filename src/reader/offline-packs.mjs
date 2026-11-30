@@ -78,6 +78,7 @@ export function openDownloads() {
     body.innerHTML = `${row("base")}<div class="op-h">بنود اختيارية</div>${ids.filter(id => P[id].optional).map(row).join("")}
       ${busy ? `<div class="op-progress"><div class="op-bar"><i style="width:${pct}%"></i></div><span>${AR(pct)}٪ · ${mb(job.done)} من ${mb(job.total)}</span></div>` : ""}
       <button type="button" class="op-primary" ${busy || !total ? "disabled" : ""}>${busy ? "جارٍ التنزيل…" : total ? `تنزيل (${mb(total)})` : "كل ما اخترته منزّل"}</button>
+      <div class="op-note op-used"></div>
       <div class="op-note">التلاوات منفصلة: تُنزَّل لكل سورة من زر التنزيل في مشغّل التلاوة.${navigator.onLine ? "" : " لا يوجد اتصال الآن؛ يمكن التنزيل حين يعود."}</div>`;
     body.querySelectorAll(".op-pack input").forEach(inp => inp.onchange = () => {
       const id = inp.closest(".op-pack").dataset.id;
@@ -90,6 +91,13 @@ export function openDownloads() {
       env.post({ type: "PACKS_DELETE", ids: id === "base" ? ids : [id] });
       env.showToast("جارٍ الحذف…");
     });
+    /* المساحة التي يشغلها زاد الخير على الجهاز كله (المصحف والتفاسير والتلاوات وغيرها)، ليرى المستخدم أثر التنزيل والحذف. */
+    try {
+      navigator.storage && navigator.storage.estimate && navigator.storage.estimate().then(e => {
+        const u = body.querySelector(".op-used");
+        if (u && e && e.usage != null) u.textContent = `يشغل زاد الخير على هذا الجهاز الآن ${mb(e.usage)}، ومنها التلاوات المنزّلة.`;
+      });
+    } catch {}
     const go = body.querySelector(".op-primary");
     go.onclick = () => {
       if (!navigator.onLine) { env.showToast("لا يوجد اتصال الآن"); return; }
