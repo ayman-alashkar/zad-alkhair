@@ -669,13 +669,30 @@ async function packsStatus(){
     const state=complete?(marker&&marker.version!==p.version?"update":"ready"):(have?"partial":"none");
     packs[p.id]={state,title:p.title,items:p.items,optional:p.optional,bytes:p.bytes,disk:p.disk||p.bytes,haveBytes,count:p.files.length,have,chosen:!!marker};
   }
-  return {packs};
+  return {packs,pending:packsJob?null:await packsPending()};
+}
+/* تنزيل لم يكتمل: أوقفه المستخدم (reason:"user")، أو انقطع الاتصال ("offline")، أو أُغلق التطبيق
+   في أثنائه (لا سبب). يُحفظ ليظهر في الصفحة متوقفًا مع زر «إكمال»، ويكمل وحده حين يعود الاتصال
+   إلا ما أوقفه المستخدم بنفسه. */
+const PACKS_PENDING="./__zad_packs_pending__";
+async function packsPending(){
+  const hit=await (await caches.open(PACK_META_CACHE)).match(requestFor(PACKS_PENDING));
+  try{return hit?await hit.json():null}catch(_){return null}
+}
+async function setPacksPending(v){
+  const meta=await caches.open(PACK_META_CACHE);
+  if(v)await meta.put(requestFor(PACKS_PENDING),new Response(JSON.stringify(v),{headers:{"content-type":"application/json"}}));
+  else await meta.delete(requestFor(PACKS_PENDING));
 }
 async function notifyPacksStatus({refresh=false}={}){
   const status=await packsStatus();
   if(!status)return null;
   await notifyAll({type:"PACKS_STATUS",...status});
   /* ما نزّله المستخدم يبقى مطابقًا للتطبيق: بعد تحديث يغيّر ملفاته يُنزَّل ما تغيّر وحده. */
+  if(refresh&&!packsJob&&status.pending&&status.pending.reason!=="user"&&self.navigator.onLine){
+    await downloadPacks(status.pending.ids);
+    return status;
+  }
   if(refresh){
     const ids=[];
     for(const [id,st] of Object.entries(status.packs))if(st.state!=="ready"&&await packMarkerOf(id))ids.push(id);
@@ -683,9 +700,16 @@ async function notifyPacksStatus({refresh=false}={}){
   }
   return status;
 }
-let packsJob=null;
+let packsJob=null,packsCtl=null;
+/* إيقاف مؤقت: تُلغى الطلبات الجارية، ويبقى ما نزل. الإكمال تنزيل جديد لما نقص فقط. */
+async function pausePacks(reason="user"){
+  if(packsCtl&&!packsCtl.paused){packsCtl.paused=reason;packsCtl.abort.abort();return}
+  const pending=await packsPending();
+  if(pending){await setPacksPending({...pending,reason});await notifyPacksStatus()}
+}
 async function downloadPacks(ids){
   if(packsJob)return packsJob;
+  const ctl=packsCtl={paused:null,abort:new AbortController()};
   packsJob=(async()=>{
     const M=await packsManifest();
     if(!M){await notifyAll({type:"PACKS_DONE",ok:false,failed:1});return}
@@ -703,18 +727,28 @@ async function downloadPacks(ids){
         jobs.push({pack:p.id,cache,url:f[0],bytes:f[2],refresh:!!stale});
       }
     }
-    const total=jobs.reduce((n,j)=>n+j.bytes,0)||1;
-    let done=0,failed=0,next=0,last=0;
+    /* التقدم على الحزم كلها، فيكمل الشريط بعد الإيقاف من حيث وقف. */
+    const total=chosen.reduce((n,p)=>n+p.bytes,0)||1;
+    let done=Math.max(0,total-jobs.reduce((n,j)=>n+j.bytes,0)),failed=0,next=0,last=0;
+    await setPacksPending({ids,reason:null,done,total});
     const report=async(force=false)=>{const now=Date.now();if(!force&&now-last<250)return;last=now;await notifyAll({type:"PACKS_PROGRESS",done,total,ids})};
     await report(true);
     const worker=async()=>{
-      while(next<jobs.length){
+      while(next<jobs.length&&!ctl.paused){
         const j=jobs[next++];
-        if(await putPackFile(j.cache,j.url))done+=j.bytes;else failed++;
+        const r=await putPackFile(j.cache,j.url,ctl.abort.signal);
+        if(r===true)done+=j.bytes;
+        else if(r==="offline"){if(!ctl.paused){ctl.paused="offline";ctl.abort.abort()}}
+        else if(r!=="paused")failed++;
         await report();
       }
     };
     await Promise.all(Array.from({length:Math.min(16,jobs.length)},worker));
+    if(ctl.paused){
+      await setPacksPending({ids,reason:ctl.paused,done,total});
+      await notifyAll({type:"PACKS_DONE",ok:false,paused:ctl.paused,done,total,ids});
+      return;
+    }
     await report(true);
     const meta=await caches.open(PACK_META_CACHE);
     for(const p of chosen){
@@ -725,23 +759,45 @@ async function downloadPacks(ids){
         await meta.put(requestFor(packMarker(p.id)),new Response(JSON.stringify({version:p.version,files:Object.fromEntries(p.files.map(f=>[f[0],f[1]]))}),{headers:{"content-type":"application/json"}}));
       }
     }
+    if(failed===0)await setPacksPending(null);
+    else await setPacksPending({ids,reason:"user",done,total});   // ملفات فشلت بعد المحاولات: يكملها المستخدم
     await notifyAll({type:"PACKS_DONE",ok:failed===0,failed,ids});
+    packsJob=null;
     await notifyPacksStatus();
-  })().finally(()=>{packsJob=null});
+  })().finally(()=>{packsJob=null;if(packsCtl===ctl)packsCtl=null});
   return packsJob;
 }
 /* ملف الحزمة يُجلب من الشبكة مباشرة ولا يُحفظ في ذاكرة المتصفح العامة (no-store)، فلا يبقى له
    نسخة ثانية خارج مخزن الحزمة: لا تتضاعف المساحة، ولا يبقى شيء بعد الحذف. */
-async function putPackFile(cache,url){
-  try{
-    const response=await fetch(new Request(absoluteUrl(url),{credentials:"same-origin",cache:"no-store"}));
-    if(!cacheable(response))return false;
-    await cache.put(requestFor(url),await packedResponse(url,response));
-    return true;
-  }catch(_){return false}
+/* لكل ملف مهلة (الشبكة البطيئة جدًا قد تعلّق طلبًا)، وثلاث محاولات. والنتيجة: true، أو "paused"
+   (أوقفه المستخدم)، أو "offline" (انقطع الاتصال: يتوقف التنزيل كله مؤقتًا)، أو false (فشل). */
+const PACK_FILE_TIMEOUT=45000;
+async function putPackFile(cache,url,signal){
+  for(let attempt=0;attempt<3;attempt++){
+    if(signal&&signal.aborted)return "paused";
+    const ctl=new AbortController(),stop=()=>ctl.abort();
+    const timer=setTimeout(stop,PACK_FILE_TIMEOUT);
+    signal&&signal.addEventListener("abort",stop,{once:true});
+    try{
+      const response=await fetch(new Request(absoluteUrl(url),{credentials:"same-origin",cache:"no-store",signal:ctl.signal}));
+      if(cacheable(response)){
+        await cache.put(requestFor(url),await packedResponse(url,response));
+        return true;
+      }
+      if(response.status===404)return false;
+    }catch(_){
+      if(signal&&signal.aborted)return "paused";
+      if(!self.navigator.onLine)return "offline";
+    }finally{clearTimeout(timer);signal&&signal.removeEventListener("abort",stop)}
+    await new Promise(r=>setTimeout(r,attempt?5000:1500));
+  }
+  return self.navigator.onLine?false:"offline";
 }
 /* حذف حزمة: مخزنها وعلامتها. والأساس يحذف معه مخزني المصحف والوجيز القديمين، فلا يبقى منه شيء. */
 async function deletePacks(ids){
+  if(packsCtl){await pausePacks("user");await packsJob?.catch(()=>{})}
+  const pending=await packsPending();
+  if(pending&&pending.ids.some(id=>ids.includes(id)))await setPacksPending(null);
   const meta=await caches.open(PACK_META_CACHE),M=await packsManifest();
   const runtime=await caches.open(RUNTIME_CACHE);
   for(const id of ids){
@@ -814,6 +870,7 @@ self.addEventListener("message",event=>{
   if(data.type==="PACKS_STATUS")event.waitUntil(notifyPacksStatus({refresh:!!data.refresh}));
   if(data.type==="PACKS_DOWNLOAD")event.waitUntil(downloadPacks((data.ids||[]).map(String)));
   if(data.type==="PACKS_DELETE")event.waitUntil(deletePacks((data.ids||[]).map(String)));
+  if(data.type==="PACKS_PAUSE")event.waitUntil(pausePacks("user"));
   if(data.type==="CACHE_AUDIO_PACKAGE")event.waitUntil(cacheAudioResources(data.resources,data.tag));
   if(data.type==="CACHE_AUDIO_URLS")event.waitUntil(cacheAudioResources((data.urls||[]).map(url=>({url,kind:"audio"})),data.tag));
 });
