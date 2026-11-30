@@ -2842,12 +2842,12 @@ html[data-theme="dark"] .hz-note-actions .hz-note-del{color:#F2A49E}
 #reader,#reader .page,#reader .page *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 /* الكلمة المحددة بالضغط المطوّل */
 /* الكلمة المضغوطة مطوّلًا: حبرها بذهبي زاد الخير كما يُلوَّن لفظ الجلالة.
-   خط QCF ملوّن فلا يتبع color، ولا override-colors (يُسقط Chromium): طبقة ذهبية فوق الكلمة
-   بمزج lighten نهارًا (الحبر الداكن يصير ذهبيًا والورق الأفتح يبقى) وdarken ليلًا (العكس).
+   خط QCF ملوّن فلا يتبع color، ولا override-colors (يُسقط Chromium): تُرسم الكلمة نفسها مرة ثانية
+   فوقها (data-ink)، ومرشّح SVG يملأ شكل حروفها بالذهبي (#zk-gold في reading-tools.js). فيُلوَّن
+   الحبر كله، بما خرج منه عن صندوق الكلمة من حركات وأطراف، ولا يمس ما حوله.
    وفي DigitalKhatt الحروف غير الملوّنة بالخلاف تصير ذهبية، ويبقى لون الخلاف ظاهرًا. */
-.word.word-picked{position:relative}
-.word.word-picked::after{content:"";position:absolute;inset:0;background:var(--gold);mix-blend-mode:lighten;pointer-events:none}
-html[data-theme="dark"] .word.word-picked::after{background:var(--gold-hi);mix-blend-mode:darken}
+.word.word-picked[data-ink]::before{content:attr(data-ink);position:absolute;inset:0;white-space:nowrap;pointer-events:none;filter:url(#zk-gold)}
+html[data-theme="dark"] .word.word-picked[data-ink]::before{filter:url(#zk-gold-d)}
 .dk-line g[data-gi].word-picked use:not([class^="dk-c"]){fill:var(--gold)}
 html[data-theme="dark"] .dk-line g[data-gi].word-picked use:not([class^="dk-c"]){fill:var(--gold-hi)}
 
@@ -6399,7 +6399,20 @@ var playback = {
   function pickWord(ayah, anchor, gi, point) {
     selectVerse(ayah, anchor, true, point);
     const el3 = wordElement(pageOfElement(anchor), gi) || anchor?.closest?.("[data-gi]");
-    if (el3) el3.classList.add("word-picked");
+    if (!el3) return;
+    if (el3.classList.contains("word")) {
+      ensureGoldFilter();
+      el3.dataset.ink = el3.textContent;
+    }
+    el3.classList.add("word-picked");
+  }
+  function ensureGoldFilter() {
+    if (document.getElementById("zk-gold")) return;
+    const box = document.createElement("div");
+    box.setAttribute("aria-hidden", "true");
+    box.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
+    box.innerHTML = `<svg width="0" height="0"><filter id="zk-gold" color-interpolation-filters="sRGB"><feFlood flood-color="#C59A4A"/><feComposite in2="SourceAlpha" operator="in"/></filter><filter id="zk-gold-d" color-interpolation-filters="sRGB"><feFlood flood-color="#E4C980"/><feComposite in2="SourceAlpha" operator="in"/></filter></svg>`;
+    document.body.appendChild(box);
   }
   function pageOfElement(el3) {
     return Number(el3?.closest?.(".page")?.dataset.page) || reading.currentPage;
