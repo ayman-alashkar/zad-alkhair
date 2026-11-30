@@ -16,7 +16,7 @@ test("surah map matches the catalogue and names the right surah for a page",asyn
 });
 
 test("home screen keeps the shared theme, real crawlable tabs and offline pattern",()=>{
-  const home=read("index.html"),today=read("src/home/today.js"),sw=read("sw.js");
+  const home=read("index.html"),today=read("src/home/today.mjs"),sw=read("sw.js");
   assert.match(today,/const ZT_THEME_KEY="zad:qcf4:theme";/);
   assert.equal((home.match(/class="zk-tab"/g)||[]).length,5);
   assert.match(home,/<nav class="zk-tabs" id="zk-tabs" aria-label="الأقسام">/);
@@ -25,7 +25,7 @@ test("home screen keeps the shared theme, real crawlable tabs and offline patter
   // The Today screen reads the open khatmah; it must never change the app's shared state.
   assert.doesNotMatch(today,/appState\.(code|viewer|state|screen)\s*=[^=]/);
   // Opening and closing the home screen keeps the tabs and browser colour in step.
-  assert.equal((read("src/home/bootstrap.js").match(/ztOnLaunchChange\(\);/g)||[]).length,2);
+  assert.equal((read("src/home/bootstrap.mjs").match(/ztOnLaunchChange\(\);/g)||[]).length,2);
 });
 
 test("midday prayers read as ظهرًا, not عصرًا",async()=>{
@@ -38,9 +38,9 @@ test("khatmah screens rely on the bottom tabs: no duplicate brand, Quran link or
   const home=read("index.html");
   assert.doesNotMatch(home,/class="tb-brand"|class="tb-reader"/);
   // The old floating prayer button is gone from the source, not merely hidden.
-  assert.doesNotMatch(read("src/home/prayer.js")+read("src/home/views.js"),/prayer-fab|btn-prayer/);
-  assert.match(read("src/home/views.js"),/data-home>صفحة الختمات<\/button>/);
-  assert.doesNotMatch(read("src/home/views.js"),/data-home>الصفحة الرئيسية</);
+  assert.doesNotMatch(read("src/home/prayer.mjs")+read("src/home/views.mjs"),/prayer-fab|btn-prayer/);
+  assert.match(read("src/home/views.mjs"),/data-home>صفحة الختمات<\/button>/);
+  assert.doesNotMatch(read("src/home/views.mjs"),/data-home>الصفحة الرئيسية</);
   // One pattern everywhere: the rosette, never the old hexagonal lattice on top.
   assert.match(read("src/home/styles.css"),/body::before\{inset:[^}]*zad-rosette\.svg/);
 });
@@ -65,9 +65,11 @@ test("the reader records the furthest page only inside the user's unfinished juz
 });
 
 /* ── Prayer-times screen ── */
+/* وحدة شاشة المواقيت تُشغَّل في vm بعد حذف import وexport، فيُختبر جزء منها دون متصفح. */
+const asScript=src=>src.replace(/^import .*;\n/gm,"").replace(/^export /gm,"");
 function loadHijri(official,adj){
-  const src=read("src/home/prayer-screen.js");
-  const ctx={Intl,Date,Math,Number,String,Object,JSON,ztArabic:v=>String(v),
+  const src=asScript(read("src/home/prayer-screen.mjs"));
+  const ctx={Intl,Date,Math,Number,String,Object,JSON,ar:v=>String(v),
     localStorage:{getItem:k=>k==="zad:hijri-adjust"?String(adj||0):null}};
   vm.createContext(ctx);
   vm.runInContext(src.slice(0,src.indexOf("/* ── حالة الشاشة ── */"))+";this.setOfficial=v=>{zpOfficialMonths=v};this.hijri=zpHijri;this.valid=zpValidOfficial",ctx);
@@ -107,14 +109,14 @@ test("the adjustments file is well formed and fetched past the service worker ca
   assert.match(read("sw.js"),/hijri-adjustments\\\.json\$\/\.test\(url\.pathname\)\)return;/);
 });
 test("the prayer tab opens the in-app prayer screen, not the old dialog",()=>{
-  const boot=read("src/home/bootstrap.js"),html=read("src/home/index.html");
+  const boot=read("src/home/bootstrap.mjs"),html=read("src/home/index.html");
   assert.match(html,/id="zt-prayer-page" hidden/);
   assert.match(boot,/zk-launch-prayer"\)\?\.addEventListener\("click",\(\)=>\{\s*if\(!zkLaunchVisible\(\)\)zkShowLaunch\(\);\s*ztSetView\("prayer"\)/);
   assert.match(boot,/if\(ztView!=="today"\)\{ztSetView\("today"\)/);
-  assert.match(read("src/home/app.js"),/@include today\.js \*\/\n\/\* @include prayer-screen\.js/);
+  assert.match(read("src/home/today.mjs"),/import \{[^}]*\bzpRender\b[^}]*\} from "\.\/prayer-screen\.mjs"/);
 });
 test("calendar occasions: nights sit on the evening before, ranges list once",()=>{
-  const src=read("src/home/prayer-screen.js");
+  const src=asScript(read("src/home/prayer-screen.mjs"));
   const ctx={};vm.createContext(ctx);
   vm.runInContext(src.slice(src.indexOf("const ZP_EVENTS"),src.indexOf("const ZP_WEEKDAYS"))+";this.on=zpEventsOn",ctx);
   const names=(m,d)=>[...ctx.on({m,d}).map(e=>e[2])];
@@ -143,8 +145,8 @@ test("guide pages carry the home menu beside the theme button, sharing the insta
     assert.doesNotMatch(html,/footer-actions/,page);
   }
   assert.match(read("seo-install.js"),/url=location\.origin\+'\/install\/'/);
-  assert.match(read("src/home/today.js"),/new URL\("\/install\/",location\.origin\)/);
-  assert.match(read("src/home/bootstrap.js"),/zkArmRootGuard\(\);\n\/\* «تعليمات»/);
+  assert.match(read("src/home/today.mjs"),/new URL\("\/install\/",location\.origin\)/);
+  assert.match(read("src/home/bootstrap.mjs"),/zkArmRootGuard\(\);\n\/\* «تعليمات»/);
 });
 
 test("name matching finds the same name written with or without diacritics and hamzas",async()=>{

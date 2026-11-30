@@ -1,5 +1,17 @@
 /* ===================== لوح الجزء ===================== */
-function openSheet(i){
+import { act } from "./actions.mjs";
+import { rpc } from "./api.mjs";
+import { appState } from "./app-state.mjs";
+import { JUZ, MOTIV } from "./content.mjs";
+import { ar, esc, norm, plusDays } from "./format.mjs";
+import { cKey, deviceId, isOrganizer, memberOf, orgCode } from "./identity.mjs";
+import { boot } from "./bootstrap-hooks.mjs";
+import { assignDialog } from "./organizer.mjs";
+import { readerLink } from "./reader-links.mjs";
+import { mineByPublicId, zkReplaceHash } from "./session.mjs";
+import { BOOK_ICON, closeLayer, modal, toast } from "./ui.mjs";
+import { render } from "./views.mjs";
+export function openSheet(i){
   appState.selected=i;
   const j=appState.state.juz[i];
   const o=j.ownerId?memberOf(j.ownerId):null, mine=j.ownerId===appState.viewer.id;
@@ -48,7 +60,7 @@ function openSheet(i){
 
 /* رمز المنظّم لأفعال الإشراف: المحفوظ في هذا المتصفح، وإلا يُطلب مرة واحدة.
    null حين يلغي المنظّم، فيتوقف الفعل دون رسالة خطأ. */
-async function organizerCode(){
+export async function organizerCode(){
   return orgCode()||await askOrganizerCode();
 }
 
@@ -104,7 +116,7 @@ function askOrganizerCode(){
   });
 }
 
-async function loadPublicKhatmahs(force=false){
+export async function loadPublicKhatmahs(force=false){
   if(appState.publicKhatmahsLoading||(!force&&appState.publicKhatmahsLoaded)) return;
   appState.publicKhatmahsLoading=true;appState.publicKhatmahsError=false;
   if(appState.screen==="home") render();
@@ -130,7 +142,7 @@ async function loadPublicKhatmahs(force=false){
   }
 }
 
-async function joinKhatmahCard(publicId){
+export async function joinKhatmahCard(publicId){
   const item=appState.publicKhatmahs.find(k=>k.publicId===publicId);
   if(!item) return;
   const mine=mineByPublicId(publicId);
@@ -165,7 +177,7 @@ async function joinKhatmahCard(publicId){
   field.focus();
 }
 
-async function historyDialog(){
+export async function historyDialog(){
   modal(`<div class="display" style="font-size:1.4rem">سجلي في هذه الختمة</div>
     <p class="hint" style="margin:.8rem 0">جارٍ جمع ما قرأت عبر دورات هذه الختمة…</p>`);
   let result;

@@ -1,8 +1,17 @@
 /* ===================== تلغرام ===================== */
+import { appState } from "./app-state.mjs";
+import { BOT_USERNAME } from "./config.mjs";
+import { TG_ICON, closeLayer, modal, toast } from "./ui.mjs";
+import { rpc } from "./api.mjs";
+import { activeKhatmahSet } from "./session.mjs";
+import { deviceId, memberOf } from "./identity.mjs";
+import { loadViewer, storeMemberships } from "./account.mjs";
+import { refresh } from "./state-sync.mjs";
+import { render } from "./views.mjs";
 
 /* يفتح البوت ويظلّ يراقب حتى يتمّ التفعيل (appState.linking يمنع رمزًا ثانيًا) */
 
-async function startLinking(force){
+export async function startLinking(force){
   /* كل رمز جديد يمحو ما قبله، فتولّد رمزين على ضغطة واحدة
      يُفشل الربط ويُظهر اعتذارًا بلا سبب. */
   if(appState.linking && !force){ if(appState.screen!=="linking"){ appState.screen="linking"; render(); } return; }
@@ -39,7 +48,7 @@ function showFallback(){
 }
 
 /* يولّد رمز ربط ويفتح محادثة البوت. يعيد false إن منع المتصفح الفتح */
-async function openBot(){
+export async function openBot(){
   /* فتح النافذة داخل ضغطة المستخدم يمنع حاجب النوافذ من رفضها بعد انتظار الشبكة. */
   const w=window.open("about:blank","_blank");
   if(w) w.opener=null;
@@ -54,7 +63,7 @@ async function openBot(){
 
 /* الزر الظاهر في الختمة لمن لم يفعّل، أو لمن حذف البوت */
 let linkBusy=false;
-async function linkTelegram(){
+export async function linkTelegram(){
   if(linkBusy) return;
   linkBusy=true;
   const ok=await openBot();
@@ -79,7 +88,7 @@ async function linkTelegram(){
 /* «ادخل عبر تيليغرام»: لمن يفتح الختمة في متصفح لا يعرفه الموقع (رابط واتساب مثلًا).
    يؤكد في البوت أنه صاحب الاسم، فيُضاف هذا المتصفح إلى أجهزته في كل ختماته،
    دون أن يحتاج المشرف. الطلب صالح عشر دقائق، ولا ينهيه إلا هذا المتصفح. */
-let tgLoginTimer=null;
+export let tgLoginTimer=null;
 let tgLoginWake=()=>{};
 /* الطلب المعلّق يُحفظ في التخزين: على الآيفون قد يُعاد تحميل الصفحة عند الرجوع من
    تيليغرام فيضيع الانتظار، فيُستأنف عند فتح الصفحة بدل أن يبدأ المستخدم من جديد. */
@@ -101,7 +110,7 @@ function tgLoginStop(){
   window.removeEventListener("pageshow",tgLoginWake);
   window.removeEventListener("focus",tgLoginWake);
 }
-async function tgLogin(wantedId){
+export async function tgLogin(wantedId){
   if(tgLoginTimer) return;
   /* فتح النافذة داخل ضغطة المستخدم، كما في تفعيل التذكير. */
   const w=window.open("about:blank","_blank");
@@ -120,7 +129,7 @@ async function tgLogin(wantedId){
 }
 function tgLoginUrl(nonce){ return `https://t.me/${BOT_USERNAME}?start=login_${nonce}`; }
 /* عند فتح الصفحة: إن كان طلب دخول عبر تيليغرام معلّقًا من هذا المتصفح، يُكمَل. */
-function resumeTgLogin(){
+export function resumeTgLogin(){
   if(tgLoginTimer) return;
   const p=tgPendingGet();
   if(p) tgLoginWait(p);

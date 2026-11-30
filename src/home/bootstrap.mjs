@@ -1,4 +1,27 @@
 /* ===================== الإقلاع ===================== */
+import { loadViewer, redeemLoginLink, takeLoginToken } from "./account.mjs";
+import { handleTopMenuClick } from "./actions.mjs";
+import { zaBack, zaIsOpen } from "./adhkar.mjs";
+import { appState } from "./app-state.mjs";
+import { registerBootstrap } from "./bootstrap-hooks.mjs";
+import { loadPublicKhatmahs } from "./dialogs.mjs";
+import { zwClose, zwIsOpen } from "./friday-wird.mjs";
+import { memberOf } from "./identity.mjs";
+import { zLoop } from "./khatmah-deadline.mjs";
+import { zlEnsure, zlHealthy } from "./live-sync.mjs";
+import { flushOutbox, outboxWake } from "./notification-outbox.mjs";
+import { helpDialog } from "./organizer.mjs";
+import { readerLink } from "./reader-links.mjs";
+import { activeKhatmahGet, activeKhatmahSet, hashCode, minePruneMissing, zkReplaceHash } from "./session.mjs";
+import { khatmahStateSaved, refresh } from "./state-sync.mjs";
+import { resumeTgLogin } from "./telegram.mjs";
+import { ztNavigateAfterTab, ztOnLaunchChange, ztSetView, ztView } from "./today.mjs";
+import { closeLayer, toast } from "./ui.mjs";
+import { closeTopMenu, render, toggleTopMenu } from "./views.mjs";
+import { zuSurface } from "../shared/usage.mjs";
+/* مدخل الرئيسية: يُقيَّم بعد كل الوحدات (app.js يستورده آخرًا)، ثم يربط الأزرار ويقلع.
+   ما يحتاجه غيره من دواله يُسجَّل أولًا في bootstrap-hooks.mjs. */
+registerBootstrap({ boot, syncState, zkArmRootGuard, zkCountSurface, zkHideLaunch, zkLaunchVisible, zkShowLaunch, zkSyncSection });
 async function boot(){
   flushOutbox();
   minePruneMissing().then(changed=>{ if(changed&&appState.screen==="home") render(); });
@@ -288,7 +311,7 @@ async function syncState(){
     if(loaded&&JSON.stringify(appState.state)!==before) render();
   }finally{ syncBusy=false; }
 }
-/* السؤال الدوري احتياط للتحديث الفوري (live-sync.js): كل ١٥ ثانية إن لم يكن الاتصال
+/* السؤال الدوري احتياط للتحديث الفوري (live-sync.mjs): كل ١٥ ثانية إن لم يكن الاتصال
    الفوري قائمًا، وكل دقيقة إن كان. */
 let lastSyncAt=0;
 let syncTimer=setInterval(()=>{

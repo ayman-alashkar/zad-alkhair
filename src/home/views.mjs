@@ -1,4 +1,15 @@
 /* ===================== الشمسة ===================== */
+import { appState } from "./app-state.mjs";
+import { JUZ } from "./content.mjs";
+import { ar, daysLeft, esc, fmtTime, hourOptions, norm, plusDays, todayISO } from "./format.mjs";
+import { isOrganizer, memberOf } from "./identity.mjs";
+import { onPrayerSettingsChange } from "./prayer.mjs";
+import { JUZ_PAGES } from "./quran-map.mjs";
+import { readerLink } from "./reader-links.mjs";
+import { ZT_JUZ_PROGRESS, ztJuzOrder, ztReadJson } from "./reading-progress.mjs";
+import { linkFor, mineByPublicId, mineGet } from "./session.mjs";
+import { bind } from "./ui-bindings.mjs";
+import { BOOK_ICON, rule, TG_ICON } from "./ui.mjs";
 /* للعرض فقط: الذهبي لما تمّت قراءته، والأخضر الداكن للمحجوز، والإطار وحده للمتاح.
    النقطة الذهبية خارج الحلقة تدلّ على أجزائك. الألوان نفسها في شبكة الأجزاء. */
 function shamsa(){
@@ -191,7 +202,7 @@ function publicCardsMarkup(){
 }
 
 /* ===================== الشاشات ===================== */
-function closeTopMenu(){
+export function closeTopMenu(){
   const menu=document.getElementById("tb-popover"),btn=document.getElementById("tb-user");
   if(menu){menu.hidden=true;menu.innerHTML="";}
   if(btn) btn.setAttribute("aria-expanded","false");
@@ -214,13 +225,13 @@ function topAccountMarkup(){
     <button class="tb-menu-item" data-top-action="logout">خروج</button>
     ${appState.viewer&&appState.state&&!isOrganizer()?'<button class="tb-menu-item danger" data-top-action="leave">مغادرة الختمة</button>':""}`;
 }
-function showTopMenu(kind,mineBack=(kind==="mine"&&appState.screen==="main")){
+export function showTopMenu(kind,mineBack=(kind==="mine"&&appState.screen==="main")){
   const menu=document.getElementById("tb-popover"),btn=document.getElementById("tb-user");
   if(!menu||!btn) return;
   menu.innerHTML=kind==="mine"?topMineMarkup(mineBack):topAccountMarkup();
   menu.hidden=false;btn.setAttribute("aria-expanded","true");
 }
-function toggleTopMenu(){
+export function toggleTopMenu(){
   const menu=document.getElementById("tb-popover"),btn=document.getElementById("tb-user");
   if(!menu||!btn||!btn.textContent.trim()) return;
   if(!menu.hidden){closeTopMenu();return;}
@@ -257,7 +268,9 @@ function syncTopUser(){
    skipped; a redraw of the same screen with new content does not replay the
    entry animations (the juz cells rising, the progress ring). */
 let lastRendered={screen:"",html:""};
-function render(){
+/* حفظ إعداد المواقيت أو حذفه (prayer.mjs) يعيد رسم الرئيسية. */
+onPrayerSettingsChange(()=>render());
+export function render(){
   const v={boot:viewBoot,home:viewHome,create:viewSetup,share:viewShare,
            gate:viewGate,main:viewMain,notfound:viewNotFound,linking:viewLinking}[appState.screen]||viewBoot;
   const app=document.getElementById("app"),html=v();

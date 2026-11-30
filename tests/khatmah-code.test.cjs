@@ -8,8 +8,8 @@ const path=require("node:path");
 const read=p=>fs.readFileSync(path.join(__dirname,"..",p),"utf8");
 
 test("organizer code needs six characters, matching the server",()=>{
-  const org=read("src/home/organizer.js");
+  const org=read("src/home/organizer.mjs");
   assert.doesNotMatch(org,/nc\.length<4/);
   assert.equal((org.match(/nc\.length<6/g)||[]).length,2);
-  assert.match(read("src/home/ui-bindings.js"),/oc\.length<6/);
+  assert.match(read("src/home/ui-bindings.mjs"),/oc\.length<6/);
 });

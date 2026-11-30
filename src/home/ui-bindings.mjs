@@ -1,5 +1,22 @@
 /* ===================== الربط بالواجهة ===================== */
-function bind(){
+import { goHome } from "./account.mjs";
+import { act, copyLink, shareText } from "./actions.mjs";
+import { edge, GROUP_SEND_TIMEOUT, requestError, rpc } from "./api.mjs";
+import { appState } from "./app-state.mjs";
+import { joinKhatmahCard, loadPublicKhatmahs, openSheet, organizerCode } from "./dialogs.mjs";
+import { ar, esc, fmtG, fmtH, hourOptions, keyOf, norm, plusDays, todayISO } from "./format.mjs";
+import { cKey, deviceId, vKey } from "./identity.mjs";
+import { deadlineDialog, zTick } from "./khatmah-deadline.mjs";
+import { boot } from "./bootstrap-hooks.mjs";
+import { similarTo } from "./name-matching.mjs";
+import { enqueueEdge } from "./notification-outbox.mjs";
+import { askReminderHour, leaveDialog, memberDialog, messageDialog, orgCodeDialog, transferDialog } from "./organizer.mjs";
+import { activeKhatmahForget, activeKhatmahSet, mineForget, zkReplaceHash } from "./session.mjs";
+import { askSimilar, doSignIn, refresh } from "./state-sync.mjs";
+import { linkTelegram, openBot, startLinking, tgLogin } from "./telegram.mjs";
+import { appConfirm, closeLayer, modal, toast } from "./ui.mjs";
+import { render } from "./views.mjs";
+export function bind(){
   const $=id=>document.getElementById(id);
 
   if($("lk-retry")) $("lk-retry").onclick=async()=>{
@@ -142,7 +159,7 @@ function bind(){
   if($("btn-reset")) $("btn-reset").onclick=cancelKhatmah;
 }
 
-function settings(){
+export function settings(){
   modal(`<div class="display" style="font-size:1.4rem">إعدادات الختمة</div>
 
     <div class="field-row" style="margin-top:1rem;margin-bottom:.7rem">

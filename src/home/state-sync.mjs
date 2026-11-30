@@ -1,6 +1,15 @@
 /* ===================== البيانات ===================== */
+import { appState } from "./app-state.mjs";
+import { TG_ICON, closeLayer, modal, toast } from "./ui.mjs";
+import { onDeviceNotRecognised, rpc } from "./api.mjs";
+import { activeKhatmahForget, activeKhatmahSet, mineForget, mineRemember } from "./session.mjs";
+import { cKey, deviceId, isOrganizer, memberOf, vKey } from "./identity.mjs";
+import { ar, esc, keyOf, norm } from "./format.mjs";
+import { startLinking, tgLogin, tgLoginTimer } from "./telegram.mjs";
+import { askReminder } from "./organizer.mjs";
+import { render } from "./views.mjs";
 let refreshSeq=0;
-async function refresh(silent=false){
+export async function refresh(silent=false){
   const requestedCode=appState.code;
   if(!requestedCode) return false;
   const seq=++refreshSeq;
@@ -44,7 +53,7 @@ const KHATMAH_STATE_KEY="zad:khatmah-state-v1";
 function khatmahStateSave(){
   try{localStorage.setItem(KHATMAH_STATE_KEY,JSON.stringify({code: appState.code,state: appState.state}))}catch(_){}
 }
-function khatmahStateSaved(c){
+export function khatmahStateSaved(c){
   try{
     const saved=JSON.parse(localStorage.getItem(KHATMAH_STATE_KEY)||"null");
     return saved&&saved.code===c&&saved.state&&Array.isArray(saved.state.juz)?saved.state:null;
@@ -52,7 +61,7 @@ function khatmahStateSaved(c){
 }
 function khatmahStateForget(){try{localStorage.removeItem(KHATMAH_STATE_KEY)}catch(_){}}
 
-async function doSignIn(id,name,ocode){
+export async function doSignIn(id,name,ocode){
   let r;
   try{ r=await rpc("sign_in",{p_code:appState.code,p_id:id,p_name:name,
         p_device:deviceId(),p_org_code:ocode}); }
@@ -130,7 +139,7 @@ function deviceNotRecognised(){
   document.getElementById("dn-ok").onclick=closeLayer;
 }
 
-function askSimilar(list,typed){
+export function askSimilar(list,typed){
   const rows=list.map(m=>{
     const n=appState.state.juz.filter(j=>j.ownerId===m.id).length;
     return `<button class="asg-row" data-pick="${esc(m.id)}">

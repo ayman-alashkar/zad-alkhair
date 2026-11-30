@@ -70,6 +70,21 @@ function lastLineVerse(p) {
   return { surah, ayah, key };
 }
 
+/* زر الوضع في القارئ (appearance.mjs): يبدّل الوضع ويحفظه. (readerPage يضبط الوضع عند كل تحميل،
+   فالحفظ يُفحص في التخزين لا بإعادة التحميل.) */
+test("the reader's theme button switches to night and saves it", async () => {
+  const { page, errors, context } = await readerPage();
+  await page.goto(BASE + "/quran-read/?page=3");
+  await page.locator('.page[data-page="3"] .word').first().waitFor();
+  assert.equal(await page.getAttribute("html", "data-theme"), "light");
+  await page.evaluate(() => document.getElementById("themeBtn").click());
+  assert.equal(await page.getAttribute("html", "data-theme"), "dark");
+  assert.equal(await page.getAttribute("#themeBtn", "aria-label"), "تفعيل الوضع النهاري");
+  assert.equal(await page.evaluate(() => localStorage.getItem("zad:qcf4:theme")), "dark");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 /* «نسخ» يأخذ الآية بالرسم العثماني من نص تنزيل، لا الإملاء المبسّط المرافق لخطوط الصفحة. */
 test("copying an ayah gives its Uthmani text from Tanzil, not the simplified text behind the page fonts", async () => {
   const tanzil = Object.fromEntries(readFileSync(path.join(root, "data/quran-uthmani/tanzil-uthmani-1.1.txt"), "utf8")
@@ -120,11 +135,13 @@ test("paging through the mushaf keeps only nearby page fonts and their colours",
   const { page, errors, context } = await readerPage();
   await page.goto(BASE + "/quran-read/?page=20");
   await page.locator('.page[data-page="20"] .word').first().waitFor();
-  for (let i = 0; i < 24; i++) {
+  /* يُقلَّب حتى تُرسم الصفحة ٤٤ لا عددًا ثابتًا من الضغطات: قد يتجاهل WebKit ضغطة أثناء انتقال سابق. */
+  const page44 = page.locator('.page[data-page="44"] .word').first();
+  for (let i = 0; i < 80 && !(await page44.isVisible()); i++) {
     await page.evaluate(() => document.getElementById("nextBtn").click());
-    await page.waitForTimeout(90);
+    await page.waitForTimeout(120);
   }
-  await page.locator('.page[data-page="44"] .word').first().waitFor();
+  await page44.waitFor();
   /* التحرير يلي جلب الصفحات المجاورة، وتُعدّ الصفحة الحالية في WebKit بموضع التمرير
      فقد تكون ٤٣ لحظة آخر تحرير؛ فيُفحص أن الباقي نافذة صغيرة حول الصفحة لا عددها المطلق. */
   await page.waitForTimeout(800);
@@ -949,7 +966,7 @@ test("an adhkar link opens its section, Back leads to the adhkar page, and the h
   await page.waitForSelector("#za-screen .za-tiles");
   assert.equal(await page.textContent("#za-title"), "الأذكار");
   assert.equal(new URL(page.url()).search, "", "Back does not return to ?adhkar=");
-  /* الضغطة الثانية على الزر نفسه خلال ٧٠٠ ملّي ثانية تُهمل عمدًا (bootstrap.js). */
+  /* الضغطة الثانية على الزر نفسه خلال ٧٠٠ ملّي ثانية تُهمل عمدًا (bootstrap.mjs). */
   await page.waitForTimeout(750);
   await page.click("#za-share");
   await page.waitForFunction(() => window.__copied?.endsWith("/adhkar/"), null, { timeout: 2000 });
@@ -1000,6 +1017,26 @@ test("the prayer card marks the current prayer and links to its adhkar, with Faj
   }
 });
 
+
+/* تعديل بداية الشهر في شاشة المواقيت يغيّر التاريخ الهجري فيها وفي «اليوم» معًا
+   (onDatesChange في prayer-screen.mjs تعيد رسمهما). */
+test("adjusting the Hijri date on the prayer screen moves the date there and on the home page", async () => {
+  const prayer = JSON.stringify({ land: "اليابان", city: "ناها", lat: 26.2124, lng: 127.6809, tz: "Asia/Tokyo", method: "MuslimWorldLeague", madhab: "Shafi" });
+  const { page, errors, context } = await appPage({ storage: { "zad:prayer": prayer } });
+  await page.clock.setFixedTime(new Date("2026-11-10T12:00:00+09:00"));
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  await page.waitForSelector("#zt-hijri:not(:empty)");
+  const homeBefore = await page.textContent("#zt-hijri");
+  await page.click("#zk-launch-prayer");
+  await page.click("[data-zp-adj-toggle]");
+  const screenBefore = await page.textContent(".zp-daytitle .zt-hijri");
+  await page.click('[data-zp-adj="1"]');
+  assert.notEqual(await page.textContent(".zp-daytitle .zt-hijri"), screenBefore, "the prayer screen date moves");
+  assert.notEqual(await page.textContent("#zt-hijri"), homeBefore, "the home date moves with it");
+  assert.equal(await page.evaluate(() => localStorage.getItem("zad:hijri-adjust")), "1");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
 
 test("a reload stays on the screen that is showing (home, khatmahs or prayer times)", async () => {
   const { page, errors, context } = await appPage();

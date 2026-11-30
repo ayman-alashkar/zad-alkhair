@@ -82,7 +82,7 @@ test("a server error keeps the counts for next time; ?nostats stops counting",as
 });
 
 test("both apps import the usage module, sharing the install analytics identity",()=>{
-  assert.match(read("src/home/app.js"),/from "\.\.\/shared\/usage\.mjs"/);
+  assert.match(read("src/home/app.js"),/import (?:.* from )?"\.\.\/shared\/usage\.mjs"/);
   assert.match(read("src/reader/app.js"),/from "\.\.\/shared\/usage\.mjs"/);
   assert.match(read("index.html"),/record_usage/);
   assert.match(read("quran/runtime/reader.js"),/record_usage/);

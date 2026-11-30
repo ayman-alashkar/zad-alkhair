@@ -6,7 +6,7 @@ const root = path.join(__dirname, "..");
 const pages = require("../src/home/adhkar-pages.json");
 
 test("every adhkar section has its link page, share image and the app's slug", () => {
-  const app = fs.readFileSync(path.join(root, "src/home/adhkar.js"), "utf8");
+  const app = fs.readFileSync(path.join(root, "src/home/adhkar.mjs"), "utf8");
   const slugs = Object.values(eval("(" + app.match(/const ZA_SLUGS=(\{[^}]*\})/)[1] + ")"));
   assert.deepEqual(pages.map(p => p.slug).filter(s => !["index", "wird"].includes(s)).sort(), slugs.sort());
   for (const page of pages) {

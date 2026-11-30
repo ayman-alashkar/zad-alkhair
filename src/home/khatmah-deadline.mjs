@@ -1,5 +1,8 @@
 /* ═══════════ موعد الختمة والعدّاد ═══════════ */
-function deadlineDialog(){
+import { appState } from "./app-state.mjs";
+import { closeLayer, modal } from "./ui.mjs";
+import { ar, dayWord, esc, fmtClockG, fmtClockH } from "./format.mjs";
+export function deadlineDialog(){
   if(!appState.state||!appState.state.endDate) return;
   modal(`<div class="deadline-dialog" role="dialog" aria-modal="true" aria-label="موعد انتهاء الختمة">
     <p class="deadline-copy">التاريخ المتفق عليه للانتهاء من القراءة الجماعية لهذه الختمة هو:</p>
@@ -13,7 +16,7 @@ function deadlineDialog(){
 }
 
 /* الوقت المتبقّي حتى نهاية يوم الموعد، في لوحة التقدّم (khatmahProgress). */
-function zTick(){
+export function zTick(){
   const hms=document.getElementById("cd-hms");
   if(!hms||!appState.state||!appState.state.endDate) return;
   const days=document.getElementById("cd-days"), lab=document.getElementById("cd-lab");
@@ -29,4 +32,4 @@ function zTick(){
   hms.textContent=ar(`${p(Math.floor(t/3600)%24)}:${p(Math.floor(t/60)%60)}:${p(t%60)}`);
 }
 /* حلقة تُصحّح انحرافها، فتقع كل نبضة على رأس الثانية */
-function zLoop(){ zTick(); setTimeout(zLoop, 1000-(Date.now()%1000)); }
+export function zLoop(){ zTick(); setTimeout(zLoop, 1000-(Date.now()%1000)); }

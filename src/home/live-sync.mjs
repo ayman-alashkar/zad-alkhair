@@ -8,6 +8,11 @@
      - heartbeat كل ٢٥ ثانية على الموضوع "phoenix"، وإلا أغلق الخادم الاتصال.
      - broadcast حين تصل إشارة.
    إن انقطع الاتصال يُعاد بفواصل متزايدة، ويبقى السؤال الدوري القديم احتياطًا. */
+import { appState } from "./app-state.mjs";
+import { syncState, zkLaunchVisible } from "./bootstrap-hooks.mjs";
+import { SUPABASE_KEY, SUPABASE_URL } from "./config.mjs";
+import { activeKhatmahGet } from "./session.mjs";
+import { ztReadingRender, ztView } from "./today.mjs";
 const ZL_URL=SUPABASE_URL.replace(/^http/,"ws")+"/realtime/v1/websocket?apikey="+encodeURIComponent(SUPABASE_KEY)+"&vsn=1.0.0";
 const ZL_HEARTBEAT=25000;
 const ZL_BACKOFF=[1000,2000,5000,10000,30000];
@@ -22,7 +27,7 @@ function zlWantedCode(){
   return String(open||(typeof activeKhatmahGet==="function"?activeKhatmahGet():"")||"").trim().toUpperCase();
 }
 /* هل الاتصال الفوري سليم؟ يُبطئ السؤال الدوري حين يكون كذلك. */
-function zlHealthy(){return zlJoined&&!!zlSocket&&zlSocket.readyState===1}
+export function zlHealthy(){return zlJoined&&!!zlSocket&&zlSocket.readyState===1}
 
 function zlSend(topic,event,payload,joinRef){
   if(!zlSocket||zlSocket.readyState!==1)return "";
@@ -97,7 +102,7 @@ function zlRestart(){
   zlScheduleRetry();
 }
 /* تُستدعى حين تتغير الختمة المهمّة أو يعود الاتصال أو التطبيق إلى الواجهة. */
-function zlEnsure(){
+export function zlEnsure(){
   if(!zlWantedCode()){
     if(zlSocket&&zlTopic&&zlJoined)zlSend("realtime:khatmah:"+zlTopic,"phx_leave",{},zlJoinRef);
     zlJoined=false;zlTopic="";
