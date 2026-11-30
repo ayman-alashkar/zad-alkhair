@@ -22,7 +22,7 @@ test("no reader source changes a colour font's colours from CSS (override-colors
 });
 
 test("the reader picks the baked palettes by number, in the order the fonts were written", () => {
-  const js = read("src/reader/qcf-palettes.js");
+  const js = read("src/reader/qcf-palettes.mjs");
   const order = JSON.parse(js.match(/const QCF_PALETTE_ORDER=(\[[^\]]*\]);/)[1]);
   assert.deepEqual(order, JSON.parse(read("scripts/qcf-palettes.json")).order);
   assert.match(js, /base-palette:\$\{index\}/);

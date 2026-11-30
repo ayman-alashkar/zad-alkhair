@@ -5336,6 +5336,8 @@ var sheet = (...args) => reader.sheet(...args);
 var showToast = (...args) => reader.showToast(...args);
 var trimPageDom = (...args) => reader.trimPageDom(...args);
 var updatePage = (...args) => reader.updatePage(...args);
+var afterPageFit = (...args) => reader.afterPageFit(...args);
+var surahGlyphAspect = (...args) => reader.surahGlyphAspect(...args);
 var isReaderBooted = () => reader.isReaderBooted();
 var readerValues = {};
 function registerReaderValues(values) {
@@ -8295,6 +8297,200 @@ function initPlaylistUi() {
   syncReciterCapabilities();
 }
 
+// src/reader/qcf-palettes.mjs
+var QCF_PALETTE_ORDER = ["lt", "la", "lj", "dt", "da", "dj"];
+var qcfPaletteStyles = /* @__PURE__ */ new Map();
+function removeQcfPalettes(fam) {
+  qcfPaletteStyles.get(fam)?.remove();
+  qcfPaletteStyles.delete(fam);
+}
+function addQcfPalettes(fam) {
+  removeQcfPalettes(fam);
+  const n = fam.slice(7), page = `.page[data-qfont="${fam}"]`, css = [];
+  QCF_PALETTE_ORDER.forEach((key, index) => css.push(`@font-palette-values --q${n}${key}{font-family:"${fam}";base-palette:${index}}`));
+  css.push(
+    `${page} .word{font-palette:--q${n}lt}`,
+    `${page} .word.allah{font-palette:--q${n}la}`,
+    `html[data-theme="dark"] ${page} .word{font-palette:--q${n}dt}`,
+    `html[data-theme="dark"] ${page} .word.allah{font-palette:--q${n}da}`,
+    /* التجويد يغلب لون لفظ الجلالة، كما في مصحف التجويد. */
+    `html[data-tajweed="on"] ${page} .word,html[data-tajweed="on"] ${page} .word.allah{font-palette:--q${n}lj}`,
+    `html[data-theme="dark"][data-tajweed="on"] ${page} .word,html[data-theme="dark"][data-tajweed="on"] ${page} .word.allah{font-palette:--q${n}dj}`
+  );
+  const style = document.createElement("style");
+  style.dataset.qfont = fam;
+  style.textContent = css.join("\n");
+  document.head.appendChild(style);
+  qcfPaletteStyles.set(fam, style);
+}
+var TAJWEED_KEY = "zad:mushaf-tajweed";
+var TAJWEED_LEGEND = [
+  ["المدود", [["tj8", "مدّ ٦ حركات لزوماً"], ["tj7", "مدّ واجب ٤ أو ٥ حركات"], ["tj6", "مدّ ٢ أو ٤ أو ٦ جوازاً"], ["tj5", "مدّ حركتان"]]],
+  ["أحكام الحروف", [["tj1", "إخفاء، ومواقع الغنّة (حركتان)"], ["tj3", "إدغام، وما لا يُلفظ"], ["tj2", "تفخيم"], ["tj4", "قلقلة"]]]
+];
+function setTajweed(on, announce = false) {
+  document.documentElement.dataset.tajweed = on ? "on" : "off";
+  storageSet(TAJWEED_KEY, on ? "1" : "0");
+  const btn = document.getElementById("tajweedBtn");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(on));
+    btn.classList.toggle("active", on);
+  }
+  if (announce) showToast(on ? "تم تفعيل وضع التجويد" : "تم إيقاف وضع التجويد");
+}
+function initQcfPalettes() {
+  {
+    const btn = document.getElementById("tajweedBtn");
+    const strip = document.getElementById("tajweedStrip");
+    if (strip) strip.innerHTML = TAJWEED_LEGEND.map(([title, items]) => `<div class="tj-col"><b>${title}</b>${items.map(([c, name]) => `<span><i class="tj-swatch ${c}"></i>${name}</span>`).join("")}</div>`).join("");
+    if (btn) {
+      btn.hidden = false;
+      btn.onclick = () => {
+        const r = document.documentElement.dataset.riwaya;
+        if (r && r !== "hafs") {
+          showToast("ألوان التجويد لرواية حفص فقط");
+          return;
+        }
+        setTajweed(document.documentElement.dataset.tajweed !== "on", true);
+      };
+    }
+    setTajweed(storageGet(TAJWEED_KEY, "0") === "1");
+  }
+}
+
+// src/reader/page-fit.mjs
+var INK_GUARD = 0.45;
+var MIN_LINE_PX = 24;
+var FLOOR_TOLERANCE = 0.9;
+var MIN_LINE_GAP = 6;
+var pageFitJobs = /* @__PURE__ */ new WeakMap();
+function fitPage2(p) {
+  const root = document.querySelector(`.page[data-page="${p}"]`);
+  if (!root) return;
+  const stage = root.querySelector(".page-stage"), host = root.querySelector(".mushaf");
+  if (!stage || !host) return;
+  const normal = [...host.querySelectorAll(".line-inner:not(.surah-line):not(.bismillah-line)")];
+  if (!normal.length) return;
+  const base = p <= 2 ? 112 : 104;
+  const surahBase = p <= 2 ? 116 : 108;
+  const basBase = p <= 2 ? 102 : 96;
+  const surahs = [...host.querySelectorAll(".surah-line")];
+  const bases = [...host.querySelectorAll(".bismillah-line")];
+  const job2 = {};
+  pageFitJobs.set(root, job2);
+  const isCurrent = () => pageFitJobs.get(root) === job2 && root.isConnected && root.querySelector(".mushaf") === host;
+  requestAnimationFrame(() => {
+    if (!isCurrent() || stage.clientWidth <= 0 || stage.clientHeight <= 0) return;
+    const scrollTop = stage.scrollTop;
+    normal.forEach((x) => x.style.fontSize = base + "px");
+    surahs.forEach((x) => x.style.fontSize = surahBase + "px");
+    bases.forEach((x) => x.style.fontSize = basBase + "px");
+    stage.classList.remove("scrolls");
+    host.style.justifyContent = "center";
+    host.style.gap = "0px";
+    host.style.paddingTop = "";
+    host.style.paddingBottom = "";
+    surahs.forEach((x) => x.style.minHeight = "");
+    const targetW = Math.min(stage.clientWidth * 0.985, host.clientWidth * 0.995);
+    const widthFit = getComputedStyle(host).getPropertyValue("--mushaf-fit-width").trim() === "1";
+    const readingH = host.clientHeight;
+    const targetH = readingH * 0.955;
+    const maxW = Math.max(...normal.map((x) => x.getBoundingClientRect().width), 1);
+    const rows = [...host.children];
+    const rawH = Math.max(rows.reduce((sum, row) => {
+      const inner = row.querySelector(".line-inner");
+      if (!inner) return sum;
+      const box = inner.getBoundingClientRect(), cs = getComputedStyle(inner);
+      return sum + box.height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+    }, 0), 1);
+    const banners = [];
+    let bannerExtra = 0;
+    surahs.forEach((line) => {
+      const banner = line.querySelector("canvas.surah-banner");
+      if (!banner) return;
+      const aspect = surahGlyphAspect(banner.dataset.glyph);
+      if (!(aspect > 0)) return;
+      const widthAtBase = maxW * 0.965;
+      banners.push({ line, banner, aspect });
+      bannerExtra += Math.max(0, widthAtBase / aspect - line.getBoundingClientRect().height);
+    });
+    const inkGuard = INK_GUARD * (normal[0].getBoundingClientRect().height || base * 1.33);
+    const pageH = rawH + bannerExtra + inkGuard;
+    const wScale = widthFit ? targetW / maxW : Math.min(1, targetW / maxW);
+    const floorScale = Math.min(MIN_LINE_PX / base, wScale);
+    const needsSpacing = widthFit || stage.clientWidth > readingH || targetH / pageH < floorScale * FLOOR_TOLERANCE;
+    const minGap = (p >= 3 || widthFit) && rows.length > 1 && needsSpacing ? widthFit ? Math.max(MIN_LINE_GAP, base * wScale * 0.15) : MIN_LINE_GAP : 0;
+    const gapHeight = minGap * Math.max(0, rows.length - 1);
+    const hScale = Math.max(0, (targetH - gapHeight) / pageH);
+    const scale = widthFit ? wScale : hScale < floorScale * FLOOR_TOLERANCE ? floorScale : Math.min(wScale, hScale);
+    const overflows = scale > hScale + 1e-4;
+    normal.forEach((x) => x.style.fontSize = base * scale + "px");
+    surahs.forEach((x) => x.style.fontSize = surahBase * scale + "px");
+    bases.forEach((x) => x.style.fontSize = basBase * scale + "px");
+    banners.forEach(({ line, banner, aspect }) => {
+      const w = Math.min(maxW * scale * 0.965, host.clientWidth * 0.96);
+      banner.style.width = w + "px";
+      line.style.minHeight = w / aspect + "px";
+    });
+    stage.classList.toggle("scrolls", overflows);
+    host.style.justifyContent = overflows ? "flex-start" : "center";
+    host.style.gap = minGap + "px";
+    if (widthFit && overflows) {
+      host.style.paddingTop = Math.ceil(Math.max(10, inkGuard * scale / 2)) + "px";
+      host.style.paddingBottom = Math.ceil(Math.max(26, inkGuard * scale)) + "px";
+    }
+    if (p >= 3 && !overflows && rows.length > 1) {
+      const rowHeight = rows.reduce((sum, row) => sum + row.getBoundingClientRect().height, 0);
+      const usable = readingH * 0.955;
+      const spare = Math.max(0, usable - rowHeight);
+      const gap = Math.max(minGap, Math.min(18, spare / (rows.length - 1)));
+      host.style.gap = gap.toFixed(2) + "px";
+    }
+    stage.scrollTop = overflows ? scrollTop : 0;
+    if (typeof afterPageFit === "function") afterPageFit(root);
+    requestAnimationFrame(() => {
+      if (!isCurrent()) return;
+      banners.forEach(({ banner }) => renderSurahHeaderCanvas(banner, banner.dataset.glyph));
+    });
+  });
+}
+
+// src/reader/uthmani.mjs
+var UTHMANI_BASE = "/data/quran-uthmani/";
+var uthmaniSurahs = /* @__PURE__ */ new Map();
+var uthmaniReady = /* @__PURE__ */ new Map();
+function uthmaniLoad(s) {
+  s = Number(s);
+  if (!Number.isInteger(s) || s < 1 || s > 114) return Promise.resolve(null);
+  if (!uthmaniSurahs.has(s)) {
+    const job2 = fetch(`${UTHMANI_BASE}${pad3(s)}.json`, { cache: "force-cache" }).then((response) => response.ok ? response.json() : null).then((data) => Array.isArray(data?.verses) ? data.verses : null).catch(() => null).then((verses) => {
+      if (verses) uthmaniReady.set(s, verses);
+      else uthmaniSurahs.delete(s);
+      return verses;
+    });
+    uthmaniSurahs.set(s, job2);
+  }
+  return uthmaniSurahs.get(s);
+}
+function uthmaniPick(verses, s, a) {
+  const text = verses?.[a - 1];
+  if (!text) return null;
+  if (a !== 1 || s === 1 || s === 9) return text;
+  const words = text.split(" ");
+  return words[0].replace(/[ً-ْ]/g, "") === "بسم" ? words.slice(4).join(" ") : text;
+}
+function uthmaniVerseNow(k) {
+  const v = verseParts(k);
+  return uthmaniPick(uthmaniReady.get(v.s), v.s, v.a);
+}
+async function uthmaniVerse(k) {
+  const v = verseParts(k);
+  return uthmaniPick(await uthmaniLoad(v.s), v.s, v.a);
+}
+function cleanSimpleQuranText(text) {
+  return String(text || "").replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code))).replace(/\s*#1969\b/g, " ۩").replace(/\s{2,}/g, " ").trim();
+}
+
 // src/reader/app.js
 (() => {
   "use strict";
@@ -8345,6 +8541,8 @@ function initPlaylistUi() {
     showToast: showToast2,
     trimPageDom: trimPageDom2,
     updatePage: updatePage2,
+    afterPageFit: afterPageFit2,
+    surahGlyphAspect: surahGlyphAspect2,
     isReaderBooted: () => readerBooted
   });
   const storedReciter = storageJsonGet(STORAGE_KEYS.qari, null);
@@ -8797,7 +8995,7 @@ function initPlaylistUi() {
     ctx.globalCompositeOperation = "source-over";
   }
   const surahAspectCache = /* @__PURE__ */ new Map();
-  function surahGlyphAspect(glyph) {
+  function surahGlyphAspect2(glyph) {
     if (surahAspectCache.has(glyph)) return surahAspectCache.get(glyph);
     const sample = 260;
     const probe = document.createElement("canvas").getContext("2d");
@@ -8820,191 +9018,7 @@ function initPlaylistUi() {
     if (ready2 && aspect > 0) surahAspectCache.set(glyph, aspect);
     return aspect;
   }
-  const QCF_PALETTE_ORDER = ["lt", "la", "lj", "dt", "da", "dj"];
-  const qcfPaletteStyles = /* @__PURE__ */ new Map();
-  function removeQcfPalettes(fam) {
-    qcfPaletteStyles.get(fam)?.remove();
-    qcfPaletteStyles.delete(fam);
-  }
-  function addQcfPalettes(fam) {
-    removeQcfPalettes(fam);
-    const n = fam.slice(7), page = `.page[data-qfont="${fam}"]`, css = [];
-    QCF_PALETTE_ORDER.forEach((key, index) => css.push(`@font-palette-values --q${n}${key}{font-family:"${fam}";base-palette:${index}}`));
-    css.push(
-      `${page} .word{font-palette:--q${n}lt}`,
-      `${page} .word.allah{font-palette:--q${n}la}`,
-      `html[data-theme="dark"] ${page} .word{font-palette:--q${n}dt}`,
-      `html[data-theme="dark"] ${page} .word.allah{font-palette:--q${n}da}`,
-      /* التجويد يغلب لون لفظ الجلالة، كما في مصحف التجويد. */
-      `html[data-tajweed="on"] ${page} .word,html[data-tajweed="on"] ${page} .word.allah{font-palette:--q${n}lj}`,
-      `html[data-theme="dark"][data-tajweed="on"] ${page} .word,html[data-theme="dark"][data-tajweed="on"] ${page} .word.allah{font-palette:--q${n}dj}`
-    );
-    const style = document.createElement("style");
-    style.dataset.qfont = fam;
-    style.textContent = css.join("\n");
-    document.head.appendChild(style);
-    qcfPaletteStyles.set(fam, style);
-  }
-  const TAJWEED_KEY = "zad:mushaf-tajweed";
-  const TAJWEED_LEGEND = [
-    ["المدود", [["tj8", "مدّ ٦ حركات لزوماً"], ["tj7", "مدّ واجب ٤ أو ٥ حركات"], ["tj6", "مدّ ٢ أو ٤ أو ٦ جوازاً"], ["tj5", "مدّ حركتان"]]],
-    ["أحكام الحروف", [["tj1", "إخفاء، ومواقع الغنّة (حركتان)"], ["tj3", "إدغام، وما لا يُلفظ"], ["tj2", "تفخيم"], ["tj4", "قلقلة"]]]
-  ];
-  function setTajweed(on, announce = false) {
-    document.documentElement.dataset.tajweed = on ? "on" : "off";
-    storageSet(TAJWEED_KEY, on ? "1" : "0");
-    const btn = document.getElementById("tajweedBtn");
-    if (btn) {
-      btn.setAttribute("aria-pressed", String(on));
-      btn.classList.toggle("active", on);
-    }
-    if (announce) showToast2(on ? "تم تفعيل وضع التجويد" : "تم إيقاف وضع التجويد");
-  }
-  {
-    const btn = document.getElementById("tajweedBtn");
-    const strip = document.getElementById("tajweedStrip");
-    if (strip) strip.innerHTML = TAJWEED_LEGEND.map(([title, items]) => `<div class="tj-col"><b>${title}</b>${items.map(([c, name]) => `<span><i class="tj-swatch ${c}"></i>${name}</span>`).join("")}</div>`).join("");
-    if (btn) {
-      btn.hidden = false;
-      btn.onclick = () => {
-        const r = document.documentElement.dataset.riwaya;
-        if (r && r !== "hafs") {
-          showToast2("ألوان التجويد لرواية حفص فقط");
-          return;
-        }
-        setTajweed(document.documentElement.dataset.tajweed !== "on", true);
-      };
-    }
-    setTajweed(storageGet(TAJWEED_KEY, "0") === "1");
-  }
-  const INK_GUARD = 0.45;
-  const MIN_LINE_PX = 24;
-  const FLOOR_TOLERANCE = 0.9;
-  const MIN_LINE_GAP = 6;
-  const pageFitJobs = /* @__PURE__ */ new WeakMap();
-  function fitPage2(p) {
-    const root = document.querySelector(`.page[data-page="${p}"]`);
-    if (!root) return;
-    const stage = root.querySelector(".page-stage"), host = root.querySelector(".mushaf");
-    if (!stage || !host) return;
-    const normal = [...host.querySelectorAll(".line-inner:not(.surah-line):not(.bismillah-line)")];
-    if (!normal.length) return;
-    const base = p <= 2 ? 112 : 104;
-    const surahBase = p <= 2 ? 116 : 108;
-    const basBase = p <= 2 ? 102 : 96;
-    const surahs = [...host.querySelectorAll(".surah-line")];
-    const bases = [...host.querySelectorAll(".bismillah-line")];
-    const job2 = {};
-    pageFitJobs.set(root, job2);
-    const isCurrent = () => pageFitJobs.get(root) === job2 && root.isConnected && root.querySelector(".mushaf") === host;
-    requestAnimationFrame(() => {
-      if (!isCurrent() || stage.clientWidth <= 0 || stage.clientHeight <= 0) return;
-      const scrollTop = stage.scrollTop;
-      normal.forEach((x) => x.style.fontSize = base + "px");
-      surahs.forEach((x) => x.style.fontSize = surahBase + "px");
-      bases.forEach((x) => x.style.fontSize = basBase + "px");
-      stage.classList.remove("scrolls");
-      host.style.justifyContent = "center";
-      host.style.gap = "0px";
-      host.style.paddingTop = "";
-      host.style.paddingBottom = "";
-      surahs.forEach((x) => x.style.minHeight = "");
-      const targetW = Math.min(stage.clientWidth * 0.985, host.clientWidth * 0.995);
-      const widthFit = getComputedStyle(host).getPropertyValue("--mushaf-fit-width").trim() === "1";
-      const readingH = host.clientHeight;
-      const targetH = readingH * 0.955;
-      const maxW = Math.max(...normal.map((x) => x.getBoundingClientRect().width), 1);
-      const rows = [...host.children];
-      const rawH = Math.max(rows.reduce((sum, row) => {
-        const inner = row.querySelector(".line-inner");
-        if (!inner) return sum;
-        const box = inner.getBoundingClientRect(), cs = getComputedStyle(inner);
-        return sum + box.height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
-      }, 0), 1);
-      const banners = [];
-      let bannerExtra = 0;
-      surahs.forEach((line) => {
-        const banner = line.querySelector("canvas.surah-banner");
-        if (!banner) return;
-        const aspect = surahGlyphAspect(banner.dataset.glyph);
-        if (!(aspect > 0)) return;
-        const widthAtBase = maxW * 0.965;
-        banners.push({ line, banner, aspect });
-        bannerExtra += Math.max(0, widthAtBase / aspect - line.getBoundingClientRect().height);
-      });
-      const inkGuard = INK_GUARD * (normal[0].getBoundingClientRect().height || base * 1.33);
-      const pageH = rawH + bannerExtra + inkGuard;
-      const wScale = widthFit ? targetW / maxW : Math.min(1, targetW / maxW);
-      const floorScale = Math.min(MIN_LINE_PX / base, wScale);
-      const needsSpacing = widthFit || stage.clientWidth > readingH || targetH / pageH < floorScale * FLOOR_TOLERANCE;
-      const minGap = (p >= 3 || widthFit) && rows.length > 1 && needsSpacing ? widthFit ? Math.max(MIN_LINE_GAP, base * wScale * 0.15) : MIN_LINE_GAP : 0;
-      const gapHeight = minGap * Math.max(0, rows.length - 1);
-      const hScale = Math.max(0, (targetH - gapHeight) / pageH);
-      const scale = widthFit ? wScale : hScale < floorScale * FLOOR_TOLERANCE ? floorScale : Math.min(wScale, hScale);
-      const overflows = scale > hScale + 1e-4;
-      normal.forEach((x) => x.style.fontSize = base * scale + "px");
-      surahs.forEach((x) => x.style.fontSize = surahBase * scale + "px");
-      bases.forEach((x) => x.style.fontSize = basBase * scale + "px");
-      banners.forEach(({ line, banner, aspect }) => {
-        const w = Math.min(maxW * scale * 0.965, host.clientWidth * 0.96);
-        banner.style.width = w + "px";
-        line.style.minHeight = w / aspect + "px";
-      });
-      stage.classList.toggle("scrolls", overflows);
-      host.style.justifyContent = overflows ? "flex-start" : "center";
-      host.style.gap = minGap + "px";
-      if (widthFit && overflows) {
-        host.style.paddingTop = Math.ceil(Math.max(10, inkGuard * scale / 2)) + "px";
-        host.style.paddingBottom = Math.ceil(Math.max(26, inkGuard * scale)) + "px";
-      }
-      if (p >= 3 && !overflows && rows.length > 1) {
-        const rowHeight = rows.reduce((sum, row) => sum + row.getBoundingClientRect().height, 0);
-        const usable = readingH * 0.955;
-        const spare = Math.max(0, usable - rowHeight);
-        const gap = Math.max(minGap, Math.min(18, spare / (rows.length - 1)));
-        host.style.gap = gap.toFixed(2) + "px";
-      }
-      stage.scrollTop = overflows ? scrollTop : 0;
-      if (typeof afterPageFit === "function") afterPageFit(root);
-      requestAnimationFrame(() => {
-        if (!isCurrent()) return;
-        banners.forEach(({ banner }) => renderSurahHeaderCanvas2(banner, banner.dataset.glyph));
-      });
-    });
-  }
-  const UTHMANI_BASE = "/data/quran-uthmani/";
-  const uthmaniSurahs = /* @__PURE__ */ new Map(), uthmaniReady = /* @__PURE__ */ new Map();
-  function uthmaniLoad(s) {
-    s = Number(s);
-    if (!Number.isInteger(s) || s < 1 || s > 114) return Promise.resolve(null);
-    if (!uthmaniSurahs.has(s)) {
-      const job2 = fetch(`${UTHMANI_BASE}${pad3(s)}.json`, { cache: "force-cache" }).then((response) => response.ok ? response.json() : null).then((data) => Array.isArray(data?.verses) ? data.verses : null).catch(() => null).then((verses) => {
-        if (verses) uthmaniReady.set(s, verses);
-        else uthmaniSurahs.delete(s);
-        return verses;
-      });
-      uthmaniSurahs.set(s, job2);
-    }
-    return uthmaniSurahs.get(s);
-  }
-  function uthmaniPick(verses, s, a) {
-    const text = verses?.[a - 1];
-    if (!text) return null;
-    if (a !== 1 || s === 1 || s === 9) return text;
-    const words = text.split(" ");
-    return words[0].replace(/[ً-ْ]/g, "") === "بسم" ? words.slice(4).join(" ") : text;
-  }
-  function uthmaniVerseNow(k) {
-    const v = verseParts(k);
-    return uthmaniPick(uthmaniReady.get(v.s), v.s, v.a);
-  }
-  async function uthmaniVerse(k) {
-    const v = verseParts(k);
-    return uthmaniPick(await uthmaniLoad(v.s), v.s, v.a);
-  }
-  function cleanSimpleQuranText(text) {
-    return String(text || "").replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code))).replace(/\s*#1969\b/g, " ۩").replace(/\s{2,}/g, " ").trim();
-  }
+  initQcfPalettes();
   let downX = 0, downY = 0, swipeActive = false;
   function clearVerseContext() {
     const context = document.getElementById("readerContext");
@@ -9053,7 +9067,7 @@ function initPlaylistUi() {
     pendingReveal = anchor || null;
     applyPendingReveal();
   }
-  function afterPageFit(root) {
+  function afterPageFit2(root) {
     if (pendingReveal && root.contains(pendingReveal)) applyPendingReveal();
   }
   function applyPendingReveal() {

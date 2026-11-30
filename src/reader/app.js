@@ -22,6 +22,9 @@ import { playback } from "./player-state.mjs";
 import { JUZ_PAGES, LOCAL_HIZB_QUARTERS, TOTAL_PAGES, hizbPositionForPage, juzForPage, pageMilestoneLabel, verseParts } from "./quran-structure.mjs";
 import { audio, audioPreload, loading, menu, notice, toast, track } from "./reader-dom.mjs";
 import { initPlaylistUi } from "./playlist-ui.mjs";
+import { addQcfPalettes, initQcfPalettes, removeQcfPalettes } from "./qcf-palettes.mjs";
+import { fitPage } from "./page-fit.mjs";
+import { cleanSimpleQuranText, uthmaniLoad, uthmaniVerse, uthmaniVerseNow } from "./uthmani.mjs";
 import { defaultReciter, isSurahOnly, RECITERS, validateReciterConfig, wholeSurahAudioUrl } from "./reciters.mjs";
 import { ayahAudioSourceId, getMp3Timing, maxAyah } from "./audio-sources.mjs";
 import { initPlayerUi, showPlayer, updatePlayer } from "./player-ui.mjs";
@@ -67,18 +70,16 @@ registerReader({
   armReaderBackGuard, audioOfflinePackages, bindSurahDownloadButton, clearVerseSelection, directQuranPath,
   ensureOfflinePlaybackReciter, ensurePage, enterReaderSurface, getVersePage, go, normalizeArabic, openQuranIndex,
   prefetchAround, refreshAudioDownloadButton, revealVerse, revelationArabic, setIndexPlaybackBoundary,
-  shareHubPayload, sheet, showToast, trimPageDom, updatePage,
+  shareHubPayload, sheet, showToast, trimPageDom, updatePage, afterPageFit, surahGlyphAspect,
   isReaderBooted: () => readerBooted,
 });
 
 
 /* @include state.js */
 /* @include mushaf.js */
-/* @include qcf-palettes.js */
+initQcfPalettes();
 
-/* @include page-fit.js */
 
-/* @include uthmani.js */
 /* @include reading-tools.js */
 
 /* @include library.js */

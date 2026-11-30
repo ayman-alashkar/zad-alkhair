@@ -23,7 +23,7 @@
 
 ### ألوان مصحف QCF V4
 
-خط كل صفحة ملوّن (COLR/CPAL). مجموعات الألوان الست (التلاوة ولفظ الجلالة والتجويد، نهارًا وليلًا) مكتوبة في جدول CPAL للخطوط نفسها، مصدرها `scripts/qcf-palettes.json` ويكتبها `scripts/bake-qcf-palettes.py`. والقارئ يختار المجموعة برقمها فقط (`base-palette` في `src/reader/qcf-palettes.js`). لا يُستعمل `override-colors` أبدًا: تغيير ألوان خط ملوّن من CSS يُسقط Chromium على Windows (STATUS_BREAKPOINT) حين يتخلص المتصفح من الخط، وكان سبب انهيار التطبيق على الحاسب (٢٦ و٣٠ نوفمبر). لتغيير لون: عدّل الملف JSON، وشغّل السكربت، وأعد بناء حزم التنزيل (`build-offline-packs.mjs`)، فتتغيّر نسخة المصحف ويعيد المستخدمون تنزيله. `tests/qcf-palettes.test.cjs` يمنع عودة `override-colors`.
+خط كل صفحة ملوّن (COLR/CPAL). مجموعات الألوان الست (التلاوة ولفظ الجلالة والتجويد، نهارًا وليلًا) مكتوبة في جدول CPAL للخطوط نفسها، مصدرها `scripts/qcf-palettes.json` ويكتبها `scripts/bake-qcf-palettes.py`. والقارئ يختار المجموعة برقمها فقط (`base-palette` في `src/reader/qcf-palettes.mjs`). لا يُستعمل `override-colors` أبدًا: تغيير ألوان خط ملوّن من CSS يُسقط Chromium على Windows (STATUS_BREAKPOINT) حين يتخلص المتصفح من الخط، وكان سبب انهيار التطبيق على الحاسب (٢٦ و٣٠ نوفمبر). لتغيير لون: عدّل الملف JSON، وشغّل السكربت، وأعد بناء حزم التنزيل (`build-offline-packs.mjs`)، فتتغيّر نسخة المصحف ويعيد المستخدمون تنزيله. `tests/qcf-palettes.test.cjs` يمنع عودة `override-colors`.
 
 ### الشريط السفلي وطبقات العرض
 

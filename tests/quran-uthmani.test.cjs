@@ -35,7 +35,7 @@ function loadUthmani() {
     }
   };
   vm.createContext(context);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src/reader/uthmani.js"), "utf8") +
+  vm.runInContext(require("./helpers/reader-script.cjs").readerScript("uthmani") +
     "\n;Object.assign(globalThis,{uthmaniVerse,uthmaniVerseNow,cleanSimpleQuranText});", context);
   return context;
 }
