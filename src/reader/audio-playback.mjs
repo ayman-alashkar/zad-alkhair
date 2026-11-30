@@ -1,10 +1,11 @@
+import { AUDIO_OFFLINE_UNAVAILABLE, ensureOfflinePlaybackReciter } from "./library.mjs";
+import { showToast } from "./mushaf.mjs";
 import { audioUrl, ayahAudioSourceId, getMp3Timing, isTimedProvider, maxAyah, resolveGaplessForCurrentSurah } from "./audio-sources.mjs";
 import { playback } from "./player-state.mjs";
 import { collapsePlayer, installAudioFabDrag, mediaReady, resetAudioProgress, showPlayer, stopPlayer, syncPlay, syncPlaybackSelection, updatePlayer } from "./player-ui.mjs";
 import { playQueueEntry } from "./playlist.mjs";
 import { verseParts } from "./quran-structure.mjs";
 import { audio, audioPreload } from "./reader-dom.mjs";
-import { ensureOfflinePlaybackReciter, readerValues, showToast } from "./reader-hooks.mjs";
 import { reading } from "./reader-state.mjs";
 import { defaultReciter, isSurahOnly, normalizeWholeSurahPlayback, RECITERS, wholeSurahAudioUrl } from "./reciters.mjs";
 import { riwayaFilesFor, riwayaSurahMissing } from "./riwaya-player.mjs";
@@ -172,7 +173,7 @@ export function handleAudioFailure(error,requestId){
       delete audio.dataset.source;playCurrent(false);
     },delay);
   }else{
-    showToast(error?.name==="NotAllowedError"?"اضغط تشغيل لمتابعة التلاوة":navigator.onLine?"تعذّر تحميل التلاوة. اضغط تشغيل للمحاولة مجدداً":readerValues.AUDIO_OFFLINE_UNAVAILABLE);
+    showToast(error?.name==="NotAllowedError"?"اضغط تشغيل لمتابعة التلاوة":navigator.onLine?"تعذّر تحميل التلاوة. اضغط تشغيل للمحاولة مجدداً":AUDIO_OFFLINE_UNAVAILABLE);
     syncPlay();
   }
 }

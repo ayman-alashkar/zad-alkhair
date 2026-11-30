@@ -51,7 +51,7 @@ test("juz page ranges on the home screen match the reader's",()=>{
 });
 
 test("the reader records the furthest page only inside the user's unfinished juz",()=>{
-  const src=read("src/reader/reading-tools.js");
+  const src=read("src/reader/reading-tools.mjs").replace(/^export /gm,"");
   const start=src.indexOf("const JUZ_PROGRESS_KEY"),end=src.indexOf("function saveReaderSurface");
   const store=new Map();
   const ctx={JUZ_PAGES:JSON.parse(read("src/reader/quran-structure.mjs").match(/const JUZ_PAGES=(\[\[.*?\]\]);/)[1]),
@@ -134,7 +134,7 @@ test("the support address is offered in the home menu and the about page; tafsir
   const mail='href="mailto:support@zad-alkhair.net"';
   assert.ok(read("index.html").includes(mail)&&read("index.html").includes("<span>تواصل معنا</span>"));
   assert.ok(read("about/index.html").includes(mail));
-  assert.ok(!read("src/reader/reading-tools.js").includes("فنرجو تنبيهنا"));
+  assert.ok(!read("src/reader/reading-tools.mjs").includes("فنرجو تنبيهنا"));
 });
 
 test("guide pages carry the home menu beside the theme button, sharing the install link",()=>{

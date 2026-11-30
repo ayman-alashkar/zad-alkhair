@@ -19,4 +19,12 @@ export const reading = {
 
   navigationBusy: false, /* انتقال بين الصفحات جارٍ */
   readerReturnToListen: false, /* فُتح المصحف من صفحة الاستماع، فالرجوع يعيد إليها */
+  readerReturnToQuranHome: false, /* فُتح المصحف من فهرس القرآن، فالرجوع يعيد إليه */
+
+  /* الإقلاع: يكتمل حين تُحمَّل خطوط المصحف وتُرسم الصفحة الحالية (readerBootReady يضعه state.js) */
+  readerBooted: false,
+  readerGoPending: false,  /* انتقال طُلب قبل اكتمال الإقلاع */
+  readerBootDone: () => {},
+  readerBootReady: null,
+  surahHeaderReady: false, /* خط رؤوس السور الملوّن جاهز */
 };

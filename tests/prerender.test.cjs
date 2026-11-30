@@ -55,6 +55,6 @@ test('home asks the browser to prepare only the reading-card links',()=>{
 });
 
 test('the offline download waits until a prepared reader is opened',()=>{
-  const src=fs.readFileSync(path.join(root,'src/reader/offline.js'),'utf8');
+  const src=fs.readFileSync(path.join(root,'src/reader/offline.mjs'),'utf8');
   assert.match(src,/if\(document\.prerendering\)document\.addEventListener\("prerenderingchange",prepareReaderServiceWorker,\{once:true\}\);/);
 });

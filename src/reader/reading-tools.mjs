@@ -1,5 +1,24 @@
 /* حالة السحب بين الصفحات: موضع بدء الإصبع. خاصة بهذا الملف.
    الضغطات على الكلمات في gestures.mjs. */
+import { nextAyahRef, previousAyahRef, startSelected } from "./audio-playback.mjs";
+import { ayahAt, ayahElements, clearAyahHighlight, highlightAyah } from "./ayah-marks.mjs";
+import { hasMutashabihat, wordText } from "./card/index.mjs";
+import { bindGestures, onGesture } from "./gestures.mjs";
+import { HIGHLIGHTS, markOf, setHighlight, setNote } from "./hafiz.mjs";
+import { openQuranSearch } from "./library.mjs";
+import { ensurePage, getPageData, getVersePage, hideTools, prefetchAround, showNotice, showToast, showToolsFor, trimPageDom } from "./mushaf.mjs";
+import { explainBlocked, offlineBlocked } from "./offline-packs.mjs";
+import { JUZ_PAGES, pageMilestoneLabel, TOTAL_PAGES, verseParts } from "./quran-structure.mjs";
+import { loading, menu, track } from "./reader-dom.mjs";
+import { reading } from "./reader-state.mjs";
+import { isSurahOnly, RECITERS } from "./reciters.mjs";
+import { shownAyah } from "./riwaya-player.mjs";
+import { riwaya } from "./riwaya.mjs";
+import { STORAGE_KEYS, storageJsonGet, storageJsonSet, storageSet } from "./storage.mjs";
+import { tafsirAyahRecord, tafsirFadlForSurah } from "./tafsir.mjs";
+import { cleanSimpleQuranText, uthmaniLoad, uthmaniVerse, uthmaniVerseNow } from "./uthmani.mjs";
+import { ar, escapeHtml } from "./util.mjs";
+import { openCard, reportTarget } from "./card/index.mjs";
 let downX=0,downY=0,swipeActive=false;
 
 function clearVerseContext(){
@@ -15,13 +34,13 @@ function showVerseContext(v){
   context.classList.add("show");showToolsFor(5400);
   context._t=setTimeout(clearVerseContext,5000);
 }
-function clearVerseSelection(){
+export function clearVerseSelection(){
   clearVerseContext();
   clearAyahHighlight();
   reading.selectedKey=null;reading.selectedAnchor=null;pendingReveal=null;closeMenu();
 }
 /* Choose once per tap; do not move a control while that tap is in progress. */
-function placeReaderToolbar(anchor=null,point=null){
+export function placeReaderToolbar(anchor=null,point=null){
   const toolbar=document.querySelector(".bottom"),header=document.querySelector(".topbar");
   document.body.classList.remove("reader-tools-top");
   if(!toolbar||!header)return;
@@ -47,11 +66,11 @@ function placeReaderToolbar(anchor=null,point=null){
    scroll yet), so the request waits in pendingReveal; fitPage() applies it
    once the page has its final height. */
 let pendingReveal=null;
-function revealVerse(anchor){
+export function revealVerse(anchor){
   pendingReveal=anchor||null;
   applyPendingReveal();
 }
-function afterPageFit(root){
+export function afterPageFit(root){
   if(pendingReveal&&root.contains(pendingReveal))applyPendingReveal();
 }
 function applyPendingReveal(){
@@ -79,7 +98,7 @@ function applyPendingReveal(){
   // The tools were placed against the verse's old position; place them again.
   if(reading.selectedAnchor===anchor)placeReaderToolbar(anchor);
 }
-function selectVerse(k,anchor,force=false,point=null){
+export function selectVerse(k,anchor,force=false,point=null){
   if(!force && reading.selectedKey===k){
     clearVerseSelection();
     hideTools();
@@ -94,27 +113,6 @@ function selectVerse(k,anchor,force=false,point=null){
   const v=verseParts(k);showVerseContext(v);
   return true;
 }
-
-/* ضغطة قصيرة: تحدد الآية أو تلغي تحديدها؛ وعلى كلمة لها تعليق تفتح التعليق مباشرة.
-   ضغطة مطوّلة: القائمة العائمة، وفيها سطر للآية (استماع، تفسير، مشاركة) وسطر للكلمة التي تحت
-   الإصبع (القراءات، المعنى، تظليل، تعليق، والمتشابهات إن وُجدت). كل زر يفتح نافذة لموضوعه،
-   وفي كل نافذة «المزيد» لبقية الأقسام (src/reader/card). */
-onGesture("tap",({ayah,anchor,gi,point})=>{
-  clearWordPick();
-  if(gi!=null&&markOf(gi)?.n){openNote(gi,anchor);return}
-
-  const on=selectVerse(ayah,anchor,false,point);if(on)showToolsFor(2800);
-});
-onGesture("longPress",({ayah,anchor,gi,point,event})=>{
-  clearTimeout(reading.toolsTimer);clearWordPick();
-  /* على علامة الآية: نافذة رقمها في عدّ الرواية وسبب اختلافه عن حفص. */
-  const end=event?.target?.closest?.(".dk-end,.word.end");
-  if(end){selectVerse(ayah,anchor,true,point);if(openMarkerCard(end,ayah))return}
-  /* على كلمة: تتحدد الآية كلها كما في الضغطة القصيرة، والكلمة نفسها بذهبي زاد الخير. */
-  else if(gi!=null)pickWord(ayah,anchor,gi,point);
-  else selectVerse(ayah,anchor,true,point);
-  openPrimaryMenu(anchor,gi);
-});
 function clearWordPick(){document.querySelectorAll(".word-picked").forEach(e=>e.classList.remove("word-picked"))}
 function pickWord(ayah,anchor,gi,point){
   selectVerse(ayah,anchor,true,point);
@@ -167,7 +165,6 @@ function openAyahCard(){
   if(!el)return openTafsir();
   return openWordCard(Number(el.dataset.gi),el,"tafsir");
 }
-window.addEventListener("zad:tafsir-author",()=>openAuthorInfo());
 
 /* ---------- تظليل الكلمة وتعليقها (hafiz.mjs) ---------- */
 async function markMeta(gi,anchor){
@@ -183,7 +180,7 @@ function openHighlightPicker(gi,anchor){
   placeMenu(anchor);
 }
 /* نافذة التعليق: الكلمة وموضعها، ولون التظليل، والتعليق. بأسلوب نوافذ زاد الخير، وتُحفظ معًا. */
-function openNote(gi,anchor){
+export function openNote(gi,anchor){
   closeMenu();
   const page=pageOfElement(anchor),m=markOf(gi)||{},el=wordElement(page,gi)||anchor,at=el&&ayahAt(el);
   let color=m.c||0;
@@ -212,22 +209,20 @@ function openNote(gi,anchor){
   const del=b.querySelector(".hz-note-del");if(del)del.onclick=()=>{b.remove();setNote(gi,"");setHighlight(gi,0);showToast("حُذف")};
   if(!m.n)setTimeout(()=>ta.focus(),60);
 }
-window.addEventListener("online",()=>reportTarget.flush());
-bindGestures(track);
 
 /* ---------- paging: exactly one page per gesture ---------- */
-function loadList(key){
+export function loadList(key){
   const x=storageJsonGet(key,[]);return Array.isArray(x)?x:[];
 }
 function saveList(key,list){return storageJsonSet(key,list)}
-const RECENT_VISITS_LIMIT=5;
-function archivePreviousVisit(item){
+export const RECENT_VISITS_LIMIT=5;
+export function archivePreviousVisit(item){
   if(!item||!Number.isFinite(+item.page))return;
   const key=STORAGE_KEYS.recentVisits,list=loadList(key);
   list.unshift({page:+item.page,savedAt:+item.savedAt||Date.now()});
   saveList(key,list.slice(0,RECENT_VISITS_LIMIT));
 }
-function saveLastPosition(){
+export function saveLastPosition(){
   storageJsonSet(STORAGE_KEYS.lastPosition,{page:reading.currentPage,savedAt:Date.now()});
   recordJuzProgress(reading.currentPage);
   recordKahfVisit(reading.currentPage);
@@ -270,7 +265,7 @@ function recordJuzProgress(page){
   for(const code of Object.keys(progress))if(!keep.has(code))delete progress[code];
   storageJsonSet(JUZ_PROGRESS_KEY,progress);
 }
-function saveReaderSurface(surface,extra={}){
+export function saveReaderSurface(surface,extra={}){
   storageJsonSet(STORAGE_KEYS.lastSurface,{surface,page:reading.currentPage,savedAt:Date.now(),...extra});
 }
 function cleanConsumedReaderTarget(){
@@ -283,15 +278,15 @@ function cleanConsumedReaderTarget(){
     history.replaceState(history.state,"",url.href);
   }catch(_){ }
 }
-function enterReaderSurface({consumeTarget=true,fromHome=false}={}){
+export function enterReaderSurface({consumeTarget=true,fromHome=false}={}){
   saveLastPosition();
   saveReaderSurface("reader");
   /* go() يمرّ هنا مع كل صفحة، والتلاوة تقلب الصفحات وحدها؛ فلا يُنسى أن المصحف فُتح من
      مشغّل التلاوة إلا إذا فُتح من الفهرس. */
-  if(fromHome){reading.readerReturnToListen=false;readerReturnToQuranHome=true;storageSet(STORAGE_KEYS.readerParent,"quran-home")}
+  if(fromHome){reading.readerReturnToListen=false;reading.readerReturnToQuranHome=true;storageSet(STORAGE_KEYS.readerParent,"quran-home")}
   if(consumeTarget)cleanConsumedReaderTarget();
 }
-function updatePage(animate=true,savePosition=true){
+export function updatePage(animate=true,savePosition=true){
   track.style.transition=animate?"transform .31s cubic-bezier(.2,.78,.2,1)":"none";
   track.style.transform=`translateX(${-(TOTAL_PAGES-reading.currentPage)*100}vw)`;
   document.getElementById("prevBtn").disabled=reading.currentPage===1;
@@ -304,11 +299,11 @@ function updatePage(animate=true,savePosition=true){
   const milestone=pageMilestoneLabel(reading.currentPage);
   if(milestone)showNotice(milestone);
 }
-async function go(p){
+export async function go(p){
   /* لا ننتقل قبل اكتمال الإقلاع وخطوطه؛ وتبقى شاشة التحميل حتى نبلغ الصفحة المطلوبة. */
-  if(!readerBooted){readerGoPending=true;await readerBootReady}
+  if(!reading.readerBooted){reading.readerGoPending=true;await reading.readerBootReady}
   const target=Math.max(1,Math.min(TOTAL_PAGES,Number(p)||1));
-  if(reading.navigationBusy||target===reading.currentPage){if(readerGoPending){readerGoPending=false;loading.classList.add("hide")}return}
+  if(reading.navigationBusy||target===reading.currentPage){if(reading.readerGoPending){reading.readerGoPending=false;loading.classList.add("hide")}return}
   reading.navigationBusy=true;
   try{
     await ensurePage(target);
@@ -322,23 +317,8 @@ async function go(p){
     });
     prefetchAround(target).then(()=>trimPageDom(target));
   }catch(e){console.error("QCF page load failed",target,e);showToast("تعذّر تحميل الصفحة "+ar(target))}
-  finally{reading.navigationBusy=false;if(readerGoPending){readerGoPending=false;loading.classList.add("hide")}}
+  finally{reading.navigationBusy=false;if(reading.readerGoPending){reading.readerGoPending=false;loading.classList.add("hide")}}
 }
-track.addEventListener("pointerdown",e=>{
-  downX=e.clientX;downY=e.clientY;swipeActive=true;
-});
-track.addEventListener("pointerup",e=>{
-  if(!swipeActive)return;swipeActive=false;
-  const dx=e.clientX-downX,dy=e.clientY-downY;
-  if(Math.abs(dx)<55||Math.abs(dx)<Math.abs(dy)*1.15)return;
-  // Arabic book: swipe RIGHT => next page enters from LEFT.
-  if(dx>0)go(reading.currentPage+1); else go(reading.currentPage-1);
-});
-track.addEventListener("pointercancel",()=>swipeActive=false);
-document.getElementById("prevBtn").onclick=()=>go(reading.currentPage-1);
-document.getElementById("nextBtn").onclick=()=>go(reading.currentPage+1);
-document.getElementById("desktopPrevBtn").onclick=()=>go(reading.currentPage-1);
-document.getElementById("desktopNextBtn").onclick=()=>go(reading.currentPage+1);
 
 /* ---------- floating ayah menu ---------- */
 function placeMenu(anchor){
@@ -349,7 +329,7 @@ function placeMenu(anchor){
   const y=Math.max(tall,r.top);
   menu.style.left=x+"px";menu.style.top=y+"px";
 }
-function closeMenu(){menu.classList.remove("show","word");if(!document.body.classList.contains("hidden-tools"))showToolsFor(2800)}
+export function closeMenu(){menu.classList.remove("show","word");if(!document.body.classList.contains("hidden-tools"))showToolsFor(2800)}
 const WORD_ICONS={
   qiraat:'<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/>',
   meaning:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
@@ -447,18 +427,18 @@ async function verseTextFromPages(k,pageHint=null){
 function directQuranSurah(s){
   return (document.querySelector('meta[name="zk-direct-reader"]')?.content||"").split(",").includes(String(s));
 }
-function directQuranPath(){
+export function directQuranPath(){
   const m=/^\/quran-(read|listen)(?:\/([1-9]\d{0,2}))?\/?$/.exec(location.pathname);
   if(!m||m[2]&&!directQuranSurah(m[2]))return null;
   return {mode:m[1],surah:m[2]?Number(m[2]):null};
 }
-function publicSurahUrl(s,ayah=null){
+export function publicSurahUrl(s,ayah=null){
   const n=Number(s),u=new URL(`/quran-read/${n}/`,location.origin);
   const a=Number(ayah);
   if(Number.isInteger(a)&&a>=1)u.searchParams.set("ayah",String(a));
   return u.href;
 }
-function publicJuzUrl(j){
+export function publicJuzUrl(j){
   const n=Number(j);
   return new URL(`/quran-read/?juz=${n}`,location.origin).href;
 }
@@ -466,13 +446,13 @@ function linkFor(k){
   const [s,a]=String(k||"").split(":").map(Number);
   return publicSurahUrl(s,a);
 }
-function ayahFromHash(){
+export function ayahFromHash(){
   const m=location.hash.match(/^#ayah=(\d{1,3}):(\d{1,3})$/);
   if(!m)return null;
   const s=Number(m[1]),a=Number(m[2]),max=Number(reading.chapterMap.get(s)?.verses_count||0);
   return s>=1&&s<=114&&a>=1&&a<=max?`${s}:${a}`:null;
 }
-function readerEntryParams(){
+export function readerEntryParams(){
   const q=new URLSearchParams(location.search);
   const direct=directQuranPath();
   const rawCode=String(q.get("code")||"").trim().toUpperCase();
@@ -494,11 +474,11 @@ function readerEntryParams(){
     home,listen,fromZad,direct:direct?.mode||""
   };
 }
-function zadReturnUrl(){
+export function zadReturnUrl(){
   const {code}=readerEntryParams();
   return code?`/#${encodeURIComponent(code)}`:"/?zad=1";
 }
-async function copyText(t,msg="تم النسخ"){
+export async function copyText(t,msg="تم النسخ"){
   try{
     if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(t);
     else{
@@ -530,7 +510,7 @@ async function doShare(kind){
   }catch(e){if(e?.name!=="AbortError")showToast("تعذّرت المشاركة الآن")}
   closeMenu();
 }
-function loadPageBookmarks(){
+export function loadPageBookmarks(){
   const list=loadList(STORAGE_KEYS.pageBookmarks);
   let mark=null;
   for(const item of list){
@@ -554,7 +534,7 @@ function syncPageBookmarkButton(){
   btn.title=marked?"إزالة العلامة":"أضف علامة";
   btn.querySelector(".bookmark-label").textContent=btn.title;
 }
-function setPageBookmark(page,marked){
+export function setPageBookmark(page,marked){
   const p=Number(page);
   if(!Number.isInteger(p)||p<1||p>TOTAL_PAGES)return false;
   const list=marked?[{page:p,savedAt:Date.now()}]:loadPageBookmarks().filter(x=>Number(x.page)!==p);
@@ -566,7 +546,7 @@ function togglePageBookmark(){
   if(setPageBookmark(reading.currentPage,marked))showToast(marked?`أُضيفت علامة للصفحة ${ar(reading.currentPage)}`:"أُزيلت العلامة");
 }
 /* One stopping mark uses the existing storage key. */
-function renderPageBookmark(root){
+export function renderPageBookmark(root){
   let pin=root.querySelector(".page-bookmark");
   if(!hasPageBookmark(root.dataset.page)){pin?.remove();return}
   if(!pin){
@@ -580,7 +560,6 @@ function refreshPageBookmarks(){
   document.querySelectorAll('.page[data-loaded="1"]').forEach(renderPageBookmark);
   syncPageBookmarkButton();
 }
-window.addEventListener("storage",e=>{if(e.key===STORAGE_KEYS.pageBookmarks||e.key===null)refreshPageBookmarks()});
 async function jumpToPageBookmark(){
   const mark=loadPageBookmarks()[0];
   if(!mark){showToast("لحفظ موضعك، اضغط «أضف علامة» من أدوات القراءة");return}
@@ -589,7 +568,7 @@ async function jumpToPageBookmark(){
 }
 
 /* ---------- sheets ---------- */
-function sheet(title,inner){
+export function sheet(title,inner){
   const b=document.createElement("div");b.className="backdrop";
   b.innerHTML=`<section class="sheet"><div class="sheethead"><h3>${escapeHtml(title)}</h3><button type="button" class="close-sheet">إغلاق</button></div>${inner}</section>`;
   b.onclick=e=>{if(e.target===b||e.target.closest(".close-sheet"))b.remove()};
@@ -663,23 +642,66 @@ async function openTafsir(){
 
   await render(reading.selectedKey);
 }
-document.getElementById("tafsirBtn").onclick=openAyahCard;
-document.getElementById("bookmarkBtn").onclick=togglePageBookmark;
-document.getElementById("readerSearchBtn").onclick=()=>openQuranSearch();
-document.getElementById("jumpBookmarkBtn").onclick=jumpToPageBookmark;
 const zadReturnBtn=document.getElementById("backBtn");
 let zadReturnHoldTimer=null,zadReturnHeld=false;
 function cancelZadReturnHold(){clearTimeout(zadReturnHoldTimer);zadReturnHoldTimer=null}
-zadReturnBtn.addEventListener("pointerdown",e=>{
-  if(e.pointerType==="mouse"&&e.button!==0)return;
-  zadReturnHeld=false;cancelZadReturnHold();
-  zadReturnHoldTimer=setTimeout(()=>{zadReturnHeld=true;showToast("الصفحة الرئيسية");try{navigator.vibrate?.(18)}catch(_){ }},560);
-});
-["pointercancel","pointerleave"].forEach(type=>zadReturnBtn.addEventListener(type,cancelZadReturnHold));
-zadReturnBtn.addEventListener("pointerup",e=>{
-  cancelZadReturnHold();
-  if(zadReturnHeld){zadReturnHeld=false;e.preventDefault();return}
-  /* سهم العودة يقود دائمًا إلى الصفحة الرئيسية لزاد الخير، حتى لو فُتح القارئ من ختمة. */
-  location.href="/";
-});
-zadReturnBtn.addEventListener("contextmenu",e=>e.preventDefault());
+
+/* ربط الأزرار والأحداث، يستدعيه app.js في موضع هذا القسم القديم فلا يتغيّر ترتيب الإقلاع. */
+export function initReadingTools(){
+  /* ضغطة قصيرة: تحدد الآية أو تلغي تحديدها؛ وعلى كلمة لها تعليق تفتح التعليق مباشرة.
+     ضغطة مطوّلة: القائمة العائمة، وفيها سطر للآية (استماع، تفسير، مشاركة) وسطر للكلمة التي تحت
+     الإصبع (القراءات، المعنى، تظليل، تعليق، والمتشابهات إن وُجدت). كل زر يفتح نافذة لموضوعه،
+     وفي كل نافذة «المزيد» لبقية الأقسام (src/reader/card). */
+  onGesture("tap",({ayah,anchor,gi,point})=>{
+    clearWordPick();
+    if(gi!=null&&markOf(gi)?.n){openNote(gi,anchor);return}
+
+    const on=selectVerse(ayah,anchor,false,point);if(on)showToolsFor(2800);
+  });
+  onGesture("longPress",({ayah,anchor,gi,point,event})=>{
+    clearTimeout(reading.toolsTimer);clearWordPick();
+    /* على علامة الآية: نافذة رقمها في عدّ الرواية وسبب اختلافه عن حفص. */
+    const end=event?.target?.closest?.(".dk-end,.word.end");
+    if(end){selectVerse(ayah,anchor,true,point);if(openMarkerCard(end,ayah))return}
+    /* على كلمة: تتحدد الآية كلها كما في الضغطة القصيرة، والكلمة نفسها بذهبي زاد الخير. */
+    else if(gi!=null)pickWord(ayah,anchor,gi,point);
+    else selectVerse(ayah,anchor,true,point);
+    openPrimaryMenu(anchor,gi);
+  });
+  window.addEventListener("zad:tafsir-author",()=>openAuthorInfo());
+  window.addEventListener("online",()=>reportTarget.flush());
+  bindGestures(track);
+  track.addEventListener("pointerdown",e=>{
+    downX=e.clientX;downY=e.clientY;swipeActive=true;
+  });
+  track.addEventListener("pointerup",e=>{
+    if(!swipeActive)return;swipeActive=false;
+    const dx=e.clientX-downX,dy=e.clientY-downY;
+    if(Math.abs(dx)<55||Math.abs(dx)<Math.abs(dy)*1.15)return;
+    // Arabic book: swipe RIGHT => next page enters from LEFT.
+    if(dx>0)go(reading.currentPage+1); else go(reading.currentPage-1);
+  });
+  track.addEventListener("pointercancel",()=>swipeActive=false);
+  document.getElementById("prevBtn").onclick=()=>go(reading.currentPage-1);
+  document.getElementById("nextBtn").onclick=()=>go(reading.currentPage+1);
+  document.getElementById("desktopPrevBtn").onclick=()=>go(reading.currentPage-1);
+  document.getElementById("desktopNextBtn").onclick=()=>go(reading.currentPage+1);
+  window.addEventListener("storage",e=>{if(e.key===STORAGE_KEYS.pageBookmarks||e.key===null)refreshPageBookmarks()});
+  document.getElementById("tafsirBtn").onclick=openAyahCard;
+  document.getElementById("bookmarkBtn").onclick=togglePageBookmark;
+  document.getElementById("readerSearchBtn").onclick=()=>openQuranSearch();
+  document.getElementById("jumpBookmarkBtn").onclick=jumpToPageBookmark;
+  zadReturnBtn.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    zadReturnHeld=false;cancelZadReturnHold();
+    zadReturnHoldTimer=setTimeout(()=>{zadReturnHeld=true;showToast("الصفحة الرئيسية");try{navigator.vibrate?.(18)}catch(_){ }},560);
+  });
+  ["pointercancel","pointerleave"].forEach(type=>zadReturnBtn.addEventListener(type,cancelZadReturnHold));
+  zadReturnBtn.addEventListener("pointerup",e=>{
+    cancelZadReturnHold();
+    if(zadReturnHeld){zadReturnHeld=false;e.preventDefault();return}
+    /* سهم العودة يقود دائمًا إلى الصفحة الرئيسية لزاد الخير، حتى لو فُتح القارئ من ختمة. */
+    location.href="/";
+  });
+  zadReturnBtn.addEventListener("contextmenu",e=>e.preventDefault());
+}

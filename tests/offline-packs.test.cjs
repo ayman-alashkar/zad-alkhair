@@ -8,7 +8,7 @@ const ROOT=path.join(__dirname,"..");
 const read=f=>fs.readFileSync(path.join(ROOT,f),"utf8");
 
 test("opening the reader or the player never starts a download by itself",()=>{
-  const offline=read("src/reader/offline.js");
+  const offline=read("src/reader/offline.mjs");
   assert.ok(!/ENSURE_OFFLINE_LIBRARY/.test(offline.replace(/\/\*[\s\S]*?\*\//g,"")),"offline.js must not ask the worker for the whole library");
   const sw=read("sw.js");
   const shell=sw.slice(sw.indexOf("async function ensureOfflineShell"),sw.indexOf("\n}\n",sw.indexOf("async function ensureOfflineShell")));

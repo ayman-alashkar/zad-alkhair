@@ -5,6 +5,8 @@ const test=require("node:test");
 
 const root=path.resolve(__dirname,"..");
 const read=relative=>fs.readFileSync(path.join(root,relative),"utf8");
+/* مصدر القارئ كله: وحداته (src/reader/*.mjs)، بعد أن صار app.js مدخلًا لا يحوي إلا import. */
+const readerModules=()=>require("node:fs").readdirSync(path.join(__dirname,"../src/reader")).filter(f=>f.endsWith(".mjs")).map(f=>read("src/reader/"+f)).join("\n");
 const {readAppScript}=require("../scripts/app-source.cjs");
 const appSource=name=>readAppScript(path.join(root,"src",name));
 const {reciters}=require("../src/discovery/catalog.json");
@@ -137,7 +139,7 @@ test("reader accepts a validated reciter deep link",()=>{
   assert.match(reader,/<link rel="canonical" href="https:\/\/zad-alkhair\.net\/quran-read\/">/);
   assert.match(reader,/<meta property="og:url" content="https:\/\/zad-alkhair\.net\/quran-read\/">/);
   assert.match(reader,/<meta property="og:image" content="https:\/\/zad-alkhair\.net\/social\/zad-alkhair-reader-share-v2\.jpg">/);
-  const readerSource=appSource("reader");
+  const readerSource=readerModules();
   assert.match(readerSource,/qari:RECITERS\.some\(r=>r\.id===qari\)\?qari:null/);
   assert.match(readerSource,/if\(entry\.qari&&!entry\.direct\)\{/);
   assert.match(readerSource,/if\(!entry\.direct&&entry\.autoplay&&entry\.surah\)prepareSurahFromDeepLink/);
@@ -264,11 +266,11 @@ test("reciter pages link to the player with exact reader IDs and explain whole-s
   assert.match(read("quran/reciters/mahmoud-al-hamoud/index.html"),/متابعة الآيات وتحديد الأجزاء غير متاحين/);
 });
 test("the Quran index keeps its own title; the reader's back arrow leads to the home screen",()=>{
-  const library=read("src/reader/library.js");
+  const library=read("src/reader/library.mjs");
   assert.match(library,/<div class="quran-index-head"><div class="quran-index-title">القرآن العظيم<\/div>/);
   assert.doesNotMatch(library,/quran-index-brand/);
   assert.doesNotMatch(library,/العودة إلى الختمات الجماعية/);
-  assert.match(read("src/reader/reading-tools.js"),/zadReturnHeld=false;e\.preventDefault\(\);return\}\s*\/\*[^*]*\*\/\s*location\.href="\/";/);
+  assert.match(read("src/reader/reading-tools.mjs"),/zadReturnHeld=false;e\.preventDefault\(\);return\}\s*\/\*[^*]*\*\/\s*location\.href="\/";/);
   assert.match(read("install/index.html"),/<h1>تثبيت تطبيق زاد الخير<\/h1>/);
   // Surah rows and Juz separators must take every column measurement from the same variables.
   const css=read("src/reader/styles.css");
@@ -276,7 +278,7 @@ test("the Quran index keeps its own title; the reader's back arrow leads to the 
   assert.match(css,/html body \.quran-index \.quran-index-row-main,\nhtml body \.quran-index \.quran-index-juz-main\{grid-template-columns:minmax\(0,1fr\) var\(--ix-page\)/);
 });
 test("the Quran index carries Zad's four section tabs; reading pages do not",()=>{
-  const library=read("src/reader/library.js");
+  const library=read("src/reader/library.mjs");
   assert.match(library,/id="quranSurahList"><\/div><\/div><\/div><\/div>\$\{READER_APP_TABS\}`/);
   for(const href of ['href="/"','href="/?section=khatmahs"','href="/?section=prayer"'])assert.ok(library.includes(href),href);
   assert.match(library,/aria-current="page" data-app-tab="quran"/);
@@ -284,12 +286,12 @@ test("the Quran index carries Zad's four section tabs; reading pages do not",()=
   assert.doesNotMatch(library,/data-hub="zad"/);   /* the tabs lead home now */
 });
 test("the Quran index opens before the mushaf fonts, and reading waits for them",()=>{
-  const boot=read("src/reader/bootstrap.js"),tools=read("src/reader/reading-tools.js");
+  const boot=read("src/reader/bootstrap.mjs"),tools=read("src/reader/reading-tools.mjs");
   const early=boot.indexOf("openQuranIndex(tab,{home:true})"),fonts=boot.indexOf('document.fonts.load(\'48px "QCF4_QBSML"\')');
   assert.ok(early>0&&fonts>early,"the index opens before the font wait");
   assert.match(boot,/if\(wantsHome&&!earlyIndexOpened\)/);
-  assert.match(tools,/async function go\(p\)\{[\s\S]{0,200}if\(!readerBooted\)\{readerGoPending=true;await readerBootReady\}/);
-  assert.match(read("src/reader/library.js"),/if\(!readerBooted\)loading\.classList\.remove\("hide"\)/);
+  assert.match(tools,/async function go\(p\)\{[\s\S]{0,200}if\(!reading\.readerBooted\)\{reading\.readerGoPending=true;await reading\.readerBootReady\}/);
+  assert.match(read("src/reader/library.mjs"),/if\(!reading\.readerBooted\)loading\.classList\.remove\("hide"\)/);
 });
 test("the reader's tab bar has the home bar's exact box",()=>{
   const reader=read("src/reader/styles.css"),home=read("src/home/styles.css");

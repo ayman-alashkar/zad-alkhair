@@ -27,7 +27,7 @@ function write(output, content) {
 
 function appSources(dir) {
   const css = fs.readFileSync(path.join(dir, "styles.css"), "utf8");
-  const js = bundle(dir, readAppScript(dir).replace(/^const MUSHAF_VERSION=.*;$/m, () => `const MUSHAF_VERSION=${JSON.stringify(mushafVersion())};`));
+  const js = bundle(dir, readAppScript(dir));
   if (/<\/script[\s>]/i.test(js) || /<\/style[\s>]/i.test(css)) throw Error(`Unsafe inline closing tag in ${dir}`);
   return { css, js };
 }
@@ -41,6 +41,8 @@ function bundle(dir, source) {
     stdin: { contents: source, resolveDir: dir, sourcefile: "app.js", loader: "js" },
     bundle: true, format: "esm", target: "esnext", charset: "utf8",
     legalComments: "inline", write: false, logLevel: "silent",
+    /* نسخة المصحف (بصمة بياناته وخطوطه) تحل محل __MUSHAF_VERSION__ في src/reader/reader-config.mjs. */
+    define: { __MUSHAF_VERSION__: JSON.stringify(mushafVersion()) },
   });
   return result.outputFiles[0].text;
 }

@@ -1,11 +1,12 @@
 /* Transport policy: queue entries are complete surahs using the selected reciter. */
+import { showToast } from "./mushaf.mjs";
+import { sheet } from "./reading-tools.mjs";
 import { advanceTimedSegmentWithoutPause, clearSurahBasmalaPrelude, handleAudioFailure, isFinalQuranAyah, nextAyahRef, playCurrent, releaseAudioPreload, syncPlaybackSelectionInBackground } from "./audio-playback.mjs";
 import { maxAyah } from "./audio-sources.mjs";
 import { playback } from "./player-state.mjs";
 import { completeAudioProgress, formatAudioTime, installMediaSession, paintAudioProgress, seekAudioProgress, syncPlay, timingRowAt, updateMediaSessionPosition, updatePlayer, updateReciterMarquee } from "./player-ui.mjs";
 import { verseParts } from "./quran-structure.mjs";
 import { audio } from "./reader-dom.mjs";
-import { sheet, showToast } from "./reader-hooks.mjs";
 import { reading } from "./reader-state.mjs";
 import { defaultReciter, isSurahOnly, RECITERS, SURAH_ONLY_HINT } from "./reciters.mjs";
 import { STORAGE_KEYS, storageJsonSet, storageSet } from "./storage.mjs";
