@@ -2,6 +2,7 @@
    حفص يرسمه محرّك QCF، وكل رواية أخرى محرّك DigitalKhatt على الصفحة نفسها.
    الاختيار محفوظ في المتصفح (zad:riwaya). */
 import { offlineBlocked, explainBlocked } from "./offline-packs.mjs";
+import TERMS from "../../data/qiraat-src/terms.json";
 import { onPageHeader, setActiveEngine, activeEngineId, refreshEngine, selectEngineAtBoot } from "./page-engine.mjs";
 
 const KEY = "zad:riwaya";
@@ -81,11 +82,14 @@ function openPicker() {
   sheet.innerHTML = `<div class="rs-grip"></div><div class="rs-head"><h2>القراءات العشر</h2><span>الإمام وراوياه</span></div>
     ${IMAMS.map(([imam, rs]) => `<div class="rs-row"><span class="rs-imam">${imam}</span>${rs.map(([k, n]) => `<button type="button" class="rs-r${k === current ? " on" : ""}${k !== "hafs" && offlineBlocked("qiraat") ? " off" : ""}" data-r="${k}">${n}</button>`).join("")}</div>`).join("")}
     <div class="rs-seg" role="group" aria-label="إظهار الخلاف">${[["0", "ألوان"], ["1", "ألوان وتظليل"]].map(([v, n]) => `<button type="button" data-shade="${v}" class="${(shade ? "1" : "0") === v ? "on" : ""}" aria-pressed="${(shade ? "1" : "0") === v}">${n}</button>`).join("")}</div>
-    <div class="rs-legend">${CAT_LEGEND.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}${MARK_LEGEND.map(([k, n]) => `<span><i class="${k}"></i>${n}</span>`).join("")}</div>`;
+    <div class="rs-legend">${CAT_LEGEND.map(([c, n]) => `<button type="button" data-term="${n}"><i style="background:${c}"></i>${n}</button>`).join("")}${MARK_LEGEND.map(([k, n]) => `<button type="button" data-term="${n}"><i class="${k}"></i>${n}</button>`).join("")}</div>
+    <div class="rs-term" hidden></div>`;
   const close = () => { scrim.remove(); sheet.remove(); document.removeEventListener("keydown", onKey); };
   const onKey = e => { if (e.key === "Escape") close(); };
   scrim.addEventListener("click", close);
   sheet.addEventListener("click", e => {
+    const tb = e.target.closest("[data-term]");
+    if (tb) return showTerm(sheet, tb);
     const sb = e.target.closest("[data-shade]");
     if (sb) {
       setShade(sb.dataset.shade === "1");
@@ -102,3 +106,19 @@ function openPicker() {
   document.body.append(scrim, sheet);
   sheet.querySelector(".rs-r.on")?.focus();
 }
+
+/* تعريف اللون أو العلامة تحت الدليل: الضغط على البند يعرض تعريفه منقولًا من كتب القراءات برابطه
+   (data/qiraat-src/terms.json)، والضغط عليه ثانيةً يخفيه. */
+const escT = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function showTerm(sheet, btn) {
+  const box = sheet.querySelector(".rs-term"), name = btn.dataset.term, t = TERMS.terms[name];
+  const open = !box.hidden && box.dataset.term === name;
+  for (const b of sheet.querySelectorAll("[data-term]")) b.classList.toggle("on", !open && b === btn);
+  if (open || !t) { box.hidden = true; return; }
+  box.dataset.term = name;
+  box.innerHTML = `<b>${escT(name)}</b>` + (t.app ? `<p>${escT(t.app)}</p>` : t.sources.map(s =>
+    `<blockquote>${escT(s.quote)}</blockquote><a href="${escT(s.url)}" target="_blank" rel="noopener">${escT(s.book)}، ${escT(s.where)}</a>`).join(""));
+  box.hidden = false;
+  box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
