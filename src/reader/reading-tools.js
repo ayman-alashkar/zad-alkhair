@@ -127,6 +127,8 @@ function pageOfElement(el){return Number(el?.closest?.(".page")?.dataset.page)||
 function wordElement(page,gi){return document.querySelector(`.page[data-page="${page}"] [data-gi="${gi}"]`)}
 function openWordCard(gi,anchor,section,extra={}){
   closeMenu();
+  /* دون اتصال ولم يُنزَّل الأساس: لا بيانات للنافذة، فيُشرح ما يفعله المستخدم. */
+  if(offlineBlocked("base")){explainBlocked("base");return}
   return openCard({page:pageOfElement(anchor),gi,riwaya:riwaya(),...extra},{
     section,
     toast:showToast,
@@ -355,6 +357,7 @@ function openPrimaryMenu(anchor,gi=null){
   const wordBtn=(k,label)=>`<button type="button" class="menu-btn" data-word="${k}"><svg viewBox="0 0 24 24">${WORD_ICONS[k]}</svg><span class="menu-label">${label}</span></button>`;
   const wordRow=gi==null?"":`<div class="menu-row word-row">${wordBtn("qiraat","القراءات")}${wordBtn("meaning","المعنى")}${wordBtn("highlight","تظليل")}${wordBtn("note","تعليق")}${wordBtn("more","المزيد")}</div>`;
   menu.classList.toggle("word",gi!=null);
+  menu.classList.toggle("op-off",offlineBlocked("base"));
   menu.innerHTML=ayahRow+wordRow;
   bindPrimaryMenu();
   menu.querySelectorAll("[data-word]").forEach(b=>b.onclick=()=>{

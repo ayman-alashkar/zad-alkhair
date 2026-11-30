@@ -3,6 +3,7 @@ import { registerSection, refresh } from "../card.mjs";
 import { TAFSIRS, tafsir, tafsirRecord, ayahIrab, ayahWords, wordLayers, nuzool } from "../data.mjs";
 import { tafsirFadlForSurah } from "../../tafsir.mjs";
 import { esc, node, para, ref, surahName, shareBlock, AR, SOURCE_CENTER } from "./util.mjs";
+import { BOOK_PACK, offlineBlocked, explainBlocked } from "../../offline-packs.mjs";
 
 const TAFSIR_SOURCE = {
   "al-mukhtasar": `المختصر في تفسير القرآن الكريم، ${SOURCE_CENTER}`,
@@ -45,12 +46,13 @@ registerSection({
     const box = node(`<div class="zc-stack">
       <div class="zc-chips"></div>
       <div class="ref">${esc(await ref(ctx))}</div>
-      ${range}${text ? paras(text, `التفسير: ${label}`, rich, "tafsir") : '<div class="zc-none">لم يُنزَّل هذا التفسير بعد</div>'}
+      ${range}${text ? paras(text, `التفسير: ${label}`, rich, "tafsir") : `<div class="zc-none">${offlineBlocked(BOOK_PACK[book] || "base") ? "هذا التفسير غير منزّل، ولا يوجد اتصال الآن. نزّله من «التنزيل للقراءة دون اتصال» في خيارات الفهرس." : "تعذّر تحميل التفسير الآن"}</div>`}
       ${fadl}</div>`);
     const chips = box.querySelector(".zc-chips");
     for (const t of TAFSIRS) {
-      const b = node(`<button type="button" class="zc-chip${t.id === book ? " on" : ""}">${esc(t.label)}</button>`);
-      b.onclick = () => { book = t.id; try { localStorage.setItem(BOOK_KEY, book); } catch {} refresh(); };
+      const pack = BOOK_PACK[t.id] || "base", blocked = offlineBlocked(pack);
+      const b = node(`<button type="button" class="zc-chip${t.id === book ? " on" : ""}${blocked ? " off" : ""}">${esc(t.label)}</button>`);
+      b.onclick = () => { if (blocked) return explainBlocked(pack); book = t.id; try { localStorage.setItem(BOOK_KEY, book); } catch {} refresh(); };
       chips.appendChild(b);
     }
     return box;

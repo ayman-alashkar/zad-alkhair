@@ -166,12 +166,8 @@ async function refreshRequiredShellAtomically(){
     }));
     staged=results.every(Boolean)&&await allPresent(stage,REQUIRED_SHELL);
     if(!staged)return false;
-    /* القارئ الجديد لا يحلّ محلّ المحفوظ إلا وحزمة مصحفه كاملة على الجهاز، وإلا لفتحه المستخدم
-       دون اتصال فوجده فارغًا. فإن تعذّر تنزيلها بقي القارئ السابق حتى المحاولة التالية. */
-    if(!(await packState()).quranReady){
-      try{await ensureOfflineLibrary()}catch(_){}
-      if(!(await packState()).quranReady)return false;
-    }
+    /* لا يُنزَّل المصحف مع التطبيق: كل شيء يعمل متصلًا، والمصحف وغيره لا ينزل إلا حين يختاره
+       المستخدم من «التنزيل للقراءة دون اتصال» (حزم offline-packs). */
 
     const stable=await caches.open(SHELL_CACHE);
     if(await allPresent(stable,REQUIRED_SHELL)){
@@ -241,7 +237,7 @@ async function migrateLegacyOfflinePack(){
 }
 
 async function cleanupOldCaches(){
-  const keep=new Set([SHELL_CACHE,SHELL_BACKUP_CACHE,QURAN_CACHE,RETIRED_QURAN_CACHE,TAFSIR_CACHE,AUDIO_CACHE,RUNTIME_CACHE]);
+  const keep=new Set([SHELL_CACHE,SHELL_BACKUP_CACHE,QURAN_CACHE,RETIRED_QURAN_CACHE,TAFSIR_CACHE,AUDIO_CACHE,RUNTIME_CACHE,PACK_META_CACHE]);
   for(const key of await caches.keys()){
     if(keep.has(key))continue;
     // zad-mushaf-*: حزمة المصحف المرسوم التي نُشرت مدة قصيرة (#136) ثم أُرجعت. تُحذف من الأجهزة التي نزّلتها.
@@ -581,6 +577,115 @@ async function checkOfflineLibrary(){
   return state;
 }
 
+/* ---------- حزم «التنزيل للقراءة دون اتصال» (data/offline-packs.json) ----------
+   لا ينزل شيء إلا حين يطلبه المستخدم من صفحة التنزيل في القارئ. لكل حزمة مخزن zad-pack-<id>،
+   وعلامتها في zad-pack-meta: نسختها وبصمة كل ملف، ليُنزَّل بعد التحديث ما تغيّر وحده.
+   ما سبق تنزيله في مخزن آخر (المصحف والوجيز القديمان، أو ما حُفظ أثناء التصفح) يُنسخ إلى مخزن
+   الحزمة ولا يُعاد تنزيله. والقراءة تبحث في كل المخازن (cacheFirst)، فلا تتغير طرق الجلب. */
+const PACK_META_CACHE="zad-pack-meta";
+const PACKS_URL="./data/offline-packs.json";
+const packCacheName=id=>"zad-pack-"+id;
+const packMarker=id=>"./__zad_pack_"+id+"__";
+async function packsManifest(){
+  const meta=await caches.open(PACK_META_CACHE);
+  try{
+    const response=await fetch(requestFor(PACKS_URL),{cache:"no-store"});
+    if(response.ok){await meta.put(requestFor(PACKS_URL),response.clone());return await response.json()}
+  }catch(_){}
+  const saved=await meta.match(requestFor(PACKS_URL));
+  return saved?saved.json():null;
+}
+async function packMarkerOf(id){
+  const hit=await (await caches.open(PACK_META_CACHE)).match(requestFor(packMarker(id)));
+  try{return hit?await hit.json():null}catch(_){return null}
+}
+async function packsStatus(){
+  const M=await packsManifest();
+  if(!M)return null;
+  const packs={};
+  for(const p of M.packs){
+    const marker=await packMarkerOf(p.id);
+    let have=0,haveBytes=0;
+    for(let i=0;i<p.files.length;i+=64){
+      const batch=p.files.slice(i,i+64),hits=await Promise.all(batch.map(f=>caches.match(requestFor(f[0]))));
+      batch.forEach((f,k)=>{if(hits[k]){have++;haveBytes+=f[2]}});
+    }
+    const complete=have===p.files.length;
+    const state=complete?(marker&&marker.version!==p.version?"update":"ready"):(have?"partial":"none");
+    packs[p.id]={state,title:p.title,items:p.items,optional:p.optional,bytes:p.bytes,haveBytes,count:p.files.length,have,chosen:!!marker};
+  }
+  return {packs};
+}
+async function notifyPacksStatus({refresh=false}={}){
+  const status=await packsStatus();
+  if(!status)return null;
+  await notifyAll({type:"PACKS_STATUS",...status});
+  /* ما نزّله المستخدم يبقى مطابقًا للتطبيق: بعد تحديث يغيّر ملفاته يُنزَّل ما تغيّر وحده. */
+  if(refresh){
+    const ids=[];
+    for(const [id,st] of Object.entries(status.packs))if(st.state!=="ready"&&await packMarkerOf(id))ids.push(id);
+    if(ids.length)await downloadPacks(ids);
+  }
+  return status;
+}
+let packsJob=null;
+async function downloadPacks(ids){
+  if(packsJob)return packsJob;
+  packsJob=(async()=>{
+    const M=await packsManifest();
+    if(!M){await notifyAll({type:"PACKS_DONE",ok:false,failed:1});return}
+    const chosen=M.packs.filter(p=>ids.includes(p.id));
+    /* ما يُنزَّل: الغائب من كل المخازن، أو ما تغيّرت بصمته منذ آخر تنزيل للحزمة. */
+    const jobs=[];
+    for(const p of chosen){
+      const marker=await packMarkerOf(p.id),cache=await caches.open(packCacheName(p.id));
+      for(const f of p.files){
+        const own=await cache.match(requestFor(f[0]));
+        const stale=marker&&marker.files&&marker.files[f[0]]&&marker.files[f[0]]!==f[1];
+        if(own&&!stale)continue;
+        const elsewhere=!stale&&await caches.match(requestFor(f[0]));
+        if(elsewhere){await cache.put(requestFor(f[0]),elsewhere.clone());continue}
+        jobs.push({pack:p.id,cache,url:f[0],bytes:f[2],refresh:!!stale});
+      }
+    }
+    const total=jobs.reduce((n,j)=>n+j.bytes,0)||1;
+    let done=0,failed=0,next=0,last=0;
+    const report=async(force=false)=>{const now=Date.now();if(!force&&now-last<250)return;last=now;await notifyAll({type:"PACKS_PROGRESS",done,total,ids})};
+    await report(true);
+    const worker=async()=>{
+      while(next<jobs.length){
+        const j=jobs[next++];
+        if(await putOne(j.cache,j.url,{refresh:j.refresh}))done+=j.bytes;else failed++;
+        await report();
+      }
+    };
+    await Promise.all(Array.from({length:Math.min(16,jobs.length)},worker));
+    await report(true);
+    const meta=await caches.open(PACK_META_CACHE);
+    for(const p of chosen){
+      const cache=await caches.open(packCacheName(p.id));
+      const want=new Set(p.files.map(f=>absoluteUrl(f[0])));
+      for(const req of await cache.keys())if(!want.has(req.url))await cache.delete(req);   // ملفات نسخة سابقة
+      if(await allPresent(cache,p.files.map(f=>f[0]))){
+        await meta.put(requestFor(packMarker(p.id)),new Response(JSON.stringify({version:p.version,files:Object.fromEntries(p.files.map(f=>[f[0],f[1]]))}),{headers:{"content-type":"application/json"}}));
+      }
+    }
+    await notifyAll({type:"PACKS_DONE",ok:failed===0,failed,ids});
+    await notifyPacksStatus();
+  })().finally(()=>{packsJob=null});
+  return packsJob;
+}
+/* حذف حزمة: مخزنها وعلامتها. والأساس يحذف معه مخزني المصحف والوجيز القديمين، فلا يبقى منه شيء. */
+async function deletePacks(ids){
+  const meta=await caches.open(PACK_META_CACHE);
+  for(const id of ids){
+    await caches.delete(packCacheName(id));
+    await meta.delete(requestFor(packMarker(id)));
+    if(id==="base"){await caches.delete(QURAN_CACHE);await caches.delete(TAFSIR_CACHE);await caches.delete(RETIRED_QURAN_CACHE)}
+  }
+  await notifyPacksStatus();
+}
+
 let audioPackPromise=null;
 function cleanAudioResources(resources){
   const out=[],seen=new Set();
@@ -637,6 +742,9 @@ self.addEventListener("message",event=>{
   if(data.type==="ENSURE_OFFLINE_SHELL")event.waitUntil(ensureOfflineShell());
   if(data.type==="CHECK_OFFLINE_LIBRARY"||data.type==="CHECK_QURAN_OFFLINE")event.waitUntil(checkOfflineLibrary());
   if(data.type==="ENSURE_OFFLINE_LIBRARY"||data.type==="CACHE_QURAN_OFFLINE")event.waitUntil(ensureOfflineLibrary());
+  if(data.type==="PACKS_STATUS")event.waitUntil(notifyPacksStatus({refresh:!!data.refresh}));
+  if(data.type==="PACKS_DOWNLOAD")event.waitUntil(downloadPacks((data.ids||[]).map(String)));
+  if(data.type==="PACKS_DELETE")event.waitUntil(deletePacks((data.ids||[]).map(String)));
   if(data.type==="CACHE_AUDIO_PACKAGE")event.waitUntil(cacheAudioResources(data.resources,data.tag));
   if(data.type==="CACHE_AUDIO_URLS")event.waitUntil(cacheAudioResources((data.urls||[]).map(url=>({url,kind:"audio"})),data.tag));
 });
