@@ -68,3 +68,18 @@ test("old removals are forgotten after four months", async () => {
   const merged = mergeMaps(g, { 18: { v: null, t: NOW - 130 * 86400000 }, 36: { v: 1, t: NOW - 130 * 86400000 } }, {}, NOW);
   assert.deepEqual(Object.keys(merged), ["36"]);
 });
+
+test("recent visits merge from both devices without removals, newest five shown", async () => {
+  const { localChanges, mergeMaps } = await load();
+  const g = await group("reading.recent");
+  const base = { 10: { v: { savedAt: NOW - 900 }, t: NOW - 900 } };
+  const remote = { ...base, 20: { v: { savedAt: NOW - 100 }, t: NOW - 100 } };
+  // page 10 fell out of this device's list: not a removal
+  const changes = localChanges(g, { 30: { savedAt: NOW - 50 } }, base, false, NOW);
+  assert.deepEqual(Object.keys(changes), ["30"]);
+  const merged = mergeMaps(g, remote, changes, NOW);
+  assert.deepEqual(Object.keys(merged).sort(), ["10", "20", "30"]);
+  const many = {};
+  for (let p = 1; p <= 14; p++) many[p] = { v: { savedAt: NOW - p }, t: NOW - p };
+  assert.equal(Object.keys(mergeMaps(g, many, {}, NOW)).length, 10, "the account keeps the newest ten");
+});

@@ -11422,6 +11422,28 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         put("zad:juz-progress-v1", Object.keys(all).length ? all : null);
       }
     },
+    /* آخر الزيارات: بند لكل صفحة بوقت زيارتها، ولا حذف فيها: ما يخرج من الخمس على جهاز لأن
+       زيارة أحدث دفعته لا يُحذف من غيره. يُبقى في الحساب أحدث عشر، ويُعرض أحدث خمس. */
+    {
+      key: "reading.recent",
+      local() {
+        const out = {}, list = json("zad:qcf4:recent-visits", []);
+        if (Array.isArray(list)) for (const v of list) {
+          const p = Number(v && v.page);
+          if (p > 0 && (!out[p] || (v.savedAt || 0) > out[p].savedAt)) out[p] = { savedAt: Number(v.savedAt) || 0 };
+        }
+        return out;
+      },
+      time: (v) => Number(v.savedAt) || 0,
+      noDeletes: true,
+      keep: 10,
+      apply(m) {
+        const list = Object.entries(m).map(([page, v]) => ({ page: Number(page), savedAt: v.savedAt })).sort((a, b) => b.savedAt - a.savedAt).slice(0, 5);
+        const now = json("zad:qcf4:recent-visits", []);
+        if (JSON.stringify(Array.isArray(now) ? now.map((v) => [Number(v.page), Number(v.savedAt) || 0]) : []) !== JSON.stringify(list.map((v) => [v.page, v.savedAt])))
+          put("zad:qcf4:recent-visits", list.length ? list : null);
+      }
+    },
     {
       key: "bookmarks.pages",
       local() {
@@ -11493,7 +11515,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const changes = {};
     for (const id of /* @__PURE__ */ new Set([...Object.keys(local), ...Object.keys(base)])) {
       const lv = id in local ? local[id] : null, bv = base[id] ? base[id].v : null;
-      if (same(lv, bv)) continue;
+      if (same(lv, bv) || lv == null && group.noDeletes) continue;
       const t = lv != null && group.time ? group.time(lv) || now : first ? 0 : now;
       changes[id] = { v: lv, t };
     }
@@ -11508,6 +11530,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       else if ((c.t || 0) > (r.t || 0)) merged[id] = c;
     }
     for (const [id, e] of Object.entries(merged)) if (!isObj(e) || e.v == null && now - (e.t || 0) > TOMBSTONE_MS) delete merged[id];
+    if (group.keep) Object.entries(merged).sort((a, b) => (b[1].t || 0) - (a[1].t || 0)).slice(group.keep).forEach(([id]) => delete merged[id]);
     return merged;
   }
   var values = (map) => {
