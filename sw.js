@@ -672,7 +672,7 @@ async function downloadPacks(ids){
     const worker=async()=>{
       while(next<jobs.length){
         const j=jobs[next++];
-        if(await putOne(j.cache,j.url,{refresh:j.refresh}))done+=j.bytes;else failed++;
+        if(await putPackFile(j.cache,j.url))done+=j.bytes;else failed++;
         await report();
       }
     };
@@ -691,6 +691,16 @@ async function downloadPacks(ids){
     await notifyPacksStatus();
   })().finally(()=>{packsJob=null});
   return packsJob;
+}
+/* ملف الحزمة يُجلب من الشبكة مباشرة ولا يُحفظ في ذاكرة المتصفح العامة (no-store)، فلا يبقى له
+   نسخة ثانية خارج مخزن الحزمة: لا تتضاعف المساحة، ولا يبقى شيء بعد الحذف. */
+async function putPackFile(cache,url){
+  try{
+    const response=await fetch(new Request(absoluteUrl(url),{credentials:"same-origin",cache:"no-store"}));
+    if(!cacheable(response))return false;
+    await cache.put(requestFor(url),response.clone());
+    return true;
+  }catch(_){return false}
 }
 /* حذف حزمة: مخزنها وعلامتها. والأساس يحذف معه مخزني المصحف والوجيز القديمين، فلا يبقى منه شيء. */
 async function deletePacks(ids){
