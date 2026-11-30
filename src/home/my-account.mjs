@@ -8,6 +8,8 @@ import { TG_ICON, appConfirm, toast } from "./ui.mjs";
 import { rpc } from "./api.mjs";
 import { deviceId } from "./identity.mjs";
 import { storeMemberships } from "./account.mjs";
+import { activeKhatmahGet, activeKhatmahSet, mineAdd } from "./session.mjs";
+import { ztReadingRender } from "./today.mjs";
 import { esc } from "./format.mjs";
 import { zkArmRootGuard } from "./bootstrap-hooks.mjs";
 import { PHONE_CODES, guessCountry, joinPhone, splitPhone } from "./phone-codes.mjs";
@@ -154,8 +156,25 @@ function waitForTelegram(p){
   check();
 }
 
+/* ختمات صاحب الحساب: يدخلها هذا الجهاز باسمه (storeMemberships)، وتُضاف إلى «ختماتي»، وإن لم
+   تكن على الجهاز ختمة مفتوحة صارت أولاها الختمة النشطة، فتظهر بطاقتها في الرئيسية ويفتحها
+   تبويب الختمات مباشرة. */
+async function adoptMemberships(list){
+  if(!Array.isArray(list)||!list.length) return;
+  storeMemberships(list);
+  const active=activeKhatmahGet();
+  const hasActive=!!(active&&localStorage.getItem("zad:viewer:"+active));
+  if(!hasActive) activeKhatmahSet(list[0].code,true);
+  await Promise.all(list.map(async m=>{
+    let st=null;
+    try{ st=await rpc("get_state",{p_code:m.code}); }catch(_){ }
+    mineAdd({code:m.code,name:m.name,title:st&&st.title||"",publicId:st&&st.publicId||null});
+  }));
+  try{ ztReadingRender(); }catch(_){ }
+}
+
 async function finish(r){
-  storeMemberships(r.memberships);
+  adoptMemberships(r.memberships);
   await signedIn(r.token);
   showAccount(accountSession());
   toast(r.new?"أُنشئ حسابك":"أهلًا بك");

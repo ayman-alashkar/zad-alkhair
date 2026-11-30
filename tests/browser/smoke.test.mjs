@@ -1483,6 +1483,8 @@ test("my account signs in with Telegram, asks a new account its name, and signs 
   const { page, errors, context } = await appPage({ rpc: {
     account_tg_start: nonce,
     account_pull: { now: "2026-12-01T00:00:00Z", items: [] },
+    get_state: { publicId: "p", code: "ABCD", title: "ختمة العائلة", endDate: "2030-01-01", accessType: "private", organizerId: "org", roundNo: 1,
+      members: [{ id: "سالم", name: "سالم", linked: true }], juz: Array.from({ length: 30 }, () => ({ status: "free", ownerId: null })) },
     account_push: { ok: true, items: [] },
     account_me: { first_name: "سالم", family_name: "العلي", birth_date: "1990-05-01", gender: "m", nationality: "SY", phone: "+963944000111", complete: true, providers: ["telegram"] } } });
   await context.route(/\/rpc\/account_tg_finish/, route => {
@@ -1490,7 +1492,7 @@ test("my account signs in with Telegram, asks a new account its name, and signs 
     finishes.push(body);
     const reply = finishes.length < 2 ? { ok: false, pending: true }
       : !body.p_phone ? { ok: false, need_profile: true, first: "Salem", family: "" }
-      : { ok: true, token, new: true, memberships: [] };
+      : { ok: true, token, new: true, memberships: [{ code: "ABCD", id: "سالم", name: "سالم" }] };
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(reply) });
   });
   await context.route(/\/rpc\/account_sign_out/, route => {
@@ -1521,6 +1523,10 @@ test("my account signs in with Telegram, asks a new account its name, and signs 
     "the leading zero and spaces are dropped and the country code added");
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:account")).token), token);
   assert.equal(await page.evaluate(() => localStorage.getItem("zad:account-tg")), null, "the pending request is cleared");
+  /* ختماته: يدخلها هذا الجهاز باسمه، وتُضاف إلى «ختماتي»، وتصير الختمة النشطة. */
+  await page.waitForFunction(() => (localStorage.getItem("zad:mine") || "").includes("ختمة العائلة"));
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:viewer:ABCD")).id), "سالم");
+  assert.equal(await page.evaluate(() => localStorage.getItem("zad:last")), "ABCD");
   await page.click("#zc-out");
   await page.waitForFunction(() => !localStorage.getItem("zad:account"));
   assert.deepEqual(outs, [{ p_token: token, p_everywhere: false }]);
