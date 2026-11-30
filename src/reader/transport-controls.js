@@ -76,7 +76,7 @@ function reconcileTimedPosition(ended=false){
 audio.ontimeupdate=()=>{
   if(checkSleepTimer())return;
   reconcileTimedPosition();
-  if(!progressSeeking)paintAudioProgress();
+  if(!playback.progressSeeking)paintAudioProgress();
   updateMediaSessionPosition();
   if(playback.activeSegment){
     // On the very last ayah of the Quran, do not cut the recording at the
@@ -106,17 +106,17 @@ audio.ontimeupdate=()=>{
   }
 };
 const progressSeek=document.getElementById("progressSeek");
-progressSeek.addEventListener("pointerdown",()=>{progressSeeking=true});
+progressSeek.addEventListener("pointerdown",()=>{playback.progressSeeking=true});
 progressSeek.addEventListener("input",e=>{
-  progressSeeking=true;
+  playback.progressSeeking=true;
   paintAudioProgress(Number(e.target.value)/1000);
 });
 progressSeek.addEventListener("change",e=>{
   seekAudioProgress(e.target.value);
-  progressSeeking=false;
+  playback.progressSeeking=false;
   paintAudioProgress();
 });
-progressSeek.addEventListener("pointercancel",()=>{progressSeeking=false;paintAudioProgress()});
+progressSeek.addEventListener("pointercancel",()=>{playback.progressSeeking=false;paintAudioProgress()});
 audio.addEventListener("loadedmetadata",()=>paintAudioProgress());
 audio.addEventListener("durationchange",()=>{paintAudioProgress();updateMediaSessionPosition(true)});
 audio.onplay=()=>{if(!checkSleepTimer())syncPlay()};audio.onpause=syncPlay;
@@ -141,9 +141,9 @@ audio.onended=async()=>{
   if(audio.dataset.playMode==="surah"){
     playback.segmentAdvancing=true;try{await finishWholeSurah()}finally{playback.segmentAdvancing=false}return;
   }
-  if(audio.dataset.playMode==="ayah"&&riwayaRest.length){
+  if(audio.dataset.playMode==="ayah"&&playback.riwayaRest.length){
     /* المذهب يعدّ رأس آية داخل آية حفص: الملف الثاني منها. */
-    const src=riwayaRest.shift();audio.dataset.source=src;audio.src=src;audio.playbackRate=playback.play.speed;
+    const src=playback.riwayaRest.shift();audio.dataset.source=src;audio.src=src;audio.playbackRate=playback.play.speed;
     try{await audio.play()}catch(e){handleAudioFailure(e,playback.playbackRequestId)}
     return;
   }
