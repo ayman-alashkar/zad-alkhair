@@ -1711,3 +1711,21 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-form .zt-btn{margin-top:4px}
 .zc-form .zt-btn:disabled{opacity:.45;cursor:default}
 .zc-cancel{align-self:center;min-height:44px;padding:0 18px;border:0;background:transparent;color:var(--zt-muted);font:inherit;font-size:13px;cursor:pointer}
+.zc-field{display:flex;flex-direction:column;gap:6px}
+.zc-field>span{font-size:12.5px;font-weight:600;color:var(--zt-muted)}
+.zc-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border:1px solid var(--zt-line);border-radius:14px;background:var(--zt-bg)}
+.zc-seg-opt{position:relative;display:block}
+.zc-seg-opt input{position:absolute;opacity:0;pointer-events:none}
+.zc-seg-opt span{display:flex;align-items:center;justify-content:center;min-height:42px;border-radius:11px;color:var(--zt-ink);font-size:14.5px;cursor:pointer}
+.zc-seg-opt input:checked+span{background:var(--zt-active);color:var(--zt-on-active);font-weight:600}
+.zc-seg-opt input:focus-visible+span{box-shadow:0 0 0 3px var(--zt-gold-soft)}
+.zc-phone{display:flex;gap:8px;direction:ltr}
+.zc-phone select{flex:0 0 auto;max-width:46%;min-height:50px;padding:0 10px;border:1px solid var(--zt-line);border-radius:14px;background:var(--zt-bg);
+  color:var(--zt-ink);font:inherit;font-size:14px;direction:rtl}
+.zc-phone input{flex:1;min-width:0;min-height:50px;box-sizing:border-box;padding:0 14px;border:1px solid var(--zt-line);border-radius:14px;
+  background:var(--zt-bg);color:var(--zt-ink);font:inherit;font-size:16px;outline:none;direction:ltr;text-align:left}
+.zc-phone input:focus,.zc-phone select:focus{border-color:var(--zt-gold);box-shadow:0 0 0 3px var(--zt-gold-soft);outline:none}
+.zc-form input[type="date"]{direction:rtl;text-align:right}
+.zc-select{min-height:50px;padding:0 12px;border:1px solid var(--zt-line);border-radius:14px;background:var(--zt-bg);color:var(--zt-ink);font:inherit;font-size:15px}
+.zc-select:focus{border-color:var(--zt-gold);box-shadow:0 0 0 3px var(--zt-gold-soft);outline:none}
+:root[data-zk-theme="dark"] .zc-form input,:root[data-zk-theme="dark"] .zc-form select{color-scheme:dark}

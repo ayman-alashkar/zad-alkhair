@@ -10,6 +10,7 @@ import { deviceId } from "./identity.mjs";
 import { storeMemberships } from "./account.mjs";
 import { esc } from "./format.mjs";
 import { zkArmRootGuard } from "./bootstrap-hooks.mjs";
+import { PHONE_CODES, guessCountry, joinPhone, splitPhone } from "./phone-codes.mjs";
 import { accountClear, accountSave, accountSession, accountVisible } from "../shared/account-session.mjs";
 
 const PENDING_KEY="zad:account-tg";
@@ -135,7 +136,7 @@ function waitForTelegram(p){
         return;
       }
       stopPolling();
-      if(r&&r.need_name) return askName(p,r);
+      if(r&&r.need_profile) return askName(p,r);
       pendingClear();
       if(!r||!r.ok){ showSignedOut(); return toast("انتهت مدة الطلب، حاول من جديد"); }
       await finish(r);
@@ -156,38 +157,61 @@ async function finish(r){
   toast(r.new?"أُنشئ حسابك":"أهلًا بك");
 }
 
-/* الاسم والكنية: خانتان إلزاميتان، والزر لا يعمل حتى تُملآ كلتاهما. */
-function nameForm(first,family,submit){
+/* بيانات الحساب: الاسم والكنية والميلاد والجنس والجنسية والهاتف، كلها إلزامية، والزر لا يعمل حتى تُملأ. */
+const today=()=>new Date().toISOString().slice(0,10);
+function profileForm(v,submit){
+  const [iso,local]=splitPhone(v.phone,guessCountry());
+  const options=PHONE_CODES.map(([c,name,code])=>`<option value="${c}"${c===iso?" selected":""}>${name} ‎+${code}</option>`).join("");
+  /* الجنسية: الدولة نفسها التي يُقدَّر منها رمز الهاتف، ما لم تُختر من قبل. */
+  const nat=v.nationality||"";
+  const nations=[...PHONE_CODES].filter((c,i,a)=>a.findIndex(x=>x[0]===c[0])===i)
+    .map(([c,name])=>`<option value="${c}"${c===nat?" selected":""}>${name}</option>`).join("");
+  const sex=(val,label)=>`<label class="zc-seg-opt"><input type="radio" name="zc-gender" value="${val}"${v.gender===val?" checked":""}><span>${label}</span></label>`;
   return `<form class="zc-form" id="zc-form" novalidate>
-      <label>الاسم<input id="zc-first" maxlength="40" autocomplete="given-name" required value="${esc(first||"")}"></label>
-      <label>الكنية<input id="zc-family" maxlength="40" autocomplete="family-name" required value="${esc(family||"")}"></label>
+      <label>الاسم<input id="zc-first" maxlength="40" autocomplete="given-name" required value="${esc(v.first||"")}"></label>
+      <label>الكنية<input id="zc-family" maxlength="40" autocomplete="family-name" required value="${esc(v.family||"")}"></label>
+      <label>تاريخ الميلاد<input id="zc-birth" type="date" min="1900-01-01" max="${today()}" autocomplete="bday" required value="${esc(v.birth||"")}"></label>
+      <div class="zc-field"><span>الجنس</span><div class="zc-seg">${sex("m","ذكر")}${sex("f","أنثى")}</div></div>
+      <label>الجنسية<select id="zc-nation" class="zc-select" required><option value=""${nat?"":" selected"} disabled>اختر</option>${nations}</select></label>
+      <div class="zc-field"><span>رقم الهاتف</span><div class="zc-phone">
+        <select id="zc-code" aria-label="رمز الدولة">${options}</select>
+        <input id="zc-phone" type="tel" inputmode="tel" autocomplete="tel-national" required value="${esc(local)}"></div></div>
       <button class="zt-btn" id="zc-save" type="submit">${submit}</button>
     </form>
     <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`;
 }
-function bindNameForm(onSubmit){
-  const first=document.getElementById("zc-first"),family=document.getElementById("zc-family");
-  const button=document.getElementById("zc-save");
-  const value=()=>({first:first.value.trim(),family:family.value.trim()});
-  const sync=()=>{ const v=value(); button.disabled=!v.first||!v.family; };
-  first.oninput=sync; family.oninput=sync; sync();
-  document.getElementById("zc-form").onsubmit=async e=>{
+function bindProfileForm(onSubmit){
+  const form=document.getElementById("zc-form"),button=document.getElementById("zc-save");
+  const el=id=>document.getElementById(id);
+  const value=()=>{
+    const birth=el("zc-birth").value;
+    return {first:el("zc-first").value.trim(),family:el("zc-family").value.trim(),
+      birth:birth&&birth>="1900-01-01"&&birth<=today()?birth:"",
+      gender:(form.querySelector('input[name="zc-gender"]:checked')||{}).value||"",
+      nationality:el("zc-nation").value,
+      phone:joinPhone(el("zc-code").value,el("zc-phone").value)};
+  };
+  const ready=v=>!!(v.first&&v.family&&v.birth&&v.gender&&v.nationality&&v.phone);
+  const sync=()=>{ button.disabled=!ready(value()); };
+  form.oninput=sync; form.onchange=sync; sync();
+  form.onsubmit=async e=>{
     e.preventDefault();
     const v=value();
-    if(!v.first||!v.family) return;
+    if(!ready(v)) return;
     button.disabled=true;
     try{ await onSubmit(v); }finally{ if(document.body.contains(button)) sync(); }
   };
-  (first.value?family:first).focus({preventScroll:true});
+  (el("zc-first").value?el("zc-family"):el("zc-first")).focus({preventScroll:true});
 }
 function askName(p,r){
-  show("حساب جديد",nameForm(r.first,r.family,"أنشئ الحساب"));
+  show("حساب جديد",profileForm({first:r.first,family:r.family},"أنشئ الحساب"));
   on("zc-cancel",()=>{ pendingClear(); showSignedOut(); });
-  bindNameForm(async n=>{
+  bindProfileForm(async v=>{
     let res=null;
-    try{ res=await rpc("account_tg_finish",{p_nonce:p.nonce,p_device:deviceId(),p_first:n.first,p_family:n.family}); }
+    try{ res=await rpc("account_tg_finish",{p_nonce:p.nonce,p_device:deviceId(),p_first:v.first,p_family:v.family,
+      p_birth:v.birth,p_gender:v.gender,p_nationality:v.nationality,p_phone:v.phone}); }
     catch(_){ return toast("تعذّر الآن، حاول بعد قليل"); }
-    if(res&&res.need_name) return;
+    if(res&&res.need_profile) return toast("تحقّق من البيانات");
     pendingClear();
     if(!res||!res.ok){ showSignedOut(); return toast("انتهت مدة الطلب، حاول من جديد"); }
     await finish(res);
@@ -196,6 +220,7 @@ function askName(p,r){
 
 const PROVIDER_NAMES={telegram:"تيليغرام",google:"Google"};
 function showAccount(s){
+  if(!s.complete) return editProfile(s,true);
   const chips=(s.providers||[]).map(p=>`<span class="zc-chip">${p==="telegram"?TG_ICON:""}${esc(PROVIDER_NAMES[p]||p)}</span>`).join("");
   show("حسابي",`<div class="zc-hero">
       <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
@@ -203,12 +228,12 @@ function showAccount(s){
       ${chips}
     </div>
     <div class="zc-list">
-      ${row("zc-rename","edit","تعديل الاسم")}
+      ${row("zc-rename","edit","تعديل البيانات")}
       ${row("zc-out","out","الخروج من هذا الجهاز")}
       ${row("zc-out-all","outAll","الخروج من كل الأجهزة")}
     </div>
     <div class="zc-list">${row("zc-delete","trash","حذف الحساب","danger")}</div>`);
-  on("zc-rename",()=>rename(s));
+  on("zc-rename",()=>editProfile(s));
   on("zc-out",()=>signOut(s,false));
   on("zc-out-all",()=>signOut(s,true));
   on("zc-delete",()=>deleteAccount(s));
@@ -218,22 +243,24 @@ function showAccount(s){
 async function refreshAccount(s){
   let me;
   try{ me=await rpc("account_me",{p_token:s.token}); }catch(_){ return; }
-  const here=!!document.getElementById("zc-out");
+  const here=!!document.getElementById("zc-out")||document.getElementById("zc-title")?.textContent==="أكمل بياناتك";
   if(me===null){ accountClear(); syncMenu(); if(here){ showSignedOut(); toast("خرجت من حسابك على هذا الجهاز"); } return; }
-  if(me.first_name!==s.first||me.family_name!==s.family||String(me.providers)!==String(s.providers)){
+  if(me.first_name!==s.first||me.family_name!==s.family||String(me.providers)!==String(s.providers)
+     ||(me.birth_date||"")!==s.birth||(me.gender||"")!==s.gender||(me.nationality||"")!==s.nationality||(me.phone||"")!==s.phone||(me.complete!==false)!==s.complete){
     const next=accountSave(s.token,me);
     if(here) showAccount(next);
   }
 }
 
-function rename(s){
-  show("تعديل الاسم",nameForm(s.first,s.family,"حفظ"));
-  on("zc-cancel",()=>showAccount(s));
-  bindNameForm(async n=>{
+/* تعديل البيانات، أو إكمالها لحساب أُنشئ قبل أن تصير إلزامية (first). */
+function editProfile(s,first=false){
+  show(first?"أكمل بياناتك":"تعديل البيانات",profileForm(s,"حفظ"));
+  on("zc-cancel",()=>first?zcClose():showAccount(s));
+  bindProfileForm(async v=>{
     let ok=false;
-    try{ ok=await rpc("account_set_name",{p_token:s.token,p_first:n.first,p_family:n.family}); }catch(_){ }
+    try{ ok=await rpc("account_set_profile",{p_token:s.token,p_first:v.first,p_family:v.family,p_birth:v.birth,p_gender:v.gender,p_nationality:v.nationality,p_phone:v.phone}); }catch(_){ }
     if(!ok) return toast("تعذّر الحفظ الآن");
-    showAccount(accountSave(s.token,{first_name:n.first,family_name:n.family,providers:s.providers}));
+    showAccount(accountSave(s.token,{first_name:v.first,family_name:v.family,birth_date:v.birth,gender:v.gender,nationality:v.nationality,phone:v.phone,complete:true,providers:s.providers}));
     toast("حُفظ");
   });
 }

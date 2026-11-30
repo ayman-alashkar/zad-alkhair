@@ -13,7 +13,8 @@ export function accountSession(){
   }catch(_){ return null; }
 }
 export function accountSave(token,me){
-  const s={token,first:me&&me.first_name||"",family:me&&me.family_name||"",providers:me&&me.providers||[]};
+  const s={token,first:me&&me.first_name||"",family:me&&me.family_name||"",providers:me&&me.providers||[],
+    birth:me&&me.birth_date||"",gender:me&&me.gender||"",nationality:me&&me.nationality||"",phone:me&&me.phone||"",complete:!me||me.complete!==false};
   try{ localStorage.setItem(ACCOUNT_KEY,JSON.stringify(s)); }catch(_){ }
   return s;
 }

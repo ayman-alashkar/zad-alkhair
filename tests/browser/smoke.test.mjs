@@ -1482,12 +1482,12 @@ test("my account signs in with Telegram, asks a new account its name, and signs 
   const outs = [];
   const { page, errors, context } = await appPage({ rpc: {
     account_tg_start: nonce,
-    account_me: { first_name: "سالم", family_name: "العلي", providers: ["telegram"] } } });
+    account_me: { first_name: "سالم", family_name: "العلي", birth_date: "1990-05-01", gender: "m", nationality: "SY", phone: "+963944000111", complete: true, providers: ["telegram"] } } });
   await context.route(/\/rpc\/account_tg_finish/, route => {
     const body = JSON.parse(route.request().postData());
     finishes.push(body);
     const reply = finishes.length < 2 ? { ok: false, pending: true }
-      : !body.p_first ? { ok: false, need_name: true, first: "Salem", family: "" }
+      : !body.p_phone ? { ok: false, need_profile: true, first: "Salem", family: "" }
       : { ok: true, token, new: true, memberships: [] };
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(reply) });
   });
@@ -1506,11 +1506,19 @@ test("my account signs in with Telegram, asks a new account its name, and signs 
   assert.equal(await page.isDisabled("#zc-save"), true, "no family name, no button");
   await page.fill("#zc-first", "سالم");
   await page.fill("#zc-family", "العلي");
+  assert.equal(await page.isDisabled("#zc-save"), true, "birth date, gender and phone are required too");
+  await page.fill("#zc-birth", "1990-05-01");
+  await page.click(".zc-seg-opt:has(input[value=\"m\"])");
+  await page.selectOption("#zc-nation", "SY");
+  await page.selectOption("#zc-code", "SY");
+  await page.fill("#zc-phone", "0944 000 111");
   assert.equal(await page.isDisabled("#zc-save"), false);
   await page.click("#zc-save");
   await page.waitForSelector("#zc-out");
   assert.match(await page.textContent("#zc-name"), /سالم العلي/);
   assert.equal(finishes.at(-1).p_family, "العلي");
+  assert.deepEqual([finishes.at(-1).p_birth, finishes.at(-1).p_gender, finishes.at(-1).p_nationality, finishes.at(-1).p_phone], ["1990-05-01", "m", "SY", "+963944000111"],
+    "the leading zero and spaces are dropped and the country code added");
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:account")).token), token);
   assert.equal(await page.evaluate(() => localStorage.getItem("zad:account-tg")), null, "the pending request is cleared");
   await page.click("#zc-out");
