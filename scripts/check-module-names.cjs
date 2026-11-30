@@ -15,6 +15,7 @@ const BROWSER_ONLY = new Set([
   "visualViewport", "devicePixelRatio", "innerWidth", "innerHeight", "scrollY", "scrollX",
   "scrollTo", "screen", "history", "IDBKeyRange", "KeyboardEvent", "PointerEvent", "TouchEvent",
   "requestIdleCallback", "cancelIdleCallback", "getSelection", "Notification", "webkitAudioContext",
+  "__MUSHAF_VERSION__", /* يكتبه build-app.cjs عند الجمع (define)، في reader-config.mjs */
 ]);
 
 const root = path.join(__dirname, "..");

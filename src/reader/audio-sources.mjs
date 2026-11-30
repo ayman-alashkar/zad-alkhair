@@ -1,6 +1,6 @@
 /* ---------- exact per-ayah audio + collapsible player ---------- */
+import { normalizeArabic } from "./mushaf.mjs";
 import { playback } from "./player-state.mjs";
-import { normalizeArabic } from "./reader-hooks.mjs";
 import { reading } from "./reader-state.mjs";
 import { riwayaFilesFor } from "./riwaya-player.mjs";
 import { pad3 } from "./util.mjs";

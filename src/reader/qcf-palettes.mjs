@@ -4,7 +4,7 @@
    (scripts/qcf-palettes.json وscripts/bake-qcf-palettes.py)، وهذا ترتيبها في جدول CPAL.
    تُختار المجموعة برقمها (base-palette) فقط: override-colors على خط ملوّن يُسقط Chromium على Windows
    (STATUS_BREAKPOINT) حين يتخلص المتصفح من الخط (٣٠ نوفمبر). */
-import { showToast } from "./reader-hooks.mjs";
+import { showToast } from "./mushaf.mjs";
 import { storageGet, storageSet } from "./storage.mjs";
 const QCF_PALETTE_ORDER=["lt","la","lj","dt","da","dj"];
 /* لكل خط صفحة عنصر <style> خاص باختيار مجموعاته، يُضاف عند تحميل الخط ويُحذف عند تحريره

@@ -7,6 +7,8 @@
    القارئ يُغيَّر متى شاء المستخدم ولا يتغيّر الترتيب. الوضع يعيش في المحرّك نفسه:
    continuousStopRef هو نهاية المقطع، وعندها يبدأ المقطع التالي بدل التوقف، دون إيقاف
    الملف (انظر tayassurPlay). */
+import { setIndexPlaybackBoundary } from "./library.mjs";
+import { showToast } from "./mushaf.mjs";
 import { playCurrent, primeNextEveryAyah, primeNextTimedSurah, releaseAudioPreload } from "./audio-playback.mjs";
 import { isTimedProvider, maxAyah, resolveTimedSource, timedSourceReady } from "./audio-sources.mjs";
 import { listenActive, listenPaint, listenQuietReciter, listenReciterName, listenSurahName } from "./listen.mjs";
@@ -14,7 +16,6 @@ import { playback } from "./player-state.mjs";
 import { showPlayer, syncPlay, timingRowAt, updatePlayer } from "./player-ui.mjs";
 import { LOCAL_HIZB_QUARTERS } from "./quran-structure.mjs";
 import { audio } from "./reader-dom.mjs";
-import { setIndexPlaybackBoundary, showToast } from "./reader-hooks.mjs";
 import { isSurahOnly, RECITERS } from "./reciters.mjs";
 import { storageJsonGet, storageJsonSet } from "./storage.mjs";
 import { detachQueue } from "./transport-controls.mjs";

@@ -4,7 +4,7 @@ const {readerScript}=require('./helpers/reader-script.cjs');
 const read=f=>fs.readFileSync(path.join(root,f),"utf8");
 
 test("both tab bars carry the same five sections, with «التلاوة» third",()=>{
-  const home=read("src/home/index.html"),lib=read("src/reader/library.js");
+  const home=read("src/home/index.html"),lib=read("src/reader/library.mjs");
   const homeLabels=[...home.matchAll(/class="zk-tab"[\s\S]*?data-label="([^"]+)"/g)].map(m=>m[1]);
   const readerLabels=[...lib.matchAll(/data-app-tab="[a-z]+"><svg[\s\S]*?data-label="([^"]+)"/g)].map(m=>m[1]);
   assert.deepEqual(homeLabels,["الرئيسية","القرآن","التلاوة","الختمات","المواقيت"]);
@@ -13,7 +13,7 @@ test("both tab bars carry the same five sections, with «التلاوة» third"
 });
 
 test("the listen page lives in the reader, so playback is shared with the mushaf",()=>{
-  const app=read("src/reader/app.js"),boot=read("src/reader/bootstrap.js"),ui=read("src/reader/player-ui.mjs");
+  const app=read("src/reader/app.js"),boot=read("src/reader/bootstrap.mjs"),ui=read("src/reader/player-ui.mjs");
   assert.match(app,/\binitListen\(\);/);
   assert.match(boot,/early\.listen[\s\S]*openListenPage\(\)/);
   // Every engine change repaints the listen page.
@@ -55,7 +55,7 @@ test("sharing a verse, a juz or a recitation uses its direct Quran route",()=>{
     onGesture(){},bindGestures(){},
     shareHubPayload:payload=>shared.push(payload)
   });
-  vm.runInContext(read("src/reader/reading-tools.js"),ctx);
+  vm.runInContext(readerScript("reading-tools"),ctx);
   vm.runInContext(readerScript("listen"),ctx);
   ctx.listenCardState=()=>({r:{id:"Husary_128kbps"}});
 

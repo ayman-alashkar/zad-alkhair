@@ -1,4 +1,25 @@
-function validateStaticData(){
+import { highlightAyah } from "./ayah-marks.mjs";
+import { createDigitalKhattEngine } from "./engines/digitalkhatt.mjs";
+import { qcfRenderLines } from "./engines/qcf.mjs";
+import { decorateMarks, onMarksChange } from "./hafiz.mjs";
+import { openQuranIndex } from "./library.mjs";
+import { openListenPage } from "./listen.mjs";
+import { activeEngine, decoratePageHeader, onEngineChange, registerEngine } from "./page-engine.mjs";
+import { fitPage } from "./page-fit.mjs";
+import { addQcfPalettes, removeQcfPalettes } from "./qcf-palettes.mjs";
+import { JUZ_PAGES, juzForPage, LOCAL_HIZB_QUARTERS, TOTAL_PAGES } from "./quran-structure.mjs";
+import { INDEX_URL, MUSHAF_Q, PAGE_BASE, PAGE_SUFFIX, QCF_FONT_BASE, SURAH_HEADER_GLYPHS, VERSE_INDEX_URL } from "./reader-config.mjs";
+import { menu, notice, toast, track } from "./reader-dom.mjs";
+import { reading } from "./reader-state.mjs";
+import { closeMenu, readerEntryParams, renderPageBookmark, zadReturnUrl } from "./reading-tools.mjs";
+import { validateReciterConfig } from "./reciters.mjs";
+import { initRiwaya, riwaya } from "./riwaya.mjs";
+import { PAGE_DATA_CACHE_LIMIT, pageDataLoads, pageLoads, qcfFontLoads } from "./state.mjs";
+import { STORAGE_KEYS, storageJsonGet, storageJsonSet } from "./storage.mjs";
+import { TAFSIR_DATASET } from "./tafsir.mjs";
+import { ar, escapeHtml } from "./util.mjs";
+import { loadWordIndex, wordGiAt } from "./word-gi.mjs";
+export function validateStaticData(){
   if(TAFSIR_DATASET.surahs!==114||TAFSIR_DATASET.ayahs!==6236||TAFSIR_DATASET.fadl!==60)throw new Error("tafsir config integrity");
   validateReciterConfig();
   if(SURAH_HEADER_GLYPHS.length!==115)throw new Error("surah header map integrity");
@@ -31,16 +52,16 @@ function chapterMapFromMeta(meta){
   for(const [surah,ayah] of LOCAL_HIZB_QUARTERS)if(ayah>Number(map.get(surah)?.verses_count||0))return null;
   return map;
 }
-function validateMetadataConsistency(){
+export function validateMetadataConsistency(){
   const map=chapterMapFromMeta(reading.qcfMeta);
   if(!map)throw new Error("chapter metadata integrity");
   reading.chapterMap=map;
 }
-function buildPageShells(){
+export function buildPageShells(){
   track.innerHTML=Array.from({length:TOTAL_PAGES},(_,i)=>`<section class="page" data-page="${i+1}"></section>`).join("");
   track.style.width=(TOTAL_PAGES*100)+"vw";
 }
-async function loadQcfMeta(){
+export async function loadQcfMeta(){
   if(reading.qcfMeta)return reading.qcfMeta;
   const cached=storageJsonGet(STORAGE_KEYS.meta,null),cachedMap=chapterMapFromMeta(cached);
   if(cachedMap){reading.qcfMeta=cached;reading.chapterMap=cachedMap;return reading.qcfMeta}
@@ -94,8 +115,6 @@ function repairUnfontedPages(){
     ensurePage(p).catch(()=>{});
   });
 }
-window.addEventListener("online",repairUnfontedPages);
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&navigator.onLine)repairUnfontedPages()});
 /* لا يبقى في الذاكرة إلا خطوط الصفحات القريبة من الصفحة الحالية. خط كل صفحة ملوّن،
    وتراكمها كلها (حتى ٦٠٤ خطوط وأكثر من ٤٠٠٠ قاعدة ألوان) يبطئ كل إعادة رسم حتى ينهار
    Chromium على Windows. الصفحات أبعد من ±٢ تُفرَّغ أصلًا (trimPageDom)، فتحرير خطوط ما
@@ -118,14 +137,14 @@ function releaseQcfFonts(center){
     },()=>{});
   }
 }
-function showToast(m){toast.textContent=m;toast.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>toast.classList.remove("show"),1450)}
+export function showToast(m){toast.textContent=m;toast.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>toast.classList.remove("show"),1450)}
 
 /* Android/PWA back policy. The first Back at the real app boundary removes
    the synthetic guard and shows the hint. We intentionally leave the guard
    removed for 2.2 s, so a second physical Back is handled natively by
    Android/Chrome instead of trying to close a PWA from JavaScript. */
 const readerGuardToken=`${Date.now()}-${Math.random().toString(36).slice(2)}`;
-let readerBackGuardReady=false,readerExitPressedAt=0,readerReturnToQuranHome=false,readerNativeBack=false,readerExitRearmTimer=null;
+let readerBackGuardReady=false,readerExitPressedAt=0,readerNativeBack=false,readerExitRearmTimer=null;
 function sameZadReferrer(){
   if(!document.referrer)return false;
   try{
@@ -133,7 +152,7 @@ function sameZadReferrer(){
   }catch(_){return false}
 }
 const readerHasAppParent=sameZadReferrer();
-function armReaderBackGuard(){
+export function armReaderBackGuard(){
   clearTimeout(readerExitRearmTimer);
   try{
     if(history.state?.zadReaderGuard===readerGuardToken){readerBackGuardReady=true;return}
@@ -159,34 +178,12 @@ function confirmReaderExitOrLeave(){
   clearTimeout(readerExitRearmTimer);
   readerExitRearmTimer=setTimeout(()=>{readerExitPressedAt=0;armReaderBackGuard()},2200);
 }
-window.addEventListener("popstate",()=>{
-  if(readerNativeBack){readerNativeBack=false;return}
-  readerBackGuardReady=false;
-  if(closeTopReaderSurface()){armReaderBackGuard();return}
-  const homePanel=document.querySelector('.quran-index[data-home-mode="1"],.zad-listen');
-  if(homePanel){
-    if(readerHasAppParent){readerNativeBack=true;history.back();return}
-    if(readerEntryParams().fromZad){location.href=zadReturnUrl();return}
-    confirmReaderExitOrLeave();return;
-  }
-  if(reading.readerReturnToListen){
-    openListenPage();
-    armReaderBackGuard();return;
-  }
-  if(readerReturnToQuranHome){
-    openQuranIndex("s",{home:true});
-    armReaderBackGuard();return;
-  }
-  if(readerHasAppParent){readerNativeBack=true;history.back();return}
-  confirmReaderExitOrLeave();
-});
-queueMicrotask(armReaderBackGuard);
-function showNotice(m){notice.textContent=m;notice.classList.add("show");clearTimeout(notice._t);notice._t=setTimeout(()=>notice.classList.remove("show"),1500)}
-function hideTools(){
+export function showNotice(m){notice.textContent=m;notice.classList.add("show");clearTimeout(notice._t);notice._t=setTimeout(()=>notice.classList.remove("show"),1500)}
+export function hideTools(){
   clearTimeout(reading.toolsTimer);
   document.body.classList.add("hidden-tools");
 }
-function showToolsFor(ms=2800){
+export function showToolsFor(ms=2800){
   clearTimeout(reading.toolsTimer);
   document.body.classList.remove("hidden-tools");
   /* في وضع التجويد تبقى الأدوات ودليل الألوان ظاهرة حتى يضغط القارئ مرة ثانية، ليقرأ الدليل كله. */
@@ -196,7 +193,7 @@ function showToolsFor(ms=2800){
     if(!menu.classList.contains("show")&&!document.querySelector(".backdrop"))hideTools();
   },ms);
 }
-function normalizeArabic(s){return (s||"").replace(/[\u064B-\u065F\u0670\u06D6-\u06EDـ]/g,"")}
+export function normalizeArabic(s){return (s||"").replace(/[\u064B-\u065F\u0670\u06D6-\u06EDـ]/g,"")}
 
 async function fetchPage(p){
   const r=await fetch(PAGE_BASE+String(p).padStart(3,"0")+PAGE_SUFFIX,{cache:"force-cache"});
@@ -217,7 +214,7 @@ function prunePageDataCache(center=reading.currentPage){
     if(!protectedPages.has(p))reading.pages.delete(p);
   }
 }
-async function getPageData(p){
+export async function getPageData(p){
   p=Number(p);if(!Number.isFinite(p)||p<1||p>TOTAL_PAGES)return null;
   if(reading.pages.has(p))return touchPageData(p,reading.pages.get(p));
   if(pageDataLoads.has(p))return pageDataLoads.get(p);
@@ -240,13 +237,13 @@ function surahIdFromMetaPage(p){
   }
   return best;
 }
-async function pageDisplayInfo(p){
+export async function pageDisplayInfo(p){
   p=Number(p);let data=reading.pages.get(p)||null;
   if(!data)try{data=await getPageData(p)}catch(_){}
   const sid=data?surahIdFromPageData(data):surahIdFromMetaPage(p);
   return {page:p,juz:juzForPage(p),surah:sid,sname:reading.chapterMap.get(sid)?.name_arabic||data?.surahs?.[0]?.name_arabic||""};
 }
-async function ensurePage(p){
+export async function ensurePage(p){
   p=Number(p);if(!Number.isFinite(p)||p<1||p>TOTAL_PAGES)return null;
   const root=document.querySelector(`.page[data-page="${p}"]`);
   if(root?.dataset.loaded==="1"&&reading.pages.has(p))return touchPageData(p,reading.pages.get(p));
@@ -259,11 +256,11 @@ async function ensurePage(p){
   })().finally(()=>pageLoads.delete(p));
   pageLoads.set(p,job);return job;
 }
-async function prefetchAround(p){
+export async function prefetchAround(p){
   const jobs=[p-1,p+1].filter(x=>x>=1&&x<=TOTAL_PAGES).map(x=>ensurePage(x).catch(()=>null));
   await Promise.all(jobs);
 }
-function trimPageDom(center){
+export function trimPageDom(center){
   /* يُستدعى بعد جلب جارات الصفحة؛ إن انتقل القارئ في الأثناء فهذا تنظيف لصفحة غادرها، والانتقال
      الأخير ينظّف حول صفحته. لولا هذا لفرّغ الصفحة المفتوحة أو حذف خطها وهو يُحمَّل. */
   if(center!==reading.currentPage)return;
@@ -274,7 +271,7 @@ function trimPageDom(center){
   prunePageDataCache(center);
   releaseQcfFonts(center);
 }
-async function getVersePage(k){
+export async function getVersePage(k){
   try{
     const idx=await loadVerseIndex(),p=Number(idx?.[k]?.page);
     return p>=1&&p<=TOTAL_PAGES?p:null;
@@ -311,30 +308,10 @@ function renderPage(data,engine,prepared){
    (wordGi) من الفهرس الموحّد data/words/index.json عبر word-gi.mjs. */
 const qcfLineEnv={
   surahName:sid=>reading.chapterMap.get(sid)?.name_arabic||"",
-  headerGlyph:sid=>surahHeaderReady?SURAH_HEADER_GLYPHS[sid]:null,
+  headerGlyph:sid=>reading.surahHeaderReady?SURAH_HEADER_GLYPHS[sid]:null,
 };
-registerEngine({
-  id:"qcf",
-  prepare:async(p,data)=>{await Promise.all([ensureQcfFont(data.font),loadWordIndex()]);return data},
-  renderLines:(host,prepared)=>qcfRenderLines(host,prepared,{...qcfLineEnv,
-    wordGi:(page,lineNo,w)=>wordGiAt(page,lineNo-1,prepared.lines[lineNo-1].words.indexOf(w))}),
-});
-/* محرّك DigitalKhatt (الروايات غير حفص): يرسم QCF أولًا لعنوان السورة والبسملة، ثم يستبدل أسطر النص. */
-registerEngine(createDigitalKhattEngine({
-  qcfPrepare:(p,data)=>Promise.all([ensureQcfFont(data.font),loadWordIndex()]),
-  qcfRender:(host,data)=>qcfRenderLines(host,data,qcfLineEnv),
-  riwaya,
-}));
-initRiwaya();
-/* تظليل الحافظ وتعليقه: يُعاد وضعه على الصفحات المرسومة عند كل تغيير. */
-onMarksChange(()=>document.querySelectorAll('.page[data-loaded="1"]').forEach(decorateMarks));
-/* حين يتغيّر المحرّك (رواية أخرى) تُرسم الصفحات المحمّلة من جديد بالمحرّك الجديد. */
-onEngineChange(()=>{
-  document.querySelectorAll('.page[data-loaded="1"]').forEach(root=>{root.innerHTML="";delete root.dataset.loaded});
-  return ensurePage(reading.currentPage).then(()=>prefetchAround(reading.currentPage));
-});
 
-function renderSurahHeaderCanvas(canvas,glyph){
+export function renderSurahHeaderCanvas(canvas,glyph){
   if(!canvas||!glyph)return;
   const sample=260;
   const probe=document.createElement("canvas").getContext("2d");
@@ -367,7 +344,7 @@ function renderSurahHeaderCanvas(canvas,glyph){
 /* نسبةُ الإطار الزخرفي للسورة، تُقاس من الخط لا من الرسم، فتُعرف قبل الملاءمة.
    الرسم نفسه يقع بعد تحديد المقياس، ولا يصلح مصدرًا لقرارٍ يسبقه. */
 const surahAspectCache=new Map();
-function surahGlyphAspect(glyph){
+export function surahGlyphAspect(glyph){
   if(surahAspectCache.has(glyph))return surahAspectCache.get(glyph);
   const sample=260;
   const probe=document.createElement("canvas").getContext("2d");
@@ -384,8 +361,56 @@ function surahGlyphAspect(glyph){
   /* لا يُخزَّن قياسٌ أُخذ قبل وصول الخط، وإلا ثبت الخطأ إلى آخر الجلسة.
      ويُسأل عن المحرف نفسه: الفحص بلا نصّ يجرّب محارف لاتينية لا وجود لها
      في خطّ العناوين، فيأتي الجواب بالنفي ولو كان الخط حاضرًا. */
-  let ready=surahHeaderReady;
+  let ready=reading.surahHeaderReady;
   try{if(ready&&document.fonts)ready=document.fonts.check(`${sample}px "QUL_SurahHeader"`,glyph)}catch(e){}
   if(ready&&aspect>0)surahAspectCache.set(glyph,aspect);
   return aspect;
+}
+
+/* ربط الأزرار والأحداث، يستدعيه app.js في موضع هذا القسم القديم فلا يتغيّر ترتيب الإقلاع. */
+export function initMushaf(){
+  window.addEventListener("online",repairUnfontedPages);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&navigator.onLine)repairUnfontedPages()});
+  window.addEventListener("popstate",()=>{
+    if(readerNativeBack){readerNativeBack=false;return}
+    readerBackGuardReady=false;
+    if(closeTopReaderSurface()){armReaderBackGuard();return}
+    const homePanel=document.querySelector('.quran-index[data-home-mode="1"],.zad-listen');
+    if(homePanel){
+      if(readerHasAppParent){readerNativeBack=true;history.back();return}
+      if(readerEntryParams().fromZad){location.href=zadReturnUrl();return}
+      confirmReaderExitOrLeave();return;
+    }
+    if(reading.readerReturnToListen){
+      openListenPage();
+      armReaderBackGuard();return;
+    }
+    if(reading.readerReturnToQuranHome){
+      openQuranIndex("s",{home:true});
+      armReaderBackGuard();return;
+    }
+    if(readerHasAppParent){readerNativeBack=true;history.back();return}
+    confirmReaderExitOrLeave();
+  });
+  queueMicrotask(armReaderBackGuard);
+  registerEngine({
+    id:"qcf",
+    prepare:async(p,data)=>{await Promise.all([ensureQcfFont(data.font),loadWordIndex()]);return data},
+    renderLines:(host,prepared)=>qcfRenderLines(host,prepared,{...qcfLineEnv,
+      wordGi:(page,lineNo,w)=>wordGiAt(page,lineNo-1,prepared.lines[lineNo-1].words.indexOf(w))}),
+  });
+  /* محرّك DigitalKhatt (الروايات غير حفص): يرسم QCF أولًا لعنوان السورة والبسملة، ثم يستبدل أسطر النص. */
+  registerEngine(createDigitalKhattEngine({
+    qcfPrepare:(p,data)=>Promise.all([ensureQcfFont(data.font),loadWordIndex()]),
+    qcfRender:(host,data)=>qcfRenderLines(host,data,qcfLineEnv),
+    riwaya,
+  }));
+  initRiwaya();
+  /* تظليل الحافظ وتعليقه: يُعاد وضعه على الصفحات المرسومة عند كل تغيير. */
+  onMarksChange(()=>document.querySelectorAll('.page[data-loaded="1"]').forEach(decorateMarks));
+  /* حين يتغيّر المحرّك (رواية أخرى) تُرسم الصفحات المحمّلة من جديد بالمحرّك الجديد. */
+  onEngineChange(()=>{
+    document.querySelectorAll('.page[data-loaded="1"]').forEach(root=>{root.innerHTML="";delete root.dataset.loaded});
+    return ensurePage(reading.currentPage).then(()=>prefetchAround(reading.currentPage));
+  });
 }

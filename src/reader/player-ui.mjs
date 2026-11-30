@@ -1,3 +1,6 @@
+import { audioOfflinePackages } from "./library.mjs";
+import { ensurePage, getVersePage, prefetchAround, trimPageDom } from "./mushaf.mjs";
+import { clearVerseSelection, revealVerse, sheet, updatePage } from "./reading-tools.mjs";
 import { resumePlayback, stepPlayer, syncPlaybackSelectionInBackground } from "./audio-playback.mjs";
 import { ayahElements, clearAyahHighlight } from "./ayah-marks.mjs";
 import { LISTEN_ICONS, listenIsOpen, listenMonogram, listenPaint, listenReciterName } from "./listen.mjs";
@@ -5,7 +8,6 @@ import { playback } from "./player-state.mjs";
 import { syncQueueControls } from "./playlist.mjs";
 import { verseParts } from "./quran-structure.mjs";
 import { audio, audioPreload } from "./reader-dom.mjs";
-import { audioOfflinePackages, clearVerseSelection, ensurePage, getVersePage, prefetchAround, revealVerse, sheet, trimPageDom, updatePage } from "./reader-hooks.mjs";
 import { reading } from "./reader-state.mjs";
 import { isSurahOnly, RECITERS } from "./reciters.mjs";
 import { shownAyah } from "./riwaya-player.mjs";

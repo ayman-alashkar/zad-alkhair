@@ -2,13 +2,15 @@
    الصفحة لا تملك مشغّلًا خاصًا بها: كل تشغيل وإيقاف وتنقّل يمرّ بمحرّك المصحف
    (playCurrent وstepPlayer وغيرهما). لذلك تستمر التلاوة بين الاستماع والمصحف
    والفهرس، لأنها كلها في هذه الصفحة. تُرسم الواجهة من حالة المحرّك عند كل تغيير. */
+import { audioOfflinePackages, bindSurahDownloadButton, ensureOfflinePlaybackReciter, HUB_SHARE_ICON, openQuranIndex, READER_APP_TABS, refreshAudioDownloadButton, revelationArabic, setIndexPlaybackBoundary, shareHubPayload } from "./library.mjs";
+import { armReaderBackGuard, getVersePage, showToast } from "./mushaf.mjs";
+import { directQuranPath, enterReaderSurface, go, sheet } from "./reading-tools.mjs";
 import { readerAfterListen, setTheme } from "./appearance.mjs";
 import { movePlayerTo, playCurrent, releaseAudioPreload, stepPlayer, syncPlaybackSelectionInBackground } from "./audio-playback.mjs";
 import { compactArabic, maxAyah } from "./audio-sources.mjs";
 import { playback } from "./player-state.mjs";
 import { collapsePlayer, formatAudioTime, populateReciters, timingRowAt, updatePlayer } from "./player-ui.mjs";
 import { audio, loading } from "./reader-dom.mjs";
-import { armReaderBackGuard, audioOfflinePackages, bindSurahDownloadButton, directQuranPath, ensureOfflinePlaybackReciter, enterReaderSurface, getVersePage, go, isReaderBooted, openQuranIndex, readerValues, refreshAudioDownloadButton, revelationArabic, setIndexPlaybackBoundary, shareHubPayload, sheet, showToast } from "./reader-hooks.mjs";
 import { reading } from "./reader-state.mjs";
 import { isSurahOnly, RECITERS } from "./reciters.mjs";
 import { STORAGE_KEYS, storageJsonGet, storageJsonSet, storageSet } from "./storage.mjs";
@@ -336,7 +338,7 @@ function listenOpenMore(){
     <div class="zl-more-block"><div class="zl-more-title">السرعة</div><div class="zl-speeds">${speedsRow}</div></div>
     <button type="button" class="zl-more-row" data-more="timer"><span class="zl-more-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg></span><span class="zl-more-copy"><b>مؤقت الإيقاف</b><small>${timer}</small></span>${LISTEN_ICONS.chevron}</button>
     <button type="button" class="zl-more-row" data-more="continue" role="switch" aria-checked="${playback.continuousMode}"><span class="zl-more-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 12h8M4 17h6"/><path d="m15 13 5 3.5-5 3.5Z"/></svg></span><span class="zl-more-copy"><b>متابعة التلاوة</b><small>إذا انتهت السورة تبدأ التي بعدها</small></span><span class="zl-switch" aria-hidden="true"></span></button>
-    <button type="button" class="zl-more-row" data-more="share"><span class="zl-more-ico">${readerValues.HUB_SHARE_ICON}</span><span class="zl-more-copy"><b>مشاركة مشغّل التلاوة</b></span>${LISTEN_ICONS.chevron}</button>
+    <button type="button" class="zl-more-row" data-more="share"><span class="zl-more-ico">${HUB_SHARE_ICON}</span><span class="zl-more-copy"><b>مشاركة مشغّل التلاوة</b></span>${LISTEN_ICONS.chevron}</button>
   </div>`);
   b.classList.add("player-backdrop","zl-sheet");
   b.querySelectorAll("[data-speed]").forEach(btn=>btn.onclick=()=>{
@@ -375,7 +377,7 @@ export function listenOnDownloaded(pkg){
 async function listenReadAlong(){
   const st=listenCardState();
   closeListenPage({readAlong:true});
-  if(!isReaderBooted())loading.classList.remove("hide");
+  if(!reading.readerBooted)loading.classList.remove("hide");
   enterReaderSurface({consumeTarget:true});
   reading.readerReturnToListen=true;
   if(st.kind==="now"){
@@ -401,7 +403,7 @@ function listenShare(){listenShareSurah(listenCardState().s)}
 function listenSurahRow(ch){
   const s=Number(ch.id),row=document.createElement("div");
   row.className="zl-row";row.dataset.surah=String(s);row.dataset.find=compactArabic(`${ch.name_arabic} ${s}`);
-  row.innerHTML=`<span class="zl-num">${ar(s)}</span><button type="button" class="zl-row-main" aria-label="تشغيل سورة ${escapeHtml(ch.name_arabic)}"><b>سورة ${escapeHtml(ch.name_arabic)}</b><small>${revelationArabic(ch.revelation_place)}، ${listenAyahCount(ch.verses_count)}</small></button><button type="button" class="zl-row-dl quran-index-action download"></button><button type="button" class="zl-row-share" aria-label="مشاركة سورة ${escapeHtml(ch.name_arabic)}">${readerValues.HUB_SHARE_ICON}</button>`;
+  row.innerHTML=`<span class="zl-num">${ar(s)}</span><button type="button" class="zl-row-main" aria-label="تشغيل سورة ${escapeHtml(ch.name_arabic)}"><b>سورة ${escapeHtml(ch.name_arabic)}</b><small>${revelationArabic(ch.revelation_place)}، ${listenAyahCount(ch.verses_count)}</small></button><button type="button" class="zl-row-dl quran-index-action download"></button><button type="button" class="zl-row-share" aria-label="مشاركة سورة ${escapeHtml(ch.name_arabic)}">${HUB_SHARE_ICON}</button>`;
   row.querySelector(".zl-row-main").onclick=()=>listenPlaySurah(s,1);
   row.querySelector(".zl-row-share").onclick=()=>listenShareSurah(s);
   bindSurahDownloadButton(row.querySelector(".zl-row-dl"),s);
@@ -459,7 +461,7 @@ function listenSetTab(kind){
 
 /* ---------- الصفحة ---------- */
 /* شريط الأقسام في صفحة الاستماع: شريط القارئ (library.js) والتبويب الثاني نشط. */
-function listenAppTabs(){return readerValues.READER_APP_TABS.replace('style="--app-tab-i:1"','style="--app-tab-i:2"').replace(' aria-current="page" data-app-tab="quran"',' data-app-tab="quran"').replace('data-app-tab="listen"','aria-current="page" data-app-tab="listen"')}
+function listenAppTabs(){return READER_APP_TABS.replace('style="--app-tab-i:1"','style="--app-tab-i:2"').replace(' aria-current="page" data-app-tab="quran"',' data-app-tab="quran"').replace('data-app-tab="listen"','aria-current="page" data-app-tab="listen"')}
 export function openListenPage(){
   if(listenIsOpen()){listenPaint();return}
   setListenUrl(reading.readerReturnToListen?listenReturnUrl:null);
@@ -497,7 +499,7 @@ export function openListenPage(){
         <button type="button" class="zl-act zl-read">${LISTEN_ICONS.read}<span>اقرأ مع التلاوة</span></button>
         <button type="button" class="zl-act zl-tayassur" aria-pressed="false">${LISTEN_ICONS.tayassur}<span>ما تيسّر</span></button>
         <span class="zl-act zl-act-dl"><button type="button" class="zl-dl quran-index-action download"></button><span class="zl-dl-label">تنزيل</span></span>
-        <button type="button" class="zl-act zl-share">${readerValues.HUB_SHARE_ICON}<span>مشاركة</span></button>
+        <button type="button" class="zl-act zl-share">${HUB_SHARE_ICON}<span>مشاركة</span></button>
       </div>
     </section>
     <section class="zl-picks" aria-label="مختارات"><h2>مختارات</h2><div class="zl-chips">${picks}</div></section>

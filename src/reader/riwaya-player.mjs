@@ -1,11 +1,11 @@
 /* ---------- تلاوة الرواية المختارة ----------
    في غير حفص يكون القارئ قارئ الرواية وحده (riwaya-audio.mjs)، بلا اختيار؛ ويعود قارئ
    المستخدم في حفص كما كان. صفحات «الاستماع» لا تتأثر بالرواية. */
+import { showToast } from "./mushaf.mjs";
 import { releaseAudioPreload } from "./audio-playback.mjs";
 import { playback } from "./player-state.mjs";
 import { syncPlay, updateReciterMarquee } from "./player-ui.mjs";
 import { audio } from "./reader-dom.mjs";
-import { showToast } from "./reader-hooks.mjs";
 import { defaultReciter, RECITERS } from "./reciters.mjs";
 import { loadRiwayaAudio, riwayaAyahFiles, riwayaAyahNumber } from "./riwaya-audio.mjs";
 import { riwaya, riwayaName } from "./riwaya.mjs";

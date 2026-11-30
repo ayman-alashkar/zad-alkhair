@@ -3,7 +3,8 @@
    فتُحجز له حاشيةٌ في طرفَي الصفحة، مقدارها جزء من ارتفاع السطر الواحد.
    ولمّا كانت الحاشية تُضاف إلى قيد الارتفاع وحده، فهي لا تمسّ صفحةً يحكمها
    العرض — وهي عامّة الصفحات. أثرها محصور في الصفحات المزدحمة بالعناوين. */
-import { afterPageFit, renderSurahHeaderCanvas, surahGlyphAspect } from "./reader-hooks.mjs";
+import { renderSurahHeaderCanvas, surahGlyphAspect } from "./mushaf.mjs";
+import { afterPageFit } from "./reading-tools.mjs";
 const INK_GUARD=.45;
 
 /* أدنى حجم يُقبل به للسطر القرآني، بالبكسل المنطقي، قبل أن تُفتح الصفحة

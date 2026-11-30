@@ -1,9 +1,11 @@
 /* ---------- المظهر وحالات اللمس ----------
    initAppearance() يربط الأزرار ويطبّق المظهر، ويستدعيه app.js في موضع هذا القسم القديم
    نفسه، بعد تعريف المصحف وأدوات القراءة. */
+import { hideTools, renderSurahHeaderCanvas, showToolsFor } from "./mushaf.mjs";
+import { fitPage } from "./page-fit.mjs";
+import { closeMenu, placeReaderToolbar } from "./reading-tools.mjs";
 import { reading } from "./reader-state.mjs";
 import { STORAGE_KEYS, storageGet, storageSet } from "./storage.mjs";
-import { closeMenu, fitPage, hideTools, placeReaderToolbar, renderSurahHeaderCanvas, showToolsFor } from "./reader-hooks.mjs";
 
 /* ما دام مشغّل التلاوة مفتوحًا لا يُرسم المصحف تحته (body.zl-open في styles.css)،
    فتؤجَّل إعادة رسم رؤوس السور وضبط الصفحات إلى العودة إليه (readerAfterListen). */

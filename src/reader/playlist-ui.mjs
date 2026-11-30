@@ -1,9 +1,10 @@
+import { showToast } from "./mushaf.mjs";
+import { sheet } from "./reading-tools.mjs";
 import { primeNextEveryAyah, primeNextTimedSurah } from "./audio-playback.mjs";
 import { playback } from "./player-state.mjs";
 import { populateReciters, syncReciterCapabilities } from "./player-ui.mjs";
 import { playQueueEntry, reorderQueue, savePlaybackQueue, setQueuePlayback, syncQueueControls } from "./playlist.mjs";
 import { verseParts } from "./quran-structure.mjs";
-import { sheet, showToast } from "./reader-hooks.mjs";
 import { STORAGE_KEYS, storageSet } from "./storage.mjs";
 import { detachQueue, playerSurahOptions } from "./transport-controls.mjs";
 import { ar, escapeHtml } from "./util.mjs";
