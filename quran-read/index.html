@@ -2841,8 +2841,15 @@ html[data-theme="dark"] .hz-note-actions .hz-note-del{color:#F2A49E}
 /* لا تحديد نص ولا قائمة نظام في المصحف: الضغط المطوّل على فراغ أو عنوان لا يستدعي «البحث بالنقر» من Google. */
 #reader,#reader .page,#reader .page *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 /* الكلمة المحددة بالضغط المطوّل */
-.word.word-picked{background:var(--select);box-shadow:0 0 0 1px var(--select-line) inset;border-radius:.18em}
-.dk-line g.word-picked .dk-hit{fill:var(--select)}
+/* الكلمة المضغوطة مطوّلًا: حبرها بذهبي زاد الخير كما يُلوَّن لفظ الجلالة.
+   خط QCF ملوّن فلا يتبع color، ولا override-colors (يُسقط Chromium): طبقة ذهبية فوق الكلمة
+   بمزج lighten نهارًا (الحبر الداكن يصير ذهبيًا والورق الأفتح يبقى) وdarken ليلًا (العكس).
+   وفي DigitalKhatt الحروف غير الملوّنة بالخلاف تصير ذهبية، ويبقى لون الخلاف ظاهرًا. */
+.word.word-picked{position:relative}
+.word.word-picked::after{content:"";position:absolute;inset:0;background:var(--gold);mix-blend-mode:lighten;pointer-events:none}
+html[data-theme="dark"] .word.word-picked::after{background:var(--gold-hi);mix-blend-mode:darken}
+.dk-line g[data-gi].word-picked use:not([class^="dk-c"]){fill:var(--gold)}
+html[data-theme="dark"] .dk-line g[data-gi].word-picked use:not([class^="dk-c"]){fill:var(--gold-hi)}
 
 /* البحث: النص أو الجذر، وآخر ما بُحث عنه، و«انتقل إلى» */
 .qs-modes{display:flex;gap:3px;padding:3px;border-radius:14px;background:var(--ui-surface-2);border:1px solid var(--ui-line)}
@@ -3622,6 +3629,10 @@ var mb = (bytes) => {
   const v = bytes / 1048576;
   return AR(v >= 10 ? Math.round(v) : v.toFixed(1)).replace(".", "٫") + " ميجا";
 };
+var sizesLine = (st) => {
+  const disk = st.disk || st.bytes;
+  return Math.abs(disk - st.bytes) <= st.bytes * 0.05 ? `<span>حجمه ${mb(st.bytes)} ويشغل المساحة نفسها من ذاكرة الجهاز</span>` : `<span>تنزيل ${mb(st.bytes)}</span><span>يشغل ${mb(disk)} من ذاكرة الجهاز</span>`;
+};
 var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 var STATE = { ready: "منزّل", update: "منزّل، ويوجد تحديث", partial: "منزّل جزئيًا", none: "غير منزّل" };
 var BOOK_PACK = { "al-saadi": "saadi", "al-baghawi": "baghawi", "al-qurtubi": "qurtubi" };
@@ -3686,7 +3697,7 @@ function openDownloads() {
       return `<div class="op-pack${st.state === "ready" ? " done" : ""}" data-id="${id}">
         <label class="op-check"><input type="checkbox" ${on ? "checked" : ""} ${st.state === "ready" || lock ? "disabled" : ""}><span></span></label>
         <div class="op-info"><b>${esc(st.title)}${st.optional ? "" : " <small>أساسي</small>"}</b><small>${esc(st.items.join("، "))}</small>
-          <span class="op-sizes"><span>تنزيل ${mb(st.bytes)} (ملفات مضغوطة)</span><span>تشغل ${mb(st.disk || st.bytes)} من ذاكرة الجهاز (بعد فك الضغط)</span></span>
+          <span class="op-sizes">${sizesLine(st)}</span>
           <span class="op-meta"><span class="op-state s-${st.state}">${STATE[st.state]}</span>${st.state !== "none" ? `<button type="button" class="op-del" data-del="${id}">حذف</button>` : ""}</span></div></div>`;
     };
     const busy = !!job;
@@ -6350,20 +6361,17 @@ function initAppearance() {
     if (end) {
       selectVerse(ayah, anchor, true, point);
       if (openMarkerCard(end, ayah)) return;
-    } else if (gi != null) pickWord(ayah, anchor, gi);
+    } else if (gi != null) pickWord(ayah, anchor, gi, point);
     else selectVerse(ayah, anchor, true, point);
     openPrimaryMenu(anchor, gi);
   });
   function clearWordPick() {
     document.querySelectorAll(".word-picked").forEach((e) => e.classList.remove("word-picked"));
   }
-  function pickWord(ayah, anchor, gi) {
-    reading.selectedKey = ayah;
-    reading.selectedAnchor = anchor;
-    clearAyahHighlight();
+  function pickWord(ayah, anchor, gi, point) {
+    selectVerse(ayah, anchor, true, point);
     const el3 = wordElement(pageOfElement(anchor), gi) || anchor?.closest?.("[data-gi]");
     if (el3) el3.classList.add("word-picked");
-    showVerseContext(verseParts(ayah));
   }
   function pageOfElement(el3) {
     return Number(el3?.closest?.(".page")?.dataset.page) || reading.currentPage;

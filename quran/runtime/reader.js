@@ -603,6 +603,10 @@ var mb = (bytes) => {
   const v = bytes / 1048576;
   return AR(v >= 10 ? Math.round(v) : v.toFixed(1)).replace(".", "٫") + " ميجا";
 };
+var sizesLine = (st) => {
+  const disk = st.disk || st.bytes;
+  return Math.abs(disk - st.bytes) <= st.bytes * 0.05 ? `<span>حجمه ${mb(st.bytes)} ويشغل المساحة نفسها من ذاكرة الجهاز</span>` : `<span>تنزيل ${mb(st.bytes)}</span><span>يشغل ${mb(disk)} من ذاكرة الجهاز</span>`;
+};
 var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 var STATE = { ready: "منزّل", update: "منزّل، ويوجد تحديث", partial: "منزّل جزئيًا", none: "غير منزّل" };
 var BOOK_PACK = { "al-saadi": "saadi", "al-baghawi": "baghawi", "al-qurtubi": "qurtubi" };
@@ -667,7 +671,7 @@ function openDownloads() {
       return `<div class="op-pack${st.state === "ready" ? " done" : ""}" data-id="${id}">
         <label class="op-check"><input type="checkbox" ${on ? "checked" : ""} ${st.state === "ready" || lock ? "disabled" : ""}><span></span></label>
         <div class="op-info"><b>${esc(st.title)}${st.optional ? "" : " <small>أساسي</small>"}</b><small>${esc(st.items.join("، "))}</small>
-          <span class="op-sizes"><span>تنزيل ${mb(st.bytes)} (ملفات مضغوطة)</span><span>تشغل ${mb(st.disk || st.bytes)} من ذاكرة الجهاز (بعد فك الضغط)</span></span>
+          <span class="op-sizes">${sizesLine(st)}</span>
           <span class="op-meta"><span class="op-state s-${st.state}">${STATE[st.state]}</span>${st.state !== "none" ? `<button type="button" class="op-del" data-del="${id}">حذف</button>` : ""}</span></div></div>`;
     };
     const busy = !!job;
@@ -3331,20 +3335,17 @@ function initAppearance() {
     if (end) {
       selectVerse(ayah, anchor, true, point);
       if (openMarkerCard(end, ayah)) return;
-    } else if (gi != null) pickWord(ayah, anchor, gi);
+    } else if (gi != null) pickWord(ayah, anchor, gi, point);
     else selectVerse(ayah, anchor, true, point);
     openPrimaryMenu(anchor, gi);
   });
   function clearWordPick() {
     document.querySelectorAll(".word-picked").forEach((e) => e.classList.remove("word-picked"));
   }
-  function pickWord(ayah, anchor, gi) {
-    reading.selectedKey = ayah;
-    reading.selectedAnchor = anchor;
-    clearAyahHighlight();
+  function pickWord(ayah, anchor, gi, point) {
+    selectVerse(ayah, anchor, true, point);
     const el3 = wordElement(pageOfElement(anchor), gi) || anchor?.closest?.("[data-gi]");
     if (el3) el3.classList.add("word-picked");
-    showVerseContext(verseParts(ayah));
   }
   function pageOfElement(el3) {
     return Number(el3?.closest?.(".page")?.dataset.page) || reading.currentPage;
