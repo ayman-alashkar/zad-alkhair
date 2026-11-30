@@ -70,6 +70,21 @@ function lastLineVerse(p) {
   return { surah, ayah, key };
 }
 
+/* زر الوضع في القارئ (appearance.mjs): يبدّل الوضع ويحفظه. (readerPage يضبط الوضع عند كل تحميل،
+   فالحفظ يُفحص في التخزين لا بإعادة التحميل.) */
+test("the reader's theme button switches to night and saves it", async () => {
+  const { page, errors, context } = await readerPage();
+  await page.goto(BASE + "/quran-read/?page=3");
+  await page.locator('.page[data-page="3"] .word').first().waitFor();
+  assert.equal(await page.getAttribute("html", "data-theme"), "light");
+  await page.evaluate(() => document.getElementById("themeBtn").click());
+  assert.equal(await page.getAttribute("html", "data-theme"), "dark");
+  assert.equal(await page.getAttribute("#themeBtn", "aria-label"), "تفعيل الوضع النهاري");
+  assert.equal(await page.evaluate(() => localStorage.getItem("zad:qcf4:theme")), "dark");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 /* «نسخ» يأخذ الآية بالرسم العثماني من نص تنزيل، لا الإملاء المبسّط المرافق لخطوط الصفحة. */
 test("copying an ayah gives its Uthmani text from Tanzil, not the simplified text behind the page fonts", async () => {
   const tanzil = Object.fromEntries(readFileSync(path.join(root, "data/quran-uthmani/tanzil-uthmani-1.1.txt"), "utf8")

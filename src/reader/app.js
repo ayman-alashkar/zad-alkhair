@@ -14,6 +14,9 @@ import { ayahAt, ayahElements, clearAyahHighlight, highlightAyah } from "./ayah-
 import { bindGestures, onGesture } from "./gestures.mjs";
 import { searchMatcher, searchNormalize } from "./search-text.mjs";
 import { TAFSIR_DATASET, loadTafsirIndex, tafsirAyahRecord, tafsirFadlForSurah } from "./tafsir.mjs";
+import { STORAGE_KEYS, storageGet, storageJsonGet, storageJsonSet, storageSet } from "./storage.mjs";
+import { initAppearance, readerAfterListen, setTheme } from "./appearance.mjs";
+import { registerReader } from "./reader-hooks.mjs";
 (()=>{
 "use strict";
 /* v85 Reader Navigation + Hardware Back + Bottom Dock
@@ -72,7 +75,9 @@ const readerBootReady=new Promise(resolve=>{readerBootDone=()=>{readerBooted=tru
 /* @include playlist-ui.js */
 /* @include listen.js */
 /* @include tayassar.js */
-/* @include appearance.js */
+/* المظهر وحدة (appearance.mjs)؛ تهيئتها هنا، في موضعها القديم بعد تعريف المصحف وأدوات القراءة. */
+registerReader({ closeMenu, fitPage, hideTools, placeReaderToolbar, renderSurahHeaderCanvas, showToolsFor });
+initAppearance();
 
 
 /* @include offline.js */
