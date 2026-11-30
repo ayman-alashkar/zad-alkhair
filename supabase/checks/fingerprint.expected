@@ -80,7 +80,7 @@ function public.unlink_telegram(p_code text, p_id text) 5a890ee52a0d2067d20e89d2
 function public.update_settings(p_code text, p_org_code text, p_title text, p_dedication text, p_end date, p_hour integer, p_minute integer, p_device text, p_access_type text) 61c2e7476b31549a5128749f4634cd87
 sequence public.events_id_seq 81593569211c5a3d949894cf9145a31a
 sequence public.khatmah_creation_log_id_seq 81593569211c5a3d949894cf9145a31a
-table private.account_data 9be988a2e176d10af59e07f5b4b91db5
+table private.account_data 74b3a3519645cf221d1166a402d295c1
 table private.account_identities d201a7525d01d11e73ce2706151957de
 table private.account_sessions b35cba1ef9aade4371842da62047e1fd
 table private.account_tg_requests 3b3d542e01f7d615ffee458ad2d07d8d
