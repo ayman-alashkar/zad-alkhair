@@ -1,6 +1,7 @@
 /* الرواية المختارة في المصحف، وزرّها في منتصف رأس الصفحة، ونافذة اختيارها.
    حفص يرسمه محرّك QCF، وكل رواية أخرى محرّك DigitalKhatt على الصفحة نفسها.
    الاختيار محفوظ في المتصفح (zad:riwaya). */
+import { offlineBlocked, explainBlocked } from "./offline-packs.mjs";
 import { onPageHeader, setActiveEngine, activeEngineId, refreshEngine, selectEngineAtBoot } from "./page-engine.mjs";
 
 const KEY = "zad:riwaya";
@@ -78,7 +79,7 @@ function openPicker() {
   sheet.setAttribute("aria-modal", "true");
   sheet.setAttribute("aria-label", "القراءات العشر");
   sheet.innerHTML = `<div class="rs-grip"></div><div class="rs-head"><h2>القراءات العشر</h2><span>الإمام وراوياه</span></div>
-    ${IMAMS.map(([imam, rs]) => `<div class="rs-row"><span class="rs-imam">${imam}</span>${rs.map(([k, n]) => `<button type="button" class="rs-r${k === current ? " on" : ""}" data-r="${k}">${n}</button>`).join("")}</div>`).join("")}
+    ${IMAMS.map(([imam, rs]) => `<div class="rs-row"><span class="rs-imam">${imam}</span>${rs.map(([k, n]) => `<button type="button" class="rs-r${k === current ? " on" : ""}${k !== "hafs" && offlineBlocked("qiraat") ? " off" : ""}" data-r="${k}">${n}</button>`).join("")}</div>`).join("")}
     <div class="rs-seg" role="group" aria-label="إظهار الخلاف">${[["0", "ألوان"], ["1", "ألوان وتظليل"]].map(([v, n]) => `<button type="button" data-shade="${v}" class="${(shade ? "1" : "0") === v ? "on" : ""}" aria-pressed="${(shade ? "1" : "0") === v}">${n}</button>`).join("")}</div>
     <div class="rs-legend">${CAT_LEGEND.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}${MARK_LEGEND.map(([k, n]) => `<span><i class="${k}"></i>${n}</span>`).join("")}</div>`;
   const close = () => { scrim.remove(); sheet.remove(); document.removeEventListener("keydown", onKey); };
@@ -94,6 +95,7 @@ function openPicker() {
     const b = e.target.closest("[data-r]");
     if (!b) return;
     close();
+    if (b.dataset.r !== "hafs" && offlineBlocked("qiraat")) return explainBlocked("qiraat");
     setRiwaya(b.dataset.r);
   });
   document.addEventListener("keydown", onKey);

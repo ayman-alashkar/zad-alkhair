@@ -1,0 +1,122 @@
+/* «التنزيل للقراءة دون اتصال»: كل شيء يعمل متصلًا، ولا ينزل شيء إلا بموافقة المستخدم.
+   حزمة الأساس وبنود اختيارية (data/offline-packs.json، يبنيها scripts/build-offline-packs.mjs)،
+   ينزّلها عامل الخدمة (sw.js) ويخبر بحالتها. هنا: حالة الحزم، وصفحة التنزيل، والتنبيه الأول،
+   وتبهيت ما لم يُنزَّل حين لا يوجد اتصال وشرح ما يفعله المستخدم.
+   يُهيَّأ من offline.js: initOfflinePacks({ sheet, showToast, post }). */
+
+const STATUS_KEY = "zad:packs-packStatus-v1";
+const NOTICE_KEY = "zad:offline-notice-v1";
+const listeners = new Set();
+/* لا تُسمّى «status»: يحوّلها التجميع إلى var في أعلى الملف فتصير window.status (نصًّا). */
+let env = null, packStatus = null, job = null;
+try { packStatus = JSON.parse(localStorage.getItem(STATUS_KEY) || "null"); } catch {}
+
+const AR = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
+const mb = bytes => { const v = bytes / 1048576; return AR(v >= 10 ? Math.round(v) : v.toFixed(1)) + " ميجا"; };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const STATE = { ready: "منزّل", update: "منزّل، ويوجد تحديث", partial: "منزّل جزئيًا", none: "غير منزّل" };
+/* ما يحتاجه كل جزء من التطبيق */
+export const BOOK_PACK = { "al-saadi": "saadi", "al-baghawi": "baghawi", "al-qurtubi": "qurtubi" };
+const NEED = { base: "هذا الجزء", qiraat: "القراءات العشر", saadi: "تفسير السعدي", baghawi: "تفسير البغوي", qurtubi: "تفسير القرطبي" };
+
+export function initOfflinePacks(e) { env = e; }
+export const onPacksChange = fn => (listeners.add(fn), () => listeners.delete(fn));
+const changed = () => { for (const fn of listeners) fn(packStatus, job); };
+
+/** رسائل عامل الخدمة: PACKS_STATUS وPACKS_PROGRESS وPACKS_DONE. */
+export function packsMessage(d) {
+  if (d.type === "PACKS_STATUS") {
+    packStatus = { packs: d.packs, at: Date.now() };
+    try { localStorage.setItem(STATUS_KEY, JSON.stringify(packStatus)); } catch {}
+  } else if (d.type === "PACKS_PROGRESS") job = { done: d.done, total: d.total, ids: d.ids };
+  else if (d.type === "PACKS_DONE") {
+    job = null;
+    if (env) env.showToast(d.ok ? "اكتمل التنزيل، وصار ما اخترته يعمل دون اتصال" : "لم يكتمل التنزيل؛ أعد المحاولة حين يستقر الاتصال");
+  }
+  changed();
+}
+
+export const packReady = id => { const st = packStatus && packStatus.packs[id]; return !!st && (st.state === "ready" || st.state === "update"); };
+/** دون اتصال ولم تُنزَّل الحزمة: يُبهَت الزر، والضغط عليه يشرح ما يفعله المستخدم. */
+export const offlineBlocked = id => !navigator.onLine && !packReady(id);
+export function explainBlocked(id) {
+  if (!env) return;
+  const b = env.sheet("دون اتصال", `<div class="op-explain"><p>${esc(NEED[id] || "هذا الجزء")} غير منزّل على هذا الجهاز، ولا يوجد اتصال بالإنترنت الآن.</p>
+    <p>اتصل بالإنترنت ليعمل مباشرة، أو نزّله ليعمل دون اتصال متى شئت.</p>
+    <button type="button" class="op-primary">التنزيل للقراءة دون اتصال</button></div>`);
+  b.querySelector(".op-primary").onclick = () => { b.remove(); openDownloads(); };
+}
+
+/* ---------- صفحة التنزيل ---------- */
+export function openDownloads() {
+  if (!env) return;
+  env.post({ type: "PACKS_STATUS" });
+  const b = env.sheet("التنزيل للقراءة دون اتصال", `<div class="op-page"><div class="op-intro">كل شيء يعمل متصلًا بالإنترنت. اختر ما تريده ليعمل دون اتصال، فينزل مرة واحدة ويبقى على جهازك.</div><div class="op-body"><div class="op-loading">جارٍ فحص ما على جهازك…</div></div></div>`);
+  b.querySelector(".sheet")?.classList.add("op-sheet");
+  const body = b.querySelector(".op-body");
+  const pick = new Set();
+  let seeded = false;
+  const draw = () => {
+    if (!b.isConnected) return off();
+    if (!packStatus) return;
+    const P = packStatus.packs, ids = Object.keys(P);
+    if (!seeded) {
+      for (const id of ids) if (P[id].state !== "ready" && (!P[id].optional || P[id].chosen)) pick.add(id);
+      seeded = true;
+    }
+    if ([...pick].some(id => P[id].optional) && P.base.state !== "ready") pick.add("base");
+    const need = id => (P[id].state === "ready" ? 0 : Math.max(0, P[id].bytes - P[id].haveBytes));
+    const total = [...pick].reduce((n, id) => n + need(id), 0);
+    const row = id => {
+      const st = P[id], on = pick.has(id), lock = id === "base" && [...pick].some(x => P[x].optional && P[x].state !== "ready");
+      return `<div class="op-pack${st.state === "ready" ? " done" : ""}" data-id="${id}">
+        <label class="op-check"><input type="checkbox" ${on ? "checked" : ""} ${st.state === "ready" || lock ? "disabled" : ""}><span></span></label>
+        <div class="op-info"><b>${esc(st.title)}${st.optional ? "" : ' <small>أساسي</small>'}</b><small>${esc(st.items.join("، "))}</small>
+          <span class="op-meta"><span class="op-size">${mb(st.bytes)}</span><span class="op-state s-${st.state}">${STATE[st.state]}</span>${st.state !== "none" ? `<button type="button" class="op-del" data-del="${id}">حذف</button>` : ""}</span></div></div>`;
+    };
+    const busy = !!job;
+    const pct = busy ? Math.round((job.done / Math.max(1, job.total)) * 100) : 0;
+    body.innerHTML = `${row("base")}<div class="op-h">بنود اختيارية</div>${ids.filter(id => P[id].optional).map(row).join("")}
+      ${busy ? `<div class="op-progress"><div class="op-bar"><i style="width:${pct}%"></i></div><span>${AR(pct)}٪ · ${mb(job.done)} من ${mb(job.total)}</span></div>` : ""}
+      <button type="button" class="op-primary" ${busy || !total ? "disabled" : ""}>${busy ? "جارٍ التنزيل…" : total ? `تنزيل (${mb(total)})` : "كل ما اخترته منزّل"}</button>
+      <div class="op-note">التلاوات منفصلة: تُنزَّل لكل سورة من زر التنزيل في مشغّل التلاوة.${navigator.onLine ? "" : " لا يوجد اتصال الآن؛ يمكن التنزيل حين يعود."}</div>`;
+    body.querySelectorAll(".op-pack input").forEach(inp => inp.onchange = () => {
+      const id = inp.closest(".op-pack").dataset.id;
+      if (inp.checked) pick.add(id); else pick.delete(id);
+      draw();
+    });
+    body.querySelectorAll("[data-del]").forEach(x => x.onclick = () => {
+      const id = x.dataset.del;
+      if (!confirmDelete(id)) return;
+      env.post({ type: "PACKS_DELETE", ids: id === "base" ? ids : [id] });
+    });
+    const go = body.querySelector(".op-primary");
+    go.onclick = () => {
+      if (!navigator.onLine) { env.showToast("لا يوجد اتصال الآن"); return; }
+      const want = [...pick].filter(id => P[id].state !== "ready");
+      if (!want.length) return;
+      try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+      job = { done: 0, total: 1, ids: want };
+      env.post({ type: "PACKS_DOWNLOAD", ids: want });
+      draw();
+    };
+  };
+  const confirmDelete = id => window.confirm(id === "base" ? "حذف كل ما نزّلته للقراءة دون اتصال؟ سيبقى كل شيء يعمل متصلًا." : `حذف ${NEED[id]} من هذا الجهاز؟`);
+  const off = onPacksChange(draw);
+  draw();
+}
+
+/* ---------- التنبيه الأول: مرة واحدة، حين يدخل القارئ متصلًا ولم ينزّل الأساس ---------- */
+export function maybeFirstNotice() {
+  if (!env || !navigator.onLine) return;
+  try { if (localStorage.getItem(NOTICE_KEY)) return; } catch { return; }
+  if (packReady("base")) return;
+  const bar = document.createElement("div");
+  bar.className = "op-notice";
+  bar.setAttribute("role", "packStatus");
+  bar.innerHTML = `<span>تقرأ الآن متصلًا بالإنترنت. للقراءة دون اتصال اختر ما تنزّله.</span><button type="button" class="op-notice-go">التنزيل</button><button type="button" class="op-notice-x" aria-label="إغلاق">×</button>`;
+  const done = () => { try { localStorage.setItem(NOTICE_KEY, "1"); } catch {} bar.remove(); };
+  bar.querySelector(".op-notice-go").onclick = () => { done(); openDownloads(); };
+  bar.querySelector(".op-notice-x").onclick = done;
+  document.body.appendChild(bar);
+}
