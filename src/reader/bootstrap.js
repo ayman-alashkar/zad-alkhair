@@ -17,7 +17,7 @@
         const saved=Number(storageJsonGet(STORAGE_KEYS.lastPosition,null)?.page);
         if(saved>=1&&saved<=TOTAL_PAGES)reading.currentPage=saved;
         loading.classList.add("hide");
-        if(early.surah)listenTarget={surah:early.surah,reciter:RECITERS.find(r=>r.id===early.qari)||playback.reciter};
+        if(early.surah)playback.listenTarget={surah:early.surah,reciter:RECITERS.find(r=>r.id===early.qari)||playback.reciter};
         openListenPage();
         earlyIndexOpened=true;
       }else if(plainHome){

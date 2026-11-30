@@ -206,10 +206,10 @@ async function playCurrent(expand=false){
           if(alone&&prev.length)files=prev;
           else{if(alone)showToast(`البسملة ليست آية في عدّ رواية ${riwayaName(playback.reciter.riwaya)}`);await finishCurrentAyah();return}
         }
-        riwayaRest=files.slice(1);riwayaFirst=files[0];
-      }else riwayaRest=[];
+        playback.riwayaRest=files.slice(1);playback.riwayaFirst=files[0];
+      }else playback.riwayaRest=[];
       audio.dataset.playMode="ayah";audio.dataset.ref=playbackSourceRef();
-      const src=playback.reciter.riwaya?riwayaFirst:audioUrl(playback.play.surah,playback.play.current);
+      const src=playback.reciter.riwaya?playback.riwayaFirst:audioUrl(playback.play.surah,playback.play.current);
 
       if(audio.dataset.source!==src){
         audio.dataset.source=src;

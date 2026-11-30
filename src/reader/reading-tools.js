@@ -288,7 +288,7 @@ function enterReaderSurface({consumeTarget=true,fromHome=false}={}){
   saveReaderSurface("reader");
   /* go() يمرّ هنا مع كل صفحة، والتلاوة تقلب الصفحات وحدها؛ فلا يُنسى أن المصحف فُتح من
      مشغّل التلاوة إلا إذا فُتح من الفهرس. */
-  if(fromHome){readerReturnToListen=false;readerReturnToQuranHome=true;storageSet(STORAGE_KEYS.readerParent,"quran-home")}
+  if(fromHome){reading.readerReturnToListen=false;readerReturnToQuranHome=true;storageSet(STORAGE_KEYS.readerParent,"quran-home")}
   if(consumeTarget)cleanConsumedReaderTarget();
 }
 function updatePage(animate=true,savePosition=true){

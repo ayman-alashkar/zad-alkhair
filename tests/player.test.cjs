@@ -222,7 +222,7 @@ test('whole-surah preloading follows the active playlist source',async()=>{
 /* «ما تيسّر»: المواضع والمقاطع، والانتقال من مقطع إلى الذي بعده داخل المحرّك. */
 function tayassurFixture(){
   const f=fixture();
-  const quarters=eval(fs.readFileSync(__dirname+'/../src/reader/state.js','utf8').match(/const LOCAL_HIZB_QUARTERS=(\[\[.*?\]\]);/s)[1]);
+  const quarters=eval(fs.readFileSync(__dirname+'/../src/reader/quran-structure.mjs','utf8').match(/const LOCAL_HIZB_QUARTERS=(\[\[.*?\]\]);/s)[1]);
   const verses=Object.fromEntries(JSON.parse(fs.readFileSync(__dirname+'/../src/discovery/catalog.json','utf8')).surahs.map(s=>[s.n,s.verses]));
   Object.assign(f.ctx,{LOCAL_HIZB_QUARTERS:quarters,maxAyah:s=>verses[s],listenActive:()=>true,listenPaint(){},
     listenQuietReciter(r){f.ctx.reciter=r},listenSurahName:s=>String(s),listenReciterName:()=>'',ar:String,

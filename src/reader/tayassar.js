@@ -126,7 +126,7 @@ async function tayassurPlay(i){
   playback.activeSegment=null;playback.activeTimingRows=null;
   detachQueue();playback.repeatMode="off";
   playback.continuousMode=true;playback.continuousStopRef=tayassur.stop;
-  listenPending=null;listenSeekAfterLoad=null;
+  playback.listenPending=null;playback.listenSeekAfterLoad=null;
   playback.play={surah:p.s,from:p.a,to:p.a,current:p.a,repeatAyah:1,repeatAyahLeft:1,repeatGroup:1,repeatGroupLeft:1,repeatSurah:1,repeatSurahLeft:1,speed:playback.play.speed||1};
   playback.pendingSurahBasmala=p.a===1&&p.s!==1&&p.s!==9;playback.basmalaFallbackTarget=null;
   tayassurSave();
@@ -136,7 +136,7 @@ async function tayassurStart(){
   if(!navigator.onLine){showToast("«ما تيسّر» يحتاج اتصالًا بالإنترنت");return}
   const pool=RECITERS.filter(r=>!isSurahOnly(r));
   const r=pool[Math.floor(Math.random()*pool.length)];
-  listenTarget=null;setIndexPlaybackBoundary(null);
+  playback.listenTarget=null;setIndexPlaybackBoundary(null);
   listenQuietReciter(r);
   tayassur={order:tayassurShuffle(tayassurPositions()),i:0,stop:null};
   await tayassurPlay(0);

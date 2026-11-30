@@ -1,7 +1,7 @@
 /* ---------- تلاوة الرواية المختارة ----------
    في غير حفص يكون القارئ قارئ الرواية وحده (riwaya-audio.mjs)، بلا اختيار؛ ويعود قارئ
    المستخدم في حفص كما كان. صفحات «الاستماع» لا تتأثر بالرواية. */
-let riwayaAudioData=null,riwayaRest=[],riwayaFirst="",hafsReciter=null;
+let riwayaAudioData=null,hafsReciter=null;
 function riwayaFilesFor(s,a,r=playback.reciter){
   return r.riwaya&&riwayaAudioData?riwayaAyahFiles(riwayaAudioData,r.riwaya,s,a):null;
 }
@@ -28,7 +28,7 @@ async function applyRiwayaReciter(){
     next={id:"riwaya:"+want,name:`${rec.name} — برواية ${riwayaName(want)}`,provider:"ayah",riwaya:want};
   }else next=hafsReciter||RECITERS.find(x=>x.id===storageJsonGet(STORAGE_KEYS.qari,null)?.id)||defaultReciter();
   const wasPlaying=document.body.classList.contains("player-on")&&!audio.paused;
-  playback.playbackRequestId++;audio.pause();riwayaRest=[];releaseAudioPreload();
+  playback.playbackRequestId++;audio.pause();playback.riwayaRest=[];releaseAudioPreload();
   delete audio.dataset.source;delete audio.dataset.playMode;audio.removeAttribute("src");audio.load();
   playback.reciter=next;
   document.documentElement.classList.toggle("riwaya-audio",!!want);

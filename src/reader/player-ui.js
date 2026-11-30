@@ -8,7 +8,6 @@ function mediaReady(){
   });
 }
 
-let progressSeeking=false;
 function formatAudioTime(seconds){
   const total=Math.max(0,Math.floor(Number(seconds)||0));
   const h=Math.floor(total/3600),m=Math.floor((total%3600)/60),sec=total%60;
@@ -29,20 +28,20 @@ function paintAudioProgress(value=null){
   const p=value===null?(span?Math.max(0,Math.min(1,(scope.current-scope.start)/span)):0):Math.max(0,Math.min(1,Number(value)||0));
   const fill=document.getElementById("progressFill"),seek=document.getElementById("progressSeek");
   if(fill)fill.style.width=(p*100)+"%";
-  if(seek&&!progressSeeking)seek.value=String(Math.round(p*1000));
+  if(seek&&!playback.progressSeeking)seek.value=String(Math.round(p*1000));
   const current=document.getElementById("audioTimeCurrent"),total=document.getElementById("audioTimeTotal");
   if(current)current.textContent=formatAudioTime(span*p);
   if(total)total.textContent=formatAudioTime(span);
 }
 function resetAudioProgress(){
-  progressSeeking=false;
+  playback.progressSeeking=false;
   const seek=document.getElementById("progressSeek");if(seek)seek.value="0";
   const fill=document.getElementById("progressFill");if(fill)fill.style.width="0%";
   const current=document.getElementById("audioTimeCurrent"),total=document.getElementById("audioTimeTotal");
   if(current)current.textContent="٠:٠٠";if(total)total.textContent="٠:٠٠";
 }
 function completeAudioProgress(){
-  progressSeeking=false;
+  playback.progressSeeking=false;
   const scope=audioProgressScope(),span=Math.max(0,scope.end-scope.start);
   const seek=document.getElementById("progressSeek");if(seek)seek.value="1000";
   const fill=document.getElementById("progressFill");if(fill)fill.style.width="100%";
@@ -243,7 +242,7 @@ function updatePlayer(){
   syncReciterCapabilities();
   const c=document.getElementById("continuousBtn");if(c){c.classList.toggle("active",playback.continuousMode);c.textContent=playback.continuousMode?"مستمر":"متابعة";c.setAttribute("aria-label",isSurahOnly()?"متابعة التلاوة بين السور":"استمرار التلاوة بعد الآية المحددة")}
   updateMediaSessionMetadata();
-  if(!progressSeeking)paintAudioProgress();
+  if(!playback.progressSeeking)paintAudioProgress();
   listenPaint();
 }
 function syncPlay(){

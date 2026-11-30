@@ -1,6 +1,6 @@
 
 import { zuDeviceId, zuPackFresh, zuPlatform, zuSurface, zuTrackAudio } from "../shared/usage.mjs";
-import { escapeHtml, pad3 } from "./util.mjs";
+import { ar, escapeHtml, pad3 } from "./util.mjs";
 import { reading } from "./reader-state.mjs";
 import { activeEngine, decoratePageHeader, onEngineChange, registerEngine } from "./page-engine.mjs";
 import { qcfRenderLines } from "./engines/qcf.mjs";
@@ -19,6 +19,8 @@ import { STORAGE_KEYS, storageGet, storageJsonGet, storageJsonSet, storageSet } 
 import { initAppearance, readerAfterListen, setTheme } from "./appearance.mjs";
 import { registerReader } from "./reader-hooks.mjs";
 import { playback } from "./player-state.mjs";
+import { JUZ_PAGES, LOCAL_HIZB_QUARTERS, TOTAL_PAGES, hizbPositionForPage, juzForPage, pageMilestoneLabel, verseParts } from "./quran-structure.mjs";
+import { audio, audioPreload, loading, menu, notice, toast, track } from "./reader-dom.mjs";
 (()=>{
 "use strict";
 /* v85 Reader Navigation + Hardware Back + Bottom Dock
@@ -44,7 +46,6 @@ const PAGE_SUFFIX=".json"+MUSHAF_Q;
 const INDEX_URL=QCF_BASE+"index.json"+MUSHAF_Q;
 const VERSE_INDEX_URL=QCF_BASE+"verses.json"+MUSHAF_Q;
 const QCF_FONT_BASE="/fonts/qcf-v4/";
-const TOTAL_PAGES=604;
 const SURAH_HEADER_GLYPHS=[null,"ﱅ","ﱆ","ﱇ","ﱊ","ﱋ","ﱎ","ﱏ","ﱑ","ﱒ","ﱓ","ﱕ","ﱖ","ﱘ","ﱚ","ﱛ","ﱜ","ﱝ","ﱞ","ﱡ","ﱢ","ﱤ","ﭑ","ﭒ","ﭔ","ﭕ","ﭗ","ﭘ","ﭚ","ﭛ","ﭝ","ﭞ","ﭠ","ﭡ","ﭣ","ﭤ","ﭦ","ﭧ","ﭩ","ﭪ","ﭬ","ﭭ","ﭯ","ﭰ","ﭲ","ﭳ","ﭵ","ﭶ","ﭸ","ﭹ","ﭻ","ﭼ","ﭾ","ﭿ","ﮁ","ﮂ","ﮄ","ﮅ","ﮇ","ﮈ","ﮊ","ﮋ","ﮍ","ﮎ","ﮐ","ﮑ","ﮓ","ﮔ","ﮖ","ﮗ","ﮙ","ﮚ","ﮜ","ﮝ","ﮟ","ﮠ","ﮢ","ﮣ","ﮥ","ﮦ","ﮨ","ﮩ","ﮫ","ﮬ","ﮮ","ﮯ","ﮱ","﮲","﮴","﮵","﮷","﮸","﮺","﮻","﮽","﮾","﯀","﯁","ﯓ","ﯔ","ﯖ","ﯗ","ﯙ","ﯚ","ﯜ","ﯝ","ﯟ","ﯠ","ﯢ","ﯣ","ﯥ","ﯦ","ﯨ","ﯩ","ﯫ"];
 let surahHeaderReady=false;
 /* إقلاع القارئ: يكتمل حين تُحمَّل خطوط المصحف وتُرسم الصفحة الحالية.

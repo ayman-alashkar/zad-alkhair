@@ -18,4 +18,5 @@ export const reading = {
   verseIndex: null,
 
   navigationBusy: false, /* انتقال بين الصفحات جارٍ */
+  readerReturnToListen: false, /* فُتح المصحف من صفحة الاستماع، فالرجوع يعيد إليها */
 };
