@@ -11,6 +11,7 @@ import { JUZ_PAGES, juzForPage, LOCAL_HIZB_QUARTERS, TOTAL_PAGES } from "./quran
 import { INDEX_URL, MUSHAF_Q, PAGE_BASE, PAGE_SUFFIX, QCF_FONT_BASE, SURAH_HEADER_GLYPHS, VERSE_INDEX_URL } from "./reader-config.mjs";
 import { menu, notice, toast, track } from "./reader-dom.mjs";
 import { reading } from "./reader-state.mjs";
+import { openPageScrubber } from "./page-scrubber.mjs";
 import { closeMenu, readerEntryParams, renderPageBookmark, zadReturnUrl } from "./reading-tools.mjs";
 import { validateReciterConfig } from "./reciters.mjs";
 import { initRiwaya, riwaya } from "./riwaya.mjs";
@@ -286,12 +287,13 @@ function renderPage(data,engine,prepared){
   root.innerHTML=`<div class="page-stage ${data.page<=2?"special":"full"}">
     <div class="page-meta"><button class="page-meta-link" type="button" data-index-tab="s" aria-label="فتح فهرس السور">سورة ${escapeHtml(reading.chapterMap.get(surahId)?.name_arabic||data.surahs[0]?.name_arabic||"")}</button><button class="page-meta-link" type="button" data-index-tab="j" aria-label="فتح فهرس الأجزاء">الجزء ${ar(juz)}</button></div>
     <div class="mushaf" id="mushaf-${data.page}"></div>
-    <div class="page-footer"><div class="page-no">${ar(data.page)}</div></div>
+    <div class="page-footer"><button type="button" class="page-no" aria-label="تصفّح الصفحات">${ar(data.page)}</button></div>
   </div>`;
   root.querySelectorAll(".page-meta-link").forEach(btn=>btn.addEventListener("click",e=>{
     e.stopPropagation();
     openQuranIndex(btn.dataset.indexTab||"s");
   }));
+  root.querySelector(".page-no").addEventListener("click",e=>{e.stopPropagation();openPageScrubber()});
   decoratePageHeader(root.querySelector(".page-meta"),data.page);
 
   const host=root.querySelector(".mushaf");

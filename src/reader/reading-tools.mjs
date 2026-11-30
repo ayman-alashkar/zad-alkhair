@@ -510,61 +510,85 @@ async function doShare(kind){
   }catch(e){if(e?.name!=="AbortError")showToast("تعذّرت المشاركة الآن")}
   closeMenu();
 }
+/* ثلاث علامات، لكل منها موضع واحد يتنقّل مع القارئ (اقتراح أيمن): القراءة بلونها المعتاد،
+   والحفظ بالذهبي، والمراجعة بالأخضر. تُحفظ في المفتاح القديم نفسه، وما حُفظ قبل ذلك بلا نوع علامةُ قراءة. */
+export const MARK_KINDS=[["read","علامة القراءة","القراءة"],["hifz","علامة الحفظ","الحفظ"],["review","علامة المراجعة","المراجعة"]];
+const markKind=x=>MARK_KINDS.some(([k])=>k===x?.kind)?x.kind:"read";
 export function loadPageBookmarks(){
-  const list=loadList(STORAGE_KEYS.pageBookmarks);
-  let mark=null;
+  const list=loadList(STORAGE_KEYS.pageBookmarks),best=new Map();
   for(const item of list){
     const page=Number(item?.page);
     if(!Number.isInteger(page)||page<1||page>TOTAL_PAGES)continue;
-    if(!mark||(Number(item.savedAt)||0)>(Number(mark.savedAt)||0))mark=item;
+    const k=markKind(item),cur=best.get(k);
+    if(!cur||(Number(item.savedAt)||0)>(Number(cur.savedAt)||0))best.set(k,{page,savedAt:Number(item.savedAt)||0,kind:k});
   }
-  const result=mark?[mark]:[];
-  // Upgrade older lists to one stopping mark, keeping the newest saved page.
-  if(list.length!==result.length)saveList(STORAGE_KEYS.pageBookmarks,result);
+  const result=MARK_KINDS.map(([k])=>best.get(k)).filter(Boolean);
+  if(list.length!==result.length||list.some(x=>!x?.kind))saveList(STORAGE_KEYS.pageBookmarks,result);
   return result;
 }
-function hasPageBookmark(page=reading.currentPage){
-  return loadPageBookmarks().some(x=>Number(x?.page)===Number(page));
+function marksOnPage(page=reading.currentPage){
+  return loadPageBookmarks().filter(x=>Number(x.page)===Number(page));
 }
 function syncPageBookmarkButton(){
-  const btn=document.getElementById("bookmarkBtn"),marked=hasPageBookmark();
+  const btn=document.getElementById("bookmarkBtn"),here=marksOnPage(),marked=here.length>0;
   btn.classList.toggle("marked",marked);
+  btn.dataset.kind=marked?here[0].kind:"";
   btn.setAttribute("aria-pressed",String(marked));
-  btn.setAttribute("aria-label",marked?"إزالة العلامة":"أضف علامة");
-  btn.title=marked?"إزالة العلامة":"أضف علامة";
+  btn.setAttribute("aria-label","العلامات");
+  btn.title=marked?MARK_KINDS.find(([k])=>k===here[0].kind)[1]:"أضف علامة";
   btn.querySelector(".bookmark-label").textContent=btn.title;
 }
-export function setPageBookmark(page,marked){
+/** marked: يضع علامة النوع kind على الصفحة (فتنتقل إليها من موضعها السابق)، أو يزيلها. */
+export function setPageBookmark(page,marked,kind="read"){
   const p=Number(page);
   if(!Number.isInteger(p)||p<1||p>TOTAL_PAGES)return false;
-  const list=marked?[{page:p,savedAt:Date.now()}]:loadPageBookmarks().filter(x=>Number(x.page)!==p);
+  const others=loadPageBookmarks().filter(x=>x.kind!==kind);
+  const kept=marked?others:loadPageBookmarks().filter(x=>!(x.kind===kind&&Number(x.page)===p));
+  const list=marked?[...others,{page:p,savedAt:Date.now(),kind}]:kept;
   if(!saveList(STORAGE_KEYS.pageBookmarks,list)){showToast("تعذّر حفظ التغيير على هذا الجهاز");return false}
   refreshPageBookmarks();return true;
 }
-function togglePageBookmark(){
-  const marked=!hasPageBookmark();
-  if(setPageBookmark(reading.currentPage,marked))showToast(marked?`أُضيفت علامة للصفحة ${ar(reading.currentPage)}`:"أُزيلت العلامة");
+const ribbon=kind=>`<svg class="mk-ribbon mk-${kind}" viewBox="0 0 24 32" aria-hidden="true"><path d="M3 0h18v30l-9-6-9 6Z"/></svg>`;
+/* زر العلامة: الأنواع الثلاثة، ولكل نوع موضعه الحالي، والضغط يضعه هنا أو يزيله إن كان هنا. */
+function openMarksPicker(){
+  const marks=loadPageBookmarks(),page=reading.currentPage;
+  const b=sheet("العلامات",`<div class="mk-list">${MARK_KINDS.map(([k,label])=>{
+    const m=marks.find(x=>x.kind===k),here=m&&Number(m.page)===Number(page);
+    const where=!m?"لم تُضف بعد":here?"على هذه الصفحة":`الآن على الصفحة ${ar(m.page)}`;
+    return `<button type="button" class="mk-row${here?" on":""}" data-kind="${k}">${ribbon(k)}<span><b>${label}</b><small>${where}</small></span><em>${here?"إزالة":m?"انقلها إلى هنا":"ضعها هنا"}</em></button>`;
+  }).join("")}</div>`);
+  b.querySelectorAll(".mk-row").forEach(r=>r.onclick=()=>{
+    const k=r.dataset.kind,here=r.classList.contains("on"),label=MARK_KINDS.find(([x])=>x===k)[1];
+    b.remove();
+    if(setPageBookmark(page,!here,k))showToast(here?`أُزيلت ${label}`:`${label} على الصفحة ${ar(page)}`);
+  });
 }
-/* One stopping mark uses the existing storage key. */
+function togglePageBookmark(){openMarksPicker()}
+/* شريط لكل علامة على الصفحة، بلون نوعها، في الهامش العلوي. */
 export function renderPageBookmark(root){
-  let pin=root.querySelector(".page-bookmark");
-  if(!hasPageBookmark(root.dataset.page)){pin?.remove();return}
-  if(!pin){
-    pin=document.createElement("span");pin.className="page-bookmark";pin.setAttribute("role","img");
+  const here=marksOnPage(root.dataset.page),meta=root.querySelector(".page-meta");
+  root.querySelectorAll(".page-bookmark").forEach(x=>x.remove());
+  here.forEach((m,i)=>{
+    const pin=document.createElement("span");
+    pin.className=`page-bookmark mk-${m.kind}`;pin.setAttribute("role","img");
+    pin.style.setProperty("--mk-i",i);
     pin.innerHTML='<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M3 0h18v30l-9-6-9 6Z"/></svg>';
-    root.querySelector(".page-meta").appendChild(pin);
-  }
-  pin.setAttribute("aria-label",`علامة الصفحة ${ar(root.dataset.page)}`);
+    pin.setAttribute("aria-label",`${MARK_KINDS.find(([k])=>k===m.kind)[1]} على الصفحة ${ar(root.dataset.page)}`);
+    meta?.appendChild(pin);
+  });
 }
 function refreshPageBookmarks(){
   document.querySelectorAll('.page[data-loaded="1"]').forEach(renderPageBookmark);
   syncPageBookmarkButton();
 }
+/* «الانتقال إلى العلامة»: علامة واحدة يُنتقل إليها مباشرة، وأكثر يُختار منها. */
 async function jumpToPageBookmark(){
-  const mark=loadPageBookmarks()[0];
-  if(!mark){showToast("لحفظ موضعك، اضغط «أضف علامة» من أدوات القراءة");return}
-  await go(mark.page);
-  showToolsFor(5400);
+  const marks=loadPageBookmarks();
+  if(!marks.length){showToast("لحفظ موضعك، اضغط «أضف علامة» من أدوات القراءة");return}
+  const goMark=async m=>{await go(m.page);showToolsFor(5400)};
+  if(marks.length===1)return goMark(marks[0]);
+  const b=sheet("الانتقال إلى العلامة",`<div class="mk-list">${marks.map((m,i)=>`<button type="button" class="mk-row" data-i="${i}">${ribbon(m.kind)}<span><b>${MARK_KINDS.find(([k])=>k===m.kind)[1]}</b><small>الصفحة ${ar(m.page)}</small></span></button>`).join("")}</div>`);
+  b.querySelectorAll(".mk-row").forEach(r=>r.onclick=()=>{b.remove();goMark(marks[Number(r.dataset.i)])});
 }
 
 /* ---------- sheets ---------- */

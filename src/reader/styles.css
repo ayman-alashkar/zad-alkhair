@@ -88,9 +88,20 @@ button{cursor:pointer}
 .page-meta-link:focus-visible{outline:2px solid color-mix(in srgb,var(--gold) 55%,transparent);outline-offset:3px}
 /* The ribbon stays in the top margin so it never covers Quran text. */
 .page-bookmark{
-  position:absolute;z-index:4;left:68px;top:env(safe-area-inset-top,0px);
+  position:absolute;z-index:4;left:calc(68px + var(--mk-i,0) * 28px);top:env(safe-area-inset-top,0px);
   width:24px;height:34px;color:var(--red);pointer-events:none;
 }
+/* أنواع العلامات: القراءة بلونها المعتاد، والحفظ ذهبي، والمراجعة أخضر */
+.page-bookmark.mk-hifz,.mk-ribbon.mk-hifz,html .bottom #bookmarkBtn.marked[data-kind="hifz"]{color:var(--gold)}
+.page-bookmark.mk-review,.mk-ribbon.mk-review,html .bottom #bookmarkBtn.marked[data-kind="review"]{color:var(--green-hi)}
+.mk-ribbon{width:14px;height:19px;fill:currentColor;color:var(--red);flex:none;vertical-align:-3px;margin-inline-end:6px}
+.mk-list{display:flex;flex-direction:column;gap:8px;padding:4px 0 8px}
+.mk-row{display:flex;align-items:center;gap:12px;width:100%;text-align:start;font:inherit;color:inherit;background:var(--ui-surface-2,transparent);border:1px solid var(--ui-line,rgba(0,0,0,.1));border-radius:14px;padding:12px 14px;cursor:pointer}
+.mk-row .mk-ribbon{width:20px;height:27px;margin:0}
+.mk-row span{display:flex;flex-direction:column;gap:2px;flex:1}
+.mk-row small{color:var(--ui-muted,#777);font-size:12px}
+.mk-row em{font-style:normal;font-size:12.5px;color:var(--ui-accent,var(--green))}
+.mk-row.on{border-color:currentColor}
 .page-bookmark svg{display:block;width:100%;height:100%;fill:currentColor}
 .page-stage{
   --page-head:calc(43px + env(safe-area-inset-top));
@@ -198,7 +209,8 @@ html[data-tajweed="on"] .tj-strip{display:grid}
 .tj-swatch{width:14px;height:7px;border-radius:99px;flex:none}
 .page-no{
   position:absolute;left:22px;bottom:calc(8px + env(safe-area-inset-bottom));
-  color:var(--page-label);font-family:"Aref Ruqaa",serif;font-size:var(--page-label-size,24px);line-height:1
+  color:var(--page-label);font-family:"Aref Ruqaa",serif;font-size:var(--page-label-size,24px);line-height:1;
+  background:none;border:0;padding:4px 6px;margin:-4px -6px;cursor:pointer
 }
 .loading{
   position:fixed;inset:0;z-index:70;display:grid;place-items:center;
@@ -2873,3 +2885,26 @@ html[data-theme="dark"] .op-del{color:#F2A49E}
 .op-size em{font-style:normal;font-weight:500;color:var(--ui-muted)}
 .op-sizes{display:flex;flex-direction:column;gap:1px;font-size:12px;line-height:1.7;color:var(--ui-text)}
 .op-sizes span:last-child{color:var(--ui-muted)}
+
+/* تصفّح الصفحات */
+.ps-scrim{position:fixed;inset:0;z-index:125;background:transparent}
+.ps-sheet{position:fixed;z-index:126;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto;padding:14px 12px 12px;border-radius:22px;background:var(--ui-surface,#F7F1E4);color:var(--ui-text,#1d1d1d);border:1px solid var(--ui-line,rgba(0,0,0,.08));box-shadow:0 10px 40px rgba(0,0,0,.18);animation:ps-in .22s ease}
+@keyframes ps-in{from{transform:translateY(16px);opacity:0}}
+.ps-x{position:absolute;top:-14px;left:-6px;width:38px;height:38px;border-radius:50%;border:1.5px solid var(--green);background:var(--ui-surface,#F7F1E4);color:var(--green);display:grid;place-items:center;cursor:pointer}
+.ps-x svg{width:18px;height:18px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round}
+.ps-title{text-align:center;font-family:"Aref Ruqaa",serif;font-size:22px;color:var(--green);min-height:30px}
+.ps-row{display:flex;align-items:center;gap:4px}
+.ps-juz{flex:none;width:34px;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;color:var(--green);font:inherit;cursor:pointer;padding:4px 0}
+.ps-juz svg{width:20px;height:20px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round}
+.ps-juz b{font-family:"Aref Ruqaa",serif;font-size:18px;line-height:1}
+.ps-juz[hidden]{visibility:hidden;display:flex}
+.ps-track{flex:1;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px calc(50% - 30px) 4px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.ps-track::-webkit-scrollbar{display:none}
+.ps-card{flex:none;width:60px;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;font:inherit;color:var(--ui-muted,#888);cursor:pointer}
+.ps-card i{display:block;width:56px;height:76px;border-radius:8px;border:1.5px solid var(--ui-line,rgba(0,0,0,.14));background:repeating-linear-gradient(180deg,transparent 0 11px,color-mix(in srgb,currentColor 28%,transparent) 11px 12.5px) center/70% 64% no-repeat,var(--ui-surface-2,rgba(255,255,255,.6));transition:transform .15s ease,border-color .15s ease}
+.ps-card span{font-size:13px}
+.ps-card.on{color:var(--green)}
+.ps-card.on i{border-color:var(--green);border-width:2.5px;transform:scale(1.08)}
+.ps-card.on span{font-weight:700}
+.ps-slide{display:flex;align-items:center;gap:10px;padding:10px 6px 2px;font-size:13px;color:var(--ui-muted,#888)}
+.ps-slide input{flex:1;accent-color:var(--green);height:28px}
