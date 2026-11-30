@@ -1,19 +1,30 @@
-/* «حسابي» في قائمة «المزيد»: الدخول إلى الحساب العام بتيليغرام، والاسم والكنية،
+/* «حسابي»: شاشة الحساب العام من قائمة «المزيد». الدخول بتيليغرام، والاسم والكنية،
    والخروج والحذف. الحساب للمزامنة فقط؛ كل شيء يعمل دونه.
    الدخول مثل «ادخل عبر تيليغرام» في الختمات (telegram.mjs): طلب من القاعدة، ثم تأكيد
    بزر في البوت، ثم سؤال القاعدة حتى يصل التأكيد. الطلب المعلّق يُحفظ ليُستأنف إن
    أعاد المتصفح تحميل الصفحة عند العودة من تيليغرام. */
 import { BOT_USERNAME } from "./config.mjs";
-import { TG_ICON, appConfirm, closeLayer, modal, toast } from "./ui.mjs";
+import { TG_ICON, appConfirm, toast } from "./ui.mjs";
 import { rpc } from "./api.mjs";
 import { deviceId } from "./identity.mjs";
 import { storeMemberships } from "./account.mjs";
 import { esc } from "./format.mjs";
+import { zkArmRootGuard } from "./bootstrap-hooks.mjs";
 import { accountClear, accountSave, accountSession, accountVisible } from "../shared/account-session.mjs";
 
 const PENDING_KEY="zad:account-tg";
 const PENDING_MS=15*60*1000;
 let pollTimer=null,wake=null;
+
+const ICONS={
+  edit:`<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>`,
+  out:`<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/>`,
+  outAll:`<rect x="3" y="4" width="13" height="10" rx="2"/><path d="M8 18h3M17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V9"/>`,
+  trash:`<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>`
+};
+const CHEV=`<svg class="zc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>`;
+const row=(id,icon,label,cls="")=>`<button class="zc-row${cls?" "+cls:""}" id="${id}" type="button">
+  <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg><span>${label}</span>${cls?"":CHEV}</button>`;
 
 const tgUrl=nonce=>`https://t.me/${BOT_USERNAME}?start=acct_${nonce}`;
 function pendingGet(){
@@ -34,6 +45,26 @@ function stopPolling(){
     wake=null;
   }
 }
+
+/* ── الشاشة ── */
+const screen=()=>document.getElementById("zc-screen");
+export function zcIsOpen(){ const s=screen(); return !!(s&&!s.hidden); }
+function show(title,html){
+  const s=screen();
+  if(!s) return;
+  document.getElementById("zc-title").textContent=title;
+  document.getElementById("zc-body").innerHTML=html;
+  if(s.hidden){ s.hidden=false; document.body.classList.add("zc-open"); zkArmRootGuard(); }
+}
+export function zcClose(){
+  const s=screen();
+  if(!s||s.hidden) return false;
+  stopPolling();
+  s.hidden=true;
+  document.body.classList.remove("zc-open");
+  return true;
+}
+const on=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
 
 /* حفظ الجلسة بعد الدخول، مع الاسم من القاعدة. */
 async function signedIn(token){
@@ -56,15 +87,14 @@ export function openMyAccount(){
 }
 
 function showSignedOut(){
-  modal(`<div class="display" style="font-size:1.4rem">حسابي</div>
-    <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
-      ادخل بحسابك فتجد موضع قراءتك وعلاماتك وتظليلاتك وتفضيلاتك على كل أجهزتك، ولا تضيع إن مُسحت بيانات المتصفح.
-      وكل شيء يعمل دون حساب كما هو.</p>
-    <div class="actions">
-      <button class="btn tg-login" id="ac-tg">${TG_ICON}<span>ادخل عبر تيليغرام</span></button>
-      <button class="btn quiet" id="ac-close">إغلاق</button></div>`);
-  document.getElementById("ac-close").onclick=closeLayer;
-  document.getElementById("ac-tg").onclick=startTelegram;
+  show("حسابي",`<div class="zc-hero">
+      <span class="zc-avatar"><img src="icons/zad-mark.svg" alt="" width="40" height="40"></span>
+      <h3 class="zc-name">حسابك في زاد الخير</h3>
+      <p class="zc-sub">قراءتك وعلاماتك وتفضيلاتك معك على كل أجهزتك</p>
+    </div>
+    <button class="zc-tg" id="zc-tg" type="button">${TG_ICON}<span>ادخل عبر تيليغرام</span></button>
+    <p class="zc-note">التطبيق كله يعمل دون حساب</p>`);
+  on("zc-tg",startTelegram);
 }
 
 async function startTelegram(){
@@ -85,13 +115,14 @@ async function startTelegram(){
 
 function waitForTelegram(p){
   stopPolling();
-  modal(`<div class="display" style="font-size:1.35rem">أكمل الدخول في تيليغرام</div>
-    <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
-      في محادثة بوت زاد الخير اضغط «ابدأ»، ثم «نعم، أدخلني»، وارجع إلى هنا.</p>
-    <div class="actions">
-      <a class="btn tg-login" href="${tgUrl(p.nonce)}" target="_blank" rel="noopener">${TG_ICON}<span>افتح تيليغرام</span></a>
-      <button class="btn quiet" id="ac-cancel">إلغاء</button></div>`);
-  document.getElementById("ac-cancel").onclick=()=>{stopPolling();pendingClear();closeLayer();};
+  show("حسابي",`<div class="zc-hero">
+      <span class="zc-avatar">${TG_ICON}</span>
+      <h3 class="zc-name">أكمل في تيليغرام</h3>
+      <p class="zc-sub">اضغط «ابدأ» ثم «نعم، أدخلني»، وارجع إلى هنا</p>
+    </div>
+    <a class="zc-tg" id="zc-open" href="${tgUrl(p.nonce)}" target="_blank" rel="noopener">${TG_ICON}<span>افتح تيليغرام</span></a>
+    <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`);
+  on("zc-cancel",()=>{ stopPolling(); pendingClear(); showSignedOut(); });
   let checking=false;
   const check=async()=>{
     if(checking) return;
@@ -100,13 +131,13 @@ function waitForTelegram(p){
       let r=null;
       try{ r=await rpc("account_tg_finish",{p_nonce:p.nonce,p_device:deviceId()}); }catch(_){ return; }
       if(r&&r.pending){
-        if(Date.now()-p.at>PENDING_MS){ stopPolling(); pendingClear(); closeLayer(); toast("انتهت مدة الطلب، حاول من جديد"); }
+        if(Date.now()-p.at>PENDING_MS){ stopPolling(); pendingClear(); showSignedOut(); toast("انتهت مدة الطلب، حاول من جديد"); }
         return;
       }
       stopPolling();
       if(r&&r.need_name) return askName(p,r);
       pendingClear();
-      if(!r||!r.ok){ closeLayer(); return toast("انتهت مدة الطلب، حاول من جديد"); }
+      if(!r||!r.ok){ showSignedOut(); return toast("انتهت مدة الطلب، حاول من جديد"); }
       await finish(r);
     }finally{ checking=false; }
   };
@@ -125,106 +156,102 @@ async function finish(r){
   toast(r.new?"أُنشئ حسابك":"أهلًا بك");
 }
 
-/* حساب جديد: الاسم والكنية، مقترحين من اسمه في تيليغرام. */
-function nameFields(first,family){
-  return `<div class="field-row" style="margin-top:1rem;margin-bottom:.7rem">
-      <label for="ac-first">الاسم</label>
-      <input id="ac-first" class="field" maxlength="40" autocomplete="given-name" value="${esc(first||"")}"></div>
-    <div class="field-row" style="margin-bottom:1.1rem">
-      <label for="ac-family">الكنية</label>
-      <input id="ac-family" class="field" maxlength="40" autocomplete="family-name" value="${esc(family||"")}"></div>`;
+/* الاسم والكنية: خانتان إلزاميتان، والزر لا يعمل حتى تُملآ كلتاهما. */
+function nameForm(first,family,submit){
+  return `<form class="zc-form" id="zc-form" novalidate>
+      <label>الاسم<input id="zc-first" maxlength="40" autocomplete="given-name" required value="${esc(first||"")}"></label>
+      <label>الكنية<input id="zc-family" maxlength="40" autocomplete="family-name" required value="${esc(family||"")}"></label>
+      <button class="zt-btn" id="zc-save" type="submit">${submit}</button>
+    </form>
+    <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`;
 }
-function readName(){
-  const first=document.getElementById("ac-first").value.trim();
-  const family=document.getElementById("ac-family").value.trim();
-  if(!first||!family){ toast("اكتب الاسم والكنية"); return null; }
-  return {first,family};
+function bindNameForm(onSubmit){
+  const first=document.getElementById("zc-first"),family=document.getElementById("zc-family");
+  const button=document.getElementById("zc-save");
+  const value=()=>({first:first.value.trim(),family:family.value.trim()});
+  const sync=()=>{ const v=value(); button.disabled=!v.first||!v.family; };
+  first.oninput=sync; family.oninput=sync; sync();
+  document.getElementById("zc-form").onsubmit=async e=>{
+    e.preventDefault();
+    const v=value();
+    if(!v.first||!v.family) return;
+    button.disabled=true;
+    try{ await onSubmit(v); }finally{ if(document.body.contains(button)) sync(); }
+  };
+  (first.value?family:first).focus({preventScroll:true});
 }
 function askName(p,r){
-  modal(`<div class="display" style="font-size:1.4rem">حساب جديد</div>
-    <p class="hint" style="margin:.7rem 0 0;line-height:2">باسمك هذا يُعرف حسابك. الاسم والكنية معًا يقلّلان تشابه الأسماء.</p>
-    ${nameFields(r.first,r.family)}
-    <div class="actions">
-      <button class="btn gold" id="ac-create">أنشئ الحساب</button>
-      <button class="btn quiet" id="ac-cancel">إلغاء</button></div>`);
-  document.getElementById("ac-cancel").onclick=()=>{pendingClear();closeLayer();};
-  const button=document.getElementById("ac-create");
-  button.onclick=async()=>{
-    const n=readName();
-    if(!n) return;
-    button.disabled=true;
+  show("حساب جديد",nameForm(r.first,r.family,"أنشئ الحساب"));
+  on("zc-cancel",()=>{ pendingClear(); showSignedOut(); });
+  bindNameForm(async n=>{
     let res=null;
     try{ res=await rpc("account_tg_finish",{p_nonce:p.nonce,p_device:deviceId(),p_first:n.first,p_family:n.family}); }
-    catch(_){ button.disabled=false; return toast("تعذّر الآن، حاول بعد قليل"); }
-    if(res&&res.need_name){ button.disabled=false; return toast("اكتب الاسم والكنية"); }
+    catch(_){ return toast("تعذّر الآن، حاول بعد قليل"); }
+    if(res&&res.need_name) return;
     pendingClear();
-    if(!res||!res.ok){ closeLayer(); return toast("انتهت مدة الطلب، حاول من جديد"); }
+    if(!res||!res.ok){ showSignedOut(); return toast("انتهت مدة الطلب، حاول من جديد"); }
     await finish(res);
-  };
+  });
 }
 
 const PROVIDER_NAMES={telegram:"تيليغرام",google:"Google"};
 function showAccount(s){
-  const via=(s.providers||[]).map(p=>PROVIDER_NAMES[p]||p).join(" و");
-  modal(`<div class="display" style="font-size:1.4rem">حسابي</div>
-    <p style="margin:.9rem 0 .2rem;font-size:1.15rem"><b>${esc(s.first)} ${esc(s.family)}</b></p>
-    ${via?`<p class="hint" style="margin:0 0 1.1rem">تدخل عبر ${esc(via)}</p>`:""}
-    <div class="actions">
-      <button class="btn quiet" id="ac-rename">عدّل الاسم</button>
-      <button class="btn quiet" id="ac-out">اخرج من هذا الجهاز</button>
-      <button class="btn quiet" id="ac-out-all">اخرج من كل الأجهزة</button>
-      <button class="btn danger" id="ac-delete">احذف الحساب</button>
-      <button class="btn quiet" id="ac-close">إغلاق</button></div>`);
-  document.getElementById("ac-close").onclick=closeLayer;
-  document.getElementById("ac-rename").onclick=()=>rename(s);
-  document.getElementById("ac-out").onclick=()=>signOut(s,false);
-  document.getElementById("ac-out-all").onclick=()=>signOut(s,true);
-  document.getElementById("ac-delete").onclick=()=>deleteAccount(s);
+  const chips=(s.providers||[]).map(p=>`<span class="zc-chip">${p==="telegram"?TG_ICON:""}${esc(PROVIDER_NAMES[p]||p)}</span>`).join("");
+  show("حسابي",`<div class="zc-hero">
+      <span class="zc-avatar" aria-hidden="true">${esc((s.first||"").trim().charAt(0))}</span>
+      <h3 class="zc-name" id="zc-name">${esc(s.first)} ${esc(s.family)}</h3>
+      ${chips}
+    </div>
+    <div class="zc-list">
+      ${row("zc-rename","edit","تعديل الاسم")}
+      ${row("zc-out","out","الخروج من هذا الجهاز")}
+      ${row("zc-out-all","outAll","الخروج من كل الأجهزة")}
+    </div>
+    <div class="zc-list">${row("zc-delete","trash","حذف الحساب","danger")}</div>`);
+  on("zc-rename",()=>rename(s));
+  on("zc-out",()=>signOut(s,false));
+  on("zc-out-all",()=>signOut(s,true));
+  on("zc-delete",()=>deleteAccount(s));
   refreshAccount(s);
 }
 /* الاسم قد يُعدَّل من جهاز آخر، والجلسة قد تُلغى منه: يُسأل الخادم عند كل فتح. */
 async function refreshAccount(s){
   let me;
   try{ me=await rpc("account_me",{p_token:s.token}); }catch(_){ return; }
-  if(me===null){ accountClear(); syncMenu(); if(document.getElementById("ac-out")){ closeLayer(); toast("خرجت من حسابك على هذا الجهاز"); } return; }
+  const here=!!document.getElementById("zc-out");
+  if(me===null){ accountClear(); syncMenu(); if(here){ showSignedOut(); toast("خرجت من حسابك على هذا الجهاز"); } return; }
   if(me.first_name!==s.first||me.family_name!==s.family||String(me.providers)!==String(s.providers)){
     const next=accountSave(s.token,me);
-    if(document.getElementById("ac-out")) showAccount(next);
+    if(here) showAccount(next);
   }
 }
 
 function rename(s){
-  modal(`<div class="display" style="font-size:1.4rem">الاسم والكنية</div>
-    ${nameFields(s.first,s.family)}
-    <div class="actions">
-      <button class="btn gold" id="ac-save">احفظ</button>
-      <button class="btn quiet" id="ac-cancel">إلغاء</button></div>`);
-  document.getElementById("ac-cancel").onclick=()=>showAccount(s);
-  document.getElementById("ac-save").onclick=async()=>{
-    const n=readName();
-    if(!n) return;
+  show("تعديل الاسم",nameForm(s.first,s.family,"حفظ"));
+  on("zc-cancel",()=>showAccount(s));
+  bindNameForm(async n=>{
     let ok=false;
     try{ ok=await rpc("account_set_name",{p_token:s.token,p_first:n.first,p_family:n.family}); }catch(_){ }
     if(!ok) return toast("تعذّر الحفظ الآن");
     showAccount(accountSave(s.token,{first_name:n.first,family_name:n.family,providers:s.providers}));
     toast("حُفظ");
-  };
+  });
 }
 
 async function signOut(s,everywhere){
-  if(everywhere&&!await appConfirm("ستخرج من حسابك على كل الأجهزة، وتبقى بياناتك في الحساب.",{title:"الخروج من كل الأجهزة",ok:"اخرج"})) return;
+  if(everywhere&&!await appConfirm("ستخرج من حسابك على كل أجهزتك.",{title:"الخروج من كل الأجهزة",ok:"خروج"})) return;
   try{ await rpc("account_sign_out",{p_token:s.token,p_everywhere:everywhere}); }catch(_){ }
   /* يخرج هذا الجهاز ولو تعذّر الاتصال: الرمز يُنسى هنا. */
-  accountClear(); syncMenu(); closeLayer();
-  toast(everywhere?"خرجت من كل الأجهزة":"خرجت من حسابك");
+  accountClear(); syncMenu(); showSignedOut();
+  toast("خرجت من حسابك");
 }
 
 async function deleteAccount(s){
-  if(!await appConfirm("يُحذف حسابك وكل ما حُفظ فيه نهائيًا. ختماتك وما على هذا الجهاز لا يُمسّ.",{title:"حذف الحساب",ok:"احذف",danger:true})) return;
+  if(!await appConfirm("يُحذف حسابك وما حُفظ فيه نهائيًا. ختماتك لا تتأثر.",{title:"حذف الحساب",ok:"حذف",danger:true})) return;
   let ok=false;
   try{ ok=await rpc("account_delete",{p_token:s.token}); }catch(_){ return toast("تعذّر الحذف الآن"); }
   if(!ok) return toast("تعذّر الحذف الآن");
-  accountClear(); syncMenu(); closeLayer();
+  accountClear(); syncMenu(); showSignedOut();
   toast("حُذف الحساب");
 }
 
@@ -241,6 +268,7 @@ export function initMyAccount(){
     document.getElementById("zt-menu-btn")?.setAttribute("aria-expanded","false");
     openMyAccount();
   });
+  document.getElementById("zc-back")?.addEventListener("click",zcClose);
   /* طلب معلّق من قبل إعادة التحميل يُستأنف. */
   if(pendingGet()&&!accountSession()) openMyAccount();
 }

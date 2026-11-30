@@ -7,7 +7,7 @@ import { registerBootstrap } from "./bootstrap-hooks.mjs";
 import { loadPublicKhatmahs } from "./dialogs.mjs";
 import { zwClose, zwIsOpen } from "./friday-wird.mjs";
 import { memberOf } from "./identity.mjs";
-import { initMyAccount } from "./my-account.mjs";
+import { initMyAccount, zcClose, zcIsOpen } from "./my-account.mjs";
 import { zLoop } from "./khatmah-deadline.mjs";
 import { zlEnsure, zlHealthy } from "./live-sync.mjs";
 import { flushOutbox, outboxWake } from "./notification-outbox.mjs";
@@ -177,6 +177,7 @@ function zkConfirmNativeExit(){
 function zkRootBack(){
   if(typeof zwIsOpen==="function"&&zwIsOpen()){zwClose();zkArmRootGuard();return}
   if(typeof zaIsOpen==="function"&&zaIsOpen()){zaBack();zkArmRootGuard();return}
+  if(zcIsOpen()&&!document.getElementById("layer")?.innerHTML&&!document.querySelector(".app-confirm-overlay")){zcClose();zkArmRootGuard();return}
   if(document.getElementById("layer")?.innerHTML){closeLayer();zkArmRootGuard();return}
   const topMenu=document.getElementById("tb-popover");
   if(topMenu&&!topMenu.hidden){closeTopMenu();zkArmRootGuard();return}

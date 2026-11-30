@@ -1473,7 +1473,8 @@ test("a pending Telegram login resumes after the page reloads", async () => {
 });
 
 /* «حسابي»: يظهر في القائمة بعد ?account، والدخول بتيليغرام لحساب جديد يسأل الاسم والكنية
-   مقترحين من تيليغرام، ثم تظهر الشاشة باسمه، والخروج ينسى الرمز. */
+   (خانتان إلزاميتان، اسم تيليغرام مقترح)، ثم تظهر الشاشة باسمه، والخروج ينسى الرمز،
+   والرجوع يغلق الشاشة. */
 test("my account signs in with Telegram, asks a new account its name, and signs out", async () => {
   const nonce = "abcdefabcdefabcdefabcdefabcdef12";
   const token = "c".repeat(64);
@@ -1499,24 +1500,25 @@ test("my account signs in with Telegram, asks a new account its name, and signs 
   await page.goto(`${BASE}/?account`, { waitUntil: "load" });
   await page.click("#zt-menu-btn");
   await page.click("#zt-account");
-  await page.click("#ac-tg");
-  await page.waitForSelector("#ac-first", { timeout: 10000 });
-  assert.equal(await page.inputValue("#ac-first"), "Salem", "the Telegram name is suggested");
-  await page.fill("#ac-first", "سالم");
-  await page.click("#ac-create");
-  assert.equal(await page.textContent("#toast"), "اكتب الاسم والكنية", "a missing family name keeps the form open");
-  await page.fill("#ac-family", "العلي");
-  /* الضغطة الثانية على الزر نفسه خلال ٠٫٧ ثانية تُهمل (منع الضغطة المزدوجة في bootstrap.mjs). */
-  await page.waitForTimeout(800);
-  await page.click("#ac-create");
-  await page.waitForSelector("#ac-out");
-  assert.match(await page.textContent("#layer"), /سالم العلي/);
+  await page.click("#zc-tg");
+  await page.waitForSelector("#zc-first", { timeout: 10000 });
+  assert.equal(await page.inputValue("#zc-first"), "Salem", "the Telegram name is suggested");
+  assert.equal(await page.isDisabled("#zc-save"), true, "no family name, no button");
+  await page.fill("#zc-first", "سالم");
+  await page.fill("#zc-family", "العلي");
+  assert.equal(await page.isDisabled("#zc-save"), false);
+  await page.click("#zc-save");
+  await page.waitForSelector("#zc-out");
+  assert.match(await page.textContent("#zc-name"), /سالم العلي/);
   assert.equal(finishes.at(-1).p_family, "العلي");
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:account")).token), token);
   assert.equal(await page.evaluate(() => localStorage.getItem("zad:account-tg")), null, "the pending request is cleared");
-  await page.click("#ac-out");
+  await page.click("#zc-out");
   await page.waitForFunction(() => !localStorage.getItem("zad:account"));
   assert.deepEqual(outs, [{ p_token: token, p_everywhere: false }]);
+  await page.waitForSelector("#zc-tg");
+  await page.goBack();
+  await page.waitForSelector("#zc-screen", { state: "hidden" });
   assert.deepEqual(errors, []);
   await context.close();
 });
