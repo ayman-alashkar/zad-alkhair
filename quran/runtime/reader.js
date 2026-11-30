@@ -2356,7 +2356,7 @@ function initAppearance() {
 // src/reader/app.js
 (() => {
   "use strict";
-  const MUSHAF_VERSION = "a20f2fb07973";
+  const MUSHAF_VERSION = "efc0078fccf3";
   const MUSHAF_Q = "?v=" + MUSHAF_VERSION;
   const QCF_BASE = "/data/qcf-v4/";
   const PAGE_BASE = QCF_BASE + "pages/";
@@ -3025,37 +3025,7 @@ function initAppearance() {
     if (ready2 && aspect > 0) surahAspectCache.set(glyph, aspect);
     return aspect;
   }
-  const QCF_INK = {
-    l: { ink: "#0B1611", ayah: "#634314", red: "#B95157" },
-    d: { ink: "#FFF9EA", ayah: "#E4C980", red: "#D77B80" }
-  };
-  const QCF_TAJWEED = {
-    l: { silent: "#9C9EA4", lazim: "#B2016B", jaiz: "#FD8014", madd2: "#FEB609", ghunna: "#05A54C", tafkhim: "#046D9C", qalqala: "#03ADF1", wajib: "#E8038C" },
-    d: { silent: "rgba(255,249,234,.38)", lazim: "#C08CFF", jaiz: "#FF8838", madd2: "#FFE45C", ghunna: "#46D97F", tafkhim: "#6D9BFF", qalqala: "#5CE6F2", wajib: "#FF7AB8" }
-  };
-  function qcfPalette(theme, mode) {
-    const c = QCF_INK[theme], t = QCF_TAJWEED[theme];
-    if (mode === "j") return [
-      c.ink,
-      t.silent,
-      t.silent,
-      t.lazim,
-      t.jaiz,
-      t.madd2,
-      t.ghunna,
-      t.tafkhim,
-      t.qalqala,
-      t.wajib,
-      c.ayah,
-      "transparent",
-      "transparent",
-      c.ayah,
-      "transparent",
-      t.silent
-    ];
-    const ink = mode === "a" ? c.red : c.ink;
-    return [...Array(10).fill(ink), c.ayah, "transparent", "transparent", c.ayah, "transparent", ink];
-  }
+  const QCF_PALETTE_ORDER = ["lt", "la", "lj", "dt", "da", "dj"];
   const qcfPaletteStyles = /* @__PURE__ */ new Map();
   function removeQcfPalettes(fam) {
     qcfPaletteStyles.get(fam)?.remove();
@@ -3064,10 +3034,7 @@ function initAppearance() {
   function addQcfPalettes(fam) {
     removeQcfPalettes(fam);
     const n = fam.slice(7), page = `.page[data-qfont="${fam}"]`, css = [];
-    for (const theme of ["l", "d"]) for (const mode of ["t", "a", "j"]) {
-      const colors = qcfPalette(theme, mode).map((x, i) => i + " " + x).join(",");
-      css.push(`@font-palette-values --q${n}${theme}${mode}{font-family:"${fam}";base-palette:0;override-colors:${colors}}`);
-    }
+    QCF_PALETTE_ORDER.forEach((key, index) => css.push(`@font-palette-values --q${n}${key}{font-family:"${fam}";base-palette:${index}}`));
     css.push(
       `${page} .word{font-palette:--q${n}lt}`,
       `${page} .word.allah{font-palette:--q${n}la}`,
