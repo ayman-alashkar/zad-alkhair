@@ -4,7 +4,6 @@
 
    مفتاح الكلمة في كل مكان: رقمها العام gi في hafs.json (الفهرس الموحّد). */
 
-import { fetchGzJson } from "../gz-json.mjs";
 const BASE = (globalThis.ZAD_DATA_BASE || "/data/");
 const pad = n => String(n).padStart(3, "0");
 const cache = new Map();
@@ -27,13 +26,8 @@ export const qiraatPage = page => getJson(`qiraat/pages/${pad(page)}.json`);
 export const qiraatIndex = () => getJson("qiraat/index.json");
 export const statements = () => getJson("qiraat/statements.json");
 /** صفحة مصحف القراءات المرسومة (فيها أشكال الكلمات بكل رواية للبطاقة)، ومسارات الحروف. */
-const gzCache = new Map();
-const getGz = path => {
-  if (!gzCache.has(path)) gzCache.set(path, fetchGzJson(BASE + path, { cache: "force-cache" }).catch(() => { gzCache.delete(path); return null; }));
-  return gzCache.get(path);
-};
-export const drawnPage = page => getGz(`qiraat-mushaf/pages/${pad(page)}.json.gz`);
-export const drawnMeta = () => getGz("qiraat-mushaf/meta.json.gz");
+export const drawnPage = page => getJson(`qiraat-mushaf/pages/${pad(page)}.json`);
+export const drawnMeta = () => getJson("qiraat-mushaf/meta.json");
 
 export const wordIndex = () => getJson("words/index.json");
 const wordsPage = page => getJson(`words/pages/${pad(page)}.json`);

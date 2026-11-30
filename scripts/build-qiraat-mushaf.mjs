@@ -2,15 +2,15 @@
 //   node scripts/build-qiraat-mushaf.mjs                 الصفحات كلها إلى data/qiraat-mushaf/
 //   node scripts/build-qiraat-mushaf.mjs 11 54 204       صفحات بعينها
 //   --out=<مجلد>  --jobs=<عدد الخيوط>
-//   pages/NNN.json.gz   انظر scripts/qiraat/render.mjs، مضغوطة ومختصرة (scripts/qiraat/compact.mjs)
-//   meta.json.gz     الألوان، ومسارات المحارف كلها، وفروق رؤوس الآي في كل سورة، ووصف عدّ كل رواية
+//   pages/NNN.json   انظر scripts/qiraat/render.mjs، مختصرة (scripts/qiraat/compact.mjs)
+//   meta.json        الألوان، ومسارات المحارف كلها، وفروق رؤوس الآي في كل سورة، ووصف عدّ كل رواية
 //   report.json      تقرير المراجعة: السطور المضغوطة مرتبةً من الأشد
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
-import { compactPage, gzipJson } from "./qiraat/compact.mjs";
+import { compactPage } from "./qiraat/compact.mjs";
 
 const self = fileURLToPath(import.meta.url);
 const root = path.resolve(path.dirname(self), "..");
@@ -23,7 +23,7 @@ if (!isMainThread) {
     if (pg === null) { parentPort.postMessage({ glyphs: R.newGlyphs(), done: true }); return; }
     try {
       const p = R.renderPage(pg);
-      fs.writeFileSync(path.join(out, "pages", String(pg).padStart(3, "0") + ".json.gz"), gzipJson(compactPage(p)));
+      fs.writeFileSync(path.join(out, "pages", String(pg).padStart(3, "0") + ".json"), JSON.stringify(compactPage(p)));
       parentPort.postMessage({ pg, qa: p.qa, glyphs: R.newGlyphs() });
     } catch (err) { parentPort.postMessage({ pg, error: String(err && err.stack || err) }); }
   });
@@ -82,7 +82,7 @@ if (!isMainThread) {
     sdiff[r] = d;
   }
   const { upem } = await R.init();
-  fs.writeFileSync(path.join(OUT, "meta.json.gz"), gzipJson({
+  fs.writeFileSync(path.join(OUT, "meta.json"), JSON.stringify({
     format: 1, cats: R.CATS, lineUnits: R.LINE_UNITS, mk: R.MK, upem, riwayat: IDX.riwayat, count, sdiff,
     glyphs: Object.fromEntries(Object.entries(glyphs).sort((a, b) => a[0] - b[0])),
     source: "بيانات القراءات: مركز تفسير للدراسات القرآنية (CC BY 4.0) مع تصحيحات «القاعدة»؛ الخط: DigitalKhatt (madina.otf)",
