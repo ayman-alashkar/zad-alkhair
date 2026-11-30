@@ -129,6 +129,39 @@ const isOnTop = (page, selector) => page.$eval(selector, el => {
   return hit === el || el.contains(hit);
 });
 
+/* تنظيف متأخر لصفحة غادرها القارئ (بعد أن وصلت جاراتها) لا يمس الصفحة المفتوحة الآن: كان يحذف خطها
+   فور اكتماله، فتبقى بحروف لا تُقرأ حتى التقليب، أو يفرّغها (٣٠ نوفمبر). */
+test("a late font clean-up for a page left behind never empties or unfonts the page now open", async () => {
+  const { page, errors, context } = await readerPage();
+  await page.goto(BASE + "/quran-read/?page=300");
+  await page.locator('.page[data-page="300"] .word').first().waitFor();
+  /* جارة صفحة الناس تصل متأخرة (فيتأخر تحرير مركزه ٦٠٤)، وخط الفاتحة أكثر تأخرًا. */
+  const slow = ms => async route => { await new Promise(r => setTimeout(r, ms)); await route.continue(); };
+  await page.route(/\/fonts\/qcf-v4\/p603\.woff2/, slow(1500));
+  await page.route(/\/fonts\/qcf-v4\/p[12]\.woff2/, slow(2600));
+  const openSurah = async name => {
+    await page.evaluate(() => document.querySelector('.page[data-page] .page-meta-link[data-index-tab="s"]')?.click());
+    const row = page.locator(".quran-index-row-main", { hasText: name }).first();
+    await row.waitFor();
+    await row.evaluate(el => el.click());
+  };
+  await openSurah("سورة الناس");
+  await page.locator('.page[data-page="604"] .word').first().waitFor();
+  await openSurah("سورة الفاتحة");
+  await page.locator('.page[data-page="1"] .word').first().waitFor({ timeout: 10000 });
+  await page.waitForTimeout(1500);
+  const state = await page.evaluate(() => ({
+    loaded: document.querySelector('.page[data-page="1"]').dataset.loaded,
+    words: document.querySelectorAll('.page[data-page="1"] .word').length,
+    font: [...document.fonts].filter(f => f.family === "QCFV4_P001").map(f => f.status),
+  }));
+  assert.equal(state.loaded, "1", "page 1 stays drawn");
+  assert.ok(state.words > 0, "page 1 keeps its words");
+  assert.deepEqual(state.font, ["loaded"], "page 1 keeps its font");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 /* خط كل صفحة ملوّن. تراكمها كلها أثناء التقليب كان يبطئ كل إعادة رسم حتى انهار Chromium
    على Windows (٢٦ نوفمبر)، فلا يبقى إلا خطوط الصفحات القريبة وألوانها. */
 test("paging through the mushaf keeps only nearby page fonts and their colours", async () => {

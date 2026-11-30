@@ -83,12 +83,13 @@ async function ensureQcfFont(name){
 }
 /* صفحة رُسمت وخطها غير محمّل (انقطع الاتصال أثناء تحميله، أو حُذف ما نُزّل): تظهر حروف
    بديلة لا تُقرأ. عند عودة الاتصال أو الرجوع إلى التطبيق تُعاد هذه الصفحات وحدها. */
-function qcfFontReady(name){return !name||[...document.fonts].some(f=>f.family===name&&f.status!=="error")}
+/* الخط جاهز إن كان محمّلًا، أو طلبه جاريًا (qcfFontLoads): أثناء التحميل ليس في document.fonts بعد،
+   وطلبه ثانية يترك الأول بلا تتبّع فلا يُحرَّر أبدًا. وإن فشل الطلب حذفه catch فيُعاد هنا. */
+function qcfFontReady(name){return !name||qcfFontLoads.has(name)||[...document.fonts].some(f=>f.family===name&&f.status!=="error")}
 function repairUnfontedPages(){
   document.querySelectorAll('.page[data-loaded="1"]').forEach(root=>{
     if(qcfFontReady(root.dataset.qfont))return;
     const p=Number(root.dataset.page);
-    qcfFontLoads.delete(root.dataset.qfont);
     root.innerHTML="";delete root.dataset.loaded;
     ensurePage(p).catch(()=>{});
   });
@@ -103,11 +104,17 @@ const QCF_FONT_KEEP=6;
 function releaseQcfFonts(center){
   for(const [name,job] of [...qcfFontLoads]){
     const p=Number(name.slice(7));
-    if(Math.abs(p-center)<=QCF_FONT_KEEP)continue;
+    /* صفحة يجري تحميلها الآن (انتقال لم يكتمل) تحتاج خطها، وإلا رُسمت به ثم حُذف. */
+    if(Math.abs(p-center)<=QCF_FONT_KEEP||pageLoads.has(p))continue;
     qcfFontLoads.delete(name);
     job.then(face=>{
+      if(qcfFontLoads.has(name))return;  /* طُلب من جديد في الأثناء */
+      /* اكتمل خط ما زال يُحمَّل والقارئ عاد إلى صفحته أو قربها: يبقى، وإلا رُسمت الصفحة به ثم حُذف. */
+      if(Math.abs(p-reading.currentPage)<=QCF_FONT_KEEP||pageLoads.has(p)||document.querySelector(`.page[data-loaded="1"][data-qfont="${name}"]`)){
+        qcfFontLoads.set(name,job);return;
+      }
       document.fonts.delete(face);
-      if(!qcfFontLoads.has(name))removeQcfPalettes(name);  /* لم يُطلب من جديد في الأثناء */
+      removeQcfPalettes(name);
     },()=>{});
   }
 }
@@ -257,6 +264,9 @@ async function prefetchAround(p){
   await Promise.all(jobs);
 }
 function trimPageDom(center){
+  /* يُستدعى بعد جلب جارات الصفحة؛ إن انتقل القارئ في الأثناء فهذا تنظيف لصفحة غادرها، والانتقال
+     الأخير ينظّف حول صفحته. لولا هذا لفرّغ الصفحة المفتوحة أو حذف خطها وهو يُحمَّل. */
+  if(center!==reading.currentPage)return;
   document.querySelectorAll('.page[data-loaded="1"]').forEach(root=>{
     const p=Number(root.dataset.page);
     if(Math.abs(p-center)>2){root.innerHTML="";delete root.dataset.loaded;}

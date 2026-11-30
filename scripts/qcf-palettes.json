@@ -1,0 +1,12 @@
+{
+  "_doc": "مجموعات ألوان مصحف QCF V4، تكتبها scripts/bake-qcf-palettes.py في جدول CPAL لكل خط صفحة بهذا الترتيب. الصفحة تختار المجموعة برقمها (base-palette) دون override-colors، لأن override-colors على خط ملوّن يُسقط Chromium على Windows (STATUS_BREAKPOINT). الفهارس الستة عشر: 0 الحبر، 1 و2 و15 ما لا يُلفظ، 3 مدّ لازم، 4 مدّ جائز، 5 مدّ حركتان، 6 غنّة، 7 تفخيم، 8 قلقلة، 9 مدّ واجب، 10 إطار دائرة الآية، 11 تعبئة تاجيها، 12 تعبئتها، 13 رقم الآية، 14 مربعات الهامش (تُخفى). ألوان الحبر ورقم الآية ولفظ الجلالة توافق --quran و--ayah-number و--red في styles.css، وألوان التجويد دليل مصحف التجويد (دار المعرفة) وفي الليل درجات متباعدة.",
+  "ink": {
+    "l": { "ink": "#0B1611", "ayah": "#634314", "red": "#B95157" },
+    "d": { "ink": "#FFF9EA", "ayah": "#E4C980", "red": "#D77B80" }
+  },
+  "tajweed": {
+    "l": { "silent": "#9C9EA4", "lazim": "#B2016B", "jaiz": "#FD8014", "madd2": "#FEB609", "ghunna": "#05A54C", "tafkhim": "#046D9C", "qalqala": "#03ADF1", "wajib": "#E8038C" },
+    "d": { "silent": "rgba(255,249,234,.38)", "lazim": "#C08CFF", "jaiz": "#FF8838", "madd2": "#FFE45C", "ghunna": "#46D97F", "tafkhim": "#6D9BFF", "qalqala": "#5CE6F2", "wajib": "#FF7AB8" }
+  },
+  "order": ["lt", "la", "lj", "dt", "da", "dj"]
+}

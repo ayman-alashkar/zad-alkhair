@@ -1,30 +1,12 @@
 /* ---------- ألوان مصحف QCF V4 ----------
    خط كل صفحة ملوّن (COLR/CPAL)، فلون الحرف من مجموعة ألوان الخط لا من color.
-   لكل صفحة تُعرَّف عند تحميل خطها ست مجموعات: التلاوة ولفظ الجلالة والتجويد، نهارًا وليلًا.
-   كل مجموعة تكتب ألوان الفهارس الستة عشر كلها، فلا تعتمد على ألوان الخط الأصلية:
-   0 الحبر، 1 و2 و15 ما لا يُلفظ، 3 مدّ لازم، 4 مدّ جائز، 5 مدّ حركتان، 6 غنّة، 7 تفخيم، 8 قلقلة،
-   9 مدّ واجب، 10 إطار دائرة الآية، 11 تعبئة تاجيها، 12 تعبئتها، 13 رقم الآية، 14 مربعات الهامش (تُخفى).
-   ألوان الحبر ورقم الآية ولفظ الجلالة هي --quran و--ayah-number و--red في styles.css. */
-const QCF_INK={
-  l:{ink:"#0B1611",ayah:"#634314",red:"#B95157"},
-  d:{ink:"#FFF9EA",ayah:"#E4C980",red:"#D77B80"}
-};
-/* ألوان التجويد: ألوان دليل مصحف التجويد (دار المعرفة)، وفي الليل درجات متباعدة. */
-const QCF_TAJWEED={
-  l:{silent:"#9C9EA4",lazim:"#B2016B",jaiz:"#FD8014",madd2:"#FEB609",ghunna:"#05A54C",tafkhim:"#046D9C",qalqala:"#03ADF1",wajib:"#E8038C"},
-  d:{silent:"rgba(255,249,234,.38)",lazim:"#C08CFF",jaiz:"#FF8838",madd2:"#FFE45C",ghunna:"#46D97F",tafkhim:"#6D9BFF",qalqala:"#5CE6F2",wajib:"#FF7AB8"}
-};
-/* mode: t تلاوة (لون واحد)، a لفظ الجلالة، j تجويد. */
-function qcfPalette(theme,mode){
-  const c=QCF_INK[theme],t=QCF_TAJWEED[theme];
-  if(mode==="j")return [c.ink,t.silent,t.silent,t.lazim,t.jaiz,t.madd2,t.ghunna,t.tafkhim,t.qalqala,t.wajib,
-    c.ayah,"transparent","transparent",c.ayah,"transparent",t.silent];
-  const ink=mode==="a"?c.red:c.ink;
-  return [...Array(10).fill(ink),c.ayah,"transparent","transparent",c.ayah,"transparent",ink];
-}
-/* لكل خط صفحة عنصر <style> خاص بألوانه، يُضاف عند تحميل الخط ويُحذف عند تحريره
-   (releaseQcfFonts). كانت الألوان كلها تُلحق بعنصر واحد يكبر مع كل صفحة، فيُعاد تحليله كله
-   في كل مرة، وتتراكم مئات الخطوط الملوّنة حتى ينهار Chromium على Windows (٢٦ نوفمبر). */
+   مجموعات الألوان الست (التلاوة ولفظ الجلالة والتجويد، نهارًا وليلًا) مكتوبة في الخطوط نفسها
+   (scripts/qcf-palettes.json وscripts/bake-qcf-palettes.py)، وهذا ترتيبها في جدول CPAL.
+   تُختار المجموعة برقمها (base-palette) فقط: override-colors على خط ملوّن يُسقط Chromium على Windows
+   (STATUS_BREAKPOINT) حين يتخلص المتصفح من الخط (٣٠ نوفمبر). */
+const QCF_PALETTE_ORDER=["lt","la","lj","dt","da","dj"];
+/* لكل خط صفحة عنصر <style> خاص باختيار مجموعاته، يُضاف عند تحميل الخط ويُحذف عند تحريره
+   (releaseQcfFonts)، فلا يكبر عنصر واحد مع كل صفحة. */
 const qcfPaletteStyles=new Map();
 function removeQcfPalettes(fam){
   qcfPaletteStyles.get(fam)?.remove();
@@ -33,10 +15,7 @@ function removeQcfPalettes(fam){
 function addQcfPalettes(fam){
   removeQcfPalettes(fam);
   const n=fam.slice(7),page=`.page[data-qfont="${fam}"]`,css=[];
-  for(const theme of ["l","d"])for(const mode of ["t","a","j"]){
-    const colors=qcfPalette(theme,mode).map((x,i)=>i+" "+x).join(",");
-    css.push(`@font-palette-values --q${n}${theme}${mode}{font-family:"${fam}";base-palette:0;override-colors:${colors}}`);
-  }
+  QCF_PALETTE_ORDER.forEach((key,index)=>css.push(`@font-palette-values --q${n}${key}{font-family:"${fam}";base-palette:${index}}`));
   css.push(
     `${page} .word{font-palette:--q${n}lt}`,
     `${page} .word.allah{font-palette:--q${n}la}`,
