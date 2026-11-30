@@ -26,3 +26,13 @@ test("the packs are the base plus optional qiraat, Saadi, Baghawi and Qurtubi, a
   assert.ok(mb("base")>40&&mb("base")<90,`base ${mb("base")}`);
   assert.ok(mb("qurtubi")<12);
 });
+
+test("pack JSON is stored gzipped by the service worker and unpacked on read; on-device size equals download size",()=>{
+  const sw=read("sw.js");
+  const put=sw.slice(sw.indexOf("async function putPackFile"),sw.indexOf("\n}\n",sw.indexOf("async function putPackFile")));
+  assert.match(put,/packedResponse\(/,"pack files are stored compressed");
+  assert.match(sw,/const hit=unpacked\(await caches\.match\(request\)\)/,"cache reads unpack gzipped JSON");
+  assert.match(sw,/compactPackCaches\(\)/,"packs downloaded before compression are compacted in place");
+  const M=JSON.parse(read("data/offline-packs.json"));
+  for(const p of M.packs)assert.equal(p.disk,p.bytes,p.id);
+});
