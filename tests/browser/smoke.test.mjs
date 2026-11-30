@@ -323,17 +323,25 @@ test("records cold home startup at phone and desktop sizes", async t => {
 
 test("a tall dialog's last button and a toast are not hidden by the bottom tabs", async () => {
   const { page, errors, context } = await appPage();
+  /* «شارك التطبيق» دون مشاركة النظام: ينسخ الرابط ويُظهر تنبيهًا. */
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} }, configurable: true });
+  });
+  await page.setViewportSize({ width: 390, height: 520 });   /* شاشة قصيرة: التعليمات حوار طويل يُمرَّر */
   await page.goto(BASE + "/", { waitUntil: "load" });
   await page.waitForTimeout(500);
-  await page.evaluate(() => {
-    zkHideLaunch();
-    const rows = Array.from({ length: 12 }, (_, i) => `<div class="field-row"><label>حقل ${i}</label><input class="field"></div>`).join("");
-    modal(`<div class="display">إعدادات</div>${rows}<div class="actions"><button class="btn gold" id="t-save">احفظ</button></div>`);
-    document.querySelector(".modal .frame").scrollTop = 1e6;
-    toast("تنبيه تجريبي");
-  });
-  await page.waitForTimeout(500);
-  assert.ok(await isOnTop(page, "#t-save"), "save button reachable");
+  await page.click("#zt-menu-btn");
+  await page.click("#zt-help");
+  await page.waitForSelector("#h-close");
+  await page.evaluate(() => { document.querySelector(".modal .frame").scrollTop = 1e6; });
+  await page.waitForTimeout(400);
+  assert.ok(await isOnTop(page, "#h-close"), "the dialog's last button is reachable");
+  await page.click("#h-close");
+  await page.waitForSelector("#h-close", { state: "detached" });
+  await page.click("#zt-menu-btn");
+  await page.click("#zt-share-app");
+  await page.waitForFunction(() => document.getElementById("toast")?.textContent === "نُسخ الرابط");
   assert.ok(await isOnTop(page, "#toast"), "toast visible");
   assert.deepEqual(errors, []);
   await context.close();
@@ -973,7 +981,13 @@ test("in the morning the adhkar card opens the morning adhkar, a full count move
   await page.waitForFunction(() => document.getElementById("za-screen").hidden, null, { timeout: 2000 });
   assert.match(await page.innerText(".za-card-main"), /أتممت ١ من ٣١/);
   /* أتمّها كلها: تنكمش البطاقة إلى سطر يفتح صفحة الأذكار. */
-  await page.evaluate(() => { const st = zaLoad("morning"); st.counts = st.items.map(it => it.count); zaSave("morning", st); zaCardRender(); });
+  await page.evaluate(() => {   /* المحفوظ لليوم، والعدّاد يُقصّ إلى عدد كل ذكر */
+    const all = JSON.parse(localStorage.getItem("zad:adhkar-v1"));
+    all.morning.counts = all.morning.counts.map(() => 999);
+    localStorage.setItem("zad:adhkar-v1", JSON.stringify(all));
+  });
+  await page.reload({ waitUntil: "load" });
+  await page.waitForSelector("#zt-adhkar .zw-done");
   assert.match(await page.innerText("#zt-adhkar .zw-done"), /أتممتها، تقبّل الله منك/);
   await page.click("#zt-adhkar .zw-done");
   assert.equal(await page.isVisible("#za-screen .za-tiles"), true);
@@ -1019,7 +1033,7 @@ test("the sleep adhkar link to reading and listening to as-Sajda and al-Mulk", a
   const { page, errors, context } = await appPage();
   await page.goto(BASE + "/adhkar/sleep/", { waitUntil: "load" });
   await page.waitForFunction(() => document.getElementById("za-title")?.textContent === "أذكار النوم");
-  await page.evaluate(() => { zaPos = zaItems("sleep").findIndex(it => it.surahs.length); zaRenderReader(); });
+  for (let i = 0; i < 40 && !(await page.$(".za-surahs a")); i++) await page.click("#za-next");   /* إلى ذكر فيه سور */
   const links = await page.$$eval(".za-surahs a", list => list.map(a => [a.closest("p").textContent.split(":")[0], a.textContent, a.getAttribute("href")]));
   assert.deepEqual(links, [["سورة السجدة", "قراءة", "/quran-read/32/?from=zad"], ["سورة السجدة", "استماع", "/quran-listen/32/"],
     ["سورة الملك", "قراءة", "/quran-read/67/?from=zad"], ["سورة الملك", "استماع", "/quran-listen/67/"]]);
