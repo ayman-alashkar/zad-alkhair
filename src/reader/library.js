@@ -274,12 +274,82 @@ async function buildQuranSearchIndex(onProgress=()=>{}){
   })().finally(()=>{quranSearchBuildPromise=null});
   return quranSearchBuildPromise;
 }
+/* البحث: بالنص (المطابقة المتسامحة مع الرسم) أو بالجذر (من «مادة» في تصريف مركز تفسير)، وآخر ما
+   بُحث عنه، و«انتقل إلى» سورة وآية أو صفحة في النافذة نفسها. */
+const SEARCH_RECENT_KEY="zad:search-recent";
+const recentSearches=()=>{try{return JSON.parse(localStorage.getItem(SEARCH_RECENT_KEY)||"[]").slice(0,6)}catch(_){return []}};
+function rememberSearch(q,mode){
+  const list=recentSearches().filter(x=>!(x.q===q&&x.m===mode));list.unshift({q,m:mode});
+  try{localStorage.setItem(SEARCH_RECENT_KEY,JSON.stringify(list.slice(0,6)))}catch(_){}
+}
+let rootsIndexPromise=null;
+const rootsIndex=()=>rootsIndexPromise||(rootsIndexPromise=fetch("/data/words/roots.json",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("roots");return r.json()}).then(d=>d.roots).catch(e=>{rootsIndexPromise=null;throw e}));
+const normRootQuery=t=>String(t||"").replace(/[\u064B-\u0652\u0670\s]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي");
 async function openQuranSearch(){
-  const b=sheet("البحث في القرآن",`<div class="quran-search-wrap"><input class="quran-search-input" id="quranSearchInput" type="search" inputmode="search" autocomplete="off" placeholder="اكتب كلمة أو عبارة…" aria-label="البحث في القرآن"><div class="quran-search-status" id="quranSearchStatus">اكتب حرفين على الأقل.</div><div class="quran-search-results" id="quranSearchResults"></div></div>`);
-  const input=b.querySelector("#quranSearchInput"),status=b.querySelector("#quranSearchStatus"),results=b.querySelector("#quranSearchResults");
+  let mode="text";
+  const currentChapter=[...reading.chapterMap.values()].find(ch=>reading.currentPage>=Number(ch.pages?.[0]||1)&&reading.currentPage<=Number(ch.pages?.[1]||1));
+  const initialS=Number(currentChapter?.id)||1;
+  const b=sheet("البحث في القرآن",`<div class="quran-search-wrap">
+    <div class="qs-modes" role="tablist"><button type="button" class="qs-mode on" data-mode="text">النص</button><button type="button" class="qs-mode" data-mode="root">الجذر</button></div>
+    <input class="quran-search-input" id="quranSearchInput" type="search" inputmode="search" autocomplete="off" placeholder="اكتب كلمة أو عبارة…" aria-label="البحث في القرآن">
+    <div class="qs-recent"></div>
+    <div class="quran-search-status" id="quranSearchStatus"></div>
+    <div class="quran-search-results" id="quranSearchResults"></div>
+    <div class="qs-jump"><div class="qs-jump-h">انتقل إلى</div>
+      <div class="qs-jump-row"><select id="qsJumpSurah" aria-label="السورة">${playerSurahOptions(initialS)}</select><select id="qsJumpAyah" aria-label="الآية">${opts(maxAyah(initialS),1)}</select><button type="button" class="qs-go" id="qsJumpGo">انتقال</button></div>
+      <div class="qs-jump-row"><input id="qsJumpPage" type="number" inputmode="numeric" min="1" max="604" placeholder="رقم الصفحة (١–٦٠٤)" aria-label="رقم الصفحة"><button type="button" class="qs-go" id="qsPageGo">انتقال</button></div>
+    </div></div>`);
+  const input=b.querySelector("#quranSearchInput"),status=b.querySelector("#quranSearchStatus"),results=b.querySelector("#quranSearchResults"),recent=b.querySelector(".qs-recent"),jump=b.querySelector(".qs-jump");
+  const goKey=async(key,page)=>{b.remove();const hp=document.querySelector(".quran-index");if(hp?.dataset.homeMode==="1")readerReturnToQuranHome=true;hp?.remove();const p=page||await getVersePage(key);if(!p)return;await go(p);await ensurePage(p);const a=key&&ayahElements(key,document.querySelector(`.page[data-page="${p}"]`)||document)[0];if(a)selectVerse(key,a,true)};
+  /* انتقل إلى */
+  const ss=b.querySelector("#qsJumpSurah"),aa=b.querySelector("#qsJumpAyah"),pp=b.querySelector("#qsJumpPage");
+  ss.onchange=()=>{aa.innerHTML=opts(maxAyah(Number(ss.value)||1),1)};
+  b.querySelector("#qsJumpGo").onclick=()=>goKey(`${Number(ss.value)||1}:${Number(aa.value)||1}`);
+  b.querySelector("#qsPageGo").onclick=()=>{const p=Math.max(1,Math.min(604,Number(pp.value)||0));if(p)goKey(null,p)};
+  pp.addEventListener("keydown",e=>{if(e.key==="Enter")b.querySelector("#qsPageGo").click()});
+  /* آخر ما بُحث عنه */
+  const drawRecent=()=>{
+    const list=recentSearches();
+    recent.innerHTML=list.map((x,i)=>`<button type="button" class="qs-chip" data-i="${i}"><span>${escapeHtml(x.q)}</span>${x.m==="root"?"<small>جذر</small>":""}</button>`).join("");
+    recent.querySelectorAll("[data-i]").forEach(c=>c.onclick=()=>{const x=list[Number(c.dataset.i)];setMode(x.m);input.value=x.q;run()});
+  };
+  const idle=()=>{const empty=!input.value.trim();recent.hidden=!empty||!recentSearches().length;jump.hidden=!empty;if(empty){results.replaceChildren();status.textContent=mode==="root"?"اكتب حروف الجذر، مثل: قول":"اكتب حرفين على الأقل."}};
+  const setMode=m=>{mode=m;b.querySelectorAll(".qs-mode").forEach(x=>x.classList.toggle("on",x.dataset.mode===m));input.placeholder=m==="root"?"اكتب الجذر، مثل: قول أو علم":"اكتب كلمة أو عبارة…"};
+  b.querySelectorAll(".qs-mode").forEach(x=>x.onclick=()=>{setMode(x.dataset.mode);run();input.focus()});
+  const resultRow=(key,s,a,page,extra="")=>{
+    const btn=document.createElement("button");btn.type="button";btn.className="quran-search-result";
+    btn.innerHTML=`<b>${escapeHtml(uthmaniVerseNow(key)||"")}</b><small>سورة ${escapeHtml(reading.chapterMap.get(s)?.name_arabic||ar(s))} · الآية ${ar(a)}، الصفحة ${ar(page)}${extra}</small>`;
+    btn.onclick=()=>{rememberSearch(input.value.trim(),mode);goKey(key,page)};
+    return btn;
+  };
+  /* نص الآيات بالرسم العثماني حين تصل ملفات سورها */
+  const fillText=(rows,items,mine)=>{for(const s of new Set(items.map(x=>x.s)))uthmaniLoad(s).then(()=>{if(mine!==token)return;items.forEach((x,i)=>{if(x.s===s&&rows[i]){const t=uthmaniVerseNow(x.key);if(t)rows[i].querySelector("b").textContent=t}})})};
   let token=0;
   async function run(){
-    const mine=++token,q=normalizeArabic(input.value.trim()),matcher=searchMatcher(input.value);results.replaceChildren();
+    const mine=++token;idle();if(!input.value.trim())return;
+    results.replaceChildren();
+    if(mode==="root"){
+      const q=normRootQuery(input.value);
+      if(q.length<2){status.textContent="اكتب حرفين على الأقل من الجذر.";return}
+      let R;try{status.textContent="جاري البحث…";R=await rootsIndex()}catch(_){if(mine===token)status.textContent="تعذّر تحميل الجذور الآن.";return}
+      if(mine!==token)return;
+      const list=R[q];
+      if(!list){
+        const near=Object.keys(R).filter(r=>r.startsWith(q)).slice(0,12);
+        status.textContent=near.length?"لا يوجد جذر بهذه الحروف تمامًا. هل تقصد:":"لا يوجد جذر بهذه الحروف.";
+        const box=document.createElement("div");box.className="qs-recent";
+        box.innerHTML=near.map(r=>`<button type="button" class="qs-chip" data-r="${r}">${r}</button>`).join("");
+        box.querySelectorAll("[data-r]").forEach(c=>c.onclick=()=>{input.value=c.dataset.r;run()});
+        results.appendChild(box);return;
+      }
+      const words=list.reduce((n,x)=>n+x[3],0);
+      status.textContent=`الجذر «${q}»: ${ar(words)} كلمة في ${ar(list.length)} آية${list.length>150?"، وهذه أول ١٥٠":""}`;
+      const items=list.slice(0,150).map(([s,a,page,n])=>({key:`${s}:${a}`,s,a,page,n}));
+      const frag=document.createDocumentFragment(),rows=items.map(x=>resultRow(x.key,x.s,x.a,x.page,x.n>1?` · ${ar(x.n)} كلمات`:""));
+      rows.forEach(r=>frag.appendChild(r));results.appendChild(frag);fillText(rows,items,mine);
+      return;
+    }
+    const q=normalizeArabic(input.value.trim()),matcher=searchMatcher(input.value);
     if(q.length<2){status.textContent="اكتب حرفين على الأقل.";return}
     if(!quranSearchIndex){status.textContent="جاري تجهيز البحث لأول مرة…"}
     let index;
@@ -291,22 +361,13 @@ async function openQuranSearch(){
       if(matcher.test(searchTextOf(item))){matches.push(item);if(matches.length>=80)break}
     }
     status.textContent=matches.length?`${ar(matches.length)} نتيجة${matches.length>=80?" أولى":""}`:"لا توجد نتائج.";
-    const frag=document.createDocumentFragment();
-    for(const item of matches){
-      const btn=document.createElement("button");btn.type="button";btn.className="quran-search-result";
-      btn.innerHTML=`<b>${escapeHtml(uthmaniVerseNow(item.key)||cleanSimpleQuranText(item.text))}</b><small>سورة ${escapeHtml(reading.chapterMap.get(item.s)?.name_arabic||ar(item.s))} · الآية ${ar(item.a)}، الصفحة ${ar(item.page)}</small>`;
-      btn.onclick=async()=>{b.remove();const hp=document.querySelector(".quran-index");if(hp?.dataset.homeMode==="1")readerReturnToQuranHome=true;hp?.remove();await go(item.page);await ensurePage(item.page);const a=ayahElements(item.key,document.querySelector(`.page[data-page="${item.page}"]`)||document)[0];if(a)selectVerse(item.key,a,true)};
-      frag.appendChild(btn);
-    }
-    results.appendChild(frag);
-    /* نص النتائج بالرسم العثماني حين تصل ملفات سورها، والمطابقة بقيت على النص المبسّط. */
-    const rows=[...results.children];
-    for(const s of new Set(matches.map(item=>item.s)))uthmaniLoad(s).then(verses=>{
-      if(!verses||mine!==token)return;
-      matches.forEach((item,i)=>{if(item.s===s){const text=uthmaniVerseNow(item.key);if(text&&rows[i])rows[i].querySelector("b").textContent=text}});
-    });
+    const frag=document.createDocumentFragment(),rows=matches.map(item=>{const r=resultRow(item.key,item.s,item.a,item.page);if(!uthmaniVerseNow(item.key))r.querySelector("b").textContent=cleanSimpleQuranText(item.text);return r});
+    rows.forEach(r=>frag.appendChild(r));results.appendChild(frag);fillText(rows,matches,mine);
   }
-  let timer=0;input.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(run,180)});setTimeout(()=>input.focus(),80);
+  drawRecent();idle();
+  let timer=0;input.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(run,180)});
+  input.addEventListener("keydown",e=>{if(e.key==="Enter"&&input.value.trim()){rememberSearch(input.value.trim(),mode);drawRecent()}});
+  setTimeout(()=>input.focus(),80);
 }
 function openReaderJump(closeHub=()=>{}){
   const currentChapter=[...reading.chapterMap.values()].find(ch=>reading.currentPage>=Number(ch.pages?.[0]||1)&&reading.currentPage<=Number(ch.pages?.[1]||1));

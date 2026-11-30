@@ -168,6 +168,9 @@ function hideTools(){
 function showToolsFor(ms=2800){
   clearTimeout(reading.toolsTimer);
   document.body.classList.remove("hidden-tools");
+  /* في وضع التجويد تبقى الأدوات ودليل الألوان ظاهرة حتى يضغط القارئ مرة ثانية، ليقرأ الدليل كله. */
+  const de=document.documentElement;
+  if(de.dataset.tajweed==="on"&&(de.dataset.riwaya||"hafs")==="hafs")return;
   reading.toolsTimer=setTimeout(()=>{
     if(!menu.classList.contains("show")&&!document.querySelector(".backdrop"))hideTools();
   },ms);

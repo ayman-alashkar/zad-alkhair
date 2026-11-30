@@ -186,6 +186,29 @@ for (let p = 1; p <= 604; p++) {
   files.set(`pages/${pad(p)}.json`, json({ format: 1, page: p, ...ATTR, columns: ['gi', 'text', 'meaning', 'irab', 'sarf'], words }));
 }
 
+// الجذور للبحث بالجذر: «من مادة: (قول)» في تصريف المركز. لكل جذر الآيات التي فيها كلمة منه،
+// كل آية [السورة، الآية، الصفحة، عدد كلماته منها في الآية]، بترتيب المصحف.
+const D = '[\\u064B-\\u0652]*';
+const ROOT_RE = new RegExp(`م${D}ا${D}د${D}ة${D}:\\s*\\(([^)]+)\\)`);
+const normRoot = t => t.replace(/[\u064B-\u0652\u0670\s]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي');
+const roots = {};
+for (let g = 0; g < N; g++) {
+  const r = centerRow[g];
+  const m = r && r[COL.sarf] && r[COL.sarf].match(ROOT_RE);
+  if (!m) continue;
+  const root = normRoot(m[1]);
+  if (!root) continue;
+  const [s, a] = ayahOf[g].split(':').map(Number);
+  const list = (roots[root] ||= []), last = list[list.length - 1];
+  if (last && last[0] === s && last[1] === a) last[3]++;
+  else list.push([s, a, page[g], 1]);
+}
+files.set('roots.json', json({
+  format: 1, ...ATTR,
+  note: 'الجذر (من «مادة» في تصريف المركز، بلا تشكيل) ← آياته: [السورة، الآية، الصفحة، عدد كلماته منه في الآية].',
+  roots,
+}));
+
 if (CHECK) {
   const stale = [...files].filter(([f, d]) => {
     const fp = path.join(OUT, f);
