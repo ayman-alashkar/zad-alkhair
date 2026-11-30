@@ -117,12 +117,25 @@ export async function mutashabihatFor(gi) {
 /* ---------- الآية ---------- */
 export const TAFSIRS = [
   { id: "al-mukhtasar", label: "المختصر" },
-  { id: "al-saadi", label: "السعدي" },
   { id: "al-wajeez", label: "الوجيز" },
+  { id: "al-saadi", label: "السعدي" },
+  { id: "al-baghawi", label: "البغوي" },
+  { id: "al-qurtubi", label: "القرطبي" },
 ];
 export async function tafsir(book, surah, ayah) {
+  const r = await tafsirRecord(book, surah, ayah);
+  return r ? r.text : null;
+}
+/** نص التفسير ومدى الآيات التي يجمعها: {text, from, to} (البغوي والقرطبي يجمعان آيات أحيانًا). */
+export async function tafsirRecord(book, surah, ayah) {
   const S = await getJson(`tafsir/${book}/${pad(surah)}.json`);
-  return S && S.ayahs[ayah] ? S.ayahs[ayah].text : null;
+  const rec = S && S.ayahs[ayah];
+  if (!rec) return null;
+  const from = rec.same || ayah, head = S.ayahs[from];
+  if (!head || !head.text) return null;
+  let to = from;
+  while (S.ayahs[to + 1] && S.ayahs[to + 1].same === from) to++;
+  return { text: head.text, from, to };
 }
 export async function ayahIrab(surah, ayah) {
   const S = await getJson(`i3rab/markaz-tafsir/${pad(surah)}.json`);
