@@ -1592,3 +1592,28 @@ test("two devices on one account share bookmarks and preferences", async () => {
   await a.context.close();
   await b.context.close();
 });
+
+/* «آخر الزيارات»: القفز من الفهرس إلى موضع بعيد يحفظ الموضع المتروك، دون إعادة تحميل، والصفحة
+   الواحدة مرة واحدة. التقليب صفحة صفحة لا يُعدّ زيارة. */
+test("jumping from the index records the place left in recent visits", async () => {
+  const { page, errors, context } = await readerPage();
+  await page.goto(BASE + "/quran-read/?page=300");
+  await page.locator('.page[data-page="300"] .word').first().waitFor();
+  const openSurah = async name => {
+    await page.evaluate(() => document.querySelector('.page[data-page] .page-meta-link[data-index-tab="s"]')?.click());
+    const row = page.locator(".quran-index-row-main", { hasText: name }).first();
+    await row.waitFor();
+    await row.evaluate(el => el.click());
+  };
+  await openSurah("سورة الناس");
+  await page.locator('.page[data-page="604"] .word').first().waitFor();
+  await page.evaluate(() => document.getElementById("nextBtn").click());
+  await openSurah("سورة الفاتحة");
+  await page.locator('.page[data-page="1"] .word').first().waitFor({ timeout: 10000 });
+  await openSurah("سورة الناس");
+  await page.locator('.page[data-page="604"] .word').first().waitFor();
+  const pages = await page.evaluate(() => JSON.parse(localStorage.getItem("zad:qcf4:recent-visits") || "[]").map(v => v.page));
+  assert.deepEqual(pages, [1, 604, 300]);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

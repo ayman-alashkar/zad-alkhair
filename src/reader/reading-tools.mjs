@@ -216,9 +216,12 @@ export function loadList(key){
 }
 function saveList(key,list){return storageJsonSet(key,list)}
 export const RECENT_VISITS_LIMIT=5;
+/* «آخر الزيارات» في الفهرس: الموضع الذي تُرك، عند فتح القارئ (موضع الجلسة السابقة) وعند كل
+   قفزة إلى موضع بعيد (من الفهرس أو البحث أو العلامات) دون إعادة تحميل. الصفحة الواحدة مرة
+   واحدة، بأحدث زيارة. */
 export function archivePreviousVisit(item){
   if(!item||!Number.isFinite(+item.page))return;
-  const key=STORAGE_KEYS.recentVisits,list=loadList(key);
+  const key=STORAGE_KEYS.recentVisits,list=loadList(key).filter(x=>Number(x?.page)!==+item.page);
   list.unshift({page:+item.page,savedAt:+item.savedAt||Date.now()});
   saveList(key,list.slice(0,RECENT_VISITS_LIMIT));
 }
@@ -308,6 +311,8 @@ export async function go(p){
   try{
     await ensurePage(target);
     clearVerseSelection();
+    /* قفزة لا تقليب: الموضع المتروك يُحفظ في «آخر الزيارات». */
+    if(reading.readerBooted&&Math.abs(target-reading.currentPage)>2)archivePreviousVisit({page:reading.currentPage,savedAt:Date.now()});
     reading.currentPage=target;updatePage(true);enterReaderSurface({consumeTarget:true});
     /* لا يعود التمرير معلّقًا على نوع المؤشّر: أي صفحة قد تصير قابلة للتمرير،
        فتُفتح من أعلاها دائمًا. وهو بلا أثر على الصفحات التي تكتمل. */

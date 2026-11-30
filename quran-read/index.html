@@ -5989,7 +5989,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   var RECENT_VISITS_LIMIT = 5;
   function archivePreviousVisit(item) {
     if (!item || !Number.isFinite(+item.page)) return;
-    const key = STORAGE_KEYS.recentVisits, list = loadList(key);
+    const key = STORAGE_KEYS.recentVisits, list = loadList(key).filter((x) => Number(x?.page) !== +item.page);
     list.unshift({ page: +item.page, savedAt: +item.savedAt || Date.now() });
     saveList(key, list.slice(0, RECENT_VISITS_LIMIT));
   }
@@ -6094,6 +6094,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     try {
       await ensurePage(target);
       clearVerseSelection();
+      if (reading.readerBooted && Math.abs(target - reading.currentPage) > 2) archivePreviousVisit({ page: reading.currentPage, savedAt: Date.now() });
       reading.currentPage = target;
       updatePage(true);
       enterReaderSurface({ consumeTarget: true });
@@ -8038,6 +8039,9 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       if (listenIsOpen()) listenTick();
     });
     audio.addEventListener("durationchange", listenApplyPendingSeek);
+    window.addEventListener("storage", (e) => {
+      if (e.key === LISTEN_FAVS_KEY || e.key === null) listenRedrawLists();
+    });
   }
 
   // src/reader/playlist.mjs
