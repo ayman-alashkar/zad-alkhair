@@ -1,13 +1,12 @@
 /* صفحة مصحف القراءات كما تُحفظ في المستودع وتُنزَّل: أصغر ما يمكن دون تغيير في الرسم.
+   (الضغط ليس هنا: Cloudflare يضغط الملف أثناء التنزيل، وعامل الخدمة يحفظه مضغوطًا على الجهاز.)
    1. السطر المطابق لسطر رواية قبلها في الصفحة نفسها يُحفظ اسمَ تلك الرواية (نصًّا) بدل تكراره:
       البزي وقنبل، وهشام وابن ذكوان ورويس وروح، وغيرهم كثيرًا ما تتطابق سطورهم.
       وكذلك بيانات الخلاف لكل رواية (F وS وU وW وAM): المطابق يُحفظ اسمَ الرواية.
-      القارئ يتبع الاسم حتى يصل إلى السطر نفسه (resolveRef في engines/digitalkhatt.mjs).
+      القارئ يتبع الاسم حتى يصل إلى السطر نفسه (deref في engines/digitalkhatt.mjs).
    2. يُحذف ما لا يقرؤه التطبيق: نص كلمات حفص (data.hafs) ونصوص بطاقات القراءات (data.cards،
       والبطاقة تأخذها من data/qiraat) ورؤوس الآي المكررة (data.AY).
-   3. يُحفظ الملف مضغوطًا (‎.json.gz)، ويُفك ضغطه عند فتح الصفحة (src/reader/gz-json.mjs).
-      فيبقى على الجهاز مضغوطًا كما نزل. */
-import zlib from "node:zlib";
+*/
 
 export function compactPage(p) {
   const out = { ...p, lines: { hafs: p.lines.hafs }, data: { ...p.data } };
@@ -42,11 +41,9 @@ export function compactPage(p) {
   return out;
 }
 
-export const gzipJson = obj => zlib.gzipSync(Buffer.from(JSON.stringify(obj)), { level: 9, mtime: 0 });
-
-/** القراءة العكسية للاختبارات وأدوات المراجعة: يفك الضغط ويتبع الأسماء إلى سطورها. */
-export function readCompact(buf) {
-  const P = JSON.parse(zlib.gunzipSync(buf));
+/** القراءة العكسية للاختبارات وأدوات المراجعة: يتبع الأسماء إلى سطورها. */
+export function readCompact(text) {
+  const P = JSON.parse(text);
   for (const [r, own] of Object.entries(P.lines)) {
     if (r === "hafs" || !own || Array.isArray(own)) continue;
     for (const li of Object.keys(own)) { let L = own[li]; while (typeof L === "string") L = P.lines[L][li]; own[li] = L; }

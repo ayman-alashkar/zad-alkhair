@@ -13,9 +13,8 @@ test.before(async()=>{({readCompact}=await import(path.join(ROOT,"scripts/qiraat
 test("qiraat mushaf builds: Hafs lines whole, other riwayat only where they differ, every glyph defined",()=>{
   const out=fs.mkdtempSync(path.join(os.tmpdir(),"qm-"));
   execFileSync(process.execPath,[path.join(ROOT,"scripts/build-qiraat-mushaf.mjs"),`--out=${out}`,"--jobs=2","1","507"],{stdio:"pipe"});
-  const zlib=require("node:zlib");
-  const meta=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(out,"meta.json.gz"))));
-  const readPage=pg=>readCompact(fs.readFileSync(path.join(out,"pages",String(pg).padStart(3,"0")+".json.gz")));
+  const meta=JSON.parse(fs.readFileSync(path.join(out,"meta.json"),"utf8"));
+  const readPage=pg=>readCompact(fs.readFileSync(path.join(out,"pages",String(pg).padStart(3,"0")+".json"),"utf8"));
   const report=JSON.parse(fs.readFileSync(path.join(out,"report.json"),"utf8"));
   assert.equal(meta.riwayat.length,20);
   assert.equal(report.pages,2);

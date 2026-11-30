@@ -63,7 +63,7 @@ const PACKS = [
   {
     id: "qiraat", title: "القراءات العشر", optional: true,
     items: ["مصحف الروايات العشرين على صفحات المدينة"],
-    files: files(["data/qiraat-mushaf/meta.json.gz", ...listDir("data/qiraat-mushaf/pages", /\.json\.gz$/)]),
+    files: files(["data/qiraat-mushaf/meta.json", ...listDir("data/qiraat-mushaf/pages")]),
   },
   { id: "saadi", title: "تفسير السعدي", optional: true, items: ["تيسير الكريم الرحمن"], files: files(listDir("data/tafsir/al-saadi")) },
   { id: "baghawi", title: "تفسير البغوي", optional: true, items: ["معالم التنزيل"], files: files(listDir("data/tafsir/al-baghawi")) },

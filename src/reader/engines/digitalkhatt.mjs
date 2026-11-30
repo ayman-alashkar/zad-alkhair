@@ -7,7 +7,15 @@
    أسطر النص بأسطر DigitalKhatt بالترتيب. علامات العناصر كما تطلبها ayah-marks.mjs:
    data-ayah وdata-gi على مجموعة حروف كل كلمة، فالضغطات والتحديد تعمل كما في حفص. */
 
-import { fetchGzJson, deref } from "../gz-json.mjs";
+/* في صفحة مصحف القراءات: السطر أو بيانات الخلاف المطابقة لرواية قبلها تُحفظ اسمَ تلك الرواية
+   (scripts/qiraat/compact.mjs)، فيُتبع الاسم حتى نصل إلى القيمة نفسها. */
+function deref(map, key, sub) {
+  if (!map) return undefined;
+  const at = k => sub === undefined ? map[k] : map[k] && map[k][sub];
+  let v = at(key);
+  for (let n = 0; typeof v === "string" && n < 20; n++) v = at(v);
+  return typeof v === "string" ? undefined : v;
+}
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const ASC = 1000, LH = 1330;
@@ -15,7 +23,8 @@ const pad = n => String(n).padStart(3, "0");
 let metaPromise = null;
 
 function loadMeta() {
-  if (!metaPromise) metaPromise = fetchGzJson("/data/qiraat-mushaf/meta.json.gz", { cache: "force-cache" })
+  if (!metaPromise) metaPromise = fetch("/data/qiraat-mushaf/meta.json", { cache: "force-cache" })
+    .then(r => { if (!r.ok) throw new Error("meta " + r.status); return r.json(); })
     .then(meta => { installGlyphs(meta); return meta; })
     .catch(e => { metaPromise = null; throw e; });
   return metaPromise;
@@ -126,7 +135,7 @@ export function createDigitalKhattEngine(env) {
     async prepare(page, data) {
       const [meta, P] = await Promise.all([
         loadMeta(),
-        fetchGzJson(`/data/qiraat-mushaf/pages/${pad(page)}.json.gz`, { cache: "force-cache" }),
+        fetch(`/data/qiraat-mushaf/pages/${pad(page)}.json`, { cache: "force-cache" }).then(r => { if (!r.ok) throw new Error("page " + r.status); return r.json(); }),
         env.qcfPrepare(page, data),
       ]);
       return { meta, P, data };
