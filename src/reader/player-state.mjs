@@ -35,6 +35,19 @@ export const playback = {
   sleepDeadline: 0,
   sleepAfterSurah: false,
 
+  /* شريط التقدّم يُسحب الآن (لا يُحدَّث من الصوت أثناء السحب) */
+  progressSeeking: false,
+
+  /* رواية غير حفص: ملفات الآيات الباقية من المقطع، وأول ملف فيه */
+  riwayaRest: [],
+  riwayaFirst: "",
+
+  /* صفحة الاستماع: ما يُشغَّل بعد تحميل القارئ، والموضع الذي يُنتقل إليه بعد تحميل الملف،
+     والسورة أو المقطع المطلوب من الرابط */
+  listenPending: null,
+  listenSeekAfterLoad: null,
+  listenTarget: null,
+
   /* قائمة التشغيل */
   playbackQueue: [],
   queueActive: false,

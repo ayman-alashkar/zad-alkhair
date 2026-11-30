@@ -21,11 +21,8 @@ const LISTEN_ICONS={
   tayassur:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 4.8c1.1 1.6 2.3 2.6 4.3 2.6H21M3 17h3.5c1.6 0 2.7-.6 3.6-1.7M14 8.7c.9-1.1 2-1.7 3.5-1.7H21M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>',
   headphones:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.6" height="6.6" rx="2"/><rect x="16.4" y="14" width="4.6" height="6.6" rx="2"/></svg>'
 };
-let readerReturnToListen=false;
-/* موضع البدء الذي يختاره المستخدم بسحب القوس قبل التشغيل: {s: السورة، f: الموضع من ٠ إلى ١}.
-   seekAfterLoad: لقارئ السورة الكاملة، يُطبَّق الموضع حين تُعرف مدة الملف. */
-let listenPending=null,listenSeekAfterLoad=null;
-let listenTarget=null,listenReturnUrl=null;
+/* ما يُشغَّل بعد التحميل والموضع المطلوب في playback (listenPending وlistenSeekAfterLoad وlistenTarget). */
+let listenReturnUrl=null;
 let listenPanel=null,listenTab="s",listenObserver=null,listenDrag=null,listenLastSaved="";
 
 function listenIsOpen(){return !!listenPanel?.isConnected}
@@ -92,7 +89,7 @@ function listenTick(){
 /* موضع الكرة قبل التشغيل: ما اختاره بالسحب، أو آخر آية سُمعت، أو البداية. */
 function listenIdleFraction(){
   const st=listenCardState();
-  if(listenPending&&listenPending.s===st.s)return listenPending.f;
+  if(playback.listenPending&&playback.listenPending.s===st.s)return playback.listenPending.f;
   if(st.kind==="resume"&&!isSurahOnly(st.r))return (st.a-1)/Math.max(1,maxAyah(st.s));
   return 0;
 }
@@ -104,7 +101,7 @@ function listenIdleLabel(st,f){
 /* الحالة التي تعرضها البطاقة: التلاوة الجارية، أو آخر ما سُمع، أو الفاتحة. */
 function listenCardState(){
   if(listenActive())return {kind:"now",s:playback.play.surah,a:playback.play.current,r:playback.reciter};
-  if(listenTarget)return {kind:"link",s:listenTarget.surah,a:1,r:listenTarget.reciter};
+  if(playback.listenTarget)return {kind:"link",s:playback.listenTarget.surah,a:1,r:playback.listenTarget.reciter};
   const last=listenLast();
   if(last)return {kind:"resume",s:last.s,a:last.a,r:RECITERS.find(x=>x.id===last.q)||playback.reciter};
   return {kind:"start",s:listenFriday()?18:1,a:1,r:playback.reciter};
@@ -115,7 +112,7 @@ function listenAyahLine(st){
   if(st.kind==="now"&&audio.dataset.playMode==="basmala")return "البسملة";
   const seg=st.kind==="now"?tayassurSegment():null;
   if(seg)return seg.from===seg.to?`الآية ${ar(seg.from)}`:`الآية ${ar(playback.play.current)}، من ${ar(seg.from)} إلى ${ar(seg.to)}`;
-  if(st.kind!=="now"&&listenPending&&listenPending.s===st.s)return listenIdleLabel(st,listenPending.f);
+  if(st.kind!=="now"&&playback.listenPending&&playback.listenPending.s===st.s)return listenIdleLabel(st,playback.listenPending.f);
   return st.kind==="start"||st.kind==="link"?listenAyahCount(max):`الآية ${ar(st.a)} من ${ar(max)}`;
 }
 function listenPaint(){
@@ -196,10 +193,10 @@ function listenQuietReciter(r,{persist=true}={}){
 async function listenPlaySurah(s,a=1){
   s=Math.max(1,Math.min(114,Number(s)||1));
   tayassurStop();
-  listenPending=null;listenSeekAfterLoad=null;
-  if(listenTarget)listenQuietReciter(listenTarget.reciter,{persist:false});
-  if(!navigator.onLine&&!await ensureOfflinePlaybackReciter(s,{chooseWhenMultiple:!listenTarget,confirmDifferent:!!listenTarget}))return;
-  listenTarget=null;
+  playback.listenPending=null;playback.listenSeekAfterLoad=null;
+  if(playback.listenTarget)listenQuietReciter(playback.listenTarget.reciter,{persist:false});
+  if(!navigator.onLine&&!await ensureOfflinePlaybackReciter(s,{chooseWhenMultiple:!playback.listenTarget,confirmDifferent:!!playback.listenTarget}))return;
+  playback.listenTarget=null;
   setIndexPlaybackBoundary(null);
   playback.continuousMode=true;storageSet(STORAGE_KEYS.continuous,"1");
   const from=isSurahOnly()?1:Math.max(1,Math.min(maxAyah(s),Number(a)||1));
@@ -211,17 +208,17 @@ async function listenMain(){
   const st=listenCardState();
   if(st.kind==="now"){document.getElementById("panelPlay").click();return}
   if(st.kind==="resume")listenQuietReciter(st.r);
-  const pend=listenPending&&listenPending.s===st.s?listenPending.f:null;
+  const pend=playback.listenPending&&playback.listenPending.s===st.s?playback.listenPending.f:null;
   if(pend!==null){
-    if(isSurahOnly(st.r)){await listenPlaySurah(st.s,1);if(pend>0)listenSeekAfterLoad=pend;listenApplyPendingSeek();return}
+    if(isSurahOnly(st.r)){await listenPlaySurah(st.s,1);if(pend>0)playback.listenSeekAfterLoad=pend;listenApplyPendingSeek();return}
     await listenPlaySurah(st.s,Math.min(maxAyah(st.s),Math.floor(pend*maxAyah(st.s))+1));return;
   }
   await listenPlaySurah(st.s,st.kind==="resume"?st.a:1);
 }
 function listenApplyPendingSeek(){
-  const f=listenSeekAfterLoad,d=Number(audio.duration);
+  const f=playback.listenSeekAfterLoad,d=Number(audio.duration);
   if(f===null||audio.dataset.playMode!=="surah"||!(Number.isFinite(d)&&d>0))return;
-  listenSeekAfterLoad=null;
+  playback.listenSeekAfterLoad=null;
   try{audio.currentTime=f*d}catch(_){ }
 }
 async function listenStep(dir){
@@ -283,7 +280,7 @@ function listenBindArc(svg){
     if(!listenDrag)return;
     const f=listenDrag.f;listenDrag=null;svg.classList.remove("dragging");
     /* قبل التشغيل: يُحفظ الموضع، ويبدأ منه زر التشغيل. */
-    if(!listenActive()){listenPending={s:listenCardState().s,f};listenPaint();return}
+    if(!listenActive()){playback.listenPending={s:listenCardState().s,f};listenPaint();return}
     await listenSeekTo(f);listenPaint();
   };
   svg.addEventListener("pointerup",end);svg.addEventListener("pointercancel",()=>{listenDrag=null;svg.classList.remove("dragging");listenPaint()});
@@ -307,8 +304,8 @@ function listenOpenReciters(){
     if(listenActive()){
       const q=document.getElementById("panelQari");populateReciters();q.value=r.id;
       q.dispatchEvent(new Event("change"));
-    }else if(listenTarget){
-      listenTarget.reciter=r;
+    }else if(playback.listenTarget){
+      playback.listenTarget.reciter=r;
       storageJsonSet(STORAGE_KEYS.qari,r);
       setListenUrl();
     }else{
@@ -349,7 +346,7 @@ function listenOpenMore(){
 function listenOnDownloaded(pkg){
   if(!listenIsOpen()||!pkg?.key)return;
   const[id,sRaw]=String(pkg.key).split(":"),s=Number(sRaw),r=RECITERS.find(x=>x.id===id);
-  if(listenTarget)return;
+  if(playback.listenTarget)return;
   if(!r||r.id===playback.reciter.id)return;
   if(listenActive()&&Number(playback.play.surah)!==s){showToast(`نُزّلت سورة ${listenSurahName(s)} بصوت ${listenReciterName(r)}`);return}
   if(listenActive()){
@@ -368,7 +365,7 @@ async function listenReadAlong(){
   closeListenPage({readAlong:true});
   if(!readerBooted)loading.classList.remove("hide");
   enterReaderSurface({consumeTarget:true});
-  readerReturnToListen=true;
+  reading.readerReturnToListen=true;
   if(st.kind==="now"){
     collapsePlayer();
     const k=`${playback.play.surah}:${playback.play.current}`;
@@ -452,11 +449,11 @@ function listenSetTab(kind){
 const LISTEN_APP_TABS=READER_APP_TABS.replace('style="--app-tab-i:1"','style="--app-tab-i:2"').replace(' aria-current="page" data-app-tab="quran"',' data-app-tab="quran"').replace('data-app-tab="listen"','aria-current="page" data-app-tab="listen"');
 function openListenPage(){
   if(listenIsOpen()){listenPaint();return}
-  setListenUrl(readerReturnToListen?listenReturnUrl:null);
+  setListenUrl(reading.readerReturnToListen?listenReturnUrl:null);
   listenReturnUrl=null;
-  readerReturnToListen=false;
+  reading.readerReturnToListen=false;
   document.querySelector(".quran-index")?.remove();
-  if(!listenTarget)tayassurRestore();
+  if(!playback.listenTarget)tayassurRestore();
   const picks=(listenFriday()?LISTEN_PICKS:LISTEN_PICKS.slice(1).concat(18)).map(s=>`<button type="button" class="zl-chip${listenFriday()&&s===18?" gold":""}" data-pick="${s}">${escapeHtml(listenSurahName(s))}${listenFriday()&&s===18?" · يوم الجمعة":""}</button>`).join("");
   const panel=document.createElement("section");panel.className="zad-listen";panel.setAttribute("aria-label","مشغّل التلاوة");
   panel.innerHTML=`<div class="zl-pattern" aria-hidden="true"></div><div class="zl-mini" aria-hidden="true"><button type="button" class="zl-mini-open"><span class="zl-wave zl-mini-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="zl-mini-copy"><span class="zl-mini-name"></span><small class="zl-mini-ayah"></small></span></button><button type="button" class="zl-mini-play" tabindex="-1"></button><span class="zl-mini-bar" aria-hidden="true"><i></i></span></div>
@@ -542,16 +539,16 @@ function closeListenPage({readAlong=false}={}){
     listenReturnUrl=location.href;
     history.replaceState(history.state,"","/quran-read/");
   }else{
-    listenTarget=null;
+    playback.listenTarget=null;
     history.replaceState(history.state,"","/quran-read/?from=zad");
   }
 }
 function setListenUrl(returnUrl=null){
   const current=new URL(location.href);
-  const target=listenTarget?`/quran-listen/${listenTarget.surah}/`:"/quran-listen/";
+  const target=playback.listenTarget?`/quran-listen/${playback.listenTarget.surah}/`:"/quran-listen/";
   const url=new URL(returnUrl||(directQuranPath()?.mode==="listen"?current.href:target),current.origin);
   if(current.searchParams.get("from")==="zad")url.searchParams.set("from","zad");
-  if(listenTarget)url.searchParams.set("qari",listenTarget.reciter.id);
+  if(playback.listenTarget)url.searchParams.set("qari",playback.listenTarget.reciter.id);
   if(url.href!==current.href)history.replaceState(history.state,"",url.href);
 }
 function bindListenTabs(panel){

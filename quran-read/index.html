@@ -3266,6 +3266,9 @@ function escapeHtml(value) {
 function pad3(n) {
   return String(Number(n) || 0).padStart(3, "0");
 }
+function ar(n) {
+  return String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
+}
 
 // src/reader/reader-state.mjs
 var reading = {
@@ -3281,8 +3284,10 @@ var reading = {
   qcfMeta: null,
   chapterMap: /* @__PURE__ */ new Map(),
   verseIndex: null,
-  navigationBusy: false
+  navigationBusy: false,
   /* انتقال بين الصفحات جارٍ */
+  readerReturnToListen: false
+  /* فُتح المصحف من صفحة الاستماع، فالرجوع يعيد إليها */
 };
 
 // src/reader/page-engine.mjs
@@ -5422,11 +5427,79 @@ var playback = {
   sleepTimerId: null,
   sleepDeadline: 0,
   sleepAfterSurah: false,
+  /* شريط التقدّم يُسحب الآن (لا يُحدَّث من الصوت أثناء السحب) */
+  progressSeeking: false,
+  /* رواية غير حفص: ملفات الآيات الباقية من المقطع، وأول ملف فيه */
+  riwayaRest: [],
+  riwayaFirst: "",
+  /* صفحة الاستماع: ما يُشغَّل بعد تحميل القارئ، والموضع الذي يُنتقل إليه بعد تحميل الملف،
+     والسورة أو المقطع المطلوب من الرابط */
+  listenPending: null,
+  listenSeekAfterLoad: null,
+  listenTarget: null,
   /* قائمة التشغيل */
   playbackQueue: [],
   queueActive: false,
   queueIndex: -1
 };
+
+// src/reader/quran-structure.mjs
+var TOTAL_PAGES = 604;
+var JUZ_PAGES = [[1, 21], [22, 41], [42, 61], [62, 81], [82, 101], [102, 121], [122, 141], [142, 161], [162, 181], [182, 201], [202, 221], [222, 241], [242, 261], [262, 281], [282, 301], [302, 321], [322, 341], [342, 361], [362, 381], [382, 401], [402, 421], [422, 441], [442, 461], [462, 481], [482, 501], [502, 521], [522, 541], [542, 561], [562, 581], [582, 604]];
+var LOCAL_HIZB_QUARTERS = [[1, 1, 1], [2, 26, 5], [2, 44, 7], [2, 60, 9], [2, 75, 11], [2, 92, 14], [2, 106, 17], [2, 124, 19], [2, 142, 22], [2, 158, 24], [2, 177, 27], [2, 189, 29], [2, 203, 32], [2, 219, 34], [2, 233, 37], [2, 243, 39], [2, 253, 42], [2, 263, 44], [2, 272, 46], [2, 283, 49], [3, 15, 51], [3, 33, 54], [3, 52, 56], [3, 75, 59], [3, 93, 62], [3, 113, 64], [3, 133, 67], [3, 153, 69], [3, 171, 72], [3, 186, 74], [4, 1, 77], [4, 12, 79], [4, 24, 82], [4, 36, 84], [4, 58, 87], [4, 74, 89], [4, 88, 92], [4, 100, 94], [4, 114, 97], [4, 135, 100], [4, 148, 102], [4, 163, 104], [5, 1, 106], [5, 12, 109], [5, 27, 112], [5, 41, 114], [5, 51, 117], [5, 67, 119], [5, 82, 121], [5, 97, 124], [5, 109, 126], [6, 13, 129], [6, 36, 132], [6, 59, 134], [6, 74, 137], [6, 95, 140], [6, 111, 142], [6, 127, 144], [6, 141, 146], [6, 151, 148], [7, 1, 151], [7, 31, 154], [7, 47, 156], [7, 65, 158], [7, 88, 162], [7, 117, 164], [7, 142, 167], [7, 156, 170], [7, 171, 173], [7, 189, 175], [8, 1, 177], [8, 22, 179], [8, 41, 182], [8, 61, 184], [9, 1, 187], [9, 19, 189], [9, 34, 192], [9, 46, 194], [9, 60, 196], [9, 75, 199], [9, 93, 201], [9, 111, 204], [9, 122, 206], [10, 11, 209], [10, 26, 212], [10, 53, 214], [10, 71, 217], [10, 90, 219], [11, 6, 222], [11, 24, 224], [11, 41, 226], [11, 61, 228], [11, 84, 231], [11, 108, 233], [12, 7, 236], [12, 30, 238], [12, 53, 242], [12, 77, 244], [12, 101, 247], [13, 5, 249], [13, 19, 252], [13, 35, 254], [14, 10, 256], [14, 28, 259], [15, 1, 262], [15, 50, 264], [16, 1, 267], [16, 30, 270], [16, 51, 272], [16, 75, 275], [16, 90, 277], [16, 111, 280], [17, 1, 282], [17, 23, 284], [17, 50, 287], [17, 70, 289], [17, 99, 292], [18, 17, 295], [18, 32, 297], [18, 51, 299], [18, 75, 302], [18, 99, 304], [19, 22, 306], [19, 59, 309], [20, 1, 312], [20, 55, 315], [20, 83, 317], [20, 111, 319], [21, 1, 322], [21, 29, 324], [21, 51, 326], [21, 83, 329], [22, 1, 332], [22, 19, 334], [22, 38, 336], [22, 60, 339], [23, 1, 342], [23, 36, 344], [23, 75, 347], [24, 1, 350], [24, 21, 352], [24, 35, 354], [24, 53, 356], [25, 1, 359], [25, 21, 362], [25, 53, 364], [26, 1, 367], [26, 52, 369], [26, 111, 371], [26, 181, 374], [27, 1, 377], [27, 27, 379], [27, 56, 382], [27, 82, 384], [28, 12, 386], [28, 29, 389], [28, 51, 392], [28, 76, 394], [29, 1, 396], [29, 26, 399], [29, 46, 402], [30, 1, 404], [30, 31, 407], [30, 54, 410], [31, 22, 413], [32, 11, 415], [33, 1, 418], [33, 18, 420], [33, 31, 422], [33, 51, 425], [33, 60, 426], [34, 10, 429], [34, 24, 431], [34, 46, 433], [35, 15, 436], [35, 41, 439], [36, 28, 442], [36, 60, 444], [37, 22, 446], [37, 83, 449], [37, 145, 451], [38, 21, 454], [38, 52, 456], [39, 8, 459], [39, 32, 462], [39, 53, 464], [40, 1, 467], [40, 21, 469], [40, 41, 472], [40, 66, 474], [41, 9, 477], [41, 25, 479], [41, 47, 482], [42, 13, 484], [42, 27, 486], [42, 51, 488], [43, 24, 491], [43, 57, 493], [44, 17, 496], [45, 12, 499], [46, 1, 502], [46, 21, 505], [47, 10, 507], [47, 33, 510], [48, 18, 513], [49, 1, 515], [49, 14, 517], [50, 27, 519], [51, 31, 522], [52, 24, 524], [53, 26, 526], [54, 9, 529], [55, 1, 531], [56, 1, 534], [56, 75, 536], [57, 16, 539], [58, 1, 542], [58, 14, 544], [59, 11, 547], [60, 7, 550], [62, 1, 553], [63, 4, 554], [65, 1, 558], [66, 1, 560], [67, 1, 562], [68, 1, 564], [69, 1, 566], [70, 19, 569], [72, 1, 572], [73, 20, 575], [75, 1, 577], [76, 19, 579], [78, 1, 582], [80, 1, 585], [82, 1, 587], [84, 1, 589], [87, 1, 591], [90, 1, 594], [94, 1, 596], [100, 9, 599]];
+function verseParts(k) {
+  const [s, a] = k.split(":").map(Number);
+  return { s, a, sname: reading.chapterMap.get(s)?.name_arabic || ({ 1: "الفاتحة", 2: "البقرة" }[s] || `السورة ${ar(s)}`) };
+}
+function juzForPage(p) {
+  const i = JUZ_PAGES.findIndex(([a, b]) => p >= a && p <= b);
+  return i < 0 ? 1 : i + 1;
+}
+function hizbPositionForPage(p) {
+  const page = Math.max(1, Math.min(TOTAL_PAGES, Number(p) || 1));
+  let lo = 0, hi = LOCAL_HIZB_QUARTERS.length - 1, best = 0;
+  while (lo <= hi) {
+    const mid = lo + hi >> 1, startPage2 = Number(LOCAL_HIZB_QUARTERS[mid][2]);
+    if (startPage2 <= page) {
+      best = mid;
+      lo = mid + 1;
+    } else hi = mid - 1;
+  }
+  const [surah, ayah, startPage] = LOCAL_HIZB_QUARTERS[best];
+  return {
+    index: best,
+    rub: best + 1,
+    hizb: Math.floor(best / 4) + 1,
+    phase: best % 4,
+    // 0=start, 1=quarter, 2=half, 3=three-quarters
+    surah: Number(surah),
+    ayah: Number(ayah),
+    startPage: Number(startPage)
+  };
+}
+function pageMilestoneLabel(p) {
+  const page = Number(p) || 1, labels = [];
+  const j = JUZ_PAGES.findIndex(([from]) => from === page);
+  if (j >= 0) labels.push(`الجزء ${ar(j + 1)}`);
+  const h = hizbPositionForPage(page);
+  if (h.startPage === page) {
+    if (h.phase === 0) labels.push(`الحزب ${ar(h.hizb)}`);
+    else if (h.phase === 2) labels.push(`نصف الحزب ${ar(h.hizb)}`);
+  }
+  return labels.join("، ");
+}
+
+// src/reader/reader-dom.mjs
+var track = document.getElementById("track");
+var loading = document.getElementById("loading");
+var menu = document.getElementById("ayahMenu");
+var toast = document.getElementById("toast");
+var notice = document.getElementById("notice");
+var audio = document.getElementById("audio");
+var audioPreload = document.getElementById("audioPreload");
+audio.preload = "auto";
+audioPreload.preload = "auto";
+audioPreload.volume = 0;
 
 // src/reader/app.js
 (() => {
@@ -5439,7 +5512,6 @@ var playback = {
   const INDEX_URL = QCF_BASE + "index.json" + MUSHAF_Q;
   const VERSE_INDEX_URL = QCF_BASE + "verses.json" + MUSHAF_Q;
   const QCF_FONT_BASE = "/fonts/qcf-v4/";
-  const TOTAL_PAGES = 604;
   const SURAH_HEADER_GLYPHS = [null, "ﱅ", "ﱆ", "ﱇ", "ﱊ", "ﱋ", "ﱎ", "ﱏ", "ﱑ", "ﱒ", "ﱓ", "ﱕ", "ﱖ", "ﱘ", "ﱚ", "ﱛ", "ﱜ", "ﱝ", "ﱞ", "ﱡ", "ﱢ", "ﱤ", "ﭑ", "ﭒ", "ﭔ", "ﭕ", "ﭗ", "ﭘ", "ﭚ", "ﭛ", "ﭝ", "ﭞ", "ﭠ", "ﭡ", "ﭣ", "ﭤ", "ﭦ", "ﭧ", "ﭩ", "ﭪ", "ﭬ", "ﭭ", "ﭯ", "ﭰ", "ﭲ", "ﭳ", "ﭵ", "ﭶ", "ﭸ", "ﭹ", "ﭻ", "ﭼ", "ﭾ", "ﭿ", "ﮁ", "ﮂ", "ﮄ", "ﮅ", "ﮇ", "ﮈ", "ﮊ", "ﮋ", "ﮍ", "ﮎ", "ﮐ", "ﮑ", "ﮓ", "ﮔ", "ﮖ", "ﮗ", "ﮙ", "ﮚ", "ﮜ", "ﮝ", "ﮟ", "ﮠ", "ﮢ", "ﮣ", "ﮥ", "ﮦ", "ﮨ", "ﮩ", "ﮫ", "ﮬ", "ﮮ", "ﮯ", "ﮱ", "﮲", "﮴", "﮵", "﮷", "﮸", "﮺", "﮻", "﮽", "﮾", "﯀", "﯁", "ﯓ", "ﯔ", "ﯖ", "ﯗ", "ﯙ", "ﯚ", "ﯜ", "ﯝ", "ﯟ", "ﯠ", "ﯢ", "ﯣ", "ﯥ", "ﯦ", "ﯨ", "ﯩ", "ﯫ"];
   let surahHeaderReady = false;
   let readerBooted = false, readerGoPending = false, readerBootDone = () => {
@@ -5569,13 +5641,6 @@ var playback = {
     }
     if (!ids.has(DEFAULT_RECITER_ID)) throw new Error("default reciter missing");
   }
-  const track = document.getElementById("track"), loading = document.getElementById("loading");
-  const menu = document.getElementById("ayahMenu"), toast = document.getElementById("toast"), notice = document.getElementById("notice");
-  const audio = document.getElementById("audio");
-  const audioPreload = document.getElementById("audioPreload");
-  audio.preload = "auto";
-  audioPreload.preload = "auto";
-  audioPreload.volume = 0;
   const storedReciter = storageJsonGet(STORAGE_KEYS.qari, null);
   playback.reciter = RECITERS.find((r) => r.id === storedReciter?.id) || defaultReciter();
   playback.continuousMode = storageGet(STORAGE_KEYS.continuous, "0") === "1";
@@ -5584,57 +5649,11 @@ var playback = {
   const timedReadCache = /* @__PURE__ */ new Map(), mp3TimingCache = /* @__PURE__ */ new Map();
   const PAGE_DATA_CACHE_LIMIT = 12;
   const pageDataLoads = /* @__PURE__ */ new Map(), pageLoads = /* @__PURE__ */ new Map(), qcfFontLoads = /* @__PURE__ */ new Map();
-  const JUZ_PAGES = [[1, 21], [22, 41], [42, 61], [62, 81], [82, 101], [102, 121], [122, 141], [142, 161], [162, 181], [182, 201], [202, 221], [222, 241], [242, 261], [262, 281], [282, 301], [302, 321], [322, 341], [342, 361], [362, 381], [382, 401], [402, 421], [422, 441], [442, 461], [462, 481], [482, 501], [502, 521], [522, 541], [542, 561], [562, 581], [582, 604]];
-  const LOCAL_HIZB_QUARTERS = [[1, 1, 1], [2, 26, 5], [2, 44, 7], [2, 60, 9], [2, 75, 11], [2, 92, 14], [2, 106, 17], [2, 124, 19], [2, 142, 22], [2, 158, 24], [2, 177, 27], [2, 189, 29], [2, 203, 32], [2, 219, 34], [2, 233, 37], [2, 243, 39], [2, 253, 42], [2, 263, 44], [2, 272, 46], [2, 283, 49], [3, 15, 51], [3, 33, 54], [3, 52, 56], [3, 75, 59], [3, 93, 62], [3, 113, 64], [3, 133, 67], [3, 153, 69], [3, 171, 72], [3, 186, 74], [4, 1, 77], [4, 12, 79], [4, 24, 82], [4, 36, 84], [4, 58, 87], [4, 74, 89], [4, 88, 92], [4, 100, 94], [4, 114, 97], [4, 135, 100], [4, 148, 102], [4, 163, 104], [5, 1, 106], [5, 12, 109], [5, 27, 112], [5, 41, 114], [5, 51, 117], [5, 67, 119], [5, 82, 121], [5, 97, 124], [5, 109, 126], [6, 13, 129], [6, 36, 132], [6, 59, 134], [6, 74, 137], [6, 95, 140], [6, 111, 142], [6, 127, 144], [6, 141, 146], [6, 151, 148], [7, 1, 151], [7, 31, 154], [7, 47, 156], [7, 65, 158], [7, 88, 162], [7, 117, 164], [7, 142, 167], [7, 156, 170], [7, 171, 173], [7, 189, 175], [8, 1, 177], [8, 22, 179], [8, 41, 182], [8, 61, 184], [9, 1, 187], [9, 19, 189], [9, 34, 192], [9, 46, 194], [9, 60, 196], [9, 75, 199], [9, 93, 201], [9, 111, 204], [9, 122, 206], [10, 11, 209], [10, 26, 212], [10, 53, 214], [10, 71, 217], [10, 90, 219], [11, 6, 222], [11, 24, 224], [11, 41, 226], [11, 61, 228], [11, 84, 231], [11, 108, 233], [12, 7, 236], [12, 30, 238], [12, 53, 242], [12, 77, 244], [12, 101, 247], [13, 5, 249], [13, 19, 252], [13, 35, 254], [14, 10, 256], [14, 28, 259], [15, 1, 262], [15, 50, 264], [16, 1, 267], [16, 30, 270], [16, 51, 272], [16, 75, 275], [16, 90, 277], [16, 111, 280], [17, 1, 282], [17, 23, 284], [17, 50, 287], [17, 70, 289], [17, 99, 292], [18, 17, 295], [18, 32, 297], [18, 51, 299], [18, 75, 302], [18, 99, 304], [19, 22, 306], [19, 59, 309], [20, 1, 312], [20, 55, 315], [20, 83, 317], [20, 111, 319], [21, 1, 322], [21, 29, 324], [21, 51, 326], [21, 83, 329], [22, 1, 332], [22, 19, 334], [22, 38, 336], [22, 60, 339], [23, 1, 342], [23, 36, 344], [23, 75, 347], [24, 1, 350], [24, 21, 352], [24, 35, 354], [24, 53, 356], [25, 1, 359], [25, 21, 362], [25, 53, 364], [26, 1, 367], [26, 52, 369], [26, 111, 371], [26, 181, 374], [27, 1, 377], [27, 27, 379], [27, 56, 382], [27, 82, 384], [28, 12, 386], [28, 29, 389], [28, 51, 392], [28, 76, 394], [29, 1, 396], [29, 26, 399], [29, 46, 402], [30, 1, 404], [30, 31, 407], [30, 54, 410], [31, 22, 413], [32, 11, 415], [33, 1, 418], [33, 18, 420], [33, 31, 422], [33, 51, 425], [33, 60, 426], [34, 10, 429], [34, 24, 431], [34, 46, 433], [35, 15, 436], [35, 41, 439], [36, 28, 442], [36, 60, 444], [37, 22, 446], [37, 83, 449], [37, 145, 451], [38, 21, 454], [38, 52, 456], [39, 8, 459], [39, 32, 462], [39, 53, 464], [40, 1, 467], [40, 21, 469], [40, 41, 472], [40, 66, 474], [41, 9, 477], [41, 25, 479], [41, 47, 482], [42, 13, 484], [42, 27, 486], [42, 51, 488], [43, 24, 491], [43, 57, 493], [44, 17, 496], [45, 12, 499], [46, 1, 502], [46, 21, 505], [47, 10, 507], [47, 33, 510], [48, 18, 513], [49, 1, 515], [49, 14, 517], [50, 27, 519], [51, 31, 522], [52, 24, 524], [53, 26, 526], [54, 9, 529], [55, 1, 531], [56, 1, 534], [56, 75, 536], [57, 16, 539], [58, 1, 542], [58, 14, 544], [59, 11, 547], [60, 7, 550], [62, 1, 553], [63, 4, 554], [65, 1, 558], [66, 1, 560], [67, 1, 562], [68, 1, 564], [69, 1, 566], [70, 19, 569], [72, 1, 572], [73, 20, 575], [75, 1, 577], [76, 19, 579], [78, 1, 582], [80, 1, 585], [82, 1, 587], [84, 1, 589], [87, 1, 591], [90, 1, 594], [94, 1, 596], [100, 9, 599]];
   let indexExcerptCache = storageJsonGet(STORAGE_KEYS.indexExcerpts, {}) || {}, indexExcerptSaveTimer = null;
   if (typeof indexExcerptCache !== "object" || Array.isArray(indexExcerptCache)) indexExcerptCache = {};
   function scheduleIndexExcerptSave() {
     clearTimeout(indexExcerptSaveTimer);
     indexExcerptSaveTimer = setTimeout(() => storageJsonSet(STORAGE_KEYS.indexExcerpts, indexExcerptCache), 180);
-  }
-  function ar(n) {
-    return String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
-  }
-  function verseParts(k) {
-    const [s, a] = k.split(":").map(Number);
-    return { s, a, sname: reading.chapterMap.get(s)?.name_arabic || ({ 1: "الفاتحة", 2: "البقرة" }[s] || `السورة ${ar(s)}`) };
-  }
-  function juzForPage(p) {
-    const i = JUZ_PAGES.findIndex(([a, b]) => p >= a && p <= b);
-    return i < 0 ? 1 : i + 1;
-  }
-  function hizbPositionForPage(p) {
-    const page = Math.max(1, Math.min(TOTAL_PAGES, Number(p) || 1));
-    let lo = 0, hi = LOCAL_HIZB_QUARTERS.length - 1, best = 0;
-    while (lo <= hi) {
-      const mid = lo + hi >> 1, startPage2 = Number(LOCAL_HIZB_QUARTERS[mid][2]);
-      if (startPage2 <= page) {
-        best = mid;
-        lo = mid + 1;
-      } else hi = mid - 1;
-    }
-    const [surah, ayah, startPage] = LOCAL_HIZB_QUARTERS[best];
-    return {
-      index: best,
-      rub: best + 1,
-      hizb: Math.floor(best / 4) + 1,
-      phase: best % 4,
-      // 0=start, 1=quarter, 2=half, 3=three-quarters
-      surah: Number(surah),
-      ayah: Number(ayah),
-      startPage: Number(startPage)
-    };
-  }
-  function pageMilestoneLabel(p) {
-    const page = Number(p) || 1, labels = [];
-    const j = JUZ_PAGES.findIndex(([from]) => from === page);
-    if (j >= 0) labels.push(`الجزء ${ar(j + 1)}`);
-    const h = hizbPositionForPage(page);
-    if (h.startPage === page) {
-      if (h.phase === 0) labels.push(`الحزب ${ar(h.hizb)}`);
-      else if (h.phase === 2) labels.push(`نصف الحزب ${ar(h.hizb)}`);
-    }
-    return labels.join("، ");
   }
   function validateStaticData() {
     if (TAFSIR_DATASET.surahs !== 114 || TAFSIR_DATASET.ayahs !== 6236 || TAFSIR_DATASET.fadl !== 60) throw new Error("tafsir config integrity");
@@ -5846,7 +5865,7 @@ var playback = {
       confirmReaderExitOrLeave();
       return;
     }
-    if (readerReturnToListen) {
+    if (reading.readerReturnToListen) {
       openListenPage();
       armReaderBackGuard();
       return;
@@ -6588,7 +6607,7 @@ var playback = {
     saveLastPosition();
     saveReaderSurface("reader");
     if (fromHome) {
-      readerReturnToListen = false;
+      reading.readerReturnToListen = false;
       readerReturnToQuranHome = true;
       storageSet(STORAGE_KEYS.readerParent, "quran-home");
     }
@@ -7837,7 +7856,7 @@ var playback = {
     };
     const leaveHubForReader = () => {
       if (!readerBooted) loading.classList.remove("hide");
-      readerReturnToListen = false;
+      reading.readerReturnToListen = false;
       enterReaderSurface({ consumeTarget: true, fromHome: homeMode });
       close();
     };
@@ -8207,7 +8226,6 @@ var playback = {
       audio.addEventListener("error", bad, { once: true });
     });
   }
-  let progressSeeking = false;
   function formatAudioTime(seconds) {
     const total = Math.max(0, Math.floor(Number(seconds) || 0));
     const h = Math.floor(total / 3600), m = Math.floor(total % 3600 / 60), sec = total % 60;
@@ -8228,13 +8246,13 @@ var playback = {
     const p = value === null ? span ? Math.max(0, Math.min(1, (scope.current - scope.start) / span)) : 0 : Math.max(0, Math.min(1, Number(value) || 0));
     const fill = document.getElementById("progressFill"), seek = document.getElementById("progressSeek");
     if (fill) fill.style.width = p * 100 + "%";
-    if (seek && !progressSeeking) seek.value = String(Math.round(p * 1e3));
+    if (seek && !playback.progressSeeking) seek.value = String(Math.round(p * 1e3));
     const current3 = document.getElementById("audioTimeCurrent"), total = document.getElementById("audioTimeTotal");
     if (current3) current3.textContent = formatAudioTime(span * p);
     if (total) total.textContent = formatAudioTime(span);
   }
   function resetAudioProgress() {
-    progressSeeking = false;
+    playback.progressSeeking = false;
     const seek = document.getElementById("progressSeek");
     if (seek) seek.value = "0";
     const fill = document.getElementById("progressFill");
@@ -8244,7 +8262,7 @@ var playback = {
     if (total) total.textContent = "٠:٠٠";
   }
   function completeAudioProgress() {
-    progressSeeking = false;
+    playback.progressSeeking = false;
     const scope = audioProgressScope(), span = Math.max(0, scope.end - scope.start);
     const seek = document.getElementById("progressSeek");
     if (seek) seek.value = "1000";
@@ -8535,7 +8553,7 @@ var playback = {
       c.setAttribute("aria-label", isSurahOnly() ? "متابعة التلاوة بين السور" : "استمرار التلاوة بعد الآية المحددة");
     }
     updateMediaSessionMetadata();
-    if (!progressSeeking) paintAudioProgress();
+    if (!playback.progressSeeking) paintAudioProgress();
     listenPaint();
   }
   function syncPlay() {
@@ -8826,12 +8844,12 @@ var playback = {
               return;
             }
           }
-          riwayaRest = files.slice(1);
-          riwayaFirst = files[0];
-        } else riwayaRest = [];
+          playback.riwayaRest = files.slice(1);
+          playback.riwayaFirst = files[0];
+        } else playback.riwayaRest = [];
         audio.dataset.playMode = "ayah";
         audio.dataset.ref = playbackSourceRef();
-        const src = playback.reciter.riwaya ? riwayaFirst : audioUrl(playback.play.surah, playback.play.current);
+        const src = playback.reciter.riwaya ? playback.riwayaFirst : audioUrl(playback.play.surah, playback.play.current);
         if (audio.dataset.source !== src) {
           audio.dataset.source = src;
           audio.src = src;
@@ -9178,7 +9196,7 @@ var playback = {
   audio.ontimeupdate = () => {
     if (checkSleepTimer()) return;
     reconcileTimedPosition();
-    if (!progressSeeking) paintAudioProgress();
+    if (!playback.progressSeeking) paintAudioProgress();
     updateMediaSessionPosition();
     if (playback.activeSegment) {
       if (isFinalQuranAyah()) return;
@@ -9198,19 +9216,19 @@ var playback = {
   };
   const progressSeek = document.getElementById("progressSeek");
   progressSeek.addEventListener("pointerdown", () => {
-    progressSeeking = true;
+    playback.progressSeeking = true;
   });
   progressSeek.addEventListener("input", (e) => {
-    progressSeeking = true;
+    playback.progressSeeking = true;
     paintAudioProgress(Number(e.target.value) / 1e3);
   });
   progressSeek.addEventListener("change", (e) => {
     seekAudioProgress(e.target.value);
-    progressSeeking = false;
+    playback.progressSeeking = false;
     paintAudioProgress();
   });
   progressSeek.addEventListener("pointercancel", () => {
-    progressSeeking = false;
+    playback.progressSeeking = false;
     paintAudioProgress();
   });
   audio.addEventListener("loadedmetadata", () => paintAudioProgress());
@@ -9247,8 +9265,8 @@ var playback = {
       }
       return;
     }
-    if (audio.dataset.playMode === "ayah" && riwayaRest.length) {
-      const src = riwayaRest.shift();
+    if (audio.dataset.playMode === "ayah" && playback.riwayaRest.length) {
+      const src = playback.riwayaRest.shift();
       audio.dataset.source = src;
       audio.src = src;
       audio.playbackRate = playback.play.speed;
@@ -9510,7 +9528,7 @@ var playback = {
       b.remove();
     };
   };
-  let riwayaAudioData = null, riwayaRest = [], riwayaFirst = "", hafsReciter = null;
+  let riwayaAudioData = null, hafsReciter = null;
   function riwayaFilesFor(s, a, r = playback.reciter) {
     return r.riwaya && riwayaAudioData ? riwayaAyahFiles(riwayaAudioData, r.riwaya, s, a) : null;
   }
@@ -9543,7 +9561,7 @@ var playback = {
     const wasPlaying = document.body.classList.contains("player-on") && !audio.paused;
     playback.playbackRequestId++;
     audio.pause();
-    riwayaRest = [];
+    playback.riwayaRest = [];
     releaseAudioPreload();
     delete audio.dataset.source;
     delete audio.dataset.playMode;
@@ -9749,9 +9767,7 @@ var playback = {
     tayassur: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 4.8c1.1 1.6 2.3 2.6 4.3 2.6H21M3 17h3.5c1.6 0 2.7-.6 3.6-1.7M14 8.7c.9-1.1 2-1.7 3.5-1.7H21M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>',
     headphones: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.6" height="6.6" rx="2"/><rect x="16.4" y="14" width="4.6" height="6.6" rx="2"/></svg>'
   };
-  let readerReturnToListen = false;
-  let listenPending = null, listenSeekAfterLoad = null;
-  let listenTarget = null, listenReturnUrl = null;
+  let listenReturnUrl = null;
   let listenPanel = null, listenTab = "s", listenObserver = null, listenDrag = null, listenLastSaved = "";
   function listenIsOpen() {
     return !!listenPanel?.isConnected;
@@ -9835,7 +9851,7 @@ var playback = {
   }
   function listenIdleFraction() {
     const st = listenCardState();
-    if (listenPending && listenPending.s === st.s) return listenPending.f;
+    if (playback.listenPending && playback.listenPending.s === st.s) return playback.listenPending.f;
     if (st.kind === "resume" && !isSurahOnly(st.r)) return (st.a - 1) / Math.max(1, maxAyah(st.s));
     return 0;
   }
@@ -9846,7 +9862,7 @@ var playback = {
   }
   function listenCardState() {
     if (listenActive()) return { kind: "now", s: playback.play.surah, a: playback.play.current, r: playback.reciter };
-    if (listenTarget) return { kind: "link", s: listenTarget.surah, a: 1, r: listenTarget.reciter };
+    if (playback.listenTarget) return { kind: "link", s: playback.listenTarget.surah, a: 1, r: playback.listenTarget.reciter };
     const last = listenLast();
     if (last) return { kind: "resume", s: last.s, a: last.a, r: RECITERS.find((x) => x.id === last.q) || playback.reciter };
     return { kind: "start", s: listenFriday() ? 18 : 1, a: 1, r: playback.reciter };
@@ -9857,7 +9873,7 @@ var playback = {
     if (st.kind === "now" && audio.dataset.playMode === "basmala") return "البسملة";
     const seg = st.kind === "now" ? tayassurSegment() : null;
     if (seg) return seg.from === seg.to ? `الآية ${ar(seg.from)}` : `الآية ${ar(playback.play.current)}، من ${ar(seg.from)} إلى ${ar(seg.to)}`;
-    if (st.kind !== "now" && listenPending && listenPending.s === st.s) return listenIdleLabel(st, listenPending.f);
+    if (st.kind !== "now" && playback.listenPending && playback.listenPending.s === st.s) return listenIdleLabel(st, playback.listenPending.f);
     return st.kind === "start" || st.kind === "link" ? listenAyahCount(max) : `الآية ${ar(st.a)} من ${ar(max)}`;
   }
   function listenPaint() {
@@ -9950,11 +9966,11 @@ var playback = {
   async function listenPlaySurah(s, a = 1) {
     s = Math.max(1, Math.min(114, Number(s) || 1));
     tayassurStop();
-    listenPending = null;
-    listenSeekAfterLoad = null;
-    if (listenTarget) listenQuietReciter(listenTarget.reciter, { persist: false });
-    if (!navigator.onLine && !await ensureOfflinePlaybackReciter(s, { chooseWhenMultiple: !listenTarget, confirmDifferent: !!listenTarget })) return;
-    listenTarget = null;
+    playback.listenPending = null;
+    playback.listenSeekAfterLoad = null;
+    if (playback.listenTarget) listenQuietReciter(playback.listenTarget.reciter, { persist: false });
+    if (!navigator.onLine && !await ensureOfflinePlaybackReciter(s, { chooseWhenMultiple: !playback.listenTarget, confirmDifferent: !!playback.listenTarget })) return;
+    playback.listenTarget = null;
     setIndexPlaybackBoundary(null);
     playback.continuousMode = true;
     storageSet(STORAGE_KEYS.continuous, "1");
@@ -9971,11 +9987,11 @@ var playback = {
       return;
     }
     if (st.kind === "resume") listenQuietReciter(st.r);
-    const pend = listenPending && listenPending.s === st.s ? listenPending.f : null;
+    const pend = playback.listenPending && playback.listenPending.s === st.s ? playback.listenPending.f : null;
     if (pend !== null) {
       if (isSurahOnly(st.r)) {
         await listenPlaySurah(st.s, 1);
-        if (pend > 0) listenSeekAfterLoad = pend;
+        if (pend > 0) playback.listenSeekAfterLoad = pend;
         listenApplyPendingSeek();
         return;
       }
@@ -9985,9 +10001,9 @@ var playback = {
     await listenPlaySurah(st.s, st.kind === "resume" ? st.a : 1);
   }
   function listenApplyPendingSeek() {
-    const f = listenSeekAfterLoad, d = Number(audio.duration);
+    const f = playback.listenSeekAfterLoad, d = Number(audio.duration);
     if (f === null || audio.dataset.playMode !== "surah" || !(Number.isFinite(d) && d > 0)) return;
-    listenSeekAfterLoad = null;
+    playback.listenSeekAfterLoad = null;
     try {
       audio.currentTime = f * d;
     } catch (_) {
@@ -10084,7 +10100,7 @@ var playback = {
       listenDrag = null;
       svg.classList.remove("dragging");
       if (!listenActive()) {
-        listenPending = { s: listenCardState().s, f };
+        playback.listenPending = { s: listenCardState().s, f };
         listenPaint();
         return;
       }
@@ -10119,8 +10135,8 @@ var playback = {
         populateReciters();
         q.value = r.id;
         q.dispatchEvent(new Event("change"));
-      } else if (listenTarget) {
-        listenTarget.reciter = r;
+      } else if (playback.listenTarget) {
+        playback.listenTarget.reciter = r;
         storageJsonSet(STORAGE_KEYS.qari, r);
         setListenUrl();
       } else {
@@ -10165,7 +10181,7 @@ var playback = {
   function listenOnDownloaded(pkg) {
     if (!listenIsOpen() || !pkg?.key) return;
     const [id, sRaw] = String(pkg.key).split(":"), s = Number(sRaw), r = RECITERS.find((x) => x.id === id);
-    if (listenTarget) return;
+    if (playback.listenTarget) return;
     if (!r || r.id === playback.reciter.id) return;
     if (listenActive() && Number(playback.play.surah) !== s) {
       showToast(`نُزّلت سورة ${listenSurahName(s)} بصوت ${listenReciterName(r)}`);
@@ -10189,7 +10205,7 @@ var playback = {
     closeListenPage({ readAlong: true });
     if (!readerBooted) loading.classList.remove("hide");
     enterReaderSurface({ consumeTarget: true });
-    readerReturnToListen = true;
+    reading.readerReturnToListen = true;
     if (st.kind === "now") {
       collapsePlayer();
       const k = `${playback.play.surah}:${playback.play.current}`;
@@ -10296,11 +10312,11 @@ var playback = {
       listenPaint();
       return;
     }
-    setListenUrl(readerReturnToListen ? listenReturnUrl : null);
+    setListenUrl(reading.readerReturnToListen ? listenReturnUrl : null);
     listenReturnUrl = null;
-    readerReturnToListen = false;
+    reading.readerReturnToListen = false;
     document.querySelector(".quran-index")?.remove();
-    if (!listenTarget) tayassurRestore();
+    if (!playback.listenTarget) tayassurRestore();
     const picks = (listenFriday() ? LISTEN_PICKS : LISTEN_PICKS.slice(1).concat(18)).map((s) => `<button type="button" class="zl-chip${listenFriday() && s === 18 ? " gold" : ""}" data-pick="${s}">${escapeHtml(listenSurahName(s))}${listenFriday() && s === 18 ? " · يوم الجمعة" : ""}</button>`).join("");
     const panel = document.createElement("section");
     panel.className = "zad-listen";
@@ -10393,16 +10409,16 @@ var playback = {
       listenReturnUrl = location.href;
       history.replaceState(history.state, "", "/quran-read/");
     } else {
-      listenTarget = null;
+      playback.listenTarget = null;
       history.replaceState(history.state, "", "/quran-read/?from=zad");
     }
   }
   function setListenUrl(returnUrl = null) {
     const current3 = new URL(location.href);
-    const target = listenTarget ? `/quran-listen/${listenTarget.surah}/` : "/quran-listen/";
+    const target = playback.listenTarget ? `/quran-listen/${playback.listenTarget.surah}/` : "/quran-listen/";
     const url = new URL(returnUrl || (directQuranPath()?.mode === "listen" ? current3.href : target), current3.origin);
     if (current3.searchParams.get("from") === "zad") url.searchParams.set("from", "zad");
-    if (listenTarget) url.searchParams.set("qari", listenTarget.reciter.id);
+    if (playback.listenTarget) url.searchParams.set("qari", playback.listenTarget.reciter.id);
     if (url.href !== current3.href) history.replaceState(history.state, "", url.href);
   }
   function bindListenTabs(panel) {
@@ -10578,8 +10594,8 @@ var playback = {
     playback.repeatMode = "off";
     playback.continuousMode = true;
     playback.continuousStopRef = tayassur.stop;
-    listenPending = null;
-    listenSeekAfterLoad = null;
+    playback.listenPending = null;
+    playback.listenSeekAfterLoad = null;
     playback.play = { surah: p.s, from: p.a, to: p.a, current: p.a, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: playback.play.speed || 1 };
     playback.pendingSurahBasmala = p.a === 1 && p.s !== 1 && p.s !== 9;
     playback.basmalaFallbackTarget = null;
@@ -10593,7 +10609,7 @@ var playback = {
     }
     const pool = RECITERS.filter((r2) => !isSurahOnly(r2));
     const r = pool[Math.floor(Math.random() * pool.length)];
-    listenTarget = null;
+    playback.listenTarget = null;
     setIndexPlaybackBoundary(null);
     listenQuietReciter(r);
     tayassur = { order: tayassurShuffle(tayassurPositions()), i: 0, stop: null };
@@ -10811,7 +10827,7 @@ var playback = {
           const saved = Number(storageJsonGet(STORAGE_KEYS.lastPosition, null)?.page);
           if (saved >= 1 && saved <= TOTAL_PAGES) reading.currentPage = saved;
           loading.classList.add("hide");
-          if (early.surah) listenTarget = { surah: early.surah, reciter: RECITERS.find((r) => r.id === early.qari) || playback.reciter };
+          if (early.surah) playback.listenTarget = { surah: early.surah, reciter: RECITERS.find((r) => r.id === early.qari) || playback.reciter };
           openListenPage();
           earlyIndexOpened = true;
         } else if (plainHome) {

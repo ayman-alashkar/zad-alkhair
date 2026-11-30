@@ -47,14 +47,14 @@ test("khatmah screens rely on the bottom tabs: no duplicate brand, Quran link or
 
 test("juz page ranges on the home screen match the reader's",()=>{
   const grab=(file)=>{const m=read(file).match(/const JUZ_PAGES=(\[\[.*?\]\]);/);assert.ok(m,file);return JSON.parse(m[1])};
-  assert.deepEqual(grab("src/home/quran-map.mjs"),grab("src/reader/state.js"));
+  assert.deepEqual(grab("src/home/quran-map.mjs"),grab("src/reader/quran-structure.mjs"));
 });
 
 test("the reader records the furthest page only inside the user's unfinished juz",()=>{
   const src=read("src/reader/reading-tools.js");
   const start=src.indexOf("const JUZ_PROGRESS_KEY"),end=src.indexOf("function saveReaderSurface");
   const store=new Map();
-  const ctx={JUZ_PAGES:JSON.parse(read("src/reader/state.js").match(/const JUZ_PAGES=(\[\[.*?\]\]);/)[1]),
+  const ctx={JUZ_PAGES:JSON.parse(read("src/reader/quran-structure.mjs").match(/const JUZ_PAGES=(\[\[.*?\]\]);/)[1]),
     readerEntryParams:()=>({code:"",juz:null}),
     storageJsonGet:(k,f)=>store.has(k)?JSON.parse(store.get(k)):f,
     storageJsonSet:(k,v)=>store.set(k,JSON.stringify(v))};

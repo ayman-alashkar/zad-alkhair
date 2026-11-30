@@ -169,7 +169,7 @@ window.addEventListener("popstate",()=>{
     if(readerEntryParams().fromZad){location.href=zadReturnUrl();return}
     confirmReaderExitOrLeave();return;
   }
-  if(readerReturnToListen){
+  if(reading.readerReturnToListen){
     openListenPage();
     armReaderBackGuard();return;
   }
