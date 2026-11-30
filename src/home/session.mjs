@@ -63,6 +63,13 @@ export function mineRemember(){
   minePut(rest);
 }
 /* ختمة من بطاقات «الختمات الجارية» يكون هذا الجهاز عضوًا فيها، فتُفتح دون رمز. */
+/* ختمة يُعرف صاحبها من حسابه (الدخول بتيليغرام) قبل أن تُفتح على هذا الجهاز: تُضاف إلى «ختماتي»
+   باسمها وعنوانها، دون أن تتقدّم على ما فُتح هنا من قبل. */
+export function mineAdd({code,name,title="",publicId=null}){
+  const c=cleanKhatmahCode(code);
+  if(!c||mineGet().some(x=>x.code===c)) return;
+  minePut([...mineGet(),{code:c,name,title,publicId,at:Date.now()}]);
+}
 export function mineByPublicId(publicId){
   return publicId?mineGet().find(x=>x.publicId===publicId&&x.code)||null:null;
 }
