@@ -88,7 +88,7 @@ export function openDownloads() {
   b.querySelector(".sheet")?.classList.add("op-sheet");
   const body = b.querySelector(".op-body");
   const pick = new Set();
-  let seeded = false;
+  let seeded = false, lastKey = "";
   const draw = () => {
     if (!b.isConnected) return off();
     if (!packStatus) return;
@@ -114,8 +114,21 @@ export function openDownloads() {
     const ctrl = busy
       ? `<button type="button" class="op-ctrl" data-ctrl="pause" aria-label="إيقاف مؤقت"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>إيقاف مؤقت</button>`
       : `<button type="button" class="op-ctrl" data-ctrl="resume" aria-label="إكمال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12 7 18V6z"/></svg>إكمال</button>`;
+    /* أثناء التنزيل يصل التقدم أربع مرات في الثانية: إن لم يتغير غير التقدم يُحدَّث الشريط ونصه في
+       مكانهما، ولا تُعاد بناء الصفحة (كانت إعادة البناء ترجّ الصفحة مع كل تقدم). */
+    const key = JSON.stringify([ids.map(id => [P[id].state, P[id].haveBytes]), [...pick], busy, paused, why, total, job && job.total]);
+    const bar = body.querySelector(".op-bar i");
+    if (key === lastKey && (!job || bar)) {
+      if (job) {
+        bar.style.width = pct + "%";
+        body.querySelector(".op-pdone").textContent = `نزل ${mb(job.done)} من ${mb(job.total)}`;
+        body.querySelector(".op-ppct").textContent = `\u2066${pct}%\u2069`;
+      }
+      return;
+    }
+    lastKey = key;
     body.innerHTML = `${row("base")}<div class="op-h">بنود اختيارية</div>${ids.filter(id => P[id].optional).map(row).join("")}
-      ${job ? `<div class="op-progress${paused ? " paused" : ""}"><div class="op-bar"><i style="width:${pct}%"></i></div><div class="op-prow"><span class="op-ptext"><span>نزل ${mb(job.done)} من ${mb(job.total)}</span><span>\u2066${pct}%\u2069</span>${why ? `<span class="op-why">${why}</span>` : ""}</span>${ctrl}</div></div>` : ""}
+      ${job ? `<div class="op-progress${paused ? " paused" : ""}"><div class="op-bar"><i style="width:${pct}%"></i></div><div class="op-prow"><span class="op-ptext"><span class="op-pdone">نزل ${mb(job.done)} من ${mb(job.total)}</span><span class="op-ppct">\u2066${pct}%\u2069</span>${why ? `<span class="op-why">${why}</span>` : ""}</span>${ctrl}</div></div>` : ""}
       ${paused ? "" : `<button type="button" class="op-primary" ${busy || !total ? "disabled" : ""}>${busy ? "جارٍ التنزيل…" : total ? `تنزيل (${mb(total)})` : "كل ما اخترته منزّل"}</button>`}
       <div class="op-note op-used"></div>
       <div class="op-note">التلاوات منفصلة: تُنزَّل لكل سورة من زر التنزيل في مشغّل التلاوة.${navigator.onLine ? "" : " لا يوجد اتصال الآن؛ يمكن التنزيل حين يعود."}</div>`;
