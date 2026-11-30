@@ -11,7 +11,8 @@ import { storeMemberships } from "./account.mjs";
 import { esc } from "./format.mjs";
 import { zkArmRootGuard } from "./bootstrap-hooks.mjs";
 import { PHONE_CODES, guessCountry, joinPhone, splitPhone } from "./phone-codes.mjs";
-import { accountClear, accountSave, accountSession, accountVisible } from "../shared/account-session.mjs";
+import { accountClear, accountSave, accountSession } from "../shared/account-session.mjs";
+import { accountSyncNow, accountSyncReset } from "../shared/account-sync.mjs";
 
 const PENDING_KEY="zad:account-tg";
 const PENDING_MS=15*60*1000;
@@ -73,6 +74,9 @@ async function signedIn(token){
   try{ me=await rpc("account_me",{p_token:token}); }catch(_){ }
   accountSave(token,me);
   syncMenu();
+  /* أول مزامنة على هذا الجهاز: ما عليه يُدمج مع ما في الحساب. */
+  accountSyncReset();
+  accountSyncNow();
 }
 /* دخول الختمات بتيليغرام يعيد رمز حساب إن كان لصاحبه حساب (finish_tg_login). */
 export function adoptAccountToken(token){
@@ -244,7 +248,7 @@ async function refreshAccount(s){
   let me;
   try{ me=await rpc("account_me",{p_token:s.token}); }catch(_){ return; }
   const here=!!document.getElementById("zc-out")||document.getElementById("zc-title")?.textContent==="أكمل بياناتك";
-  if(me===null){ accountClear(); syncMenu(); if(here){ showSignedOut(); toast("خرجت من حسابك على هذا الجهاز"); } return; }
+  if(me===null){ accountClear(); accountSyncReset(); syncMenu(); if(here){ showSignedOut(); toast("خرجت من حسابك على هذا الجهاز"); } return; }
   if(me.first_name!==s.first||me.family_name!==s.family||String(me.providers)!==String(s.providers)
      ||(me.birth_date||"")!==s.birth||(me.gender||"")!==s.gender||(me.nationality||"")!==s.nationality||(me.phone||"")!==s.phone||(me.complete!==false)!==s.complete){
     const next=accountSave(s.token,me);
@@ -269,7 +273,7 @@ async function signOut(s,everywhere){
   if(everywhere&&!await appConfirm("ستخرج من حسابك على كل أجهزتك.",{title:"الخروج من كل الأجهزة",ok:"خروج"})) return;
   try{ await rpc("account_sign_out",{p_token:s.token,p_everywhere:everywhere}); }catch(_){ }
   /* يخرج هذا الجهاز ولو تعذّر الاتصال: الرمز يُنسى هنا. */
-  accountClear(); syncMenu(); showSignedOut();
+  accountClear(); accountSyncReset(); syncMenu(); showSignedOut();
   toast("خرجت من حسابك");
 }
 
@@ -278,14 +282,14 @@ async function deleteAccount(s){
   let ok=false;
   try{ ok=await rpc("account_delete",{p_token:s.token}); }catch(_){ return toast("تعذّر الحذف الآن"); }
   if(!ok) return toast("تعذّر الحذف الآن");
-  accountClear(); syncMenu(); showSignedOut();
+  accountClear(); accountSyncReset(); syncMenu(); showSignedOut();
   toast("حُذف الحساب");
 }
 
-/* زر «حسابي» في القائمة: ظاهر لمن دخل أو فتح التجربة (accountVisible). */
+/* زر «حسابي» في القائمة ظاهر للجميع منذ أن عملت المزامنة. */
 function syncMenu(){
   const item=document.getElementById("zt-account");
-  if(item) item.hidden=!accountVisible();
+  if(item) item.hidden=false;
 }
 
 export function initMyAccount(){

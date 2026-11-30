@@ -20,6 +20,7 @@ import { ztNavigateAfterTab, ztOnLaunchChange, ztSetView, ztView } from "./today
 import { closeLayer, toast } from "./ui.mjs";
 import { closeTopMenu, render, toggleTopMenu } from "./views.mjs";
 import { zuSurface } from "../shared/usage.mjs";
+import { initAccountSync } from "../shared/account-sync.mjs";
 /* مدخل الرئيسية: يُقيَّم بعد كل الوحدات (app.js يستورده آخرًا)، ثم يربط الأزرار ويقلع.
    ما يحتاجه غيره من دواله يُسجَّل أولًا في bootstrap-hooks.mjs. */
 registerBootstrap({ boot, syncState, zkArmRootGuard, zkCountSurface, zkHideLaunch, zkLaunchVisible, zkShowLaunch, zkSyncSection });
@@ -249,6 +250,7 @@ if(zkIncomingKhatmah||zkSection==="khatmahs"){
 }
 else{zkShowLaunch();if(zkSection==="prayer")ztSetView("prayer")}
 initMyAccount();
+initAccountSync();
 zkArmRootGuard();
 /* «تعليمات» من قائمة صفحات الدليل تفتح الرئيسية بـ?help: تُعرض التعليمات ويُحذف المعامل. */
 (function zkOpenHelpFromLink(){

@@ -70,6 +70,7 @@ import { initTayassar } from "./tayassar.mjs";
 import { initAppearance } from "./appearance.mjs";
 import { initOffline } from "./offline.mjs";
 import { initBootstrap } from "./bootstrap.mjs";
+import { initAccountSync } from "../shared/account-sync.mjs";
 
 initState();
 initMushaf();
@@ -86,3 +87,4 @@ initTayassar();
 initAppearance();
 initOffline();
 initBootstrap();
+initAccountSync();

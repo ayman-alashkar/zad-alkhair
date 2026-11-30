@@ -3498,15 +3498,15 @@ html[data-theme="dark"] .op-del{color:#F2A49E}
   var byPage = /* @__PURE__ */ new Map();
   function build(I) {
     let page = 1;
-    const put = (p, line, word, gi) => {
+    const put2 = (p, line, word, gi) => {
       if (!byPage.has(p)) byPage.set(p, /* @__PURE__ */ new Map());
       byPage.get(p).set(`${line}:${word}`, gi);
     };
     for (let gi = 0; gi < I.count; gi++) {
       while (page < 604 && I.page_starts[page] <= gi) page++;
-      put(I.qcf_page[gi] ?? page, I.qcf_line[gi], I.qcf_word[gi], gi);
+      put2(I.qcf_page[gi] ?? page, I.qcf_line[gi], I.qcf_word[gi], gi);
     }
-    for (const [gi, [p, line, word]] of Object.entries(I.qcf_extra || {})) put(p, line, word, Number(gi));
+    for (const [gi, [p, line, word]] of Object.entries(I.qcf_extra || {})) put2(p, line, word, Number(gi));
   }
   function loadWordIndex() {
     if (!ready) ready = fetch("/data/words/index.json", { cache: "force-cache" }).then((r) => r.ok ? r.json() : null).then((I) => {
@@ -5312,6 +5312,11 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     listeners2.add(fn);
     return () => listeners2.delete(fn);
   };
+  window.addEventListener("storage", (e) => {
+    if (e.key !== KEY2 && e.key !== null) return;
+    marks = null;
+    for (const fn of listeners2) fn(null);
+  });
   function decorateMarks(root) {
     const m = load();
     for (const el3 of root.querySelectorAll("[data-gi]")) {
@@ -5477,8 +5482,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
   function storageJsonGet(key, fallback = null) {
     try {
-      const raw = storageRead(key);
-      return raw === null ? fallback : JSON.parse(raw);
+      const raw2 = storageRead(key);
+      return raw2 === null ? fallback : JSON.parse(raw2);
     } catch (_) {
       return fallback;
     }
@@ -6981,7 +6986,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     });
     document.getElementById("sleepTimer").onclick = () => {
       const remaining = playback.sleepDeadline ? Math.max(0, Math.ceil((playback.sleepDeadline - Date.now()) / 1e3)) : 1800;
-      const values = [Math.floor(remaining / 3600), Math.floor(remaining % 3600 / 60), remaining % 60];
+      const values2 = [Math.floor(remaining / 3600), Math.floor(remaining % 3600 / 60), remaining % 60];
       const units = [{ name: "ساعة", max: 23 }, { name: "دقيقة", max: 59 }, { name: "ثانية", max: 59 }];
       const b = sheet("مؤقت إيقاف التلاوة", `<div class="settings">
       <p class="player-hint">مرّر الأرقام لاختيار المدة، أو أوقف التلاوة بعد نهاية السورة الحالية.</p>
@@ -6990,7 +6995,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
           <div class="timer-column-title" id="timerUnit${i}">${unit.name}</div>
           <button type="button" class="timer-nudge" data-nudge="${i}" data-step="-1" aria-label="إنقاص ${unit.name}">⌃</button>
           <div class="timer-wheel-wrap"><div class="timer-wheel" data-unit="${i}" role="listbox" tabindex="0" aria-labelledby="timerUnit${i}">
-            ${Array.from({ length: unit.max + 1 }, (_, v) => `<button type="button" class="timer-value" role="option" tabindex="-1" data-value="${v}" id="timerOption${i}_${v}" aria-selected="${v === values[i]}">${ar(String(v).padStart(2, "0"))}</button>`).join("")}
+            ${Array.from({ length: unit.max + 1 }, (_, v) => `<button type="button" class="timer-value" role="option" tabindex="-1" data-value="${v}" id="timerOption${i}_${v}" aria-selected="${v === values2[i]}">${ar(String(v).padStart(2, "0"))}</button>`).join("")}
           </div></div>
           <button type="button" class="timer-nudge" data-nudge="${i}" data-step="1" aria-label="زيادة ${unit.name}">⌄</button>
         </div>`).join("")}
@@ -7002,15 +7007,15 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       b.classList.add("player-backdrop");
       const wheels = [...b.querySelectorAll(".timer-wheel")];
       function mark(i, v, feedback = false) {
-        const previous = values[i];
-        values[i] = Math.max(0, Math.min(units[i].max, v));
-        if (feedback && values[i] !== previous) timerHaptic();
-        wheels[i].querySelectorAll("[role=option]").forEach((option) => option.setAttribute("aria-selected", String(Number(option.dataset.value) === values[i])));
-        wheels[i].setAttribute("aria-activedescendant", `timerOption${i}_${values[i]}`);
+        const previous = values2[i];
+        values2[i] = Math.max(0, Math.min(units[i].max, v));
+        if (feedback && values2[i] !== previous) timerHaptic();
+        wheels[i].querySelectorAll("[role=option]").forEach((option) => option.setAttribute("aria-selected", String(Number(option.dataset.value) === values2[i])));
+        wheels[i].setAttribute("aria-activedescendant", `timerOption${i}_${values2[i]}`);
       }
       function choose(i, v, smooth = false, feedback = true) {
         mark(i, v, feedback);
-        wheels[i].scrollTo({ top: values[i] * 44, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
+        wheels[i].scrollTo({ top: values2[i] * 44, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
       }
       wheels.forEach((wheel, i) => {
         wheel.addEventListener("scroll", () => mark(i, Math.round(wheel.scrollTop / 44), true), { passive: true });
@@ -7022,17 +7027,17 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
           const shifts = { ArrowUp: -1, ArrowDown: 1, PageUp: -5, PageDown: 5 };
           if (e.key in shifts) {
             e.preventDefault();
-            choose(i, values[i] + shifts[e.key]);
+            choose(i, values2[i] + shifts[e.key]);
           } else if (e.key === "Home" || e.key === "End") {
             e.preventDefault();
             choose(i, e.key === "Home" ? 0 : units[i].max);
           }
         };
-        choose(i, values[i], false, false);
+        choose(i, values2[i], false, false);
       });
       b.querySelectorAll("[data-nudge]").forEach((button) => button.onclick = () => {
         const i = Number(button.dataset.nudge);
-        choose(i, values[i] + Number(button.dataset.step));
+        choose(i, values2[i] + Number(button.dataset.step));
       });
       b.querySelectorAll("[data-min]").forEach((button) => button.onclick = () => {
         const seconds = Number(button.dataset.min) * 60;
@@ -7043,7 +7048,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       });
       b.querySelector("#startSleep").onclick = () => {
         wheels.forEach((wheel, i) => choose(i, Math.round(wheel.scrollTop / 44), false, false));
-        const seconds = values[0] * 3600 + values[1] * 60 + values[2];
+        const seconds = values2[0] * 3600 + values2[1] * 60 + values2[2];
         if (!seconds) {
           showToast("اختر مدة أكبر من صفر");
           return;
@@ -8119,8 +8124,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function formatAudioTime(seconds) {
     const total = Math.max(0, Math.floor(Number(seconds) || 0));
     const h = Math.floor(total / 3600), m = Math.floor(total % 3600 / 60), sec = total % 60;
-    const raw = h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`;
-    return ar(raw);
+    const raw2 = h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`;
+    return ar(raw2);
   }
   function timedSurahProgressMode() {
     return playback.continuousMode && audio.dataset.playMode === "gapless" && Array.isArray(playback.activeTimingRows) && playback.activeTimingRows.length > 0 && Number.isFinite(audio.duration) && audio.duration > 0;
@@ -8615,8 +8620,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     mp3TimingCache.set(key, rows);
     return { read, rows };
   }
-  function normalizeTimedRows(raw) {
-    return (Array.isArray(raw) ? raw : []).map((x) => {
+  function normalizeTimedRows(raw2) {
+    return (Array.isArray(raw2) ? raw2 : []).map((x) => {
       const verseKey = String(x?.verse_key || x?.verseKey || "");
       const ayah = Number(verseKey.split(":")[1] || x?.ayah || x?.verse_number || x?.verseNumber);
       const start = Number(x?.timestamp_from ?? x?.timestampFrom ?? x?.start_time);
@@ -11310,6 +11315,319 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     zuTrackAudio(audio, () => !!tayassur && playback.continuousStopRef === tayassur.stop && !isSurahOnly());
   }
 
+  // src/shared/account-session.mjs
+  var ACCOUNT_KEY = "zad:account";
+  function accountSession() {
+    try {
+      const s = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || "null");
+      return s && typeof s.token === "string" && /^[0-9a-f]{64}$/.test(s.token) ? s : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function accountClear() {
+    try {
+      localStorage.removeItem(ACCOUNT_KEY);
+    } catch (_) {
+    }
+  }
+
+  // src/shared/account-sync.mjs
+  var RPC = "https://webqpbcijjbawatykoxe.supabase.co/rest/v1/rpc/";
+  var API_KEY = "sb_publishable_51JPJ2XgwWW5l66bwqHN3Q_CJrEtyZv";
+  var STATE_KEY = "zad:account-sync";
+  var EVERY_MS = 3e4;
+  var TOMBSTONE_MS = 120 * 24 * 3600 * 1e3;
+  var raw = (k) => {
+    try {
+      return localStorage.getItem(k);
+    } catch (_) {
+      return null;
+    }
+  };
+  var json = (k, fallback) => {
+    try {
+      const v = JSON.parse(raw(k));
+      return v ?? fallback;
+    } catch (_) {
+      return fallback;
+    }
+  };
+  function put(k, value) {
+    const before = raw(k);
+    const after = value == null ? null : typeof value === "string" ? value : JSON.stringify(value);
+    if (before === after) return false;
+    try {
+      after == null ? localStorage.removeItem(k) : localStorage.setItem(k, after);
+    } catch (_) {
+      return false;
+    }
+    try {
+      window.dispatchEvent(new StorageEvent("storage", { key: k, oldValue: before, newValue: after, storageArea: localStorage }));
+    } catch (_) {
+    }
+    return true;
+  }
+  var isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+  var rawGroup = (key, keys) => ({
+    key,
+    local() {
+      const m = {};
+      for (const k of keys) {
+        const v = raw(k);
+        if (v !== null) m[k] = v;
+      }
+      return m;
+    },
+    apply(m) {
+      for (const k of keys) put(k, typeof m[k] === "string" ? m[k] : null);
+    }
+  });
+  var PAGE_KINDS = ["read", "hifz", "review"];
+  var GROUPS = [
+    {
+      key: "reading.position",
+      local() {
+        const p = json("zad:qcf4:last-position", null);
+        return p && Number(p.page) > 0 ? { p } : {};
+      },
+      time: (v) => Number(v.savedAt) || 0,
+      apply(m) {
+        if (isObj(m.p)) put("zad:qcf4:last-position", m.p);
+      }
+    },
+    {
+      key: "reading.juz-progress",
+      local() {
+        const out = {}, all = json("zad:juz-progress-v1", {});
+        if (isObj(all)) {
+          for (const [code, byJuz] of Object.entries(all))
+            if (isObj(byJuz)) {
+              for (const [n, page] of Object.entries(byJuz)) if (Number(page) > 0) out[code + ":" + n] = Number(page);
+            }
+        }
+        return out;
+      },
+      pick: (a, b) => Math.max(Number(a) || 0, Number(b) || 0) || null,
+      apply(m) {
+        const all = {};
+        for (const [id, page] of Object.entries(m)) {
+          const i = id.lastIndexOf(":");
+          (all[id.slice(0, i)] || (all[id.slice(0, i)] = {}))[id.slice(i + 1)] = page;
+        }
+        put("zad:juz-progress-v1", Object.keys(all).length ? all : null);
+      }
+    },
+    {
+      key: "bookmarks.pages",
+      local() {
+        const out = {}, list = json("zad:qcf4:page-bookmarks", []);
+        if (Array.isArray(list)) for (const b of list) {
+          const kind = PAGE_KINDS.includes(b && b.kind) ? b.kind : "read";
+          if (Number(b && b.page) > 0 && (!out[kind] || (b.savedAt || 0) > (out[kind].savedAt || 0))) out[kind] = { page: Number(b.page), savedAt: Number(b.savedAt) || 0 };
+        }
+        return out;
+      },
+      time: (v) => Number(v.savedAt) || 0,
+      apply(m) {
+        const list = PAGE_KINDS.filter((k) => isObj(m[k])).map((k) => ({ page: m[k].page, savedAt: m[k].savedAt, kind: k }));
+        const now = this.local();
+        if (JSON.stringify(now) !== JSON.stringify(Object.fromEntries(list.map((b) => [b.kind, { page: b.page, savedAt: b.savedAt }]))))
+          put("zad:qcf4:page-bookmarks", list.length ? list : null);
+      }
+    },
+    {
+      key: "hafiz.words",
+      local() {
+        const m = json("zad:hafiz-words", {});
+        return isObj(m) ? m : {};
+      },
+      time: (v) => Number(v.t) || 0,
+      apply(m) {
+        put("zad:hafiz-words", Object.keys(m).length ? m : null);
+      }
+    },
+    {
+      key: "listen.favorites",
+      local() {
+        const out = {}, list = json("zad:listen:favorites-v1", []);
+        if (Array.isArray(list)) {
+          for (const n of list) if (n >= 1 && n <= 114) out[n] = 1;
+        }
+        return out;
+      },
+      apply(m) {
+        const list = Object.keys(m).map(Number).filter((n) => n >= 1 && n <= 114).sort((a, b) => a - b);
+        put("zad:listen:favorites-v1", list.length ? list : null);
+      }
+    },
+    {
+      key: "listen.last",
+      local() {
+        const l = json("zad:listen:last-v1", null);
+        return isObj(l) && l.s ? { l } : {};
+      },
+      time: (v) => Number(v.at) || 0,
+      apply(m) {
+        if (isObj(m.l)) put("zad:listen:last-v1", m.l);
+      }
+    },
+    rawGroup("prefs.reader", [
+      "zad:qcf4:theme",
+      "zad:qcf4:qari",
+      "zad:qcf4:continuous",
+      "zad:mushaf-tajweed",
+      "zad:riwaya",
+      "zad:qiraat-shade",
+      "zad:tafsir-book",
+      "zad:listen:tayassur-v1"
+    ]),
+    rawGroup("prefs.prayer", ["zad:prayer", "zad:hijri-adjust"])
+  ];
+  var same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  function localChanges(group, local, base, first, now) {
+    const changes = {};
+    for (const id of /* @__PURE__ */ new Set([...Object.keys(local), ...Object.keys(base)])) {
+      const lv = id in local ? local[id] : null, bv = base[id] ? base[id].v : null;
+      if (same(lv, bv)) continue;
+      const t = lv != null && group.time ? group.time(lv) || now : first ? 0 : now;
+      changes[id] = { v: lv, t };
+    }
+    return changes;
+  }
+  function mergeMaps(group, remote, changes, now) {
+    const merged = { ...remote };
+    for (const [id, c] of Object.entries(changes)) {
+      const r = merged[id];
+      if (!r) merged[id] = c;
+      else if (group.pick) merged[id] = { v: group.pick(r.v, c.v), t: Math.max(r.t || 0, c.t || 0) };
+      else if ((c.t || 0) > (r.t || 0)) merged[id] = c;
+    }
+    for (const [id, e] of Object.entries(merged)) if (!isObj(e) || e.v == null && now - (e.t || 0) > TOMBSTONE_MS) delete merged[id];
+    return merged;
+  }
+  var values = (map) => {
+    const out = {};
+    for (const [id, e] of Object.entries(map)) if (e.v != null) out[id] = e.v;
+    return out;
+  };
+  function stateFor(session) {
+    const s = json(STATE_KEY, null);
+    const owner = session.token.slice(0, 16);
+    return s && s.owner === owner && isObj(s.groups) ? s : { owner, since: null, groups: {} };
+  }
+  var saveState = (s) => {
+    try {
+      localStorage.setItem(STATE_KEY, JSON.stringify(s));
+    } catch (_) {
+    }
+  };
+  function accountSyncReset() {
+    try {
+      localStorage.removeItem(STATE_KEY);
+    } catch (_) {
+    }
+  }
+  async function call(fn, body, keepalive = false) {
+    const r = await fetch(RPC + fn, {
+      method: "POST",
+      keepalive,
+      headers: { "Content-Type": "application/json", apikey: API_KEY, Authorization: "Bearer " + API_KEY },
+      body: JSON.stringify(body)
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }
+  var running = null;
+  var lastRun = 0;
+  function accountSyncNow(opts2 = {}) {
+    if (running) return running;
+    running = syncOnce(opts2).catch(() => false).finally(() => {
+      running = null;
+      lastRun = Date.now();
+    });
+    return running;
+  }
+  async function syncOnce({ keepalive = false } = {}) {
+    const session = accountSession();
+    if (!session || document.prerendering) return false;
+    const state = stateFor(session), now = Date.now();
+    const pulled = await call("account_pull", { p_token: session.token, p_since: state.since }, keepalive);
+    if (pulled === null) {
+      accountClear();
+      accountSyncReset();
+      try {
+        window.dispatchEvent(new StorageEvent("storage", { key: "zad:account", storageArea: localStorage }));
+      } catch (_) {
+      }
+      return false;
+    }
+    const remoteOf = {};
+    for (const it of pulled.items || []) if (isObj(it.value)) remoteOf[it.key] = { map: it.value, at: it.updated_at };
+    const plan = [];
+    for (const g of GROUPS) {
+      const base = state.groups[g.key] || null;
+      const remote = remoteOf[g.key] || base || { map: {}, at: null };
+      const changes = localChanges(g, g.local(), base ? base.map : {}, !base, now);
+      const merged = mergeMaps(g, remote.map, changes, now);
+      g.apply(values(merged));
+      state.groups[g.key] = { map: merged, at: remote.at };
+      if (!same(merged, remote.map)) plan.push({ g, changes, remote });
+    }
+    state.since = pulled.now;
+    saveState(state);
+    await pushPlan(session, state, plan, now, keepalive);
+    return true;
+  }
+  async function pushPlan(session, state, plan, now, keepalive) {
+    for (let round = 0; plan.length && round < 3; round++) {
+      const items = plan.map(({ g, remote }) => ({ key: g.key, value: state.groups[g.key].map, base: remote.at }));
+      let res = await call("account_push", { p_token: session.token, p_items: items }, keepalive);
+      if (res && res.ok === false) {
+        res = { ok: true, items: [] };
+        for (const item of items) {
+          const one = await call("account_push", { p_token: session.token, p_items: [item] }, keepalive).catch(() => null);
+          if (one && one.ok) res.items.push(...one.items);
+        }
+      }
+      if (!res || !res.ok) return;
+      const again = [];
+      for (const it of res.items || []) {
+        const step2 = plan.find((p) => p.g.key === it.key);
+        if (!step2) continue;
+        if (!it.conflict) {
+          state.groups[it.key].at = it.updated_at;
+          continue;
+        }
+        const remote = { map: isObj(it.value) ? it.value : {}, at: it.updated_at };
+        const merged = mergeMaps(step2.g, remote.map, step2.changes, now);
+        step2.g.apply(values(merged));
+        state.groups[it.key] = { map: merged, at: remote.at };
+        if (!same(merged, remote.map)) again.push({ ...step2, remote });
+      }
+      saveState(state);
+      plan = again;
+    }
+  }
+  function initAccountSync() {
+    const start = () => {
+      setTimeout(() => accountSyncNow(), 1200);
+      setInterval(() => {
+        if (document.visibilityState === "visible" && Date.now() - lastRun > EVERY_MS - 1e3) accountSyncNow();
+      }, EVERY_MS);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") accountSyncNow({ keepalive: true });
+        else if (Date.now() - lastRun > 5e3) accountSyncNow();
+      });
+      window.addEventListener("online", () => accountSyncNow());
+      window.addEventListener("storage", (e) => {
+        if (e.key === "zad:account" && e.newValue) accountSyncNow();
+      });
+    };
+    if (document.prerendering) document.addEventListener("prerenderingchange", start, { once: true });
+    else start();
+  }
+
   // src/reader/app.js
   initState();
   initMushaf();
@@ -11326,6 +11644,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   initAppearance();
   initOffline();
   initBootstrap();
+  initAccountSync();
 })();
 </script>
 <noscript><p>فعّل JavaScript لفتح المصحف ومشغّل التلاوة. <a href="/quran-index/">فهرس القرآن</a></p></noscript>

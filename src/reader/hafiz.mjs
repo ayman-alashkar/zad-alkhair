@@ -35,6 +35,13 @@ export const setNote = (gi, text, meta) => update(gi, { n: String(text || "").tr
 /** كل التظليل والتعليقات بترتيب المصحف: [{gi, c, n, p, k, w, t}…]. */
 export const allMarks = () => Object.entries(load()).map(([gi, v]) => ({ gi: Number(gi), ...v })).sort((a, b) => a.gi - b.gi);
 export const onMarksChange = fn => { listeners.add(fn); return () => listeners.delete(fn); };
+/* مزامنة الحساب (src/shared/account-sync.mjs) أو تبويب آخر قد يغيّر التظليل: تُنسى النسخة في
+   الذاكرة فتُقرأ من جديد، فلا يكتب الحفظ التالي فوق ما وصل. */
+window.addEventListener("storage", e => {
+  if (e.key !== KEY && e.key !== null) return;
+  marks = null;
+  for (const fn of listeners) fn(null);
+});
 
 /** يضع أصناف التظليل والتعليق على كلمات العنصر (صفحة أو سطر)، في المحركين. */
 export function decorateMarks(root) {
