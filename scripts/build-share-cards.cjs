@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, "..");
 const fileUrl = relative => "file://" + path.join(root, relative);
 const readerCardOutput = "social/zad-alkhair-reader-share-v2.jpg";
 const bookIcon = '<path d="M12 6v15M3 4c4-1 6 0 9 2 3-2 5-3 9-2v15c-4-1-6 0-9 2-3-2-5-3-9-2Z"/>';
-// بطاقات الأذكار: بطاقة القارئ نفسها، بعنوان القسم وأيقونته (أيقونات adhkar.js). مصدر الأقسام adhkar-pages.json.
+// بطاقات الأذكار: بطاقة القارئ نفسها، بعنوان القسم وأيقونته (أيقونات adhkar.mjs). مصدر الأقسام adhkar-pages.json.
 const adhkarPages = require("../src/home/adhkar-pages.json");
 const headphonesIcon = '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.6" height="6.6" rx="2"/><rect x="16.4" y="14" width="4.6" height="6.6" rx="2"/>';
 

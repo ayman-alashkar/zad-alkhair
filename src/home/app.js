@@ -19,10 +19,12 @@ import { deadlineDialog, zLoop, zTick } from "./khatmah-deadline.mjs";
 import { goHome, loadViewer, redeemLoginLink, storeMemberships, takeLoginToken } from "./account.mjs";
 import { linkTelegram, openBot, resumeTgLogin, startLinking, tgLogin } from "./telegram.mjs";
 import { askSimilar, doSignIn, khatmahStateSaved, refresh } from "./state-sync.mjs";
+import { ZW_BIG, ZW_GOAL, zfFriday, zfKahfRender, zwClose, zwDayKey, zwIsOpen, zwLoad, zwOpen } from "./friday-wird.mjs";
+import { zaBack, zaCardRender, zaIsOpen, zaOnWirdClose, zaOpen } from "./adhkar.mjs";
 import { registerLegacy } from "./legacy-hooks.mjs";
 
 /* ما تحتاجه الوحدات من الأقسام القديمة الملصقة أدناه (legacy-hooks.mjs). */
-registerLegacy({ render, loadPublicKhatmahs, askReminder });
+registerLegacy({ render, loadPublicKhatmahs, askReminder, zkArmRootGuard, zkCountSurface });
 
 
 
@@ -49,7 +51,5 @@ registerLegacy({ render, loadPublicKhatmahs, askReminder });
 /* @include ui-bindings.js */
 
 /* @include today.js */
-/* @include friday-wird.js */
-/* @include adhkar.js */
 
 /* @include bootstrap.js */

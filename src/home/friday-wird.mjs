@@ -1,6 +1,10 @@
 /* ═══════════ الجمعة وسورة الكهف، و«وردك اليوم» ═══════════
-   «وردك اليوم» يُفتح من صفحة الأذكار (adhkar.js).
+   «وردك اليوم» يُفتح من صفحة الأذكار (adhkar.mjs).
    كلاهما على الجهاز وحده: لا يُرسل شيء منهما إلى الخادم ولا يرتبط بالختمة. */
+import { ar } from "./format.mjs";
+import { dateISOInZone, ptGet, ptReady, ptTimes } from "./prayer.mjs";
+import { zaOnWirdClose } from "./adhkar.mjs";
+import { zkArmRootGuard } from "./legacy-hooks.mjs";
 
 /* ── يوم الجمعة: من مغرب الخميس إلى مغرب الجمعة ──
    بمواقيت المدينة المختارة وتوقيتها. وإن لم تُختر مدينة فاليوم كله بساعة الجهاز. */
@@ -9,7 +13,7 @@ const ZF_KAHF_KEY="zad:kahf-pages-v1";       /* يكتبه القارئ: {صفح
 function zfWeekday(at,tz){
   try{return new Intl.DateTimeFormat("en-US",{weekday:"short",timeZone:tz||undefined}).format(new Date(at))}catch(_){return ""}
 }
-function zfFriday(now=Date.now()){
+export function zfFriday(now=Date.now()){
   const cfg=typeof ptGet==="function"&&typeof ptReady==="function"&&ptReady()?ptGet():null;
   if(cfg){
     try{
@@ -42,8 +46,8 @@ function zfKahfState(win){
   const done=seen>=total;
   return {read:done?total:reached?reached-first:0,total,next:reached||first,started:reached>0,done};
 }
-function zfKahfRender(){
-  const host=ztEl("zt-kahf");
+export function zfKahfRender(){
+  const host=document.getElementById("zt-kahf");
   if(!host)return;
   const win=zfFriday();
   let html="";
@@ -59,13 +63,13 @@ function zfKahfRender(){
       html=`<section class="zf-kahf" aria-label="سورة الكهف">
         <blockquote class="zf-kahf-hadith">«من قرأ سورة الكهف يوم الجمعة، أضاء له من النور ما بين الجمعتين»</blockquote>
         <div class="zf-kahf-row"><a class="zt-btn" href="/quran-read/18/?from=zad">${book}<span>اقرأ سورة الكهف</span></a>
-          <span class="zt-sub">${ztArabic(total)} صفحة</span></div></section>`;
+          <span class="zt-sub">${ar(total)} صفحة</span></div></section>`;
     }else{
       const left=total-read;
       html=`<section class="zf-kahf" aria-label="سورة الكهف">
         <div class="zt-progress">
-          <div class="zf-kahf-head"><span class="zf-kahf-title">سورة الكهف</span><span class="zt-sub">الصفحة ${ztArabic(next)}</span></div>
-          <span class="zf-kahf-count">قرأت ${ztArabic(read)} من ${ztArabic(total)} صفحة</span>
+          <div class="zf-kahf-head"><span class="zf-kahf-title">سورة الكهف</span><span class="zt-sub">الصفحة ${ar(next)}</span></div>
+          <span class="zf-kahf-count">قرأت ${ar(read)} من ${ar(total)} صفحة</span>
           <span class="zt-bar"><i style="width:${(read/total*100).toFixed(1)}%"></i></span></div>
         <a class="zt-btn" href="/quran-read/?page=${next}&amp;from=zad">${book}<span>تابع القراءة</span></a></section>`;
     }
@@ -79,15 +83,17 @@ function zfKahfRender(){
 /* ── «وردك اليوم» ──
    ثلاثة أذكار، مئة مرة لكلٍّ منها، ويتجدد العدّ بعد الفجر (أو منتصف الليل بلا مدينة). */
 const ZW_KEY="zad:wird-v1";
-const ZW_GOAL=100;
+export const ZW_GOAL=100;
 const ZW_ITEMS=[
   {text:"أستغفر الله",tab:"أستغفر الله"},
   {text:"لا إله إلا الله",tab:"لا إله إلا الله"},
   {text:"اللهم صلّ على سيدنا محمد",tab:"الصلاة على النبي ﷺ"}
 ];
-const ZW_RING=213.6,ZW_BIG=691.15;   /* محيط الحلقة الصغيرة (r=34) والكبيرة (r=110) */
+/* محيط الحلقة الصغيرة (r=34) والكبيرة (r=110) */
+const ZW_RING=213.6;
+export const ZW_BIG=691.15;
 let zwActive=0;
-function zwDayKey(now=Date.now()){
+export function zwDayKey(now=Date.now()){
   const cfg=typeof ptGet==="function"&&typeof ptReady==="function"&&ptReady()?ptGet():null;
   if(cfg){
     try{
@@ -98,7 +104,7 @@ function zwDayKey(now=Date.now()){
   const d=new Date(now);
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 }
-function zwLoad(){
+export function zwLoad(){
   const day=zwDayKey();
   try{
     const saved=JSON.parse(localStorage.getItem(ZW_KEY)||"null");
@@ -110,39 +116,39 @@ function zwLoad(){
 function zwSave(wird){try{localStorage.setItem(ZW_KEY,JSON.stringify(wird))}catch(_){}}
 
 /* ── شاشة العدّ ── */
-function zwOpen(i){
+export function zwOpen(i){
   zwActive=Math.max(0,Math.min(ZW_ITEMS.length-1,Number(i)||0));
-  const screen=ztEl("zw-screen");
+  const screen=document.getElementById("zw-screen");
   if(!screen)return;
   screen.hidden=false;
   document.body.classList.add("zw-open");
   zwPaint();
-  if(typeof zkArmRootGuard==="function")zkArmRootGuard();
-  ztEl("zw-tap")?.focus({preventScroll:true});
+  zkArmRootGuard();
+  document.getElementById("zw-tap")?.focus({preventScroll:true});
 }
-function zwClose(){
-  const screen=ztEl("zw-screen");
+export function zwClose(){
+  const screen=document.getElementById("zw-screen");
   if(!screen||screen.hidden)return false;
   screen.hidden=true;
   document.body.classList.remove("zw-open");
-  if(typeof zaOnWirdClose==="function")zaOnWirdClose();
+  zaOnWirdClose();
   return true;
 }
-function zwIsOpen(){return !!ztEl("zw-screen")&&!ztEl("zw-screen").hidden}
+export function zwIsOpen(){return !!document.getElementById("zw-screen")&&!document.getElementById("zw-screen").hidden}
 function zwPaint(){
   const {counts}=zwLoad(),n=counts[zwActive],done=n>=ZW_GOAL;
-  const tabs=ztEl("zw-tabs");
+  const tabs=document.getElementById("zw-tabs");
   if(tabs)tabs.innerHTML=ZW_ITEMS.map((it,i)=>`<button type="button" role="tab" class="zw-tab" aria-selected="${i===zwActive}" data-zw-tab="${i}">
-      <span>${it.tab}</span><small>${counts[i]>=ZW_GOAL?"اكتمل":ztArabic(counts[i])+" / "+ztArabic(ZW_GOAL)}</small></button>`).join("");
+      <span>${it.tab}</span><small>${counts[i]>=ZW_GOAL?"اكتمل":ar(counts[i])+" / "+ar(ZW_GOAL)}</small></button>`).join("");
   tabs?.querySelectorAll("[data-zw-tab]").forEach(b=>b.onclick=()=>{zwActive=Number(b.dataset.zwTab);zwPaint()});
-  ztEl("zw-text").textContent=ZW_ITEMS[zwActive].text;
-  const tap=ztEl("zw-tap");
+  document.getElementById("zw-text").textContent=ZW_ITEMS[zwActive].text;
+  const tap=document.getElementById("zw-tap");
   tap.classList.toggle("done",done);
-  tap.setAttribute("aria-label",done?"اكتمل الذكر مئة مرة":`اضغط للعدّ، ${ztArabic(n)} من ${ztArabic(ZW_GOAL)}`);
-  ztEl("zw-arc").style.strokeDashoffset=(ZW_BIG*(1-n/ZW_GOAL)).toFixed(1);
-  ztEl("zw-count").textContent=ztArabic(n);
-  ztEl("zw-hint").textContent=done?"تقبّل الله منك":"اضغط في أي مكان من الدائرة";
-  const complete=ztEl("zw-complete");if(complete)complete.hidden=done;
+  tap.setAttribute("aria-label",done?"اكتمل الذكر مئة مرة":`اضغط للعدّ، ${ar(n)} من ${ar(ZW_GOAL)}`);
+  document.getElementById("zw-arc").style.strokeDashoffset=(ZW_BIG*(1-n/ZW_GOAL)).toFixed(1);
+  document.getElementById("zw-count").textContent=ar(n);
+  document.getElementById("zw-hint").textContent=done?"تقبّل الله منك":"اضغط في أي مكان من الدائرة";
+  const complete=document.getElementById("zw-complete");if(complete)complete.hidden=done;
 }
 function zwTap(){
   const wird=zwLoad(),n=wird.counts[zwActive];
@@ -169,9 +175,9 @@ function zwReset(){
   zwPaint();
 }
 (function zwInit(){
-  ztEl("zw-tap")?.addEventListener("click",zwTap);
-  ztEl("zw-reset")?.addEventListener("click",zwReset);
-  ztEl("zw-complete")?.addEventListener("click",zwComplete);
-  ztEl("zw-back")?.addEventListener("click",()=>{if(zwClose()&&typeof zkArmRootGuard==="function")zkArmRootGuard()});
+  document.getElementById("zw-tap")?.addEventListener("click",zwTap);
+  document.getElementById("zw-reset")?.addEventListener("click",zwReset);
+  document.getElementById("zw-complete")?.addEventListener("click",zwComplete);
+  document.getElementById("zw-back")?.addEventListener("click",()=>{if(zwClose())zkArmRootGuard()});
   document.addEventListener("keydown",event=>{if(event.key==="Escape"&&zwIsOpen())zwClose()});
 })();

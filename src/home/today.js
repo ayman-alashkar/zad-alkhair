@@ -26,7 +26,7 @@ function ztPaintDates(){
   /* التاريخ الهجري نفسه الذي تعرضه شاشة المواقيت (prayer-screen.mjs). */
   try{ztEl("zt-hijri").textContent=zpHijriLong(zpTodayNoon())+" هـ"}catch(_){}
   try{ztEl("zt-greg").textContent=new Intl.DateTimeFormat("ar-EG",{weekday:"long",day:"numeric",month:"long"}).format(now)}catch(_){}
-  /* من مغرب الخميس إلى مغرب الجمعة (friday-wird.js). */
+  /* من مغرب الخميس إلى مغرب الجمعة (friday-wird.mjs). */
   const greet=ztEl("zt-greet-title");
   if(greet)greet.textContent=zfFriday().active?"جمعتكم مباركة":"السلام عليكم";
 }
