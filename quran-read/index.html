@@ -2841,8 +2841,15 @@ html[data-theme="dark"] .hz-note-actions .hz-note-del{color:#F2A49E}
 /* لا تحديد نص ولا قائمة نظام في المصحف: الضغط المطوّل على فراغ أو عنوان لا يستدعي «البحث بالنقر» من Google. */
 #reader,#reader .page,#reader .page *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 /* الكلمة المحددة بالضغط المطوّل */
-.word.word-picked{background:color-mix(in srgb,var(--gold-hi) 55%,transparent);box-shadow:0 0 0 1.5px var(--gold) inset;border-radius:.18em}
-.dk-line g[data-gi].word-picked .dk-hit{fill:color-mix(in srgb,var(--gold-hi) 55%,transparent);stroke:var(--gold);stroke-width:24px}
+/* الكلمة المضغوطة مطوّلًا: حبرها بذهبي زاد الخير كما يُلوَّن لفظ الجلالة.
+   خط QCF ملوّن فلا يتبع color، ولا override-colors (يُسقط Chromium): طبقة ذهبية فوق الكلمة
+   بمزج lighten نهارًا (الحبر الداكن يصير ذهبيًا والورق الأفتح يبقى) وdarken ليلًا (العكس).
+   وفي DigitalKhatt الحروف غير الملوّنة بالخلاف تصير ذهبية، ويبقى لون الخلاف ظاهرًا. */
+.word.word-picked{position:relative}
+.word.word-picked::after{content:"";position:absolute;inset:0;background:var(--gold);mix-blend-mode:lighten;pointer-events:none}
+html[data-theme="dark"] .word.word-picked::after{background:var(--gold-hi);mix-blend-mode:darken}
+.dk-line g[data-gi].word-picked use:not([class^="dk-c"]){fill:var(--gold)}
+html[data-theme="dark"] .dk-line g[data-gi].word-picked use:not([class^="dk-c"]){fill:var(--gold-hi)}
 
 /* البحث: النص أو الجذر، وآخر ما بُحث عنه، و«انتقل إلى» */
 .qs-modes{display:flex;gap:3px;padding:3px;border-radius:14px;background:var(--ui-surface-2);border:1px solid var(--ui-line)}
