@@ -13,7 +13,7 @@ const BROWSER_ONLY = new Set([
   "ResizeObserver", "MutationObserver", "Audio", "Image", "HTMLAudioElement",
   "HTMLInputElement", "HTMLCanvasElement", "MediaMetadata", "DOMParser", "FontFace",
   "visualViewport", "devicePixelRatio", "innerWidth", "innerHeight", "scrollY", "scrollX",
-  "scrollTo", "screen", "history", "IDBKeyRange", "KeyboardEvent", "PointerEvent", "TouchEvent",
+  "scrollTo", "screen", "history", "IDBKeyRange", "KeyboardEvent", "PointerEvent", "TouchEvent", "StorageEvent",
   "requestIdleCallback", "cancelIdleCallback", "getSelection", "Notification", "webkitAudioContext",
   "__MUSHAF_VERSION__", /* يكتبه build-app.cjs عند الجمع (define)، في reader-config.mjs */
 ]);
