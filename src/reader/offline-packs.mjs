@@ -10,10 +10,10 @@ const listeners = new Set();
 let env = null, packStatus = null, job = null;
 try { packStatus = JSON.parse(localStorage.getItem(STATUS_KEY) || "null"); } catch {}
 
-const AR = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
-/* الأحجام بلا نقطة ولا فاصلة ملاصقة للرقم: الكسر بالفاصلة العشرية العربية (٢٫٤)، ولا رمز فاصل
-   بين رقمين؛ كل رقم في سطره مع ما يوضحه (ملاحظة أيمن). */
-const mb = bytes => { const v = bytes / 1048576; return AR(v >= 10 ? Math.round(v) : v.toFixed(1)).replace(".", "٫") + " ميجا"; };
+/* لا رمز فاصل بين رقمين؛ كل رقم في سطره مع ما يوضحه (ملاحظة أيمن). */
+/* الأحجام بأرقام لاتينية ووحدة MB (اختيار أيمن)، معزولة الاتجاه (LRI…PDI) لتستقيم داخل الجملة العربية
+   ولو كُتبت نصًّا. ما دون 10 MB بكسر واحد. */
+const mb = bytes => { const v = bytes / 1048576; return "\u2066" + (v >= 10 ? Math.round(v) : v.toFixed(1)) + " MB\u2069"; };
 /* الملفات تُحفظ على الجهاز مضغوطة كما نزلت (sw.js)، فالحجمان واحد في الغالب: سطر واحد.
    وإن اختلفا (متصفح لا يضغط) يُذكر كل منهما. */
 const sizesLine = st => {
@@ -84,7 +84,7 @@ export function openDownloads() {
   if (!env) return;
   ensureCtrlStyle();
   env.post({ type: "PACKS_STATUS" });
-  const b = env.sheet("التنزيل للقراءة دون اتصال", `<div class="op-page"><div class="op-intro">كل شيء يعمل متصلًا بالإنترنت. اختر ما تريده ليعمل دون اتصال، فينزل مرة واحدة ويبقى على جهازك.</div><div class="op-body"><div class="op-loading">جارٍ فحص ما على جهازك…</div></div></div>`);
+  const b = env.sheet("التنزيل للقراءة دون اتصال", `<div class="op-page"><div class="op-intro">عند الاتصال بالإنترنت، يمكنك الوصول إلى كل محتويات قارئ زاد الخير. ولاستخدام القارئ دون اتصال (offline)، يمكنك تنزيل ما يناسب استخدامك:</div><div class="op-body"><div class="op-loading">جارٍ فحص ما على جهازك…</div></div></div>`);
   b.querySelector(".sheet")?.classList.add("op-sheet");
   const body = b.querySelector(".op-body");
   const pick = new Set();
@@ -115,7 +115,7 @@ export function openDownloads() {
       ? `<button type="button" class="op-ctrl" data-ctrl="pause" aria-label="إيقاف مؤقت"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>إيقاف مؤقت</button>`
       : `<button type="button" class="op-ctrl" data-ctrl="resume" aria-label="إكمال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12 7 18V6z"/></svg>إكمال</button>`;
     body.innerHTML = `${row("base")}<div class="op-h">بنود اختيارية</div>${ids.filter(id => P[id].optional).map(row).join("")}
-      ${job ? `<div class="op-progress${paused ? " paused" : ""}"><div class="op-bar"><i style="width:${pct}%"></i></div><div class="op-prow"><span class="op-ptext"><span>نزل ${mb(job.done)} من ${mb(job.total)}</span><span>${AR(pct)}٪</span>${why ? `<span class="op-why">${why}</span>` : ""}</span>${ctrl}</div></div>` : ""}
+      ${job ? `<div class="op-progress${paused ? " paused" : ""}"><div class="op-bar"><i style="width:${pct}%"></i></div><div class="op-prow"><span class="op-ptext"><span>نزل ${mb(job.done)} من ${mb(job.total)}</span><span>\u2066${pct}%\u2069</span>${why ? `<span class="op-why">${why}</span>` : ""}</span>${ctrl}</div></div>` : ""}
       ${paused ? "" : `<button type="button" class="op-primary" ${busy || !total ? "disabled" : ""}>${busy ? "جارٍ التنزيل…" : total ? `تنزيل (${mb(total)})` : "كل ما اخترته منزّل"}</button>`}
       <div class="op-note op-used"></div>
       <div class="op-note">التلاوات منفصلة: تُنزَّل لكل سورة من زر التنزيل في مشغّل التلاوة.${navigator.onLine ? "" : " لا يوجد اتصال الآن؛ يمكن التنزيل حين يعود."}</div>`;

@@ -615,10 +615,9 @@
     packStatus = JSON.parse(localStorage.getItem(STATUS_KEY) || "null");
   } catch {
   }
-  var AR = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
   var mb = (bytes) => {
     const v = bytes / 1048576;
-    return AR(v >= 10 ? Math.round(v) : v.toFixed(1)).replace(".", "٫") + " ميجا";
+    return "⁦" + (v >= 10 ? Math.round(v) : v.toFixed(1)) + " MB⁩";
   };
   var sizesLine = (st) => {
     const disk = st.disk || st.bytes;
@@ -689,7 +688,7 @@
     if (!env) return;
     ensureCtrlStyle();
     env.post({ type: "PACKS_STATUS" });
-    const b = env.sheet("التنزيل للقراءة دون اتصال", `<div class="op-page"><div class="op-intro">كل شيء يعمل متصلًا بالإنترنت. اختر ما تريده ليعمل دون اتصال، فينزل مرة واحدة ويبقى على جهازك.</div><div class="op-body"><div class="op-loading">جارٍ فحص ما على جهازك…</div></div></div>`);
+    const b = env.sheet("التنزيل للقراءة دون اتصال", `<div class="op-page"><div class="op-intro">عند الاتصال بالإنترنت، يمكنك الوصول إلى كل محتويات قارئ زاد الخير. ولاستخدام القارئ دون اتصال (offline)، يمكنك تنزيل ما يناسب استخدامك:</div><div class="op-body"><div class="op-loading">جارٍ فحص ما على جهازك…</div></div></div>`);
     b.querySelector(".sheet")?.classList.add("op-sheet");
     const body = b.querySelector(".op-body");
     const pick = /* @__PURE__ */ new Set();
@@ -718,7 +717,7 @@
       const why = !paused ? "" : job.paused === "user" ? "متوقف مؤقتًا" : "توقف لانقطاع الاتصال، ويكمل وحده حين يعود";
       const ctrl = busy ? `<button type="button" class="op-ctrl" data-ctrl="pause" aria-label="إيقاف مؤقت"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>إيقاف مؤقت</button>` : `<button type="button" class="op-ctrl" data-ctrl="resume" aria-label="إكمال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12 7 18V6z"/></svg>إكمال</button>`;
       body.innerHTML = `${row("base")}<div class="op-h">بنود اختيارية</div>${ids.filter((id) => P[id].optional).map(row).join("")}
-      ${job ? `<div class="op-progress${paused ? " paused" : ""}"><div class="op-bar"><i style="width:${pct}%"></i></div><div class="op-prow"><span class="op-ptext"><span>نزل ${mb(job.done)} من ${mb(job.total)}</span><span>${AR(pct)}٪</span>${why ? `<span class="op-why">${why}</span>` : ""}</span>${ctrl}</div></div>` : ""}
+      ${job ? `<div class="op-progress${paused ? " paused" : ""}"><div class="op-bar"><i style="width:${pct}%"></i></div><div class="op-prow"><span class="op-ptext"><span>نزل ${mb(job.done)} من ${mb(job.total)}</span><span>⁦${pct}%⁩</span>${why ? `<span class="op-why">${why}</span>` : ""}</span>${ctrl}</div></div>` : ""}
       ${paused ? "" : `<button type="button" class="op-primary" ${busy || !total ? "disabled" : ""}>${busy ? "جارٍ التنزيل…" : total ? `تنزيل (${mb(total)})` : "كل ما اخترته منزّل"}</button>`}
       <div class="op-note op-used"></div>
       <div class="op-note">التلاوات منفصلة: تُنزَّل لكل سورة من زر التنزيل في مشغّل التلاوة.${navigator.onLine ? "" : " لا يوجد اتصال الآن؛ يمكن التنزيل حين يعود."}</div>`;
@@ -1604,7 +1603,7 @@ html[data-theme="dark"] .zc-sheet{--c1:#B794F4;--c2:#F08AE6;--c3:#7FA8FF;--c4:#4
 
   // src/reader/card/sections/util.mjs
   var esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  var AR2 = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+  var AR = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
   var RIWAYA_NAMES = {
     qalun: "قالون",
     warsh: "ورش",
@@ -1642,10 +1641,10 @@ html[data-theme="dark"] .zc-sheet{--c1:#B794F4;--c2:#F08AE6;--c3:#7FA8FF;--c4:#4
   var para = (text, where, cls = "") => `<p data-report="${esc2(where)}"${cls ? ` class="${cls}"` : ""}>${text}</p>`;
   async function surahName(s) {
     const I = await wordIndex();
-    return I && I.surah_names ? I.surah_names[s - 1] : `سورة ${AR2(s)}`;
+    return I && I.surah_names ? I.surah_names[s - 1] : `سورة ${AR(s)}`;
   }
   async function ref(ctx) {
-    return `سورة ${await surahName(ctx.surah)} · الآية ${AR2(ctx.ayah)}`;
+    return `سورة ${await surahName(ctx.surah)} · الآية ${AR(ctx.ayah)}`;
   }
   var ayahLink = (s, a) => {
     const u = new URL(`/quran-read/${s}/`, location.origin);
@@ -1768,12 +1767,12 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       for (const ph of phrases) {
         const here = hereOf(ph, ctx.gi);
         const differs = ph.occ.filter((o) => o.words.map(bare).join(" ") !== here.words.map(bare).join(" ")).length;
-        box.appendChild(node(`<div class="ref">«${esc2(here.words.join(" "))}» في ${AR2(ph.occ.length)} مواضع${differs ? `، ويخالف ${AR2(differs)} منها` : ""}</div>`));
+        box.appendChild(node(`<div class="ref">«${esc2(here.words.join(" "))}» في ${AR(ph.occ.length)} مواضع${differs ? `، ويخالف ${AR(differs)} منها` : ""}</div>`));
         for (const o of ph.occ) {
           const isHere = o === here;
           const text = o.words.map((w, k) => here.words[k] !== void 0 && bare(w) !== bare(here.words[k]) ? `<span class="zc-diff">${esc2(w)}</span>` : esc2(w)).join(" ");
           const name = await surahName(o.surah);
-          const b = node(`<div class="zc-occ${isHere ? " here" : ""}" role="button" tabindex="0" data-report="المتشابهات: ${esc2(name)} ${o.ayah}"><span class="r"><b>${esc2(name)} ${AR2(o.ayah)}</b><span>${isHere ? "هنا" : "ص " + AR2(o.page)}</span></span><span class="t">${text}</span></div>`);
+          const b = node(`<div class="zc-occ${isHere ? " here" : ""}" role="button" tabindex="0" data-report="المتشابهات: ${esc2(name)} ${o.ayah}"><span class="r"><b>${esc2(name)} ${AR(o.ayah)}</b><span>${isHere ? "هنا" : "ص " + AR(o.page)}</span></span><span class="t">${text}</span></div>`);
           if (!isHere) b.onclick = (e) => {
             if (!e.target.closest(".zc-rep,.zc-repform")) goTo(o.page, o.a + Math.max(0, ctx.gi - here.a));
           };
@@ -1794,7 +1793,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const phrases = await mutashabihatFor(ctx.gi), out = [];
       for (const ph of phrases) {
         out.push(`«${hereOf(ph, ctx.gi).words.join(" ")}»`);
-        for (const o of ph.occ) out.push(`${await surahName(o.surah)} ${AR2(o.ayah)}: ${o.words.join(" ")}`);
+        for (const o of ph.occ) out.push(`${await surahName(o.surah)} ${AR(o.ayah)}: ${o.words.join(" ")}`);
       }
       return `المتشابهات
 ${out.join("\n")}
@@ -1921,7 +1920,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     async render(ctx) {
       const rec = await tafsirRecord(book, ctx.surah, ctx.ayah), text = rec && rec.text;
       const label2 = TAFSIRS.find((t) => t.id === book).label;
-      const range = rec && rec.to > rec.from ? `<div class="zc-note">تفسير الآيات ${AR2(rec.from)}–${AR2(rec.to)} معًا</div>` : "";
+      const range = rec && rec.to > rec.from ? `<div class="zc-note">تفسير الآيات ${AR(rec.from)}–${AR(rec.to)} معًا</div>` : "";
       let fadl = "";
       if (book === "al-wajeez") {
         try {
@@ -2038,18 +2037,18 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     async render(ctx) {
       const [F, G, C, name] = await Promise.all([fawaed(ctx.page), surahGoals(ctx.surah), ayahCounts(ctx.surah, ctx.riwaya), surahName(ctx.surah)]);
       let html = "";
-      if (F.length) html += `<div class="zc-h">من فوائد الصفحة ${AR2(ctx.page)}</div><div class="zc-fawaed">${F.map((f) => para(esc2(f), `فوائد الصفحة ${ctx.page}`)).join("")}</div>`;
+      if (F.length) html += `<div class="zc-h">من فوائد الصفحة ${AR(ctx.page)}</div><div class="zc-fawaed">${F.map((f) => para(esc2(f), `فوائد الصفحة ${ctx.page}`)).join("")}</div>`;
       if (G) html += `<div class="zc-h">مقاصد سورة ${esc2(name)}</div>${para(esc2(G), "مقاصد السورة")}`;
       if (C) {
-        html += `<div class="zc-h">عدد آياتها</div><div class="zc-counts" data-report="عدد آيات سورة ${esc2(name)}">${C.rows.map((r) => `<div class="${r.code === C.riwaya.code ? "on" : ""}"><b>${AR2(r.count)}</b>${esc2(r.name)}</div>`).join("")}</div>`;
-        html += `<div class="ref">${esc2(RIWAYA_NAMES[ctx.riwaya] || ctx.riwaya)} على العدّ ${esc2(C.riwaya.name)}${C.riwaya.print ? "، كما في مصحف المجمع للرواية" : ""}: ${AR2(C.riwaya.count)} آية</div>`;
+        html += `<div class="zc-h">عدد آياتها</div><div class="zc-counts" data-report="عدد آيات سورة ${esc2(name)}">${C.rows.map((r) => `<div class="${r.code === C.riwaya.code ? "on" : ""}"><b>${AR(r.count)}</b>${esc2(r.name)}</div>`).join("")}</div>`;
+        html += `<div class="ref">${esc2(RIWAYA_NAMES[ctx.riwaya] || ctx.riwaya)} على العدّ ${esc2(C.riwaya.name)}${C.riwaya.print ? "، كما في مصحف المجمع للرواية" : ""}: ${AR(C.riwaya.count)} آية</div>`;
       }
       return node(`<div class="zc-stack">${html}</div>`);
     },
     async shareText(ctx) {
       const [F, G, name] = await Promise.all([fawaed(ctx.page), surahGoals(ctx.surah), surahName(ctx.surah)]);
       const parts = [];
-      if (F.length) parts.push(`من فوائد الصفحة ${AR2(ctx.page)}:
+      if (F.length) parts.push(`من فوائد الصفحة ${AR(ctx.page)}:
 ${F.map((f) => "• " + f).join("\n")}`);
       if (G) parts.push(`مقاصد سورة ${name}:
 ${G}`);
@@ -2066,16 +2065,16 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const { nr, nh, ty } = ctx.marker, r = ctx.riwaya;
     const M = r === "hafs" ? null : await drawnMeta();
     const nm = r === "hafs" ? "حفص" : RIWAYA_NAMES[r] || r;
-    const head = `سورة ${await surahName(ctx.surah)} · ${nr ? `الآية ${AR2(nr)}` : "ليست رأس آية"}`;
+    const head = `سورة ${await surahName(ctx.surah)} · ${nr ? `الآية ${AR(nr)}` : "ليست رأس آية"}`;
     const out = [], prev = [];
     if (r === "hafs") out.push("عدّ حفص: الكوفي (٦٢٣٦ آية).");
     else {
       if (ty === "+") out.push(`هنا رأس آية عند ${nm}، وليس رأس آية عند حفص.`);
-      else if (ty === "-") out.push(`هنا رأس الآية ${AR2(nh)} عند حفص، وليس رأس آية عند ${nm}؛ الآية عنده تكمل بعده.`);
-      else if (nr !== nh) out.push(`هي الآية ${AR2(nh)} عند حفص.`);
+      else if (ty === "-") out.push(`هنا رأس الآية ${AR(nh)} عند حفص، وليس رأس آية عند ${nm}؛ الآية عنده تكمل بعده.`);
+      else if (nr !== nh) out.push(`هي الآية ${AR(nh)} عند حفص.`);
       else out.push(`رقمها عند ${nm} وحفص واحد.`);
       const diffs = ((M && M.sdiff[r] || {})[ctx.surah] || []).filter((d) => d[0] < ctx.gi);
-      if (nr && nr !== nh) for (const [, h, w, t] of diffs) prev.push(`«${clean(w)}» (الآية ${AR2(h)} عند حفص): ${t === "+" ? "رأس آية عنده" : "ليست رأس آية عنده"}`);
+      if (nr && nr !== nh) for (const [, h, w, t] of diffs) prev.push(`«${clean(w)}» (الآية ${AR(h)} عند حفص): ${t === "+" ? "رأس آية عنده" : "ليست رأس آية عنده"}`);
       out.push(`عدّ ${nm}: ${M ? M.count[r] : ""}.`);
     }
     return { head, out, prev };
