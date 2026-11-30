@@ -7,13 +7,13 @@ const root=path.resolve(__dirname,'..');
 
 /* The storage gateway of the reader, run alone against a fake page. */
 function gateway(prerendering){
-  const src=fs.readFileSync(path.join(root,'src/reader/state.js'),'utf8');
-  const start=src.indexOf('const prerenderWrites='),end=src.indexOf('const track=document.getElementById("track")');
+  /* الوحدة تُشغَّل في vm بعد حذف export. */
+  const src=fs.readFileSync(path.join(root,'src/reader/storage.mjs'),'utf8').replace(/^export /gm,'');
   const store=new Map(),listeners={};
   const document={prerendering,addEventListener:(t,f)=>{listeners[t]=f}};
   const localStorage={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
   const ctx=vm.createContext({document,localStorage,JSON});
-  vm.runInContext(src.slice(start,end)+';this.api={storageGet,storageSet,storageJsonGet,storageJsonSet}',ctx);
+  vm.runInContext(src+';this.api={storageGet,storageSet,storageJsonGet,storageJsonSet}',ctx);
   return {api:ctx.api,store,document,activate(){document.prerendering=false;listeners.prerenderingchange?.()}};
 }
 
