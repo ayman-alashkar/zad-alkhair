@@ -2908,3 +2908,9 @@ html[data-theme="dark"] .op-del{color:#F2A49E}
 .ps-card.on span{font-weight:700}
 .ps-slide{display:flex;align-items:center;gap:10px;padding:10px 6px 2px;font-size:13px;color:var(--ui-muted,#888)}
 .ps-slide input{flex:1;accent-color:var(--green);height:28px}
+.qs-page{padding:4px 2px 0}
+.qs-page-label{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px}
+.qs-page-label b{color:var(--green);font-size:15px}
+.qs-page-label span{color:var(--ui-muted,#777)}
+.qs-page input{width:100%;accent-color:var(--green);height:30px;margin:4px 0 0}
+.qs-page-ends{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ui-muted,#888)}
