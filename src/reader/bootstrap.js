@@ -100,7 +100,8 @@
     readerBootDone();
     document.querySelector(".quran-index")?.remove();
     loading.classList.remove("hide");
-    loading.innerHTML=`<div class="loading-error"><div>تعذّر تحميل بيانات المصحف. تحقق من الاتصال ثم أعد المحاولة.</div><button class="loading-retry" type="button">إعادة المحاولة</button></div>`;
+    /* دون اتصال ولم يُنزَّل المصحف: يُقال ذلك صراحة، مع الطريق إليه. */
+    loading.innerHTML=`<div class="loading-error"><div>${navigator.onLine?"تعذّر تحميل بيانات المصحف. تحقق من الاتصال ثم أعد المحاولة.":"المصحف غير منزّل على هذا الجهاز، ولا يوجد اتصال الآن. اتصل بالإنترنت ليعمل مباشرة، ونزّله من «التنزيل للقراءة دون اتصال» في خيارات الفهرس ليعمل دون اتصال متى شئت."}</div><button class="loading-retry" type="button">إعادة المحاولة</button></div>`;
     loading.querySelector(".loading-retry")?.addEventListener("click",()=>location.reload());
   }
 })();
