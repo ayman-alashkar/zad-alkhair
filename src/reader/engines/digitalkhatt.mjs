@@ -7,14 +7,15 @@
    أسطر النص بأسطر DigitalKhatt بالترتيب. علامات العناصر كما تطلبها ayah-marks.mjs:
    data-ayah وdata-gi على مجموعة حروف كل كلمة، فالضغطات والتحديد تعمل كما في حفص. */
 
+import { fetchGzJson, deref } from "../gz-json.mjs";
+
 const SVGNS = "http://www.w3.org/2000/svg";
 const ASC = 1000, LH = 1330;
 const pad = n => String(n).padStart(3, "0");
 let metaPromise = null;
 
 function loadMeta() {
-  if (!metaPromise) metaPromise = fetch("/data/qiraat-mushaf/meta.json", { cache: "force-cache" })
-    .then(r => { if (!r.ok) throw new Error("meta " + r.status); return r.json(); })
+  if (!metaPromise) metaPromise = fetchGzJson("/data/qiraat-mushaf/meta.json.gz", { cache: "force-cache" })
     .then(meta => { installGlyphs(meta); return meta; })
     .catch(e => { metaPromise = null; throw e; });
   return metaPromise;
@@ -125,7 +126,7 @@ export function createDigitalKhattEngine(env) {
     async prepare(page, data) {
       const [meta, P] = await Promise.all([
         loadMeta(),
-        fetch(`/data/qiraat-mushaf/pages/${pad(page)}.json`, { cache: "force-cache" }).then(r => { if (!r.ok) throw new Error("page " + r.status); return r.json(); }),
+        fetchGzJson(`/data/qiraat-mushaf/pages/${pad(page)}.json.gz`, { cache: "force-cache" }),
         env.qcfPrepare(page, data),
       ]);
       return { meta, P, data };
@@ -133,16 +134,16 @@ export function createDigitalKhattEngine(env) {
     renderLines(host, prepared) {
       const { meta, P, data } = prepared, r = env.riwaya();
       env.qcfRender(host, data);
-      const am = P.data.AM[r] || {};
+      const am = deref(P.data.AM, r) || {};
       P.ghost = new Set(Object.entries(am).filter(([, v]) => v[2] === "-").map(([i]) => Number(i)));
       P.added = new Set(Object.entries(am).filter(([, v]) => v[2] === "+").map(([i]) => Number(i)));
       const own = (P.lines[r] && !Array.isArray(P.lines[r])) ? P.lines[r] : {};
-      const first = P.data.first;
-      const R = { F: P.data.F[r], S: P.data.S[r], U: P.data.U[r], W: P.data.W[r], AM: P.data.AM[r] || {} };
+      const first = P.data.first, D = P.data;
+      const R = { F: deref(D.F, r), S: deref(D.S, r), U: deref(D.U, r), W: deref(D.W, r), AM: deref(D.AM, r) || {} };
       let li = 0;
       for (const inner of host.querySelectorAll(".line-inner")) {
         if (inner.classList.contains("surah-line") || inner.classList.contains("bismillah-line")) continue;
-        const L = own[li] || P.lines.hafs[li];
+        const L = (own[li] !== undefined ? deref(P.lines, r, li) : null) || P.lines.hafs[li];
         li++;
         if (!L) continue;
         inner.replaceChildren(lineSvg(L, P, meta, first, R));

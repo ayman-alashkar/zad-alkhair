@@ -30,7 +30,7 @@ const range = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1));
 function entry(rel, query = "") {
   const buf = fs.readFileSync(path.join(ROOT, rel));
   const hash = crypto.createHash("sha256").update(buf).digest("hex").slice(0, 12);
-  const bytes = /\.(woff2?|ttf)$/.test(rel) ? buf.length : zlib.gzipSync(buf, { level: 6 }).length;
+  const bytes = /\.(woff2?|ttf|gz)$/.test(rel) ? buf.length : zlib.gzipSync(buf, { level: 6 }).length;
   return ["/" + rel + query, hash, bytes, buf.length];
 }
 
@@ -61,7 +61,7 @@ const PACKS = [
   {
     id: "qiraat", title: "القراءات العشر", optional: true,
     items: ["مصحف الروايات العشرين على صفحات المدينة"],
-    files: files(["data/qiraat-mushaf/meta.json", ...listDir("data/qiraat-mushaf/pages")]),
+    files: files(["data/qiraat-mushaf/meta.json.gz", ...listDir("data/qiraat-mushaf/pages", /\.json\.gz$/)]),
   },
   { id: "saadi", title: "تفسير السعدي", optional: true, items: ["تيسير الكريم الرحمن"], files: files(listDir("data/tafsir/al-saadi")) },
   { id: "baghawi", title: "تفسير البغوي", optional: true, items: ["معالم التنزيل"], files: files(listDir("data/tafsir/al-baghawi")) },
@@ -70,7 +70,7 @@ const PACKS = [
 
 for (const p of PACKS) {
   p.bytes = p.files.reduce((n, f) => n + f[2], 0);
-  p.disk = p.files.reduce((n, f) => n + f[3], 0);   // ما يشغله على الجهاز بعد فكّ الضغط
+  p.disk = p.files.reduce((n, f) => n + f[3], 0);   // ما يشغله على الجهاز (المضغوط .gz يبقى مضغوطًا)
   p.files = p.files.map(f => f.slice(0, 3));
   p.version = crypto.createHash("sha256").update(p.files.map(f => f[0] + f[1]).join("\n")).digest("hex").slice(0, 12);
 }
