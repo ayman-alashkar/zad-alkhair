@@ -3392,7 +3392,20 @@ audioPreload.volume = 0;
   function pickWord(ayah, anchor, gi, point) {
     selectVerse(ayah, anchor, true, point);
     const el3 = wordElement(pageOfElement(anchor), gi) || anchor?.closest?.("[data-gi]");
-    if (el3) el3.classList.add("word-picked");
+    if (!el3) return;
+    if (el3.classList.contains("word")) {
+      ensureGoldFilter();
+      el3.dataset.ink = el3.textContent;
+    }
+    el3.classList.add("word-picked");
+  }
+  function ensureGoldFilter() {
+    if (document.getElementById("zk-gold")) return;
+    const box = document.createElement("div");
+    box.setAttribute("aria-hidden", "true");
+    box.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
+    box.innerHTML = `<svg width="0" height="0"><filter id="zk-gold" color-interpolation-filters="sRGB"><feFlood flood-color="#C59A4A"/><feComposite in2="SourceAlpha" operator="in"/></filter><filter id="zk-gold-d" color-interpolation-filters="sRGB"><feFlood flood-color="#E4C980"/><feComposite in2="SourceAlpha" operator="in"/></filter></svg>`;
+    document.body.appendChild(box);
   }
   function pageOfElement(el3) {
     return Number(el3?.closest?.(".page")?.dataset.page) || reading.currentPage;
