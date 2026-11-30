@@ -3596,7 +3596,6 @@ function createDigitalKhattEngine(env2) {
 
 // src/reader/offline-packs.mjs
 var STATUS_KEY = "zad:packs-packStatus-v1";
-var NOTICE_KEY = "zad:offline-notice-v1";
 var listeners = /* @__PURE__ */ new Set();
 var env = null;
 var packStatus = null;
@@ -3714,30 +3713,21 @@ function openDownloads() {
   const off = onPacksChange(draw);
   draw();
 }
+var noticeShown = false;
 function maybeFirstNotice() {
-  if (!env || !navigator.onLine) return;
-  try {
-    if (localStorage.getItem(NOTICE_KEY)) return;
-  } catch {
-    return;
-  }
+  if (!env || noticeShown || !navigator.onLine) return;
+  if (location.pathname.startsWith("/quran-listen")) return;
   if (packReady("base")) return;
+  noticeShown = true;
   const bar = document.createElement("div");
   bar.className = "op-notice";
-  bar.setAttribute("role", "packStatus");
+  bar.setAttribute("role", "status");
   bar.innerHTML = `<span>تقرأ الآن متصلًا بالإنترنت. للقراءة دون اتصال اختر ما تنزّله.</span><button type="button" class="op-notice-go">التنزيل</button><button type="button" class="op-notice-x" aria-label="إغلاق">×</button>`;
-  const done2 = () => {
-    try {
-      localStorage.setItem(NOTICE_KEY, "1");
-    } catch {
-    }
-    bar.remove();
-  };
   bar.querySelector(".op-notice-go").onclick = () => {
-    done2();
+    bar.remove();
     openDownloads();
   };
-  bar.querySelector(".op-notice-x").onclick = done2;
+  bar.querySelector(".op-notice-x").onclick = () => bar.remove();
   document.body.appendChild(bar);
 }
 

@@ -5,7 +5,6 @@
    يُهيَّأ من offline.js: initOfflinePacks({ sheet, showToast, post }). */
 
 const STATUS_KEY = "zad:packs-packStatus-v1";
-const NOTICE_KEY = "zad:offline-notice-v1";
 const listeners = new Set();
 /* لا تُسمّى «status»: يحوّلها التجميع إلى var في أعلى الملف فتصير window.status (نصًّا). */
 let env = null, packStatus = null, job = null;
@@ -106,17 +105,18 @@ export function openDownloads() {
   draw();
 }
 
-/* ---------- التنبيه الأول: مرة واحدة، حين يدخل القارئ متصلًا ولم ينزّل الأساس ---------- */
+/* ---------- التنبيه: كلما فُتح المصحف متصلًا ولم يُنزَّل الأساس (مرة في كل فتح للصفحة) ---------- */
+let noticeShown = false;
 export function maybeFirstNotice() {
-  if (!env || !navigator.onLine) return;
-  try { if (localStorage.getItem(NOTICE_KEY)) return; } catch { return; }
+  if (!env || noticeShown || !navigator.onLine) return;
+  if (location.pathname.startsWith("/quran-listen")) return;   // صفحات الاستماع لا تحتاجه
   if (packReady("base")) return;
+  noticeShown = true;
   const bar = document.createElement("div");
   bar.className = "op-notice";
-  bar.setAttribute("role", "packStatus");
+  bar.setAttribute("role", "status");
   bar.innerHTML = `<span>تقرأ الآن متصلًا بالإنترنت. للقراءة دون اتصال اختر ما تنزّله.</span><button type="button" class="op-notice-go">التنزيل</button><button type="button" class="op-notice-x" aria-label="إغلاق">×</button>`;
-  const done = () => { try { localStorage.setItem(NOTICE_KEY, "1"); } catch {} bar.remove(); };
-  bar.querySelector(".op-notice-go").onclick = () => { done(); openDownloads(); };
-  bar.querySelector(".op-notice-x").onclick = done;
+  bar.querySelector(".op-notice-go").onclick = () => { bar.remove(); openDownloads(); };
+  bar.querySelector(".op-notice-x").onclick = () => bar.remove();
   document.body.appendChild(bar);
 }
