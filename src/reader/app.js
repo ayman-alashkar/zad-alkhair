@@ -18,6 +18,7 @@ import { TAFSIR_DATASET, loadTafsirIndex, tafsirAyahRecord, tafsirFadlForSurah }
 import { STORAGE_KEYS, storageGet, storageJsonGet, storageJsonSet, storageSet } from "./storage.mjs";
 import { initAppearance, readerAfterListen, setTheme } from "./appearance.mjs";
 import { registerReader } from "./reader-hooks.mjs";
+import { playback } from "./player-state.mjs";
 (()=>{
 "use strict";
 /* v85 Reader Navigation + Hardware Back + Bottom Dock

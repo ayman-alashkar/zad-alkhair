@@ -5,7 +5,7 @@ function openPlaybackQueue(){
       <p id="queueSourceHint" class="player-hint"></p>
     </div>
     <p class="player-hint">رتّب السور بالسحب أو بالأسهم. تُشغَّل جميع السور بصوت القارئ المختار، وتُحفظ القائمة على هذا الجهاز.</p>
-    <div class="field"><label for="queueSurah">إضافة سورة</label><select id="queueSurah">${playerSurahOptions(play.surah)}</select></div>
+    <div class="field"><label for="queueSurah">إضافة سورة</label><select id="queueSurah">${playerSurahOptions(playback.play.surah)}</select></div>
     <div class="queue-toolbar"><button type="button" id="queueNext">تشغيل تالياً</button><button type="button" id="queueAppend">إضافة إلى النهاية</button></div>
     <div id="queueStatus" class="player-hint" role="status" aria-live="polite"></div>
     <ol class="queue-list" id="queueList"></ol>
@@ -15,11 +15,11 @@ function openPlaybackQueue(){
   const list=b.querySelector("#queueList");
   function render(){
     syncQueueControls();
-    list.innerHTML=playbackQueue.length?playbackQueue.map((item,i)=>`<li class="queue-row ${queueActive&&i===queueIndex?"current":""}" data-index="${i}">
+    list.innerHTML=playback.playbackQueue.length?playback.playbackQueue.map((item,i)=>`<li class="queue-row ${playback.queueActive&&i===playback.queueIndex?"current":""}" data-index="${i}">
       <button type="button" class="queue-handle" aria-label="اسحب لترتيب سورة ${escapeHtml(verseParts(item.s+":1").sname)}">⠿</button>
-      <button type="button" class="queue-track" data-play="${i}">${ar(i+1)} - ${escapeHtml(verseParts(item.s+":1").sname)}<small>${queueActive&&i===queueIndex?"قيد التشغيل":"تشغيل السورة"}</small></button>
-      <span class="queue-actions"><button type="button" data-up="${i}" aria-label="نقل إلى الأعلى" ${i===0?"disabled":""}>↑</button><button type="button" data-down="${i}" aria-label="نقل إلى الأسفل" ${i===playbackQueue.length-1?"disabled":""}>↓</button><button type="button" data-remove="${i}" aria-label="حذف السورة">×</button></span></li>`).join(""):"<p class='queue-empty'>القائمة فارغة. أضف السور التي ترغب في سماعها.</p>";
-    b.querySelector("#queueStart").disabled=!playbackQueue.length;
+      <button type="button" class="queue-track" data-play="${i}">${ar(i+1)} - ${escapeHtml(verseParts(item.s+":1").sname)}<small>${playback.queueActive&&i===playback.queueIndex?"قيد التشغيل":"تشغيل السورة"}</small></button>
+      <span class="queue-actions"><button type="button" data-up="${i}" aria-label="نقل إلى الأعلى" ${i===0?"disabled":""}>↑</button><button type="button" data-down="${i}" aria-label="نقل إلى الأسفل" ${i===playback.playbackQueue.length-1?"disabled":""}>↓</button><button type="button" data-remove="${i}" aria-label="حذف السورة">×</button></span></li>`).join(""):"<p class='queue-empty'>القائمة فارغة. أضف السور التي ترغب في سماعها.</p>";
+    b.querySelector("#queueStart").disabled=!playback.playbackQueue.length;
     list.querySelectorAll(".queue-handle").forEach(handle=>{
       handle.onpointerdown=e=>{
         if(e.button!==0)return;e.preventDefault();const row=handle.closest("[data-index]"),from=Number(row.dataset.index);
@@ -38,32 +38,32 @@ function openPlaybackQueue(){
     if(button.hasAttribute("data-remove")){
       const i=Number(button.dataset.remove);
       // Removing the sounding entry leaves the audio playing outside the queue.
-      if(queueActive&&i===queueIndex)detachQueue();else if(queueActive&&i<queueIndex)queueIndex--;
-      playbackQueue.splice(i,1);savePlaybackQueue();
+      if(playback.queueActive&&i===playback.queueIndex)detachQueue();else if(playback.queueActive&&i<playback.queueIndex)playback.queueIndex--;
+      playback.playbackQueue.splice(i,1);savePlaybackQueue();
     }
     render();
   };
   function add(next){
-    if(playbackQueue.length>=300){showToast("القائمة ممتلئة");return}
+    if(playback.playbackQueue.length>=300){showToast("القائمة ممتلئة");return}
     // “Play next” attaches the currently sounding surah to a new queue.
-    if(next&&!queueActive&&document.body.classList.contains("player-on")){
-      playbackQueue.unshift({id:(typeof crypto.randomUUID==="function"?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)),s:play.surah});queueIndex=0;queueActive=true;
-      continuousMode=true;continuousStopRef=null;storageSet(STORAGE_KEYS.continuous,"1");
+    if(next&&!playback.queueActive&&document.body.classList.contains("player-on")){
+      playback.playbackQueue.unshift({id:(typeof crypto.randomUUID==="function"?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)),s:playback.play.surah});playback.queueIndex=0;playback.queueActive=true;
+      playback.continuousMode=true;playback.continuousStopRef=null;storageSet(STORAGE_KEYS.continuous,"1");
     }
     const item={id:(typeof crypto.randomUUID==="function"?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)),s:Number(b.querySelector("#queueSurah").value)};
-    playbackQueue.splice(next&&queueActive?queueIndex+1:playbackQueue.length,0,item);
+    playback.playbackQueue.splice(next&&playback.queueActive?playback.queueIndex+1:playback.playbackQueue.length,0,item);
     savePlaybackQueue();render();primeNextEveryAyah();primeNextTimedSurah();
     b.querySelector("#queueStatus").textContent=next?"أُضيفت السورة للتشغيل تالياً":"أُضيفت السورة إلى نهاية القائمة";
   }
-  b.querySelector("#queueEnabled").onchange=e=>{setQueuePlayback(e.target.checked);render();b.querySelector("#queueStatus").textContent=queueActive?"فُعّل التشغيل من القائمة دون تغيير السورة الحالية":"أُوقف التشغيل من القائمة. قائمتك محفوظة"};
+  b.querySelector("#queueEnabled").onchange=e=>{setQueuePlayback(e.target.checked);render();b.querySelector("#queueStatus").textContent=playback.queueActive?"فُعّل التشغيل من القائمة دون تغيير السورة الحالية":"أُوقف التشغيل من القائمة. قائمتك محفوظة"};
   b.querySelector("#queueNext").onclick=()=>add(true);b.querySelector("#queueAppend").onclick=()=>add(false);
   b.querySelector("#queueStart").onclick=async()=>{b.remove();await playQueueEntry(0)};
-  b.querySelector("#queueClear").onclick=()=>{playbackQueue=[];detachQueue();savePlaybackQueue();render();b.querySelector("#queueStatus").textContent="مُسحت القائمة"};
+  b.querySelector("#queueClear").onclick=()=>{playback.playbackQueue=[];detachQueue();savePlaybackQueue();render();b.querySelector("#queueStatus").textContent="مُسحت القائمة"};
   render();
 }
 document.getElementById("queueBtn").onclick=openPlaybackQueue;
 document.getElementById("queueToggle").onclick=()=>{
-  if(setQueuePlayback(!queueActive))showToast(queueActive?"فُعّل التشغيل من القائمة":"المتابعة حسب ترتيب المصحف. قائمتك محفوظة");
+  if(setQueuePlayback(!playback.queueActive))showToast(playback.queueActive?"فُعّل التشغيل من القائمة":"المتابعة حسب ترتيب المصحف. قائمتك محفوظة");
 };
 
 populateReciters();syncReciterCapabilities();

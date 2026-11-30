@@ -17,7 +17,7 @@
         const saved=Number(storageJsonGet(STORAGE_KEYS.lastPosition,null)?.page);
         if(saved>=1&&saved<=TOTAL_PAGES)reading.currentPage=saved;
         loading.classList.add("hide");
-        if(early.surah)listenTarget={surah:early.surah,reciter:RECITERS.find(r=>r.id===early.qari)||reciter};
+        if(early.surah)listenTarget={surah:early.surah,reciter:RECITERS.find(r=>r.id===early.qari)||playback.reciter};
         openListenPage();
         earlyIndexOpened=true;
       }else if(plainHome){
@@ -49,8 +49,8 @@
     /* Integration deep links. Specific ayah wins, then page, then juz, then saved position. */
     const entry=early;
     if(entry.qari&&!entry.direct){
-      reciter=RECITERS.find(r=>r.id===entry.qari)||defaultReciter();
-      storageJsonSet(STORAGE_KEYS.qari,reciter);
+      playback.reciter=RECITERS.find(r=>r.id===entry.qari)||defaultReciter();
+      storageJsonSet(STORAGE_KEYS.qari,playback.reciter);
     }
     let deepLinkedAyah=entry.direct?null:ayahFromHash();
     if(entry.direct==="read"&&entry.surah){
@@ -114,4 +114,4 @@ function readerUsageSurface(){
 new MutationObserver(()=>zuSurface(readerUsageSurface())).observe(document.body,{childList:true});
 zuSurface(readerUsageSurface());
 /* فحص بلا أثر: tayassurActive() تُنهي الوضع حين تراه منتهيًا، والإحصاء لا يغيّر شيئًا. */
-zuTrackAudio(audio,()=>!!tayassur&&continuousStopRef===tayassur.stop&&!isSurahOnly());
+zuTrackAudio(audio,()=>!!tayassur&&playback.continuousStopRef===tayassur.stop&&!isSurahOnly());

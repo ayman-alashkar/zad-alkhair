@@ -2365,6 +2365,43 @@ function initAppearance() {
   window.visualViewport?.addEventListener("resize", () => refitIfResized(150), { passive: true });
 }
 
+// src/reader/player-state.mjs
+var playback = {
+  reciter: null,
+  /* القارئ المختار */
+  /* المقطع الجاري: السورة، ومن آية إلى آية، والآية الحالية، والتكرار، والسرعة */
+  play: { surah: 1, from: 1, to: 1, current: 1, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: 1 },
+  continuousMode: false,
+  /* التلاوة المتصلة إلى ما بعد المقطع */
+  continuousStopRef: null,
+  repeatMode: "off",
+  /* التلاوات المؤقتة (ملف للسورة وتوقيت لكل آية) */
+  activeSegment: null,
+  activeTimingRows: null,
+  activeTimingSurah: 0,
+  segmentAdvancing: false,
+  mp3ReadsPromise: null,
+  /* طلب التشغيل الجاري وإعادة المحاولة عند تعثّر الملف */
+  playbackRequestId: 0,
+  playbackWanted: false,
+  audioRetryTimer: null,
+  audioRetryKey: "",
+  audioRetryCount: 0,
+  /* ما يُهيَّأ مسبقًا للآية أو السورة التالية، والبسملة قبل السورة */
+  primedEveryAyahSrc: "",
+  primedTimedSurahSrc: "",
+  pendingSurahBasmala: false,
+  basmalaFallbackTarget: null,
+  /* مؤقت النوم */
+  sleepTimerId: null,
+  sleepDeadline: 0,
+  sleepAfterSurah: false,
+  /* قائمة التشغيل */
+  playbackQueue: [],
+  queueActive: false,
+  queueIndex: -1
+};
+
 // src/reader/app.js
 (() => {
   "use strict";
@@ -2475,17 +2512,17 @@ function initAppearance() {
   ].sort((a, b) => a.name.replace(/^فضيلة الشيخ\s+/, "").localeCompare(b.name.replace(/^فضيلة الشيخ\s+/, ""), "ar"));
   const DEFAULT_RECITER_ID = "Husary_128kbps";
   const SURAH_ONLY_HINT = "هذا القارئ متاح للاستماع إلى السور كاملة، دون متابعة أو تحديد الآيات.";
-  function isSurahOnly(r = reciter) {
+  function isSurahOnly(r = playback.reciter) {
     return r.provider === "surah";
   }
-  function wholeSurahAudioUrl(s, r = reciter) {
+  function wholeSurahAudioUrl(s, r = playback.reciter) {
     if (!isSurahOnly(r) || !r.audioBase) throw new Error("whole-surah provider unavailable");
     return r.audioBase + pad3(Math.max(1, Math.min(114, Number(s) || 1))) + ".mp3";
   }
   function normalizeWholeSurahPlayback() {
-    play.current = play.from = play.to = 1;
-    play.repeatAyah = play.repeatAyahLeft = play.repeatGroup = play.repeatGroupLeft = play.repeatSurah = play.repeatSurahLeft = 1;
-    continuousStopRef = null;
+    playback.play.current = playback.play.from = playback.play.to = 1;
+    playback.play.repeatAyah = playback.play.repeatAyahLeft = playback.play.repeatGroup = playback.play.repeatGroupLeft = playback.play.repeatSurah = playback.play.repeatSurahLeft = 1;
+    playback.continuousStopRef = null;
     clearSurahBasmalaPrelude();
   }
   function defaultReciter() {
@@ -2513,20 +2550,11 @@ function initAppearance() {
   audio.preload = "auto";
   audioPreload.preload = "auto";
   audioPreload.volume = 0;
-  let sleepTimerId = null;
   const storedReciter = storageJsonGet(STORAGE_KEYS.qari, null);
-  let reciter = RECITERS.find((r) => r.id === storedReciter?.id) || defaultReciter();
-  let play = { surah: 1, from: 1, to: 1, current: 1, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: 1 };
-  let continuousMode = storageGet(STORAGE_KEYS.continuous, "0") === "1";
-  let activeSegment = null, activeTimingRows = null, activeTimingSurah = 0, segmentAdvancing = false, playbackRequestId = 0, continuousStopRef = null;
-  let primedEveryAyahSrc = "", primedTimedSurahSrc = "", pendingSurahBasmala = false, basmalaFallbackTarget = null;
-  let repeatMode = "off";
-  let audioRetryTimer = null, audioRetryKey = "", audioRetryCount = 0, playbackWanted = false;
-  let sleepDeadline = 0, sleepAfterSurah = false;
+  playback.reciter = RECITERS.find((r) => r.id === storedReciter?.id) || defaultReciter();
+  playback.continuousMode = storageGet(STORAGE_KEYS.continuous, "0") === "1";
   const savedQueue = storageJsonGet("zad:player:queue:v1", {}) || {};
-  let playbackQueue = Array.isArray(savedQueue.items) ? savedQueue.items.filter((x) => x && Number.isInteger(x.s) && x.s >= 1 && x.s <= 114 && typeof x.id === "string").slice(0, 300) : [];
-  let queueActive = false, queueIndex = -1;
-  let mp3ReadsPromise = null;
+  playback.playbackQueue = Array.isArray(savedQueue.items) ? savedQueue.items.filter((x) => x && Number.isInteger(x.s) && x.s >= 1 && x.s <= 114 && typeof x.id === "string").slice(0, 300) : [];
   const timedReadCache = /* @__PURE__ */ new Map(), mp3TimingCache = /* @__PURE__ */ new Map();
   const PAGE_DATA_CACHE_LIMIT = 12;
   const pageDataLoads = /* @__PURE__ */ new Map(), pageLoads = /* @__PURE__ */ new Map(), qcfFontLoads = /* @__PURE__ */ new Map();
@@ -4056,14 +4084,14 @@ function initAppearance() {
   const MP3QURAN_READS_URL = "https://mp3quran.net/api/v3/ayat_timing/reads";
   const audioDownloadJobs = /* @__PURE__ */ new Map();
   let audioDownloadPreparing = false;
-  function audioPackageKey(s, r = reciter) {
+  function audioPackageKey(s, r = playback.reciter) {
     return `${r.id}:${Number(s) || 1}`;
   }
   function audioOfflinePackages() {
     const value = storageJsonGet(STORAGE_KEYS.audioOffline, {});
     return value && typeof value === "object" && !Array.isArray(value) ? value : {};
   }
-  function getAudioOfflinePackage(s, r = reciter) {
+  function getAudioOfflinePackage(s, r = playback.reciter) {
     return audioOfflinePackages()[audioPackageKey(s, r)] || null;
   }
   function putAudioOfflinePackage(pkg) {
@@ -4071,7 +4099,7 @@ function initAppearance() {
     all[pkg.key] = pkg;
     storageJsonSet(STORAGE_KEYS.audioOffline, all);
   }
-  function removeAudioOfflinePackage(s, r = reciter) {
+  function removeAudioOfflinePackage(s, r = playback.reciter) {
     const all = audioOfflinePackages();
     delete all[audioPackageKey(s, r)];
     storageJsonSet(STORAGE_KEYS.audioOffline, all);
@@ -4089,14 +4117,14 @@ function initAppearance() {
       return false;
     }
   }
-  async function isSurahAudioAvailableOffline(s, r = reciter) {
+  async function isSurahAudioAvailableOffline(s, r = playback.reciter) {
     const pkg = getAudioOfflinePackage(s, r);
     if (!pkg) return false;
     const ok = await audioPackageCached(pkg);
     if (!ok) removeAudioOfflinePackage(s, r);
     return ok;
   }
-  function audioDownloadTag(s, r = reciter) {
+  function audioDownloadTag(s, r = playback.reciter) {
     return `surah:${r.id}:${Number(s) || 1}`;
   }
   function setAudioDownloadButton(btn, state, pct = 0) {
@@ -4115,7 +4143,7 @@ function initAppearance() {
       btn.setAttribute("aria-label", "تنزيل السورة للاستماع دون اتصال");
     }
   }
-  async function buildSurahAudioPackage(s, r = reciter) {
+  async function buildSurahAudioPackage(s, r = playback.reciter) {
     s = Math.max(1, Math.min(114, Number(s) || 1));
     const key = audioPackageKey(s, r), resources = [], ownedUrls = [], sharedUrls = [];
     const add = (url, kind = "audio", owned = true) => {
@@ -4156,16 +4184,16 @@ function initAppearance() {
     return out;
   }
   function activateOfflineReciter(r) {
-    if (!r || r.id === reciter.id) return false;
-    playbackRequestId++;
+    if (!r || r.id === playback.reciter.id) return false;
+    playback.playbackRequestId++;
     try {
       audio.pause();
       audioPreload.pause();
     } catch (_) {
     }
-    activeSegment = null;
-    activeTimingRows = null;
-    segmentAdvancing = false;
+    playback.activeSegment = null;
+    playback.activeTimingRows = null;
+    playback.segmentAdvancing = false;
     try {
       releaseAudioPreload();
     } catch (_) {
@@ -4177,10 +4205,10 @@ function initAppearance() {
       audio.load();
     } catch (_) {
     }
-    reciter = r;
-    storageJsonSet(STORAGE_KEYS.qari, reciter);
+    playback.reciter = r;
+    storageJsonSet(STORAGE_KEYS.qari, playback.reciter);
     const q = document.getElementById("panelQari");
-    if (q) q.value = reciter.id;
+    if (q) q.value = playback.reciter.id;
     try {
       updatePlayer();
     } catch (_) {
@@ -4217,7 +4245,7 @@ function initAppearance() {
       showToast(AUDIO_OFFLINE_UNAVAILABLE);
       return false;
     }
-    const current3 = rows.find(({ r }) => r.id === reciter.id) || null;
+    const current3 = rows.find(({ r }) => r.id === playback.reciter.id) || null;
     if (rows.length > 1 && chooseWhenMultiple || !current3 && confirmDifferent) {
       const chosen2 = await chooseOfflineReciterForSurah(s, rows);
       if (!chosen2) return false;
@@ -4348,7 +4376,7 @@ function initAppearance() {
       await downloadSurahAudio(s, btn, r);
     });
   }
-  async function downloadSurahAudio(s, btn, r = reciter) {
+  async function downloadSurahAudio(s, btn, r = playback.reciter) {
     if (!navigator.onLine) {
       showToast("يلزم الاتصال بالإنترنت لتنزيل السورة");
       return;
@@ -4383,7 +4411,7 @@ function initAppearance() {
     btn.dataset.audioDownload = String(s);
     setAudioDownloadButton(btn, "available");
     btn.onclick = async () => {
-      if (reciter.riwaya) {
+      if (playback.reciter.riwaya) {
         showToast("تنزيل تلاوات الروايات للاستماع دون اتصال لاحقًا");
         return;
       }
@@ -4651,7 +4679,7 @@ function initAppearance() {
   function openReaderJump(closeHub = () => {
   }) {
     const currentChapter = [...reading.chapterMap.values()].find((ch) => reading.currentPage >= Number(ch.pages?.[0] || 1) && reading.currentPage <= Number(ch.pages?.[1] || 1));
-    const initialS = Number(currentChapter?.id) || Number(play.surah) || 1;
+    const initialS = Number(currentChapter?.id) || Number(playback.play.surah) || 1;
     const b = sheet("انتقل إلى", `<div class="settings"><div class="field"><label>السورة</label><select id="readerJumpSurah">${playerSurahOptions(initialS)}</select></div><div class="field"><label>الآية</label><select id="readerJumpAyah">${opts(maxAyah(initialS), 1)}</select></div><button type="button" class="apply" id="applyReaderJump">انتقال</button></div>`);
     const ss = b.querySelector("#readerJumpSurah"), aa = b.querySelector("#readerJumpAyah");
     ss.onchange = () => {
@@ -4679,18 +4707,18 @@ function initAppearance() {
   }
   function setIndexPlaybackBoundary(stop) {
     detachQueue();
-    if (stop) repeatMode = "off";
-    continuousStopRef = stop || null;
+    if (stop) playback.repeatMode = "off";
+    playback.continuousStopRef = stop || null;
   }
   async function playSurahFromHub(s, closeHub) {
     s = Number(s) || 1;
     if (!navigator.onLine && !await ensureOfflinePlaybackReciter(s, { chooseWhenMultiple: true })) return;
     setIndexPlaybackBoundary(null);
-    continuousMode = true;
+    playback.continuousMode = true;
     storageSet(STORAGE_KEYS.continuous, "1");
-    play = { surah: s, from: 1, to: 1, current: 1, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: play.speed || 1 };
-    pendingSurahBasmala = s !== 1 && s !== 9;
-    basmalaFallbackTarget = null;
+    playback.play = { surah: s, from: 1, to: 1, current: 1, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: playback.play.speed || 1 };
+    playback.pendingSurahBasmala = s !== 1 && s !== 9;
+    playback.basmalaFallbackTarget = null;
     closeHub();
     const p = Number(reading.chapterMap.get(s)?.pages?.[0] || 1);
     await go(p);
@@ -4699,14 +4727,14 @@ function initAppearance() {
   function prepareSurahFromDeepLink(s) {
     s = Number(s) || 1;
     setIndexPlaybackBoundary(null);
-    continuousMode = true;
+    playback.continuousMode = true;
     storageSet(STORAGE_KEYS.continuous, "1");
-    play = { surah: s, from: 1, to: 1, current: 1, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: play.speed || 1 };
-    pendingSurahBasmala = s !== 1 && s !== 9;
-    basmalaFallbackTarget = null;
+    playback.play = { surah: s, from: 1, to: 1, current: 1, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: playback.play.speed || 1 };
+    playback.pendingSurahBasmala = s !== 1 && s !== 9;
+    playback.basmalaFallbackTarget = null;
     updatePlayer();
     showPlayer(true);
-    setTimeout(() => showToast(`اضغط تشغيل للاستماع بصوت ${reciter.name}`), 220);
+    setTimeout(() => showToast(`اضغط تشغيل للاستماع بصوت ${playback.reciter.name}`), 220);
   }
   async function playJuzFromHub(j, closeHub) {
     if (isSurahOnly()) {
@@ -4718,9 +4746,9 @@ function initAppearance() {
     const next = j < 30 ? LOCAL_HIZB_QUARTERS[j * 8] : null;
     const stop = next ? previousAyahRef(Number(next[0]), Number(next[1])) : { s: 114, a: maxAyah(114) };
     setIndexPlaybackBoundary(stop);
-    continuousMode = true;
+    playback.continuousMode = true;
     storageSet(STORAGE_KEYS.continuous, "1");
-    play = { surah: Number(start[0]), from: Number(start[1]), to: Number(start[1]), current: Number(start[1]), repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: play.speed || 1 };
+    playback.play = { surah: Number(start[0]), from: Number(start[1]), to: Number(start[1]), current: Number(start[1]), repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: playback.play.speed || 1 };
     closeHub();
     await go(Number(start[2]));
     await playCurrent(true);
@@ -5021,14 +5049,14 @@ function initAppearance() {
     setTab(["s", "j", "m"].includes(initialTab) ? initialTab : "s");
   }
   document.getElementById("quranHomeBtn").onclick = () => openQuranIndex("s", { home: false });
-  function ayahAudioSourceId(s, r = reciter) {
+  function ayahAudioSourceId(s, r = playback.reciter) {
     if (r.riwaya) return "riwaya-" + r.riwaya;
     if (r.provider === "ayah" && r.everyAyahId) return r.everyAyahId;
     if (r.id === "Husary_128kbps" && Number(s) === 1 && r.fatihaEveryAyahId) return r.fatihaEveryAyahId;
     return "";
   }
   function audioUrl(s, a) {
-    if (reciter.riwaya) return (riwayaFilesFor(s, a) || [])[0] || "";
+    if (playback.reciter.riwaya) return (riwayaFilesFor(s, a) || [])[0] || "";
     const sourceId = ayahAudioSourceId(s);
     if (!sourceId) throw new Error("ayah provider unavailable");
     return `https://everyayah.com/data/${sourceId}/${pad3(s)}${pad3(a)}.mp3`;
@@ -5040,16 +5068,16 @@ function initAppearance() {
     return normalizeArabic(s).replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/\s+/g, "");
   }
   async function loadTimedReads() {
-    if (!mp3ReadsPromise) {
-      mp3ReadsPromise = fetch("https://mp3quran.net/api/v3/ayat_timing/reads", { cache: "force-cache" }).then((r) => {
+    if (!playback.mp3ReadsPromise) {
+      playback.mp3ReadsPromise = fetch("https://mp3quran.net/api/v3/ayat_timing/reads", { cache: "force-cache" }).then((r) => {
         if (!r.ok) throw new Error("mp3quran reads");
         return r.json();
       }).then((rows) => Array.isArray(rows) ? rows : []).catch((err) => {
-        mp3ReadsPromise = null;
+        playback.mp3ReadsPromise = null;
         throw err;
       });
     }
-    return mp3ReadsPromise;
+    return playback.mp3ReadsPromise;
   }
   function normalizedAudioText(value) {
     return compactArabic(String(value || "")).replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي");
@@ -5071,7 +5099,7 @@ function initAppearance() {
     else if (count > 0) score += Math.min(5, count / 30);
     return score;
   }
-  async function resolveMp3Read(r = reciter) {
+  async function resolveMp3Read(r = playback.reciter) {
     if (timedReadCache.has(r.id)) return timedReadCache.get(r.id);
     const rows = await loadTimedReads();
     let best = null, bestScore = -Infinity;
@@ -5086,7 +5114,7 @@ function initAppearance() {
     timedReadCache.set(r.id, resolved);
     return resolved;
   }
-  async function getMp3Timing(s, r = reciter) {
+  async function getMp3Timing(s, r = playback.reciter) {
     const read = await resolveMp3Read(r);
     if (!read) throw new Error("timed reciter unavailable");
     const key = `${read.id}:${s}`;
@@ -5107,19 +5135,19 @@ function initAppearance() {
       return { ayah, start_time: start, end_time: end };
     }).filter((x) => x.ayah > 0 && Number.isFinite(x.start_time) && Number.isFinite(x.end_time));
   }
-  function isTimedProvider(r = reciter) {
+  function isTimedProvider(r = playback.reciter) {
     return r.provider === "mp3quran-timed";
   }
   async function resolveTimedSource(s) {
     let src = "", rows = [];
-    if (reciter.provider === "mp3quran-timed") {
+    if (playback.reciter.provider === "mp3quran-timed") {
       const timed = await getMp3Timing(s);
       src = (timed.read.folder_url.endsWith("/") ? timed.read.folder_url : timed.read.folder_url + "/") + pad3(s) + ".mp3";
       rows = normalizeTimedRows(timed.rows);
     }
     return { src, rows };
   }
-  function timedSourceReady(s, r = reciter) {
+  function timedSourceReady(s, r = playback.reciter) {
     if (r.provider === "mp3quran-timed") {
       const read = timedReadCache.get(r.id);
       return !!read && mp3TimingCache.has(`${read.id}:${s}`);
@@ -5128,8 +5156,8 @@ function initAppearance() {
   }
   async function resolveGaplessForCurrentSurah() {
     if (!isTimedProvider()) return null;
-    const { src, rows } = await resolveTimedSource(play.surah);
-    const t = rows.find((x) => Number(x.ayah) === Number(play.current));
+    const { src, rows } = await resolveTimedSource(playback.play.surah);
+    const t = rows.find((x) => Number(x.ayah) === Number(playback.play.current));
     if (!src || !t) throw new Error("timed ayah missing");
     return { src, rows, t };
   }
@@ -5161,11 +5189,11 @@ function initAppearance() {
     return ar(raw);
   }
   function timedSurahProgressMode() {
-    return continuousMode && audio.dataset.playMode === "gapless" && Array.isArray(activeTimingRows) && activeTimingRows.length > 0 && Number.isFinite(audio.duration) && audio.duration > 0;
+    return playback.continuousMode && audio.dataset.playMode === "gapless" && Array.isArray(playback.activeTimingRows) && playback.activeTimingRows.length > 0 && Number.isFinite(audio.duration) && audio.duration > 0;
   }
   function audioProgressScope() {
     if (timedSurahProgressMode()) return { start: 0, end: audio.duration, current: audio.currentTime || 0, surah: true };
-    if (activeSegment) return { start: activeSegment.start, end: activeSegment.end, current: audio.currentTime || activeSegment.start, surah: false };
+    if (playback.activeSegment) return { start: playback.activeSegment.start, end: playback.activeSegment.end, current: audio.currentTime || playback.activeSegment.start, surah: false };
     if (Number.isFinite(audio.duration) && audio.duration > 0) return { start: 0, end: audio.duration, current: audio.currentTime || 0, surah: false };
     return { start: 0, end: 0, current: 0, surah: false };
   }
@@ -5201,10 +5229,10 @@ function initAppearance() {
     if (total) total.textContent = formatAudioTime(span);
   }
   function timingRowAt(seconds) {
-    if (!Array.isArray(activeTimingRows) || !activeTimingRows.length) return null;
+    if (!Array.isArray(playback.activeTimingRows) || !playback.activeTimingRows.length) return null;
     const t = Number(seconds) || 0;
-    let chosen = activeTimingRows[0];
-    for (const row of activeTimingRows) {
+    let chosen = playback.activeTimingRows[0];
+    for (const row of playback.activeTimingRows) {
       const start = Number(row.start_time) / 1e3, end = Number(row.end_time) / 1e3;
       if (t >= start) chosen = row;
       if (t >= start && t < end) return row;
@@ -5220,12 +5248,12 @@ function initAppearance() {
       const row = timingRowAt(target);
       if (row) {
         const a = Number(row.ayah);
-        activeSegment = { start: Number(row.start_time) / 1e3, end: Number(row.end_time) / 1e3 };
-        if (a && a !== play.current) {
-          play.current = a;
-          play.repeatAyahLeft = play.repeatAyah;
+        playback.activeSegment = { start: Number(row.start_time) / 1e3, end: Number(row.end_time) / 1e3 };
+        if (a && a !== playback.play.current) {
+          playback.play.current = a;
+          playback.play.repeatAyahLeft = playback.play.repeatAyah;
           updatePlayer();
-          const requestId = ++playbackRequestId;
+          const requestId = ++playback.playbackRequestId;
           syncPlaybackSelectionInBackground(requestId);
         }
       }
@@ -5239,15 +5267,15 @@ function initAppearance() {
   }
   function populateReciters() {
     const q = document.getElementById("panelQari");
-    q.innerHTML = RECITERS.map((r) => `<option value="${escapeHtml(r.id)}" ${r.id === reciter.id ? "selected" : ""}>${escapeHtml(r.name)}</option>`).join("");
+    q.innerHTML = RECITERS.map((r) => `<option value="${escapeHtml(r.id)}" ${r.id === playback.reciter.id ? "selected" : ""}>${escapeHtml(r.name)}</option>`).join("");
   }
   function updateReciterMarquee() {
     const label2 = document.getElementById("qariName"), wrap2 = label2.parentElement;
-    if (label2.textContent !== reciter.name) {
-      label2.textContent = reciter.name;
+    if (label2.textContent !== playback.reciter.name) {
+      label2.textContent = playback.reciter.name;
       wrap2.classList.remove("moving");
     }
-    document.getElementById("panelQari").title = reciter.name;
+    document.getElementById("panelQari").title = playback.reciter.name;
     requestAnimationFrame(() => {
       const distance = Math.max(0, label2.scrollWidth - wrap2.clientWidth);
       label2.style.setProperty("--qari-distance", distance + "px");
@@ -5260,7 +5288,7 @@ function initAppearance() {
     const offline = audioOfflinePackages(), count = (id) => Object.keys(offline).filter((k) => k.startsWith(id + ":")).length;
     const ty = tayassurActive();
     const rows = RECITERS.map((r) => {
-      const whole = isSurahOnly(r), n = count(r.id), on = r.id === reciter.id, off = ty && whole;
+      const whole = isSurahOnly(r), n = count(r.id), on = r.id === playback.reciter.id, off = ty && whole;
       const meta = [whole ? "السورة كاملة" : "تتبع الآيات"];
       if (n) meta.push(n === 1 ? "سورة منزّلة" : `${ar(n)} سور منزّلة`);
       if (off) meta.splice(0, meta.length, "غير متاح في «ما تيسّر»");
@@ -5270,7 +5298,7 @@ function initAppearance() {
     b.classList.add("player-backdrop", "zl-sheet");
     b.querySelectorAll("[data-qari]").forEach((btn) => btn.onclick = () => {
       b.remove();
-      if (btn.dataset.qari === reciter.id) return;
+      if (btn.dataset.qari === playback.reciter.id) return;
       const q = document.getElementById("panelQari");
       q.value = btn.dataset.qari;
       q.dispatchEvent(new Event("change"));
@@ -5334,18 +5362,18 @@ function initAppearance() {
   }
   function stopPlayer() {
     tayassurStop();
-    playbackWanted = false;
-    clearTimeout(audioRetryTimer);
-    audioRetryTimer = null;
-    playbackRequestId++;
+    playback.playbackWanted = false;
+    clearTimeout(playback.audioRetryTimer);
+    playback.audioRetryTimer = null;
+    playback.playbackRequestId++;
     audio.pause();
     audioPreload.pause();
-    activeSegment = null;
-    activeTimingRows = null;
-    segmentAdvancing = false;
-    primedEveryAyahSrc = "";
-    pendingSurahBasmala = false;
-    basmalaFallbackTarget = null;
+    playback.activeSegment = null;
+    playback.activeTimingRows = null;
+    playback.segmentAdvancing = false;
+    playback.primedEveryAyahSrc = "";
+    playback.pendingSurahBasmala = false;
+    playback.basmalaFallbackTarget = null;
     delete audio.dataset.source;
     delete audio.dataset.playMode;
     audio.removeAttribute("src");
@@ -5367,11 +5395,11 @@ function initAppearance() {
   let mediaPositionStamp = 0;
   function updateMediaSessionMetadata() {
     if (!("mediaSession" in navigator) || typeof MediaMetadata !== "function") return;
-    const v = verseParts(`${play.surah}:${play.current}`);
+    const v = verseParts(`${playback.play.surah}:${playback.play.current}`);
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: isSurahOnly() ? `سورة ${v.sname} · استماع للسورة كاملة` : `سورة ${v.sname} · الآية ${ar(shownAyah(play.surah, play.current))}`,
-        artist: reciter.name,
+        title: isSurahOnly() ? `سورة ${v.sname} · استماع للسورة كاملة` : `سورة ${v.sname} · الآية ${ar(shownAyah(playback.play.surah, playback.play.current))}`,
+        artist: playback.reciter.name,
         album: "القرآن العظيم · زاد الخير",
         artwork: [
           { src: new URL("/icons/icon-192.png", location.origin).href, sizes: "192x192", type: "image/png" },
@@ -5415,10 +5443,10 @@ function initAppearance() {
       }
     });
     set("pause", () => {
-      playbackWanted = false;
-      playbackRequestId++;
-      clearTimeout(audioRetryTimer);
-      audioRetryTimer = null;
+      playback.playbackWanted = false;
+      playback.playbackRequestId++;
+      clearTimeout(playback.audioRetryTimer);
+      playback.audioRetryTimer = null;
       audio.pause();
     });
     set("previoustrack", () => stepPlayer(-1));
@@ -5451,33 +5479,33 @@ function initAppearance() {
     document.getElementById("listenBtn").innerHTML = isSurahOnly() ? "<span>▶</span> استماع للسورة" : "<span>▶</span> استماع";
     document.getElementById("audioJump").setAttribute("aria-label", isSurahOnly() ? "اختيار السورة" : "اختيار السورة والآية");
     document.getElementById("audioJump").title = isSurahOnly() ? "الانتقال إلى سورة كاملة" : "الانتقال إلى سورة وآية";
-    document.getElementById("audioPrev").setAttribute("aria-label", queueActive ? "السورة السابقة في القائمة" : isSurahOnly() ? "السورة السابقة" : "الآية السابقة");
-    document.getElementById("audioNext").setAttribute("aria-label", queueActive ? "السورة التالية في القائمة" : isSurahOnly() ? "السورة التالية" : "الآية التالية");
+    document.getElementById("audioPrev").setAttribute("aria-label", playback.queueActive ? "السورة السابقة في القائمة" : isSurahOnly() ? "السورة السابقة" : "الآية السابقة");
+    document.getElementById("audioNext").setAttribute("aria-label", playback.queueActive ? "السورة التالية في القائمة" : isSurahOnly() ? "السورة التالية" : "الآية التالية");
   }
   function updatePlayer() {
-    const v = verseParts(`${play.surah}:${play.current}`);
-    document.getElementById("audioNow").innerHTML = `<span class="audio-surah-title">سورة ${escapeHtml(v.sname)}</span><span class="audio-ayah-label">${isSurahOnly() ? "استماع للسورة كاملة" : "الآية " + ar(shownAyah(play.surah, play.current))}</span>`;
-    document.getElementById("speedBtn").textContent = (play.speed === 1 ? "1.0" : String(play.speed)) + "×";
-    const rb = document.getElementById("repeatBtn"), labels = { off: "التكرار متوقف", one: "تكرار السورة باستمرار", all: queueActive ? "تكرار قائمة التشغيل" : "تكرار المصحف" };
-    rb.classList.toggle("active", repeatMode !== "off");
-    rb.setAttribute("aria-label", labels[repeatMode]);
-    rb.title = labels[repeatMode];
-    rb.dataset.repeat = repeatMode;
-    rb.setAttribute("aria-pressed", String(repeatMode !== "off"));
+    const v = verseParts(`${playback.play.surah}:${playback.play.current}`);
+    document.getElementById("audioNow").innerHTML = `<span class="audio-surah-title">سورة ${escapeHtml(v.sname)}</span><span class="audio-ayah-label">${isSurahOnly() ? "استماع للسورة كاملة" : "الآية " + ar(shownAyah(playback.play.surah, playback.play.current))}</span>`;
+    document.getElementById("speedBtn").textContent = (playback.play.speed === 1 ? "1.0" : String(playback.play.speed)) + "×";
+    const rb = document.getElementById("repeatBtn"), labels = { off: "التكرار متوقف", one: "تكرار السورة باستمرار", all: playback.queueActive ? "تكرار قائمة التشغيل" : "تكرار المصحف" };
+    rb.classList.toggle("active", playback.repeatMode !== "off");
+    rb.setAttribute("aria-label", labels[playback.repeatMode]);
+    rb.title = labels[playback.repeatMode];
+    rb.dataset.repeat = playback.repeatMode;
+    rb.setAttribute("aria-pressed", String(playback.repeatMode !== "off"));
     let badge = rb.querySelector("small");
     if (!badge) {
       badge = document.createElement("small");
       rb.appendChild(badge);
     }
-    badge.textContent = repeatMode === "one" ? "١" : repeatMode === "all" ? "∞" : "";
-    document.getElementById("queueCount").textContent = playbackQueue.length ? ar(playbackQueue.length) : "";
+    badge.textContent = playback.repeatMode === "one" ? "١" : playback.repeatMode === "all" ? "∞" : "";
+    document.getElementById("queueCount").textContent = playback.playbackQueue.length ? ar(playback.playbackQueue.length) : "";
     syncQueueControls();
     updateReciterMarquee();
     syncReciterCapabilities();
     const c = document.getElementById("continuousBtn");
     if (c) {
-      c.classList.toggle("active", continuousMode);
-      c.textContent = continuousMode ? "مستمر" : "متابعة";
+      c.classList.toggle("active", playback.continuousMode);
+      c.textContent = playback.continuousMode ? "مستمر" : "متابعة";
       c.setAttribute("aria-label", isSurahOnly() ? "متابعة التلاوة بين السور" : "استمرار التلاوة بعد الآية المحددة");
     }
     updateMediaSessionMetadata();
@@ -5494,13 +5522,13 @@ function initAppearance() {
   async function syncPlaybackSelection(requestId) {
     if (listenIsOpen()) return false;
     const whole = isSurahOnly();
-    if (whole && requestId === playbackRequestId) clearVerseSelection();
-    const k = `${play.surah}:${play.current}`;
-    const p = whole ? Number(reading.chapterMap.get(Number(play.surah))?.pages?.[0] || 0) : await getVersePage(k);
-    if (requestId !== playbackRequestId) return false;
+    if (whole && requestId === playback.playbackRequestId) clearVerseSelection();
+    const k = `${playback.play.surah}:${playback.play.current}`;
+    const p = whole ? Number(reading.chapterMap.get(Number(playback.play.surah))?.pages?.[0] || 0) : await getVersePage(k);
+    if (requestId !== playback.playbackRequestId) return false;
     if (p) {
       await ensurePage(p);
-      if (requestId !== playbackRequestId) return false;
+      if (requestId !== playback.playbackRequestId) return false;
       if (p !== reading.currentPage) {
         reading.currentPage = p;
         updatePage(true);
@@ -5520,25 +5548,25 @@ function initAppearance() {
     return true;
   }
   function nextPlaybackRefForPriming() {
-    if (play.repeatAyahLeft > 1) return { s: play.surah, a: play.current };
-    if (play.current < play.to) return { s: play.surah, a: play.current + 1 };
-    if (play.repeatGroupLeft > 1) return { s: play.surah, a: play.from };
-    if (continuousMode) {
-      if (play.current >= maxAyah(play.surah) && (play.repeatSurah || 1) > 1 && (play.repeatSurahLeft || 1) > 1) return { s: play.surah, a: 1 };
-      if (continuousStopRef && play.surah === continuousStopRef.s && play.current === continuousStopRef.a) return tayassurActive() ? tayassurNext() : null;
-      return atSurahEnd() ? nextSurahRef() : nextAyahRef(play.surah, play.current);
+    if (playback.play.repeatAyahLeft > 1) return { s: playback.play.surah, a: playback.play.current };
+    if (playback.play.current < playback.play.to) return { s: playback.play.surah, a: playback.play.current + 1 };
+    if (playback.play.repeatGroupLeft > 1) return { s: playback.play.surah, a: playback.play.from };
+    if (playback.continuousMode) {
+      if (playback.play.current >= maxAyah(playback.play.surah) && (playback.play.repeatSurah || 1) > 1 && (playback.play.repeatSurahLeft || 1) > 1) return { s: playback.play.surah, a: 1 };
+      if (playback.continuousStopRef && playback.play.surah === playback.continuousStopRef.s && playback.play.current === playback.continuousStopRef.a) return tayassurActive() ? tayassurNext() : null;
+      return atSurahEnd() ? nextSurahRef() : nextAyahRef(playback.play.surah, playback.play.current);
     }
     return null;
   }
   function nextTimedSourceRef() {
     if (tayassurActive()) return tayassurNext();
-    if (continuousStopRef && Number(play.surah) === Number(continuousStopRef.s) && Number(play.current) >= Number(continuousStopRef.a)) return null;
-    if ((play.repeatSurah || 1) > 1 && (play.repeatSurahLeft || 1) > 1) return null;
+    if (playback.continuousStopRef && Number(playback.play.surah) === Number(playback.continuousStopRef.s) && Number(playback.play.current) >= Number(playback.continuousStopRef.a)) return null;
+    if ((playback.play.repeatSurah || 1) > 1 && (playback.play.repeatSurahLeft || 1) > 1) return null;
     return nextSurahRef();
   }
   function releaseAudioPreload() {
-    primedEveryAyahSrc = "";
-    primedTimedSurahSrc = "";
+    playback.primedEveryAyahSrc = "";
+    playback.primedTimedSurahSrc = "";
     try {
       audioPreload.pause();
       audioPreload.removeAttribute("src");
@@ -5547,7 +5575,7 @@ function initAppearance() {
     }
   }
   function primeNextEveryAyah() {
-    const currentSourceId = ayahAudioSourceId(play.surah);
+    const currentSourceId = ayahAudioSourceId(playback.play.surah);
     if (!currentSourceId || audio.dataset.playMode !== "ayah" || !document.body.classList.contains("player-on")) return;
     const n = nextPlaybackRefForPriming();
     if (!n) {
@@ -5560,8 +5588,8 @@ function initAppearance() {
       return;
     }
     const src = audioUrl(n.s, n.a);
-    if (!src || src === primedEveryAyahSrc) return;
-    primedEveryAyahSrc = src;
+    if (!src || src === playback.primedEveryAyahSrc) return;
+    playback.primedEveryAyahSrc = src;
     try {
       audioPreload.pause();
       audioPreload.src = src;
@@ -5570,23 +5598,23 @@ function initAppearance() {
     }
   }
   async function primeNextTimedSurah() {
-    if (!continuousMode || !isTimedProvider() && !isSurahOnly() || !["gapless", "surah"].includes(audio.dataset.playMode) || !document.body.classList.contains("player-on")) return;
+    if (!playback.continuousMode || !isTimedProvider() && !isSurahOnly() || !["gapless", "surah"].includes(audio.dataset.playMode) || !document.body.classList.contains("player-on")) return;
     const next = nextTimedSourceRef();
-    if (!next || sleepAfterSurah) return;
+    if (!next || playback.sleepAfterSurah) return;
     const nextSurah = next.s;
-    const guard = `${reciter.id}:${play.surah}`;
+    const guard = `${playback.reciter.id}:${playback.play.surah}`;
     try {
       let src = "";
-      if (reciter.provider === "mp3quran-timed") {
+      if (playback.reciter.provider === "mp3quran-timed") {
         const timed = await getMp3Timing(nextSurah);
         src = (timed.read.folder_url.endsWith("/") ? timed.read.folder_url : timed.read.folder_url + "/") + pad3(nextSurah) + ".mp3";
       } else if (isSurahOnly()) {
         src = wholeSurahAudioUrl(nextSurah);
       }
-      if (!src || guard !== `${reciter.id}:${play.surah}` || !continuousMode || nextTimedSourceRef()?.s !== nextSurah || !document.body.classList.contains("player-on")) return;
-      if (src === primedTimedSurahSrc) return;
-      primedTimedSurahSrc = src;
-      primedEveryAyahSrc = "";
+      if (!src || guard !== `${playback.reciter.id}:${playback.play.surah}` || !playback.continuousMode || nextTimedSourceRef()?.s !== nextSurah || !document.body.classList.contains("player-on")) return;
+      if (src === playback.primedTimedSurahSrc) return;
+      playback.primedTimedSurahSrc = src;
+      playback.primedEveryAyahSrc = "";
       audioPreload.pause();
       audioPreload.src = src;
       audioPreload.preload = "auto";
@@ -5595,23 +5623,23 @@ function initAppearance() {
     }
   }
   function playbackSourceRef(mode = audio.dataset.playMode) {
-    return mode === "gapless" || mode === "surah" ? `${reciter.id}:${play.surah}` : `${reciter.id}:${play.surah}:${play.current}`;
+    return mode === "gapless" || mode === "surah" ? `${playback.reciter.id}:${playback.play.surah}` : `${playback.reciter.id}:${playback.play.surah}:${playback.play.current}`;
   }
   function loadedAudioMatchesPlay() {
     const mode = audio.dataset.playMode;
     if (!audio.src || !audio.dataset.source || !mode || audio.dataset.ref !== playbackSourceRef(mode)) return false;
-    if (mode === "gapless") return Array.isArray(activeTimingRows) && Number(activeTimingSurah) === Number(play.surah);
+    if (mode === "gapless") return Array.isArray(playback.activeTimingRows) && Number(playback.activeTimingSurah) === Number(playback.play.surah);
     return true;
   }
   async function resumePlayback() {
-    playbackWanted = true;
-    audioRetryCount = 0;
+    playback.playbackWanted = true;
+    playback.audioRetryCount = 0;
     if (await tayassurRetryPending()) return;
-    if (queueActive && audio.ended && atSurahEnd() && !nextSurahRef()) {
+    if (playback.queueActive && audio.ended && atSurahEnd() && !nextSurahRef()) {
       await playQueueEntry(0);
       return;
     }
-    if (activeSegment && audio.currentTime >= activeSegment.end - 0.08) await playCurrent(false);
+    if (playback.activeSegment && audio.currentTime >= playback.activeSegment.end - 0.08) await playCurrent(false);
     else if (loadedAudioMatchesPlay() && !audio.ended) await audio.play();
     else await playCurrent(false);
   }
@@ -5619,19 +5647,19 @@ function initAppearance() {
     Promise.resolve(syncPlaybackSelection(requestId)).catch((err) => console.error("selection sync", err));
   }
   function shouldPlaySurahBasmala(surah, ayah) {
-    return pendingSurahBasmala && Number(ayah) === 1 && Number(surah) !== 1 && Number(surah) !== 9;
+    return playback.pendingSurahBasmala && Number(ayah) === 1 && Number(surah) !== 1 && Number(surah) !== 9;
   }
   function clearSurahBasmalaPrelude() {
-    pendingSurahBasmala = false;
-    basmalaFallbackTarget = null;
+    playback.pendingSurahBasmala = false;
+    playback.basmalaFallbackTarget = null;
   }
   async function playEveryAyahBasmalaPrelude(requestId, keepExpanded) {
-    if (requestId !== playbackRequestId || reciter.provider !== "ayah" || !reciter.everyAyahId || !reciter.ayahBasmalaPrelude) return false;
-    const target = { s: play.surah, a: play.current };
-    basmalaFallbackTarget = target;
-    const src = `https://everyayah.com/data/${reciter.everyAyahId}/001001.mp3`;
-    activeSegment = null;
-    activeTimingRows = null;
+    if (requestId !== playback.playbackRequestId || playback.reciter.provider !== "ayah" || !playback.reciter.everyAyahId || !playback.reciter.ayahBasmalaPrelude) return false;
+    const target = { s: playback.play.surah, a: playback.play.current };
+    playback.basmalaFallbackTarget = target;
+    const src = `https://everyayah.com/data/${playback.reciter.everyAyahId}/001001.mp3`;
+    playback.activeSegment = null;
+    playback.activeTimingRows = null;
     audio.dataset.playMode = "basmala";
     audio.dataset.ref = playbackSourceRef();
     audio.title = "البسملة قبل بداية السورة";
@@ -5646,58 +5674,58 @@ function initAppearance() {
       } catch (_) {
       }
     }
-    audio.playbackRate = play.speed;
+    audio.playbackRate = playback.play.speed;
     updatePlayer();
     showPlayer(keepExpanded);
-    if (checkSleepTimer() || requestId !== playbackRequestId) return;
+    if (checkSleepTimer() || requestId !== playback.playbackRequestId) return;
     await audio.play();
-    if (requestId === playbackRequestId) syncPlay();
+    if (requestId === playback.playbackRequestId) syncPlay();
     return true;
   }
   function linearTimedNextRef() {
-    if (!activeTimingRows || play.repeatAyahLeft > 1) return null;
-    if (play.current < play.to) return { s: play.surah, a: play.current + 1 };
-    if (play.repeatGroupLeft > 1) return null;
-    if (continuousMode) {
-      if (play.current >= maxAyah(play.surah) && (play.repeatSurah || 1) > 1 && (play.repeatSurahLeft || 1) > 1) return { s: play.surah, a: 1 };
-      if (continuousStopRef && play.surah === continuousStopRef.s && play.current === continuousStopRef.a) return null;
-      const n = nextAyahRef(play.surah, play.current);
-      if (n && n.s === play.surah) return n;
+    if (!playback.activeTimingRows || playback.play.repeatAyahLeft > 1) return null;
+    if (playback.play.current < playback.play.to) return { s: playback.play.surah, a: playback.play.current + 1 };
+    if (playback.play.repeatGroupLeft > 1) return null;
+    if (playback.continuousMode) {
+      if (playback.play.current >= maxAyah(playback.play.surah) && (playback.play.repeatSurah || 1) > 1 && (playback.play.repeatSurahLeft || 1) > 1) return { s: playback.play.surah, a: 1 };
+      if (playback.continuousStopRef && playback.play.surah === playback.continuousStopRef.s && playback.play.current === playback.continuousStopRef.a) return null;
+      const n = nextAyahRef(playback.play.surah, playback.play.current);
+      if (n && n.s === playback.play.surah) return n;
     }
     return null;
   }
   function isFinalQuranAyah() {
-    return Number(play.surah) === 114 && Number(play.current) === Number(maxAyah(114));
+    return Number(playback.play.surah) === 114 && Number(playback.play.current) === Number(maxAyah(114));
   }
   function advanceTimedSegmentWithoutPause() {
     const n = linearTimedNextRef();
     if (!n) return false;
-    const t = activeTimingRows.find((x) => Number(x.ayah) === n.a);
+    const t = playback.activeTimingRows.find((x) => Number(x.ayah) === n.a);
     if (!t) return false;
-    if (n.s === play.surah && n.a === 1 && play.current >= maxAyah(play.surah) && (play.repeatSurahLeft || 1) > 1) play.repeatSurahLeft--;
-    play.current = n.a;
-    play.repeatAyahLeft = play.repeatAyah;
-    activeSegment = { start: Number(t.start_time) / 1e3, end: Number(t.end_time) / 1e3 };
+    if (n.s === playback.play.surah && n.a === 1 && playback.play.current >= maxAyah(playback.play.surah) && (playback.play.repeatSurahLeft || 1) > 1) playback.play.repeatSurahLeft--;
+    playback.play.current = n.a;
+    playback.play.repeatAyahLeft = playback.play.repeatAyah;
+    playback.activeSegment = { start: Number(t.start_time) / 1e3, end: Number(t.end_time) / 1e3 };
     updatePlayer();
-    const requestId = ++playbackRequestId;
+    const requestId = ++playback.playbackRequestId;
     syncPlaybackSelectionInBackground(requestId);
     return true;
   }
   function handleAudioFailure(error, requestId) {
-    if (!playbackWanted || requestId !== playbackRequestId) return;
-    const key = `${reciter.id}:${play.surah}:${play.current}`;
-    if (key !== audioRetryKey) {
-      audioRetryKey = key;
-      audioRetryCount = 0;
+    if (!playback.playbackWanted || requestId !== playback.playbackRequestId) return;
+    const key = `${playback.reciter.id}:${playback.play.surah}:${playback.play.current}`;
+    if (key !== playback.audioRetryKey) {
+      playback.audioRetryKey = key;
+      playback.audioRetryCount = 0;
     }
     const retryable = navigator.onLine && error?.name !== "NotAllowedError" && error?.name !== "NotSupportedError";
-    if (retryable && audioRetryCount < 2) {
-      if (audioRetryTimer) return;
-      const delay = 1e3 * ++audioRetryCount;
+    if (retryable && playback.audioRetryCount < 2) {
+      if (playback.audioRetryTimer) return;
+      const delay = 1e3 * ++playback.audioRetryCount;
       showToast("انقطع تحميل التلاوة؛ جارٍ إعادة المحاولة…");
-      audioRetryTimer = setTimeout(() => {
-        audioRetryTimer = null;
-        if (requestId !== playbackRequestId || checkSleepTimer()) return;
+      playback.audioRetryTimer = setTimeout(() => {
+        playback.audioRetryTimer = null;
+        if (requestId !== playback.playbackRequestId || checkSleepTimer()) return;
         delete audio.dataset.source;
         playCurrent(false);
       }, delay);
@@ -5707,12 +5735,12 @@ function initAppearance() {
     }
   }
   async function playCurrent(expand = false) {
-    playbackWanted = true;
-    clearTimeout(audioRetryTimer);
-    audioRetryTimer = null;
-    const requestId = ++playbackRequestId;
-    if (!navigator.onLine && !await ensureOfflinePlaybackReciter(play.surah)) return false;
-    if (requestId !== playbackRequestId) return;
+    playback.playbackWanted = true;
+    clearTimeout(playback.audioRetryTimer);
+    playback.audioRetryTimer = null;
+    const requestId = ++playback.playbackRequestId;
+    if (!navigator.onLine && !await ensureOfflinePlaybackReciter(playback.play.surah)) return false;
+    if (requestId !== playback.playbackRequestId) return;
     if (isSurahOnly()) normalizeWholeSurahPlayback();
     const keepExpanded = expand || document.body.classList.contains("player-expanded");
     resetAudioProgress();
@@ -5721,9 +5749,9 @@ function initAppearance() {
     syncPlaybackSelectionInBackground(requestId);
     try {
       if (isSurahOnly()) {
-        const src = wholeSurahAudioUrl(play.surah);
-        activeSegment = null;
-        activeTimingRows = null;
+        const src = wholeSurahAudioUrl(playback.play.surah);
+        playback.activeSegment = null;
+        playback.activeTimingRows = null;
         audio.dataset.playMode = "surah";
         audio.dataset.ref = playbackSourceRef();
         if (audio.dataset.source !== src) {
@@ -5732,42 +5760,42 @@ function initAppearance() {
           audio.preload = "auto";
           audio.load();
           await mediaReady();
-          if (requestId !== playbackRequestId) return;
+          if (requestId !== playback.playbackRequestId) return;
         }
         audio.currentTime = 0;
-        audio.playbackRate = play.speed;
-        if (checkSleepTimer() || requestId !== playbackRequestId) return;
+        audio.playbackRate = playback.play.speed;
+        if (checkSleepTimer() || requestId !== playback.playbackRequestId) return;
         await audio.play();
-        if (requestId === playbackRequestId) {
+        if (requestId === playback.playbackRequestId) {
           syncPlay();
           primeNextTimedSurah();
         }
         return;
       }
-      const ayahSourceId = ayahAudioSourceId(play.surah);
+      const ayahSourceId = ayahAudioSourceId(playback.play.surah);
       if (ayahSourceId) {
-        if (shouldPlaySurahBasmala(play.surah, play.current)) {
+        if (shouldPlaySurahBasmala(playback.play.surah, playback.play.current)) {
           const handled = await playEveryAyahBasmalaPrelude(requestId, keepExpanded);
-          if (requestId !== playbackRequestId) return;
+          if (requestId !== playback.playbackRequestId) return;
           if (handled) return;
           clearSurahBasmalaPrelude();
         }
-        activeSegment = null;
-        activeTimingRows = null;
-        if (reciter.riwaya) {
-          if (riwayaSurahMissing(play.surah)) {
-            playbackWanted = false;
+        playback.activeSegment = null;
+        playback.activeTimingRows = null;
+        if (playback.reciter.riwaya) {
+          if (riwayaSurahMissing(playback.play.surah)) {
+            playback.playbackWanted = false;
             syncPlay();
-            showToast(`تلاوة هذه السورة غير متوفرة برواية ${riwayaName(reciter.riwaya)}`);
+            showToast(`تلاوة هذه السورة غير متوفرة برواية ${riwayaName(playback.reciter.riwaya)}`);
             return;
           }
-          let files = riwayaFilesFor(play.surah, play.current) || [];
+          let files = riwayaFilesFor(playback.play.surah, playback.play.current) || [];
           if (!files.length) {
-            const alone = play.from === play.current && play.to === play.current;
-            const prev = play.current > 1 ? (riwayaFilesFor(play.surah, play.current - 1) || []).slice(-1) : [];
+            const alone = playback.play.from === playback.play.current && playback.play.to === playback.play.current;
+            const prev = playback.play.current > 1 ? (riwayaFilesFor(playback.play.surah, playback.play.current - 1) || []).slice(-1) : [];
             if (alone && prev.length) files = prev;
             else {
-              if (alone) showToast(`البسملة ليست آية في عدّ رواية ${riwayaName(reciter.riwaya)}`);
+              if (alone) showToast(`البسملة ليست آية في عدّ رواية ${riwayaName(playback.reciter.riwaya)}`);
               await finishCurrentAyah();
               return;
             }
@@ -5777,7 +5805,7 @@ function initAppearance() {
         } else riwayaRest = [];
         audio.dataset.playMode = "ayah";
         audio.dataset.ref = playbackSourceRef();
-        const src = reciter.riwaya ? riwayaFirst : audioUrl(play.surah, play.current);
+        const src = playback.reciter.riwaya ? riwayaFirst : audioUrl(playback.play.surah, playback.play.current);
         if (audio.dataset.source !== src) {
           audio.dataset.source = src;
           audio.src = src;
@@ -5788,25 +5816,25 @@ function initAppearance() {
           } catch (_) {
           }
         }
-        audio.playbackRate = play.speed;
-        if (checkSleepTimer() || requestId !== playbackRequestId) return;
+        audio.playbackRate = playback.play.speed;
+        if (checkSleepTimer() || requestId !== playback.playbackRequestId) return;
         await audio.play();
-        if (requestId !== playbackRequestId) return;
+        if (requestId !== playback.playbackRequestId) return;
         syncPlay();
         primeNextEveryAyah();
         return;
       }
       if (isTimedProvider()) {
-        if (activeTimingRows && activeTimingSurah !== play.surah) {
-          activeSegment = null;
-          activeTimingRows = null;
+        if (playback.activeTimingRows && playback.activeTimingSurah !== playback.play.surah) {
+          playback.activeSegment = null;
+          playback.activeTimingRows = null;
           if (!audio.paused) audio.pause();
         }
         const { src, rows, t } = await resolveGaplessForCurrentSurah();
-        if (requestId !== playbackRequestId) return;
-        activeTimingRows = rows;
-        activeTimingSurah = play.surah;
-        activeSegment = { start: Number(t.start_time) / 1e3, end: Number(t.end_time) / 1e3 };
+        if (requestId !== playback.playbackRequestId) return;
+        playback.activeTimingRows = rows;
+        playback.activeTimingSurah = playback.play.surah;
+        playback.activeSegment = { start: Number(t.start_time) / 1e3, end: Number(t.end_time) / 1e3 };
         audio.dataset.playMode = "gapless";
         audio.dataset.ref = playbackSourceRef();
         if (audio.dataset.source !== src) {
@@ -5815,19 +5843,19 @@ function initAppearance() {
           audio.preload = "auto";
           audio.load();
           await mediaReady();
-          if (requestId !== playbackRequestId) return;
+          if (requestId !== playback.playbackRequestId) return;
         }
-        if (shouldPlaySurahBasmala(play.surah, play.current)) {
+        if (shouldPlaySurahBasmala(playback.play.surah, playback.play.current)) {
           audio.currentTime = 0;
           clearSurahBasmalaPrelude();
         } else {
-          pendingSurahBasmala = false;
-          audio.currentTime = activeSegment.start;
+          playback.pendingSurahBasmala = false;
+          audio.currentTime = playback.activeSegment.start;
         }
-        audio.playbackRate = play.speed;
-        if (checkSleepTimer() || requestId !== playbackRequestId) return;
+        audio.playbackRate = playback.play.speed;
+        if (checkSleepTimer() || requestId !== playback.playbackRequestId) return;
         await audio.play();
-        if (requestId === playbackRequestId) {
+        if (requestId === playback.playbackRequestId) {
           syncPlay();
           primeNextTimedSurah();
         }
@@ -5835,10 +5863,10 @@ function initAppearance() {
       }
       throw new Error("unknown reciter provider");
     } catch (e) {
-      if (requestId !== playbackRequestId) return;
+      if (requestId !== playback.playbackRequestId) return;
       console.error(e);
-      activeSegment = null;
-      activeTimingRows = null;
+      playback.activeSegment = null;
+      playback.activeTimingRows = null;
       handleAudioFailure(e, requestId);
     }
   }
@@ -5849,10 +5877,10 @@ function initAppearance() {
     }
     const v = verseParts(reading.selectedKey);
     detachQueue();
-    pendingSurahBasmala = false;
-    basmalaFallbackTarget = null;
-    continuousStopRef = null;
-    play = { surah: v.s, from: v.a, to: v.a, current: v.a, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: 1 };
+    playback.pendingSurahBasmala = false;
+    playback.basmalaFallbackTarget = null;
+    playback.continuousStopRef = null;
+    playback.play = { surah: v.s, from: v.a, to: v.a, current: v.a, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: 1 };
     await playCurrent(true);
   }
   document.getElementById("listenBtn").onclick = startSelected;
@@ -5862,10 +5890,10 @@ function initAppearance() {
   document.getElementById("panelPlay").onclick = async () => {
     if (audio.paused) await resumePlayback();
     else {
-      playbackWanted = false;
-      playbackRequestId++;
-      clearTimeout(audioRetryTimer);
-      audioRetryTimer = null;
+      playback.playbackWanted = false;
+      playback.playbackRequestId++;
+      clearTimeout(playback.audioRetryTimer);
+      playback.audioRetryTimer = null;
       audio.pause();
     }
     syncPlay();
@@ -5886,18 +5914,18 @@ function initAppearance() {
   }
   async function movePlayerTo(ref2) {
     if (!ref2) return;
-    continuousStopRef = null;
-    const changedSurah = ref2.s !== play.surah;
+    playback.continuousStopRef = null;
+    const changedSurah = ref2.s !== playback.play.surah;
     if (changedSurah) detachQueue();
-    pendingSurahBasmala = false;
-    basmalaFallbackTarget = null;
-    play.surah = ref2.s;
-    play.current = ref2.a;
-    play.repeatAyahLeft = play.repeatAyah;
+    playback.pendingSurahBasmala = false;
+    playback.basmalaFallbackTarget = null;
+    playback.play.surah = ref2.s;
+    playback.play.current = ref2.a;
+    playback.play.repeatAyahLeft = playback.play.repeatAyah;
     if (changedSurah) {
-      play.from = ref2.a;
-      play.to = ref2.a;
-      play.repeatGroupLeft = play.repeatGroup;
+      playback.play.from = ref2.a;
+      playback.play.to = ref2.a;
+      playback.play.repeatGroupLeft = playback.play.repeatGroup;
     }
     await playCurrent(false);
   }
@@ -5906,10 +5934,10 @@ function initAppearance() {
       await tayassurPlay(tayassur.i + direction);
       return;
     }
-    if (queueActive) {
-      let index = queueIndex + direction;
-      if (repeatMode === "all") index = (index + playbackQueue.length) % playbackQueue.length;
-      if (index < 0 || index >= playbackQueue.length) {
+    if (playback.queueActive) {
+      let index = playback.queueIndex + direction;
+      if (playback.repeatMode === "all") index = (index + playback.playbackQueue.length) % playback.playbackQueue.length;
+      if (index < 0 || index >= playback.playbackQueue.length) {
         showToast(direction > 0 ? "هذه آخر سورة في القائمة" : "هذه أول سورة في القائمة");
         return;
       }
@@ -5917,94 +5945,94 @@ function initAppearance() {
       return;
     }
     if (isSurahOnly()) {
-      let s = play.surah + direction;
-      if (repeatMode === "all") s = (s + 113) % 114 + 1;
+      let s = playback.play.surah + direction;
+      if (playback.repeatMode === "all") s = (s + 113) % 114 + 1;
       if (s < 1 || s > 114) {
         showToast("وصلت إلى نهاية المصحف في هذا الاتجاه");
         return;
       }
-      play.surah = s;
+      playback.play.surah = s;
       await playCurrent(false);
       return;
     }
-    await movePlayerTo(direction > 0 ? nextAyahRef(play.surah, play.current) : previousAyahRef(play.surah, play.current));
+    await movePlayerTo(direction > 0 ? nextAyahRef(playback.play.surah, playback.play.current) : previousAyahRef(playback.play.surah, playback.play.current));
   }
   document.getElementById("audioPrev").onclick = () => stepPlayer(-1);
   document.getElementById("audioNext").onclick = () => stepPlayer(1);
   document.getElementById("continuousBtn").onclick = () => {
-    continuousMode = !continuousMode;
-    repeatMode = "off";
+    playback.continuousMode = !playback.continuousMode;
+    playback.repeatMode = "off";
     detachQueue();
-    continuousStopRef = null;
-    storageSet(STORAGE_KEYS.continuous, continuousMode ? "1" : "0");
-    play.repeatAyah = 1;
-    play.repeatAyahLeft = 1;
-    play.repeatSurah = 1;
-    play.repeatSurahLeft = 1;
+    playback.continuousStopRef = null;
+    storageSet(STORAGE_KEYS.continuous, playback.continuousMode ? "1" : "0");
+    playback.play.repeatAyah = 1;
+    playback.play.repeatAyahLeft = 1;
+    playback.play.repeatSurah = 1;
+    playback.play.repeatSurahLeft = 1;
     updatePlayer();
     primeNextEveryAyah();
-    if (continuousMode) primeNextTimedSurah();
-    showToast(isSurahOnly() ? continuousMode ? "ستتابع التلاوة حسب ترتيب السور" : "ستتوقف التلاوة عند نهاية السورة" : continuousMode ? "ستستمر التلاوة بعد الآية المحددة" : "ستتوقف التلاوة عند نهاية التحديد");
+    if (playback.continuousMode) primeNextTimedSurah();
+    showToast(isSurahOnly() ? playback.continuousMode ? "ستتابع التلاوة حسب ترتيب السور" : "ستتوقف التلاوة عند نهاية السورة" : playback.continuousMode ? "ستستمر التلاوة بعد الآية المحددة" : "ستتوقف التلاوة عند نهاية التحديد");
   };
   document.getElementById("panelQari").onchange = async (e) => {
-    reciter = RECITERS.find((r) => r.id === e.target.value) || defaultReciter();
-    playbackRequestId++;
+    playback.reciter = RECITERS.find((r) => r.id === e.target.value) || defaultReciter();
+    playback.playbackRequestId++;
     audio.pause();
-    activeSegment = null;
-    activeTimingRows = null;
+    playback.activeSegment = null;
+    playback.activeTimingRows = null;
     releaseAudioPreload();
-    pendingSurahBasmala = false;
-    basmalaFallbackTarget = null;
+    playback.pendingSurahBasmala = false;
+    playback.basmalaFallbackTarget = null;
     delete audio.dataset.source;
     delete audio.dataset.playMode;
     audio.removeAttribute("src");
     audio.load();
-    storageJsonSet(STORAGE_KEYS.qari, reciter);
+    storageJsonSet(STORAGE_KEYS.qari, playback.reciter);
     updatePlayer();
     if (document.body.classList.contains("player-on")) await playCurrent(false);
   };
   const speeds = [0.75, 1, 1.25, 1.5, 2];
   document.getElementById("speedBtn").onclick = () => {
-    let i = speeds.indexOf(play.speed);
-    play.speed = speeds[(i + 1) % speeds.length];
-    audio.playbackRate = play.speed;
+    let i = speeds.indexOf(playback.play.speed);
+    playback.play.speed = speeds[(i + 1) % speeds.length];
+    audio.playbackRate = playback.play.speed;
     updatePlayer();
   };
   document.getElementById("repeatBtn").onclick = () => {
-    repeatMode = repeatMode === "off" ? "one" : repeatMode === "one" ? "all" : "off";
-    if (repeatMode !== "off") {
-      continuousMode = true;
+    playback.repeatMode = playback.repeatMode === "off" ? "one" : playback.repeatMode === "one" ? "all" : "off";
+    if (playback.repeatMode !== "off") {
+      playback.continuousMode = true;
       storageSet(STORAGE_KEYS.continuous, "1");
-      continuousStopRef = null;
-      play.repeatAyah = play.repeatAyahLeft = play.repeatGroup = play.repeatGroupLeft = play.repeatSurah = play.repeatSurahLeft = 1;
+      playback.continuousStopRef = null;
+      playback.play.repeatAyah = playback.play.repeatAyahLeft = playback.play.repeatGroup = playback.play.repeatGroupLeft = playback.play.repeatSurah = playback.play.repeatSurahLeft = 1;
     }
     updatePlayer();
     primeNextEveryAyah();
     primeNextTimedSurah();
-    showToast(repeatMode === "one" ? "ستتكرر السورة حتى تلغي التكرار" : repeatMode === "all" ? queueActive ? "ستتكرر قائمة التشغيل كاملة" : "ستستمر التلاوة حسب ترتيب المصحف وتعود إلى أوله بعد سورة الناس" : "أُلغي التكرار");
+    showToast(playback.repeatMode === "one" ? "ستتكرر السورة حتى تلغي التكرار" : playback.repeatMode === "all" ? playback.queueActive ? "ستتكرر قائمة التشغيل كاملة" : "ستستمر التلاوة حسب ترتيب المصحف وتعود إلى أوله بعد سورة الناس" : "أُلغي التكرار");
   };
   function nextSurahRef() {
-    if (repeatMode === "one") return { s: play.surah, a: 1 };
-    if (queueActive) {
-      const next = queueIndex + 1;
-      if (next < playbackQueue.length) return { s: playbackQueue[next].s, a: 1 };
-      return repeatMode === "all" && playbackQueue.length ? { s: playbackQueue[0].s, a: 1 } : null;
+    if (playback.repeatMode === "one") return { s: playback.play.surah, a: 1 };
+    if (playback.queueActive) {
+      const next = playback.queueIndex + 1;
+      if (next < playback.playbackQueue.length) return { s: playback.playbackQueue[next].s, a: 1 };
+      return playback.repeatMode === "all" && playback.playbackQueue.length ? { s: playback.playbackQueue[0].s, a: 1 } : null;
     }
-    return play.surah < 114 ? { s: play.surah + 1, a: 1 } : repeatMode === "all" ? { s: 1, a: 1 } : null;
+    return playback.play.surah < 114 ? { s: playback.play.surah + 1, a: 1 } : playback.repeatMode === "all" ? { s: 1, a: 1 } : null;
   }
   function atSurahEnd() {
-    return isSurahOnly() ? audio.ended : Number(play.current) >= Number(maxAyah(play.surah));
+    return isSurahOnly() ? audio.ended : Number(playback.play.current) >= Number(maxAyah(playback.play.surah));
   }
   function detachQueue() {
-    queueActive = false;
-    queueIndex = -1;
-    if (repeatMode === "all") repeatMode = "off";
+    playback.queueActive = false;
+    playback.queueIndex = -1;
+    if (playback.repeatMode === "all") playback.repeatMode = "off";
   }
   function stopAtTimerBoundary() {
-    if (sleepAfterSurah && atSurahEnd()) {
+    if (playback.sleepAfterSurah && atSurahEnd()) {
       clearSleepTimer();
-      playbackRequestId++;
-      playbackWanted = false;
+      playback.playbackRequestId++;
+      playback.playbackWanted = false;
       audio.pause();
       syncPlay();
       completeAudioProgress();
@@ -6015,128 +6043,128 @@ function initAppearance() {
   }
   async function finishWholeSurah() {
     if (checkSleepTimer()) return;
-    if (sleepAfterSurah) {
+    if (playback.sleepAfterSurah) {
       clearSleepTimer();
-      playbackRequestId++;
-      playbackWanted = false;
+      playback.playbackRequestId++;
+      playback.playbackWanted = false;
       audio.pause();
       syncPlay();
       completeAudioProgress();
       showToast("توقف الاستماع بعد نهاية السورة");
       return;
     }
-    const next = continuousMode ? nextSurahRef() : null;
+    const next = playback.continuousMode ? nextSurahRef() : null;
     if (next) {
-      if (queueActive && repeatMode !== "one") queueIndex = (queueIndex + 1) % playbackQueue.length;
-      play.surah = next.s;
+      if (playback.queueActive && playback.repeatMode !== "one") playback.queueIndex = (playback.queueIndex + 1) % playback.playbackQueue.length;
+      playback.play.surah = next.s;
       await playCurrent(false);
       return;
     }
-    playbackWanted = false;
+    playback.playbackWanted = false;
     audio.pause();
     syncPlay();
     completeAudioProgress();
   }
   async function finishCurrentAyah() {
     if (stopAtTimerBoundary()) return;
-    if (continuousMode && atSurahEnd() && repeatMode === "one") {
-      play.current = play.from = play.to = 1;
-      pendingSurahBasmala = play.surah !== 1 && play.surah !== 9;
+    if (playback.continuousMode && atSurahEnd() && playback.repeatMode === "one") {
+      playback.play.current = playback.play.from = playback.play.to = 1;
+      playback.pendingSurahBasmala = playback.play.surah !== 1 && playback.play.surah !== 9;
       await playCurrent(false);
       return;
     }
-    if (play.repeatAyahLeft > 1) {
-      play.repeatAyahLeft--;
+    if (playback.play.repeatAyahLeft > 1) {
+      playback.play.repeatAyahLeft--;
       await playCurrent(false);
       return;
     }
-    play.repeatAyahLeft = play.repeatAyah;
-    if (play.current < play.to) {
-      play.current++;
+    playback.play.repeatAyahLeft = playback.play.repeatAyah;
+    if (playback.play.current < playback.play.to) {
+      playback.play.current++;
       await playCurrent(false);
       return;
     }
-    if (play.repeatGroupLeft > 1) {
-      play.repeatGroupLeft--;
-      play.current = play.from;
+    if (playback.play.repeatGroupLeft > 1) {
+      playback.play.repeatGroupLeft--;
+      playback.play.current = playback.play.from;
       await playCurrent(false);
       return;
     }
-    if (continuousMode) {
-      if (play.current >= maxAyah(play.surah) && (play.repeatSurah || 1) > 1 && (play.repeatSurahLeft || 1) > 1) {
-        play.repeatSurahLeft--;
-        play.from = 1;
-        play.to = 1;
-        play.current = 1;
-        play.repeatAyahLeft = 1;
-        play.repeatGroupLeft = 1;
-        pendingSurahBasmala = play.surah !== 1 && play.surah !== 9;
+    if (playback.continuousMode) {
+      if (playback.play.current >= maxAyah(playback.play.surah) && (playback.play.repeatSurah || 1) > 1 && (playback.play.repeatSurahLeft || 1) > 1) {
+        playback.play.repeatSurahLeft--;
+        playback.play.from = 1;
+        playback.play.to = 1;
+        playback.play.current = 1;
+        playback.play.repeatAyahLeft = 1;
+        playback.play.repeatGroupLeft = 1;
+        playback.pendingSurahBasmala = playback.play.surah !== 1 && playback.play.surah !== 9;
         await playCurrent(false);
         return;
       }
-      if (continuousStopRef && play.surah === continuousStopRef.s && play.current === continuousStopRef.a) {
+      if (playback.continuousStopRef && playback.play.surah === playback.continuousStopRef.s && playback.play.current === playback.continuousStopRef.a) {
         if (tayassurActive()) {
           await tayassurPlay(tayassur.i + 1);
           return;
         }
-        continuousStopRef = null;
-        playbackWanted = false;
+        playback.continuousStopRef = null;
+        playback.playbackWanted = false;
         audio.pause();
         syncPlay();
         completeAudioProgress();
         return;
       }
-      const previousSurah = play.surah, n = atSurahEnd() ? nextSurahRef() : nextAyahRef(play.surah, play.current);
-      if (atSurahEnd() && n && queueActive && repeatMode !== "one") queueIndex = (queueIndex + 1) % playbackQueue.length;
+      const previousSurah = playback.play.surah, n = atSurahEnd() ? nextSurahRef() : nextAyahRef(playback.play.surah, playback.play.current);
+      if (atSurahEnd() && n && playback.queueActive && playback.repeatMode !== "one") playback.queueIndex = (playback.queueIndex + 1) % playback.playbackQueue.length;
       if (n) {
-        if (n.s !== previousSurah) play.repeatSurahLeft = play.repeatSurah || 1;
-        const changedSurah = n.s !== play.surah;
-        play.surah = n.s;
-        play.current = n.a;
+        if (n.s !== previousSurah) playback.play.repeatSurahLeft = playback.play.repeatSurah || 1;
+        const changedSurah = n.s !== playback.play.surah;
+        playback.play.surah = n.s;
+        playback.play.current = n.a;
         if (changedSurah) {
-          play.from = n.a;
-          play.to = n.a;
-          pendingSurahBasmala = n.a === 1 && n.s !== 1 && n.s !== 9;
+          playback.play.from = n.a;
+          playback.play.to = n.a;
+          playback.pendingSurahBasmala = n.a === 1 && n.s !== 1 && n.s !== 9;
         } else {
-          pendingSurahBasmala = false;
+          playback.pendingSurahBasmala = false;
         }
-        play.repeatAyahLeft = play.repeatAyah;
-        play.repeatGroupLeft = 1;
+        playback.play.repeatAyahLeft = playback.play.repeatAyah;
+        playback.play.repeatGroupLeft = 1;
         await playCurrent(false);
         return;
       }
     }
-    playbackWanted = false;
+    playback.playbackWanted = false;
     audio.pause();
     syncPlay();
     completeAudioProgress();
   }
   function reconcileTimedPosition(ended = false) {
-    if (audio.dataset.playMode !== "gapless" || !activeTimingRows || !continuousMode || play.repeatAyah > 1 || play.repeatGroup > 1) return;
-    let row = ended ? activeTimingRows[activeTimingRows.length - 1] : timingRowAt(audio.currentTime);
-    if (continuousStopRef && continuousStopRef.s === play.surah && Number(row?.ayah) > continuousStopRef.a) row = activeTimingRows.find((x) => Number(x.ayah) === continuousStopRef.a);
-    if (!row || Number(row.ayah) === play.current) return;
-    play.current = Number(row.ayah);
-    activeSegment = { start: Number(row.start_time) / 1e3, end: Number(row.end_time) / 1e3 };
+    if (audio.dataset.playMode !== "gapless" || !playback.activeTimingRows || !playback.continuousMode || playback.play.repeatAyah > 1 || playback.play.repeatGroup > 1) return;
+    let row = ended ? playback.activeTimingRows[playback.activeTimingRows.length - 1] : timingRowAt(audio.currentTime);
+    if (playback.continuousStopRef && playback.continuousStopRef.s === playback.play.surah && Number(row?.ayah) > playback.continuousStopRef.a) row = playback.activeTimingRows.find((x) => Number(x.ayah) === playback.continuousStopRef.a);
+    if (!row || Number(row.ayah) === playback.play.current) return;
+    playback.play.current = Number(row.ayah);
+    playback.activeSegment = { start: Number(row.start_time) / 1e3, end: Number(row.end_time) / 1e3 };
     updatePlayer();
-    syncPlaybackSelectionInBackground(++playbackRequestId);
+    syncPlaybackSelectionInBackground(++playback.playbackRequestId);
   }
   audio.ontimeupdate = () => {
     if (checkSleepTimer()) return;
     reconcileTimedPosition();
     if (!progressSeeking) paintAudioProgress();
     updateMediaSessionPosition();
-    if (activeSegment) {
+    if (playback.activeSegment) {
       if (isFinalQuranAyah()) return;
-      if (continuousMode && Number(play.current) >= Number(maxAyah(play.surah))) return;
-      if (!segmentAdvancing && !audio.paused && audio.currentTime >= activeSegment.end) {
-        segmentAdvancing = true;
+      if (playback.continuousMode && Number(playback.play.current) >= Number(maxAyah(playback.play.surah))) return;
+      if (!playback.segmentAdvancing && !audio.paused && audio.currentTime >= playback.activeSegment.end) {
+        playback.segmentAdvancing = true;
         if (advanceTimedSegmentWithoutPause()) {
-          segmentAdvancing = false;
+          playback.segmentAdvancing = false;
         } else {
           if (!tayassurAtBoundary()) audio.pause();
           Promise.resolve(finishCurrentAyah()).finally(() => {
-            segmentAdvancing = false;
+            playback.segmentAdvancing = false;
           });
         }
       }
@@ -6169,27 +6197,27 @@ function initAppearance() {
   };
   audio.onpause = syncPlay;
   audio.addEventListener("error", () => {
-    if (audio.error?.code === 2 && document.body.classList.contains("player-on")) handleAudioFailure(new Error("audio network"), playbackRequestId);
+    if (audio.error?.code === 2 && document.body.classList.contains("player-on")) handleAudioFailure(new Error("audio network"), playback.playbackRequestId);
   });
   installMediaSession();
   audio.onended = async () => {
     if (audio.dataset.playMode === "basmala") {
-      const target = basmalaFallbackTarget;
+      const target = playback.basmalaFallbackTarget;
       clearSurahBasmalaPrelude();
-      if (target && target.s === play.surah && target.a === play.current) {
+      if (target && target.s === playback.play.surah && target.a === playback.play.current) {
         delete audio.dataset.source;
         delete audio.dataset.playMode;
         await playCurrent(false);
       }
       return;
     }
-    if (segmentAdvancing) return;
+    if (playback.segmentAdvancing) return;
     if (audio.dataset.playMode === "surah") {
-      segmentAdvancing = true;
+      playback.segmentAdvancing = true;
       try {
         await finishWholeSurah();
       } finally {
-        segmentAdvancing = false;
+        playback.segmentAdvancing = false;
       }
       return;
     }
@@ -6197,20 +6225,20 @@ function initAppearance() {
       const src = riwayaRest.shift();
       audio.dataset.source = src;
       audio.src = src;
-      audio.playbackRate = play.speed;
+      audio.playbackRate = playback.play.speed;
       try {
         await audio.play();
       } catch (e) {
-        handleAudioFailure(e, playbackRequestId);
+        handleAudioFailure(e, playback.playbackRequestId);
       }
       return;
     }
     reconcileTimedPosition(true);
-    segmentAdvancing = true;
+    playback.segmentAdvancing = true;
     try {
       await finishCurrentAyah();
     } finally {
-      segmentAdvancing = false;
+      playback.segmentAdvancing = false;
     }
   };
   function opts(max, sel) {
@@ -6239,7 +6267,7 @@ function initAppearance() {
     return [...reading.chapterMap.values()].sort((a, b) => Number(a.id) - Number(b.id)).map((c) => `<option value="${Number(c.id)}" ${Number(c.id) === Number(selected) ? "selected" : ""}>${ar(Number(c.id))} - ${escapeHtml(c.name_arabic || "")}</option>`).join("");
   }
   document.getElementById("audioJump").onclick = () => {
-    const initialS = Number(play.surah) || 1, initialA = Number(play.current) || 1;
+    const initialS = Number(playback.play.surah) || 1, initialA = Number(playback.play.current) || 1;
     const b = sheet("الانتقال إلى", `<div class="settings">
     <div class="field"><label>السورة</label><select id="jumpSurah">${playerSurahOptions(initialS)}</select></div>
     <div class="field" ${isSurahOnly() ? "hidden" : ""}><label>الآية</label><select id="jumpAyah" ${isSurahOnly() ? "disabled" : ""}>${audioAyahOptions(initialS, initialA)}</select></div>
@@ -6255,28 +6283,28 @@ function initAppearance() {
     b.querySelector("#applyAudioJump").onclick = async () => {
       const s = Number(ss.value) || 1, start = isSurahOnly() ? { ayah: 1, basmala: false } : audioStartSelection(s, aa.value), a = start.ayah;
       detachQueue();
-      pendingSurahBasmala = start.basmala;
-      basmalaFallbackTarget = null;
-      play.surah = s;
-      play.from = a;
-      play.to = a;
-      play.current = a;
-      continuousStopRef = null;
-      play.repeatAyahLeft = play.repeatAyah;
-      play.repeatGroup = 1;
-      play.repeatGroupLeft = 1;
-      play.repeatSurah = 1;
-      play.repeatSurahLeft = 1;
+      playback.pendingSurahBasmala = start.basmala;
+      playback.basmalaFallbackTarget = null;
+      playback.play.surah = s;
+      playback.play.from = a;
+      playback.play.to = a;
+      playback.play.current = a;
+      playback.continuousStopRef = null;
+      playback.play.repeatAyahLeft = playback.play.repeatAyah;
+      playback.play.repeatGroup = 1;
+      playback.play.repeatGroupLeft = 1;
+      playback.play.repeatSurah = 1;
+      playback.play.repeatSurahLeft = 1;
       b.remove();
       await playCurrent(true);
     };
   };
   document.getElementById("audioSettings").onclick = () => {
-    const s = reading.selectedKey ? verseParts(reading.selectedKey).s : play.surah, max = maxAyah(s);
+    const s = reading.selectedKey ? verseParts(reading.selectedKey).s : playback.play.surah, max = maxAyah(s);
     const b = sheet("إعدادات الاستماع", `<div class="settings">
-    <div class="field"><label>القارئ</label><select id="qari">${RECITERS.map((r) => `<option value="${escapeHtml(r.id)}" ${r.id === reciter.id ? "selected" : ""}>${escapeHtml(r.name)}</option>`).join("")}</select></div>
+    <div class="field"><label>القارئ</label><select id="qari">${RECITERS.map((r) => `<option value="${escapeHtml(r.id)}" ${r.id === playback.reciter.id ? "selected" : ""}>${escapeHtml(r.name)}</option>`).join("")}</select></div>
     <p class="player-hint" id="surahOnlySettingsHint" hidden>${SURAH_ONLY_HINT}</p>
-    <div class="grid2 audio-verse-settings"><div class="field"><label>من الآية</label><select id="from">${audioAyahOptions(s, pendingSurahBasmala ? "basmala" : play.from)}</select></div><div class="field"><label>إلى الآية</label><select id="to">${opts(max, play.to)}</select></div></div>
+    <div class="grid2 audio-verse-settings"><div class="field"><label>من الآية</label><select id="from">${audioAyahOptions(s, playback.pendingSurahBasmala ? "basmala" : playback.play.from)}</select></div><div class="field"><label>إلى الآية</label><select id="to">${opts(max, playback.play.to)}</select></div></div>
     <div class="grid2 audio-verse-settings"><div class="field"><label>تكرار المجموعة</label><select id="grp"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div><div class="field"><label>تكرار كل آية</label><select id="each"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div></div>
     <div class="field"><label>السرعة</label><select id="speed"><option value=".75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></div>
     <button type="button" class="apply" id="applyAudio">تطبيق وتشغيل</button></div>`);
@@ -6291,51 +6319,51 @@ function initAppearance() {
     }
     b.querySelector("#qari").onchange = syncSettingsCapabilities;
     syncSettingsCapabilities();
-    b.querySelector("#grp").value = String(play.repeatGroup);
-    b.querySelector("#each").value = String(play.repeatAyah);
-    b.querySelector("#speed").value = String(play.speed);
+    b.querySelector("#grp").value = String(playback.play.repeatGroup);
+    b.querySelector("#each").value = String(playback.play.repeatAyah);
+    b.querySelector("#speed").value = String(playback.play.speed);
     b.querySelector("#applyAudio").onclick = async () => {
-      reciter = RECITERS.find((r) => r.id === b.querySelector("#qari").value) || defaultReciter();
-      playbackRequestId++;
+      playback.reciter = RECITERS.find((r) => r.id === b.querySelector("#qari").value) || defaultReciter();
+      playback.playbackRequestId++;
       audio.pause();
-      activeSegment = null;
-      activeTimingRows = null;
+      playback.activeSegment = null;
+      playback.activeTimingRows = null;
       releaseAudioPreload();
-      basmalaFallbackTarget = null;
+      playback.basmalaFallbackTarget = null;
       delete audio.dataset.source;
       delete audio.dataset.playMode;
       audio.removeAttribute("src");
       audio.load();
-      storageJsonSet(STORAGE_KEYS.qari, reciter);
+      storageJsonSet(STORAGE_KEYS.qari, playback.reciter);
       const start = isSurahOnly() ? { ayah: 1, basmala: false } : audioStartSelection(s, b.querySelector("#from").value), f = start.ayah, t = isSurahOnly() ? 1 : +b.querySelector("#to").value;
       if (t < f) {
         showToast("اختر نهاية بعد البداية");
         return;
       }
       detachQueue();
-      repeatMode = "off";
-      pendingSurahBasmala = start.basmala;
-      continuousStopRef = null;
-      play = { surah: s, from: f, to: t, current: f, repeatAyah: +b.querySelector("#each").value, repeatAyahLeft: +b.querySelector("#each").value, repeatGroup: +b.querySelector("#grp").value, repeatGroupLeft: +b.querySelector("#grp").value, repeatSurah: 1, repeatSurahLeft: 1, speed: +b.querySelector("#speed").value };
+      playback.repeatMode = "off";
+      playback.pendingSurahBasmala = start.basmala;
+      playback.continuousStopRef = null;
+      playback.play = { surah: s, from: f, to: t, current: f, repeatAyah: +b.querySelector("#each").value, repeatAyahLeft: +b.querySelector("#each").value, repeatGroup: +b.querySelector("#grp").value, repeatGroupLeft: +b.querySelector("#grp").value, repeatSurah: 1, repeatSurahLeft: 1, speed: +b.querySelector("#speed").value };
       b.remove();
       await playCurrent(true);
     };
   };
   function clearSleepTimer() {
-    clearInterval(sleepTimerId);
-    sleepTimerId = null;
-    sleepDeadline = 0;
-    sleepAfterSurah = false;
+    clearInterval(playback.sleepTimerId);
+    playback.sleepTimerId = null;
+    playback.sleepDeadline = 0;
+    playback.sleepAfterSurah = false;
     const l = document.getElementById("timerLabel");
     if (l) l.textContent = "—";
   }
   function checkSleepTimer() {
-    if (!sleepDeadline || Date.now() < sleepDeadline) return false;
+    if (!playback.sleepDeadline || Date.now() < playback.sleepDeadline) return false;
     clearSleepTimer();
-    playbackWanted = false;
-    playbackRequestId++;
-    clearTimeout(audioRetryTimer);
-    audioRetryTimer = null;
+    playback.playbackWanted = false;
+    playback.playbackRequestId++;
+    clearTimeout(playback.audioRetryTimer);
+    playback.audioRetryTimer = null;
     audio.pause();
     syncPlay();
     showToast("توقف الاستماع بانتهاء المؤقت");
@@ -6344,12 +6372,12 @@ function initAppearance() {
   function setSleepTimer(seconds) {
     clearSleepTimer();
     if (!seconds) return;
-    sleepDeadline = Date.now() + seconds * 1e3;
+    playback.sleepDeadline = Date.now() + seconds * 1e3;
     const tick = () => {
-      if (!checkSleepTimer()) document.getElementById("timerLabel").textContent = formatAudioTime(Math.ceil((sleepDeadline - Date.now()) / 1e3));
+      if (!checkSleepTimer()) document.getElementById("timerLabel").textContent = formatAudioTime(Math.ceil((playback.sleepDeadline - Date.now()) / 1e3));
     };
     tick();
-    sleepTimerId = setInterval(tick, 1e3);
+    playback.sleepTimerId = setInterval(tick, 1e3);
   }
   document.addEventListener("visibilitychange", () => {
     checkSleepTimer();
@@ -6368,7 +6396,7 @@ function initAppearance() {
     }
   }
   document.getElementById("sleepTimer").onclick = () => {
-    const remaining = sleepDeadline ? Math.max(0, Math.ceil((sleepDeadline - Date.now()) / 1e3)) : 1800;
+    const remaining = playback.sleepDeadline ? Math.max(0, Math.ceil((playback.sleepDeadline - Date.now()) / 1e3)) : 1800;
     const values = [Math.floor(remaining / 3600), Math.floor(remaining % 3600 / 60), remaining % 60];
     const units = [{ name: "ساعة", max: 23 }, { name: "دقيقة", max: 59 }, { name: "ثانية", max: 59 }];
     const b = sheet("مؤقت إيقاف التلاوة", `<div class="settings">
@@ -6442,9 +6470,9 @@ function initAppearance() {
     };
     b.querySelector("#endSurahTimer").onclick = () => {
       clearSleepTimer();
-      sleepAfterSurah = true;
-      continuousMode = true;
-      continuousStopRef = null;
+      playback.sleepAfterSurah = true;
+      playback.continuousMode = true;
+      playback.continuousStopRef = null;
       storageSet(STORAGE_KEYS.continuous, "1");
       updatePlayer();
       document.getElementById("timerLabel").textContent = "نهاية";
@@ -6457,10 +6485,10 @@ function initAppearance() {
     };
   };
   let riwayaAudioData = null, riwayaRest = [], riwayaFirst = "", hafsReciter = null;
-  function riwayaFilesFor(s, a, r = reciter) {
+  function riwayaFilesFor(s, a, r = playback.reciter) {
     return r.riwaya && riwayaAudioData ? riwayaAyahFiles(riwayaAudioData, r.riwaya, s, a) : null;
   }
-  function riwayaSurahMissing(s, r = reciter) {
+  function riwayaSurahMissing(s, r = playback.reciter) {
     return !!(r.riwaya && riwayaAudioData?.reciters[r.riwaya]?.missing?.includes(Number(s)));
   }
   const riwayaPlayerApplies = () => !location.pathname.startsWith("/quran-listen");
@@ -6472,7 +6500,7 @@ function initAppearance() {
     if (!riwayaPlayerApplies()) return;
     const r = riwaya();
     const want = r === "hafs" ? null : r;
-    if ((reciter.riwaya || null) === want) return;
+    if ((playback.reciter.riwaya || null) === want) return;
     let next;
     if (want) {
       try {
@@ -6483,11 +6511,11 @@ function initAppearance() {
       }
       if (riwaya() !== want) return;
       const rec = riwayaAudioData.reciters[want];
-      if (!reciter.riwaya) hafsReciter = reciter;
+      if (!playback.reciter.riwaya) hafsReciter = playback.reciter;
       next = { id: "riwaya:" + want, name: `${rec.name} — برواية ${riwayaName(want)}`, provider: "ayah", riwaya: want };
     } else next = hafsReciter || RECITERS.find((x) => x.id === storageJsonGet(STORAGE_KEYS.qari, null)?.id) || defaultReciter();
     const wasPlaying = document.body.classList.contains("player-on") && !audio.paused;
-    playbackRequestId++;
+    playback.playbackRequestId++;
     audio.pause();
     riwayaRest = [];
     releaseAudioPreload();
@@ -6495,7 +6523,7 @@ function initAppearance() {
     delete audio.dataset.playMode;
     audio.removeAttribute("src");
     audio.load();
-    reciter = next;
+    playback.reciter = next;
     document.documentElement.classList.toggle("riwaya-audio", !!want);
     updateReciterMarquee();
     if (wasPlaying) syncPlay();
@@ -6504,31 +6532,31 @@ function initAppearance() {
   applyRiwayaReciter();
   function syncQueueControls() {
     const button = document.getElementById("queueBtn"), toggle = document.getElementById("queueToggle");
-    button.classList.toggle("active", queueActive);
-    button.title = queueActive ? "قائمة التشغيل مفعّلة" : "قائمة التشغيل غير مفعّلة";
-    button.setAttribute("aria-label", `فتح قائمة التشغيل — ${queueActive ? "مفعّلة" : "غير مفعّلة"}`);
-    toggle.setAttribute("aria-checked", String(queueActive));
-    toggle.disabled = !playbackQueue.length;
-    toggle.title = !playbackQueue.length ? "أضف سوراً إلى القائمة لتفعيلها" : queueActive ? "إيقاف التشغيل من القائمة" : "تفعيل التشغيل من القائمة";
+    button.classList.toggle("active", playback.queueActive);
+    button.title = playback.queueActive ? "قائمة التشغيل مفعّلة" : "قائمة التشغيل غير مفعّلة";
+    button.setAttribute("aria-label", `فتح قائمة التشغيل — ${playback.queueActive ? "مفعّلة" : "غير مفعّلة"}`);
+    toggle.setAttribute("aria-checked", String(playback.queueActive));
+    toggle.disabled = !playback.playbackQueue.length;
+    toggle.title = !playback.playbackQueue.length ? "أضف سوراً إلى القائمة لتفعيلها" : playback.queueActive ? "إيقاف التشغيل من القائمة" : "تفعيل التشغيل من القائمة";
     const enabled = document.getElementById("queueEnabled"), hint = document.getElementById("queueSourceHint");
     if (enabled) {
-      enabled.checked = queueActive;
-      enabled.disabled = !playbackQueue.length;
+      enabled.checked = playback.queueActive;
+      enabled.disabled = !playback.playbackQueue.length;
     }
-    if (hint) hint.textContent = !playbackQueue.length ? "أضف سوراً لتفعيل التشغيل من القائمة." : queueActive ? "يتابع المشغّل حسب ترتيب قائمتك بعد السورة الحالية." : "المتابعة حسب ترتيب المصحف، وتبقى قائمتك محفوظة.";
+    if (hint) hint.textContent = !playback.playbackQueue.length ? "أضف سوراً لتفعيل التشغيل من القائمة." : playback.queueActive ? "يتابع المشغّل حسب ترتيب قائمتك بعد السورة الحالية." : "المتابعة حسب ترتيب المصحف، وتبقى قائمتك محفوظة.";
   }
   function setQueuePlayback(enabled) {
-    if (enabled && !playbackQueue.length) return false;
+    if (enabled && !playback.playbackQueue.length) return false;
     if (enabled) {
-      if (!queueActive) queueIndex = playbackQueue.findIndex((item) => item.s === play.surah);
-      queueActive = true;
-      play.repeatAyah = play.repeatAyahLeft = play.repeatGroup = play.repeatGroupLeft = play.repeatSurah = play.repeatSurahLeft = 1;
+      if (!playback.queueActive) playback.queueIndex = playback.playbackQueue.findIndex((item) => item.s === playback.play.surah);
+      playback.queueActive = true;
+      playback.play.repeatAyah = playback.play.repeatAyahLeft = playback.play.repeatGroup = playback.play.repeatGroupLeft = playback.play.repeatSurah = playback.play.repeatSurahLeft = 1;
     } else {
-      queueActive = false;
-      queueIndex = -1;
+      playback.queueActive = false;
+      playback.queueIndex = -1;
     }
-    continuousMode = true;
-    continuousStopRef = null;
+    playback.continuousMode = true;
+    playback.continuousStopRef = null;
     storageSet(STORAGE_KEYS.continuous, "1");
     updatePlayer();
     releaseAudioPreload();
@@ -6537,27 +6565,27 @@ function initAppearance() {
     return true;
   }
   function savePlaybackQueue() {
-    storageJsonSet("zad:player:queue:v1", { items: playbackQueue });
+    storageJsonSet("zad:player:queue:v1", { items: playback.playbackQueue });
     updatePlayer();
   }
   async function playQueueEntry(index) {
-    if (!playbackQueue[index]) return;
-    queueActive = true;
-    queueIndex = index;
-    continuousMode = true;
-    continuousStopRef = null;
+    if (!playback.playbackQueue[index]) return;
+    playback.queueActive = true;
+    playback.queueIndex = index;
+    playback.continuousMode = true;
+    playback.continuousStopRef = null;
     storageSet(STORAGE_KEYS.continuous, "1");
-    const s = playbackQueue[index].s;
-    play = { surah: s, from: 1, to: 1, current: 1, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: play.speed || 1 };
-    pendingSurahBasmala = s !== 1 && s !== 9;
-    basmalaFallbackTarget = null;
+    const s = playback.playbackQueue[index].s;
+    playback.play = { surah: s, from: 1, to: 1, current: 1, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: playback.play.speed || 1 };
+    playback.pendingSurahBasmala = s !== 1 && s !== 9;
+    playback.basmalaFallbackTarget = null;
     await playCurrent(true);
   }
   function reorderQueue(from, to) {
-    if (from < 0 || to < 0 || from >= playbackQueue.length || to >= playbackQueue.length || from === to) return;
-    const current3 = queueActive ? playbackQueue[queueIndex]?.id : null;
-    playbackQueue.splice(to, 0, playbackQueue.splice(from, 1)[0]);
-    if (current3) queueIndex = playbackQueue.findIndex((x) => x.id === current3);
+    if (from < 0 || to < 0 || from >= playback.playbackQueue.length || to >= playback.playbackQueue.length || from === to) return;
+    const current3 = playback.queueActive ? playback.playbackQueue[playback.queueIndex]?.id : null;
+    playback.playbackQueue.splice(to, 0, playback.playbackQueue.splice(from, 1)[0]);
+    if (current3) playback.queueIndex = playback.playbackQueue.findIndex((x) => x.id === current3);
     savePlaybackQueue();
   }
   function openPlaybackQueue() {
@@ -6567,7 +6595,7 @@ function initAppearance() {
       <p id="queueSourceHint" class="player-hint"></p>
     </div>
     <p class="player-hint">رتّب السور بالسحب أو بالأسهم. تُشغَّل جميع السور بصوت القارئ المختار، وتُحفظ القائمة على هذا الجهاز.</p>
-    <div class="field"><label for="queueSurah">إضافة سورة</label><select id="queueSurah">${playerSurahOptions(play.surah)}</select></div>
+    <div class="field"><label for="queueSurah">إضافة سورة</label><select id="queueSurah">${playerSurahOptions(playback.play.surah)}</select></div>
     <div class="queue-toolbar"><button type="button" id="queueNext">تشغيل تالياً</button><button type="button" id="queueAppend">إضافة إلى النهاية</button></div>
     <div id="queueStatus" class="player-hint" role="status" aria-live="polite"></div>
     <ol class="queue-list" id="queueList"></ol>
@@ -6577,11 +6605,11 @@ function initAppearance() {
     const list = b.querySelector("#queueList");
     function render2() {
       syncQueueControls();
-      list.innerHTML = playbackQueue.length ? playbackQueue.map((item, i) => `<li class="queue-row ${queueActive && i === queueIndex ? "current" : ""}" data-index="${i}">
+      list.innerHTML = playback.playbackQueue.length ? playback.playbackQueue.map((item, i) => `<li class="queue-row ${playback.queueActive && i === playback.queueIndex ? "current" : ""}" data-index="${i}">
       <button type="button" class="queue-handle" aria-label="اسحب لترتيب سورة ${escapeHtml(verseParts(item.s + ":1").sname)}">⠿</button>
-      <button type="button" class="queue-track" data-play="${i}">${ar(i + 1)} - ${escapeHtml(verseParts(item.s + ":1").sname)}<small>${queueActive && i === queueIndex ? "قيد التشغيل" : "تشغيل السورة"}</small></button>
-      <span class="queue-actions"><button type="button" data-up="${i}" aria-label="نقل إلى الأعلى" ${i === 0 ? "disabled" : ""}>↑</button><button type="button" data-down="${i}" aria-label="نقل إلى الأسفل" ${i === playbackQueue.length - 1 ? "disabled" : ""}>↓</button><button type="button" data-remove="${i}" aria-label="حذف السورة">×</button></span></li>`).join("") : "<p class='queue-empty'>القائمة فارغة. أضف السور التي ترغب في سماعها.</p>";
-      b.querySelector("#queueStart").disabled = !playbackQueue.length;
+      <button type="button" class="queue-track" data-play="${i}">${ar(i + 1)} - ${escapeHtml(verseParts(item.s + ":1").sname)}<small>${playback.queueActive && i === playback.queueIndex ? "قيد التشغيل" : "تشغيل السورة"}</small></button>
+      <span class="queue-actions"><button type="button" data-up="${i}" aria-label="نقل إلى الأعلى" ${i === 0 ? "disabled" : ""}>↑</button><button type="button" data-down="${i}" aria-label="نقل إلى الأسفل" ${i === playback.playbackQueue.length - 1 ? "disabled" : ""}>↓</button><button type="button" data-remove="${i}" aria-label="حذف السورة">×</button></span></li>`).join("") : "<p class='queue-empty'>القائمة فارغة. أضف السور التي ترغب في سماعها.</p>";
+      b.querySelector("#queueStart").disabled = !playback.playbackQueue.length;
       list.querySelectorAll(".queue-handle").forEach((handle) => {
         handle.onpointerdown = (e) => {
           if (e.button !== 0) return;
@@ -6622,28 +6650,28 @@ function initAppearance() {
       if (button.hasAttribute("data-down")) reorderQueue(Number(button.dataset.down), Number(button.dataset.down) + 1);
       if (button.hasAttribute("data-remove")) {
         const i = Number(button.dataset.remove);
-        if (queueActive && i === queueIndex) detachQueue();
-        else if (queueActive && i < queueIndex) queueIndex--;
-        playbackQueue.splice(i, 1);
+        if (playback.queueActive && i === playback.queueIndex) detachQueue();
+        else if (playback.queueActive && i < playback.queueIndex) playback.queueIndex--;
+        playback.playbackQueue.splice(i, 1);
         savePlaybackQueue();
       }
       render2();
     };
     function add(next) {
-      if (playbackQueue.length >= 300) {
+      if (playback.playbackQueue.length >= 300) {
         showToast("القائمة ممتلئة");
         return;
       }
-      if (next && !queueActive && document.body.classList.contains("player-on")) {
-        playbackQueue.unshift({ id: typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2), s: play.surah });
-        queueIndex = 0;
-        queueActive = true;
-        continuousMode = true;
-        continuousStopRef = null;
+      if (next && !playback.queueActive && document.body.classList.contains("player-on")) {
+        playback.playbackQueue.unshift({ id: typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2), s: playback.play.surah });
+        playback.queueIndex = 0;
+        playback.queueActive = true;
+        playback.continuousMode = true;
+        playback.continuousStopRef = null;
         storageSet(STORAGE_KEYS.continuous, "1");
       }
       const item = { id: typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2), s: Number(b.querySelector("#queueSurah").value) };
-      playbackQueue.splice(next && queueActive ? queueIndex + 1 : playbackQueue.length, 0, item);
+      playback.playbackQueue.splice(next && playback.queueActive ? playback.queueIndex + 1 : playback.playbackQueue.length, 0, item);
       savePlaybackQueue();
       render2();
       primeNextEveryAyah();
@@ -6653,7 +6681,7 @@ function initAppearance() {
     b.querySelector("#queueEnabled").onchange = (e) => {
       setQueuePlayback(e.target.checked);
       render2();
-      b.querySelector("#queueStatus").textContent = queueActive ? "فُعّل التشغيل من القائمة دون تغيير السورة الحالية" : "أُوقف التشغيل من القائمة. قائمتك محفوظة";
+      b.querySelector("#queueStatus").textContent = playback.queueActive ? "فُعّل التشغيل من القائمة دون تغيير السورة الحالية" : "أُوقف التشغيل من القائمة. قائمتك محفوظة";
     };
     b.querySelector("#queueNext").onclick = () => add(true);
     b.querySelector("#queueAppend").onclick = () => add(false);
@@ -6662,7 +6690,7 @@ function initAppearance() {
       await playQueueEntry(0);
     };
     b.querySelector("#queueClear").onclick = () => {
-      playbackQueue = [];
+      playback.playbackQueue = [];
       detachQueue();
       savePlaybackQueue();
       render2();
@@ -6672,7 +6700,7 @@ function initAppearance() {
   }
   document.getElementById("queueBtn").onclick = openPlaybackQueue;
   document.getElementById("queueToggle").onclick = () => {
-    if (setQueuePlayback(!queueActive)) showToast(queueActive ? "فُعّل التشغيل من القائمة" : "المتابعة حسب ترتيب المصحف. قائمتك محفوظة");
+    if (setQueuePlayback(!playback.queueActive)) showToast(playback.queueActive ? "فُعّل التشغيل من القائمة" : "المتابعة حسب ترتيب المصحف. قائمتك محفوظة");
   };
   populateReciters();
   syncReciterCapabilities();
@@ -6715,10 +6743,10 @@ function initAppearance() {
   }
   function listenRemember() {
     if (!listenActive()) return;
-    const mark = `${play.surah}:${play.current}:${reciter.id}`;
+    const mark = `${playback.play.surah}:${playback.play.current}:${playback.reciter.id}`;
     if (mark === listenLastSaved) return;
     listenLastSaved = mark;
-    storageJsonSet(LISTEN_LAST_KEY, { s: play.surah, a: isSurahOnly() ? 1 : play.current, q: reciter.id, at: Date.now() });
+    storageJsonSet(LISTEN_LAST_KEY, { s: playback.play.surah, a: isSurahOnly() ? 1 : playback.play.current, q: playback.reciter.id, at: Date.now() });
   }
   function listenAyahCount(n) {
     n = Number(n) || 0;
@@ -6745,12 +6773,12 @@ function initAppearance() {
   function listenProgress() {
     const seg = tayassurProgress();
     if (seg) return seg;
-    const d = Number(audio.duration), t = Number(audio.currentTime) || 0, max = maxAyah(play.surah);
+    const d = Number(audio.duration), t = Number(audio.currentTime) || 0, max = maxAyah(playback.play.surah);
     const mode = audio.dataset.playMode;
     if ((mode === "surah" || mode === "gapless") && Number.isFinite(d) && d > 0) return { f: Math.min(1, t / d), t, d, timed: true };
     if (mode === "ayah") {
       const inner = Number.isFinite(d) && d > 0 ? Math.min(1, t / d) : 0;
-      return { f: Math.min(1, (Number(play.current) - 1 + inner) / Math.max(1, max)), timed: false };
+      return { f: Math.min(1, (Number(playback.play.current) - 1 + inner) / Math.max(1, max)), timed: false };
     }
     return { f: 0, timed: false };
   }
@@ -6791,18 +6819,18 @@ function initAppearance() {
     return `الآية ${ar(Math.min(max, Math.floor(f * max) + 1))} من ${ar(max)}`;
   }
   function listenCardState() {
-    if (listenActive()) return { kind: "now", s: play.surah, a: play.current, r: reciter };
+    if (listenActive()) return { kind: "now", s: playback.play.surah, a: playback.play.current, r: playback.reciter };
     if (listenTarget) return { kind: "link", s: listenTarget.surah, a: 1, r: listenTarget.reciter };
     const last = listenLast();
-    if (last) return { kind: "resume", s: last.s, a: last.a, r: RECITERS.find((x) => x.id === last.q) || reciter };
-    return { kind: "start", s: listenFriday() ? 18 : 1, a: 1, r: reciter };
+    if (last) return { kind: "resume", s: last.s, a: last.a, r: RECITERS.find((x) => x.id === last.q) || playback.reciter };
+    return { kind: "start", s: listenFriday() ? 18 : 1, a: 1, r: playback.reciter };
   }
   function listenAyahLine(st) {
     if (isSurahOnly(st.r)) return "السورة كاملة";
     const max = maxAyah(st.s);
     if (st.kind === "now" && audio.dataset.playMode === "basmala") return "البسملة";
     const seg = st.kind === "now" ? tayassurSegment() : null;
-    if (seg) return seg.from === seg.to ? `الآية ${ar(seg.from)}` : `الآية ${ar(play.current)}، من ${ar(seg.from)} إلى ${ar(seg.to)}`;
+    if (seg) return seg.from === seg.to ? `الآية ${ar(seg.from)}` : `الآية ${ar(playback.play.current)}، من ${ar(seg.from)} إلى ${ar(seg.to)}`;
     if (st.kind !== "now" && listenPending && listenPending.s === st.s) return listenIdleLabel(st, listenPending.f);
     return st.kind === "start" || st.kind === "link" ? listenAyahCount(max) : `الآية ${ar(st.a)} من ${ar(max)}`;
   }
@@ -6814,7 +6842,7 @@ function initAppearance() {
     card.classList.toggle("playing", playing);
     const ty = st.kind === "now" && tayassurActive();
     card.classList.toggle("tayassur", ty);
-    card.querySelector(".zl-eyebrow").innerHTML = ty ? `<span class="zl-tag">ما تيسّر</span>${playing ? "" : playbackWanted ? "جارٍ التحميل…" : "متوقفة مؤقتًا"}` : st.kind === "now" ? playing ? `<span class="zl-wave on" aria-hidden="true"><i></i><i></i><i></i><i></i></span>يُتلى الآن` : playbackWanted ? "جارٍ تحميل التلاوة…" : "متوقفة مؤقتًا" : st.kind === "resume" ? "تابع الاستماع" : st.kind === "link" ? "استمع إلى السورة" : listenFriday() ? "سنّة يوم الجمعة" : "ابدأ الاستماع";
+    card.querySelector(".zl-eyebrow").innerHTML = ty ? `<span class="zl-tag">ما تيسّر</span>${playing ? "" : playback.playbackWanted ? "جارٍ التحميل…" : "متوقفة مؤقتًا"}` : st.kind === "now" ? playing ? `<span class="zl-wave on" aria-hidden="true"><i></i><i></i><i></i><i></i></span>يُتلى الآن` : playback.playbackWanted ? "جارٍ تحميل التلاوة…" : "متوقفة مؤقتًا" : st.kind === "resume" ? "تابع الاستماع" : st.kind === "link" ? "استمع إلى السورة" : listenFriday() ? "سنّة يوم الجمعة" : "ابدأ الاستماع";
     card.querySelector(".zl-name").textContent = `سورة ${listenSurahName(st.s)}`;
     card.querySelector(".zl-ayah").textContent = listenAyahLine(st);
     const main = card.querySelector(".zl-main");
@@ -6830,16 +6858,16 @@ function initAppearance() {
     up.hidden = !next;
     up.textContent = next ? `التالي: ${tayassurRefLabel(next)}` : "";
     const rep = card.querySelector(".zl-repeat");
-    rep.classList.toggle("on", repeatMode !== "off");
-    rep.dataset.badge = repeatMode === "one" ? "١" : repeatMode === "all" ? "∞" : "";
-    rep.setAttribute("aria-pressed", String(repeatMode !== "off"));
-    rep.setAttribute("aria-label", repeatMode === "one" ? "تكرار السورة" : repeatMode === "all" ? "تكرار المصحف" : "التكرار متوقف");
+    rep.classList.toggle("on", playback.repeatMode !== "off");
+    rep.dataset.badge = playback.repeatMode === "one" ? "١" : playback.repeatMode === "all" ? "∞" : "";
+    rep.setAttribute("aria-pressed", String(playback.repeatMode !== "off"));
+    rep.setAttribute("aria-label", playback.repeatMode === "one" ? "تكرار السورة" : playback.repeatMode === "all" ? "تكرار المصحف" : "التكرار متوقف");
     const heart = card.querySelector(".zl-heart"), fav = listenIsFavorite(st.s);
     heart.classList.toggle("on", fav);
     heart.setAttribute("aria-pressed", String(fav));
     heart.setAttribute("aria-label", fav ? `إزالة سورة ${listenSurahName(st.s)} من المفضلة` : `إضافة سورة ${listenSurahName(st.s)} إلى المفضلة`);
     const more = card.querySelector(".zl-more");
-    more.classList.toggle("on", !!(sleepDeadline || sleepAfterSurah) || play.speed !== 1);
+    more.classList.toggle("on", !!(playback.sleepDeadline || playback.sleepAfterSurah) || playback.play.speed !== 1);
     card.querySelector(".zl-qari-mono").textContent = listenMonogram(st.r);
     card.querySelector(".zl-qari-name").textContent = listenReciterName(st.r);
     const dl = card.querySelector(".zl-dl");
@@ -6884,11 +6912,11 @@ function initAppearance() {
     sync();
   }
   function listenQuietReciter(r, { persist = true } = {}) {
-    if (!r || r.id === reciter.id) return;
-    reciter = r;
-    if (persist) storageJsonSet(STORAGE_KEYS.qari, reciter);
-    activeSegment = null;
-    activeTimingRows = null;
+    if (!r || r.id === playback.reciter.id) return;
+    playback.reciter = r;
+    if (persist) storageJsonSet(STORAGE_KEYS.qari, playback.reciter);
+    playback.activeSegment = null;
+    playback.activeTimingRows = null;
     releaseAudioPreload();
     delete audio.dataset.source;
     delete audio.dataset.playMode;
@@ -6902,12 +6930,12 @@ function initAppearance() {
     if (!navigator.onLine && !await ensureOfflinePlaybackReciter(s, { chooseWhenMultiple: !listenTarget, confirmDifferent: !!listenTarget })) return;
     listenTarget = null;
     setIndexPlaybackBoundary(null);
-    continuousMode = true;
+    playback.continuousMode = true;
     storageSet(STORAGE_KEYS.continuous, "1");
     const from = isSurahOnly() ? 1 : Math.max(1, Math.min(maxAyah(s), Number(a) || 1));
-    play = { surah: s, from, to: from, current: from, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: play.speed || 1 };
-    pendingSurahBasmala = from === 1 && s !== 1 && s !== 9;
-    basmalaFallbackTarget = null;
+    playback.play = { surah: s, from, to: from, current: from, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: playback.play.speed || 1 };
+    playback.pendingSurahBasmala = from === 1 && s !== 1 && s !== 9;
+    playback.basmalaFallbackTarget = null;
     await playCurrent(false);
   }
   async function listenMain() {
@@ -6967,15 +6995,15 @@ function initAppearance() {
       }
       return;
     }
-    if (mode === "gapless" && Number.isFinite(d) && d > 0 && Array.isArray(activeTimingRows)) {
+    if (mode === "gapless" && Number.isFinite(d) && d > 0 && Array.isArray(playback.activeTimingRows)) {
       const target = f * d, row = timingRowAt(target);
       if (row) {
-        activeSegment = { start: Number(row.start_time) / 1e3, end: Number(row.end_time) / 1e3 };
+        playback.activeSegment = { start: Number(row.start_time) / 1e3, end: Number(row.end_time) / 1e3 };
         const a2 = Number(row.ayah);
-        if (a2 && a2 !== play.current) {
-          play.current = a2;
-          play.repeatAyahLeft = play.repeatAyah;
-          continuousStopRef = null;
+        if (a2 && a2 !== playback.play.current) {
+          playback.play.current = a2;
+          playback.play.repeatAyahLeft = playback.play.repeatAyah;
+          playback.continuousStopRef = null;
           updatePlayer();
         }
       }
@@ -6985,8 +7013,8 @@ function initAppearance() {
       }
       return;
     }
-    const max = maxAyah(play.surah), a = Math.max(1, Math.min(max, Math.floor(f * max) + 1));
-    if (a !== play.current) await movePlayerTo({ s: play.surah, a });
+    const max = maxAyah(playback.play.surah), a = Math.max(1, Math.min(max, Math.floor(f * max) + 1));
+    if (a !== playback.play.current) await movePlayerTo({ s: playback.play.surah, a });
   }
   function listenBindArc(svg) {
     const label2 = () => listenPanel?.querySelector(".zl-ayah");
@@ -7017,9 +7045,9 @@ function initAppearance() {
           if (d > 0) el3.textContent = formatAudioTime(listenDrag.f * d);
         } else if (audio.dataset.playMode === "gapless" && Number(audio.duration) > 0) {
           const row = timingRowAt(listenDrag.f * audio.duration);
-          if (row) el3.textContent = `الآية ${ar(row.ayah)} من ${ar(maxAyah(play.surah))}`;
+          if (row) el3.textContent = `الآية ${ar(row.ayah)} من ${ar(maxAyah(playback.play.surah))}`;
         } else {
-          const max = maxAyah(play.surah);
+          const max = maxAyah(playback.play.surah);
           el3.textContent = `الآية ${ar(Math.min(max, Math.floor(listenDrag.f * max) + 1))} من ${ar(max)}`;
         }
       }
@@ -7080,18 +7108,18 @@ function initAppearance() {
     });
   }
   function listenOpenMore() {
-    const speedsRow = [0.75, 1, 1.25, 1.5, 2].map((v) => `<button type="button" class="${play.speed === v ? "on" : ""}" data-speed="${v}"><bdi dir="ltr">${ar(String(v)).replace(".", "٫")}×</bdi></button>`).join("");
-    const timer = sleepAfterSurah ? "بعد نهاية السورة" : sleepDeadline ? `بعد ${formatAudioTime(Math.ceil((sleepDeadline - Date.now()) / 1e3))}` : "غير مفعّل";
+    const speedsRow = [0.75, 1, 1.25, 1.5, 2].map((v) => `<button type="button" class="${playback.play.speed === v ? "on" : ""}" data-speed="${v}"><bdi dir="ltr">${ar(String(v)).replace(".", "٫")}×</bdi></button>`).join("");
+    const timer = playback.sleepAfterSurah ? "بعد نهاية السورة" : playback.sleepDeadline ? `بعد ${formatAudioTime(Math.ceil((playback.sleepDeadline - Date.now()) / 1e3))}` : "غير مفعّل";
     const b = sheet("خيارات الاستماع", `<div class="zl-more-sheet">
     <div class="zl-more-block"><div class="zl-more-title">السرعة</div><div class="zl-speeds">${speedsRow}</div></div>
     <button type="button" class="zl-more-row" data-more="timer"><span class="zl-more-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg></span><span class="zl-more-copy"><b>مؤقت الإيقاف</b><small>${timer}</small></span>${LISTEN_ICONS.chevron}</button>
-    <button type="button" class="zl-more-row" data-more="continue" role="switch" aria-checked="${continuousMode}"><span class="zl-more-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 12h8M4 17h6"/><path d="m15 13 5 3.5-5 3.5Z"/></svg></span><span class="zl-more-copy"><b>متابعة التلاوة</b><small>إذا انتهت السورة تبدأ التي بعدها</small></span><span class="zl-switch" aria-hidden="true"></span></button>
+    <button type="button" class="zl-more-row" data-more="continue" role="switch" aria-checked="${playback.continuousMode}"><span class="zl-more-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 12h8M4 17h6"/><path d="m15 13 5 3.5-5 3.5Z"/></svg></span><span class="zl-more-copy"><b>متابعة التلاوة</b><small>إذا انتهت السورة تبدأ التي بعدها</small></span><span class="zl-switch" aria-hidden="true"></span></button>
     <button type="button" class="zl-more-row" data-more="share"><span class="zl-more-ico">${HUB_SHARE_ICON}</span><span class="zl-more-copy"><b>مشاركة مشغّل التلاوة</b></span>${LISTEN_ICONS.chevron}</button>
   </div>`);
     b.classList.add("player-backdrop", "zl-sheet");
     b.querySelectorAll("[data-speed]").forEach((btn) => btn.onclick = () => {
-      play.speed = Number(btn.dataset.speed) || 1;
-      audio.playbackRate = play.speed;
+      playback.play.speed = Number(btn.dataset.speed) || 1;
+      audio.playbackRate = playback.play.speed;
       updatePlayer();
       b.querySelectorAll("[data-speed]").forEach((x) => x.classList.toggle("on", x === btn));
     });
@@ -7105,15 +7133,15 @@ function initAppearance() {
     };
     b.querySelector('[data-more="continue"]').onclick = (e) => {
       document.getElementById("continuousBtn").click();
-      e.currentTarget.setAttribute("aria-checked", String(continuousMode));
+      e.currentTarget.setAttribute("aria-checked", String(playback.continuousMode));
     };
   }
   function listenOnDownloaded(pkg) {
     if (!listenIsOpen() || !pkg?.key) return;
     const [id, sRaw] = String(pkg.key).split(":"), s = Number(sRaw), r = RECITERS.find((x) => x.id === id);
     if (listenTarget) return;
-    if (!r || r.id === reciter.id) return;
-    if (listenActive() && Number(play.surah) !== s) {
+    if (!r || r.id === playback.reciter.id) return;
+    if (listenActive() && Number(playback.play.surah) !== s) {
       showToast(`نُزّلت سورة ${listenSurahName(s)} بصوت ${listenReciterName(r)}`);
       return;
     }
@@ -7138,10 +7166,10 @@ function initAppearance() {
     readerReturnToListen = true;
     if (st.kind === "now") {
       collapsePlayer();
-      const k = `${play.surah}:${play.current}`;
-      const p = isSurahOnly() ? Number(reading.chapterMap.get(Number(play.surah))?.pages?.[0] || 1) : await getVersePage(k);
+      const k = `${playback.play.surah}:${playback.play.current}`;
+      const p = isSurahOnly() ? Number(reading.chapterMap.get(Number(playback.play.surah))?.pages?.[0] || 1) : await getVersePage(k);
       await go(p || reading.currentPage);
-      syncPlaybackSelectionInBackground(playbackRequestId);
+      syncPlaybackSelectionInBackground(playback.playbackRequestId);
     } else {
       const p = isSurahOnly(st.r) ? Number(reading.chapterMap.get(st.s)?.pages?.[0] || 1) : await getVersePage(`${st.s}:${st.a}`);
       await go(p || 1);
@@ -7191,7 +7219,7 @@ function initAppearance() {
       const row = listenSurahRow(ch), list = bySurah.get(s);
       row.querySelector(".zl-row-main small").textContent = list.map((r) => r.name.replace(/^فضيلة\s+الشيخ\s+/, "")).join("، ");
       const go2 = () => {
-        if (!list.some((r) => r.id === reciter.id)) listenQuietReciter(list[0]);
+        if (!list.some((r) => r.id === playback.reciter.id)) listenQuietReciter(list[0]);
         listenPlaySurah(s, 1);
         listenPaint();
       };
@@ -7422,7 +7450,7 @@ function initAppearance() {
   }
   function tayassurActive() {
     if (!tayassur) return false;
-    if (continuousStopRef === tayassur.stop && !isSurahOnly()) return true;
+    if (playback.continuousStopRef === tayassur.stop && !isSurahOnly()) return true;
     tayassur = null;
     tayassurRetryIndex = null;
     tayassurForget();
@@ -7430,7 +7458,7 @@ function initAppearance() {
   }
   function tayassurSave() {
     if (!tayassur || !tayassur.stop) return;
-    storageJsonSet(TAYASSUR_KEY, { o: tayassur.order.map((p) => `${p.s}:${p.a}`).join(","), i: tayassur.i, a: Number(play.current) || tayassur.order[tayassur.i].a, q: reciter.id });
+    storageJsonSet(TAYASSUR_KEY, { o: tayassur.order.map((p) => `${p.s}:${p.a}`).join(","), i: tayassur.i, a: Number(playback.play.current) || tayassur.order[tayassur.i].a, q: playback.reciter.id });
   }
   function tayassurForget() {
     try {
@@ -7454,17 +7482,17 @@ function initAppearance() {
     const p = order[i];
     tayassur = { order, i, stop: { s: p.s, a: tayassurEnd(p) } };
     tayassurRetryIndex = null;
-    activeSegment = null;
-    activeTimingRows = null;
+    playback.activeSegment = null;
+    playback.activeTimingRows = null;
     const a = Number(v.a) >= p.a && Number(v.a) <= tayassur.stop.a ? Number(v.a) : p.a;
     detachQueue();
-    repeatMode = "off";
-    continuousMode = true;
-    continuousStopRef = tayassur.stop;
-    play = { surah: p.s, from: a, to: a, current: a, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: play.speed || 1 };
-    pendingSurahBasmala = a === 1 && p.s !== 1 && p.s !== 9;
-    basmalaFallbackTarget = null;
-    playbackWanted = false;
+    playback.repeatMode = "off";
+    playback.continuousMode = true;
+    playback.continuousStopRef = tayassur.stop;
+    playback.play = { surah: p.s, from: a, to: a, current: a, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: playback.play.speed || 1 };
+    playback.pendingSurahBasmala = a === 1 && p.s !== 1 && p.s !== 9;
+    playback.basmalaFallbackTarget = null;
+    playback.playbackWanted = false;
     updatePlayer();
     showPlayer(false);
     return true;
@@ -7494,7 +7522,7 @@ function initAppearance() {
     return tayassur.order[(tayassur.i + 1) % tayassur.order.length];
   }
   function tayassurAtBoundary() {
-    return tayassurActive() && Number(play.surah) === Number(tayassur.stop.s) && Number(play.current) === Number(tayassur.stop.a);
+    return tayassurActive() && Number(playback.play.surah) === Number(tayassur.stop.s) && Number(playback.play.current) === Number(tayassur.stop.a);
   }
   async function tayassurPlay(i) {
     const n = tayassur.order.length;
@@ -7518,17 +7546,17 @@ function initAppearance() {
     }
     tayassur.i = i;
     tayassur.stop = { s: p.s, a: tayassurEnd(p) };
-    activeSegment = null;
-    activeTimingRows = null;
+    playback.activeSegment = null;
+    playback.activeTimingRows = null;
     detachQueue();
-    repeatMode = "off";
-    continuousMode = true;
-    continuousStopRef = tayassur.stop;
+    playback.repeatMode = "off";
+    playback.continuousMode = true;
+    playback.continuousStopRef = tayassur.stop;
     listenPending = null;
     listenSeekAfterLoad = null;
-    play = { surah: p.s, from: p.a, to: p.a, current: p.a, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: play.speed || 1 };
-    pendingSurahBasmala = p.a === 1 && p.s !== 1 && p.s !== 9;
-    basmalaFallbackTarget = null;
+    playback.play = { surah: p.s, from: p.a, to: p.a, current: p.a, repeatAyah: 1, repeatAyahLeft: 1, repeatGroup: 1, repeatGroupLeft: 1, repeatSurah: 1, repeatSurahLeft: 1, speed: playback.play.speed || 1 };
+    playback.pendingSurahBasmala = p.a === 1 && p.s !== 1 && p.s !== 9;
+    playback.basmalaFallbackTarget = null;
     tayassurSave();
     await playCurrent(false);
   }
@@ -7547,13 +7575,13 @@ function initAppearance() {
   }
   function tayassurStop() {
     if (!tayassur) return;
-    const wasActive = continuousStopRef === tayassur.stop;
+    const wasActive = playback.continuousStopRef === tayassur.stop;
     tayassur = null;
     tayassurRetryIndex = null;
     tayassurForget();
     if (wasActive) {
-      continuousMode = true;
-      continuousStopRef = null;
+      playback.continuousMode = true;
+      playback.continuousStopRef = null;
       releaseAudioPreload();
       primeNextEveryAyah();
       primeNextTimedSurah();
@@ -7567,14 +7595,14 @@ function initAppearance() {
       return;
     }
     await tayassurStart();
-    showToast(`ما تيسّر من القرآن بصوت ${listenReciterName(reciter)}`);
+    showToast(`ما تيسّر من القرآن بصوت ${listenReciterName(playback.reciter)}`);
   }
   function tayassurProgress() {
     const seg = tayassurSegment();
     if (!seg) return null;
     const d = Number(audio.duration), t = Number(audio.currentTime) || 0;
-    if (audio.dataset.playMode === "gapless" && Array.isArray(activeTimingRows)) {
-      const a = activeTimingRows.find((x) => Number(x.ayah) === seg.from), b = activeTimingRows.find((x) => Number(x.ayah) === seg.to);
+    if (audio.dataset.playMode === "gapless" && Array.isArray(playback.activeTimingRows)) {
+      const a = playback.activeTimingRows.find((x) => Number(x.ayah) === seg.from), b = playback.activeTimingRows.find((x) => Number(x.ayah) === seg.to);
       if (a && b) {
         const s0 = Number(a.start_time) / 1e3, s1 = Number(b.end_time) / 1e3, len = Math.max(1e-3, s1 - s0);
         return { f: Math.max(0, Math.min(1, (t - s0) / len)), t: Math.max(0, t - s0), d: len, timed: true };
@@ -7582,7 +7610,7 @@ function initAppearance() {
     }
     const inner = audio.dataset.playMode === "ayah" && Number.isFinite(d) && d > 0 ? Math.min(1, t / d) : 0;
     const count = seg.to - seg.from + 1;
-    return { f: Math.max(0, Math.min(1, (Number(play.current) - seg.from + inner) / count)), timed: false };
+    return { f: Math.max(0, Math.min(1, (Number(playback.play.current) - seg.from + inner) / count)), timed: false };
   }
   function tayassurAyahAt(f) {
     const seg = tayassurSegment();
@@ -7596,16 +7624,16 @@ function initAppearance() {
       await tayassurPlay(tayassur.i + 1);
       return true;
     }
-    if (audio.dataset.playMode === "gapless" && Array.isArray(activeTimingRows)) {
-      const a = activeTimingRows.find((x) => Number(x.ayah) === seg.from), b = activeTimingRows.find((x) => Number(x.ayah) === seg.to);
+    if (audio.dataset.playMode === "gapless" && Array.isArray(playback.activeTimingRows)) {
+      const a = playback.activeTimingRows.find((x) => Number(x.ayah) === seg.from), b = playback.activeTimingRows.find((x) => Number(x.ayah) === seg.to);
       if (a && b) {
         const target = Number(a.start_time) / 1e3 + f * (Number(b.end_time) - Number(a.start_time)) / 1e3, row = timingRowAt(target);
         if (row) {
-          activeSegment = { start: Number(row.start_time) / 1e3, end: Number(row.end_time) / 1e3 };
+          playback.activeSegment = { start: Number(row.start_time) / 1e3, end: Number(row.end_time) / 1e3 };
           const n2 = Number(row.ayah);
-          if (n2 && n2 !== play.current) {
-            play.current = n2;
-            play.repeatAyahLeft = play.repeatAyah;
+          if (n2 && n2 !== playback.play.current) {
+            playback.play.current = n2;
+            playback.play.repeatAyahLeft = playback.play.repeatAyah;
             updatePlayer();
           }
         }
@@ -7617,10 +7645,10 @@ function initAppearance() {
       }
     }
     const n = tayassurAyahAt(f);
-    if (n !== play.current) {
-      pendingSurahBasmala = false;
-      play.current = n;
-      play.repeatAyahLeft = play.repeatAyah;
+    if (n !== playback.play.current) {
+      playback.pendingSurahBasmala = false;
+      playback.play.current = n;
+      playback.play.repeatAyahLeft = playback.play.repeatAyah;
       await playCurrent(false);
     }
     return true;
@@ -7757,7 +7785,7 @@ function initAppearance() {
           const saved = Number(storageJsonGet(STORAGE_KEYS.lastPosition, null)?.page);
           if (saved >= 1 && saved <= TOTAL_PAGES) reading.currentPage = saved;
           loading.classList.add("hide");
-          if (early.surah) listenTarget = { surah: early.surah, reciter: RECITERS.find((r) => r.id === early.qari) || reciter };
+          if (early.surah) listenTarget = { surah: early.surah, reciter: RECITERS.find((r) => r.id === early.qari) || playback.reciter };
           openListenPage();
           earlyIndexOpened = true;
         } else if (plainHome) {
@@ -7793,8 +7821,8 @@ function initAppearance() {
       if (!passiveDirectEntry) archivePreviousVisit(previousVisit);
       const entry = early;
       if (entry.qari && !entry.direct) {
-        reciter = RECITERS.find((r) => r.id === entry.qari) || defaultReciter();
-        storageJsonSet(STORAGE_KEYS.qari, reciter);
+        playback.reciter = RECITERS.find((r) => r.id === entry.qari) || defaultReciter();
+        storageJsonSet(STORAGE_KEYS.qari, playback.reciter);
       }
       let deepLinkedAyah = entry.direct ? null : ayahFromHash();
       if (entry.direct === "read" && entry.surah) {
@@ -7855,5 +7883,5 @@ function initAppearance() {
   }
   new MutationObserver(() => zuSurface(readerUsageSurface())).observe(document.body, { childList: true });
   zuSurface(readerUsageSurface());
-  zuTrackAudio(audio, () => !!tayassur && continuousStopRef === tayassur.stop && !isSurahOnly());
+  zuTrackAudio(audio, () => !!tayassur && playback.continuousStopRef === tayassur.stop && !isSurahOnly());
 })();

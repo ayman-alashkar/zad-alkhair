@@ -1,4 +1,5 @@
 const test=require('node:test');
+const {withPlayback}=require('./helpers/playback-context.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
@@ -19,7 +20,7 @@ function fixture(){
     storageSet(){},STORAGE_KEYS:{continuous:'continuous'},primeNextEveryAyah(){},primeNextTimedSurah(){},releaseAudioPreload(){},
     populateReciters(){},syncReciterCapabilities(){},installMediaSession(){}
   };
-  const ctx=vm.createContext({...mocks});
+  const ctx=vm.createContext(withPlayback({...mocks}));
   for(const name of ['reciters','player-ui'])vm.runInContext(source(name),ctx);
   // Register real transport/queue controls while keeping browser media effects
   // outside this deterministic policy fixture.
@@ -151,7 +152,7 @@ test('empty list cannot be enabled and switching a paused player does not start 
 test('panel and sheet queue switches share state, including an empty saved list',()=>{
   const node=()=>({attributes:{},classes:new Set(),classList:{toggle(name,on){on?this.owner.classes.add(name):this.owner.classes.delete(name)}},setAttribute(name,value){this.attributes[name]=value}});
   const nodes=new Map(['queueBtn','queueToggle','queueEnabled','queueSourceHint'].map(id=>{const n=node();n.classList.owner=n;return [id,n]}));
-  const context=vm.createContext({document:{getElementById:id=>nodes.get(id)||null},queueActive:false,playbackQueue:[]});
+  const context=vm.createContext(withPlayback({document:{getElementById:id=>nodes.get(id)||null},queueActive:false,playbackQueue:[]}));
   vm.runInContext(source('playlist'),context);
   const sync=()=>vm.runInContext('syncQueueControls()',context);
   sync();assert.equal(nodes.get('queueToggle').disabled,true);assert.equal(nodes.get('queueEnabled').disabled,true);

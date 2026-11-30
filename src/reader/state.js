@@ -7,20 +7,12 @@ const audioPreload=document.getElementById("audioPreload");
 audio.preload="auto";audioPreload.preload="auto";
 audioPreload.volume=0;
 
-let sleepTimerId=null;
+/* حالة المشغّل في player-state.mjs (playback)؛ هنا قيمها الأولى المحفوظة على الجهاز. */
 const storedReciter=storageJsonGet(STORAGE_KEYS.qari,null);
-let reciter=RECITERS.find(r=>r.id===storedReciter?.id)||defaultReciter();
-let play={surah:1,from:1,to:1,current:1,repeatAyah:1,repeatAyahLeft:1,repeatGroup:1,repeatGroupLeft:1,repeatSurah:1,repeatSurahLeft:1,speed:1};
-let continuousMode=storageGet(STORAGE_KEYS.continuous,"0")==="1";
-let activeSegment=null,activeTimingRows=null,activeTimingSurah=0,segmentAdvancing=false,playbackRequestId=0,continuousStopRef=null;
-let primedEveryAyahSrc="",primedTimedSurahSrc="",pendingSurahBasmala=false,basmalaFallbackTarget=null;
-let repeatMode="off";
-let audioRetryTimer=null,audioRetryKey="",audioRetryCount=0,playbackWanted=false;
-let sleepDeadline=0,sleepAfterSurah=false;
+playback.reciter=RECITERS.find(r=>r.id===storedReciter?.id)||defaultReciter();
+playback.continuousMode=storageGet(STORAGE_KEYS.continuous,"0")==="1";
 const savedQueue=storageJsonGet("zad:player:queue:v1",{})||{};
-let playbackQueue=Array.isArray(savedQueue.items)?savedQueue.items.filter(x=>x&&Number.isInteger(x.s)&&x.s>=1&&x.s<=114&&typeof x.id==="string").slice(0,300):[];
-let queueActive=false,queueIndex=-1;
-let mp3ReadsPromise=null;
+playback.playbackQueue=Array.isArray(savedQueue.items)?savedQueue.items.filter(x=>x&&Number.isInteger(x.s)&&x.s>=1&&x.s<=114&&typeof x.id==="string").slice(0,300):[];
 const timedReadCache=new Map(),mp3TimingCache=new Map();
 const PAGE_DATA_CACHE_LIMIT=12;
 const pageDataLoads=new Map(),pageLoads=new Map(),qcfFontLoads=new Map();
