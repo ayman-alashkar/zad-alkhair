@@ -3660,267 +3660,849 @@ var legacy = {};
 function registerLegacy(fns) {
   Object.assign(legacy, fns);
 }
-var render = (...args) => legacy.render(...args);
-var loadPublicKhatmahs = (...args) => legacy.loadPublicKhatmahs(...args);
-var askReminder = (...args) => legacy.askReminder(...args);
 var zkArmRootGuard = (...args) => legacy.zkArmRootGuard(...args);
 var zkCountSurface = (...args) => legacy.zkCountSurface(...args);
+var boot = (...args) => legacy.boot(...args);
 
-// src/home/account.mjs
-function takeLoginToken() {
+// src/home/reading-progress.mjs
+var ZT_JUZ_PROGRESS = "zad:juz-progress-v1";
+function ztReadJson(key) {
   try {
-    const url = new URL(location.href);
-    const token = url.searchParams.get("login");
-    if (token === null) return "";
-    url.searchParams.delete("login");
-    history.replaceState(history.state, "", url.href);
-    return /^[0-9a-f]{36}$/.test(token) ? token : "";
-  } catch (_) {
-    return "";
-  }
-}
-async function redeemLoginLink(token) {
-  if (!token) return;
-  let r = null;
-  try {
-    r = await Promise.race([
-      rpc("redeem_login_link", { p_token: token, p_device: deviceId() }),
-      new Promise((resolve) => setTimeout(() => resolve(null), 8e3))
-    ]);
-  } catch (_) {
-    return;
-  }
-  if (!r || !r.ok) return;
-  storeMemberships(r.memberships);
-}
-function storeMemberships(list) {
-  if (!Array.isArray(list)) return;
-  for (const m of list) {
-    const c = cleanKhatmahCode(m && m.code);
-    if (!c || !m.id) continue;
-    try {
-      localStorage.setItem("zad:viewer:" + c, JSON.stringify({ id: m.id, name: m.name }));
-    } catch (_) {
-    }
-  }
-}
-function loadViewer() {
-  try {
-    appState.viewer = JSON.parse(localStorage.getItem(vKey()) || "null");
-  } catch (e) {
-    appState.viewer = null;
-  }
-}
-function goHome() {
-  clearInterval(appState.lkTimer);
-  appState.lkTimer = null;
-  appState.linking = false;
-  closeLayer();
-  zkReplaceHash("");
-  appState.code = "";
-  appState.state = null;
-  appState.viewer = null;
-  appState.screen = "home";
-  render();
-  loadPublicKhatmahs(true);
-}
-
-// src/home/state-sync.mjs
-var refreshSeq = 0;
-async function refresh(silent = false) {
-  const requestedCode = appState.code;
-  if (!requestedCode) return false;
-  const seq = ++refreshSeq;
-  let nextState;
-  try {
-    nextState = await rpc("get_state", { p_code: requestedCode });
-  } catch (e) {
-    if (seq === refreshSeq && appState.code === requestedCode && !silent) toast("تعذّر الاتصال بقاعدة البيانات");
-    return false;
-  }
-  if (seq !== refreshSeq || appState.code !== requestedCode) return false;
-  appState.state = nextState;
-  if (!appState.state) {
-    mineForget(appState.code);
-    activeKhatmahForget(appState.code);
-    khatmahStateForget();
-    appState.screen = "notfound";
-    if (!silent) render();
-    return true;
-  }
-  if (appState.viewer && !memberOf(appState.viewer.id)) {
-    appState.viewer = null;
-    localStorage.removeItem(vKey());
-  }
-  if (appState.screen !== "linking") {
-    const me = appState.viewer ? memberOf(appState.viewer.id) : null;
-    if (me && !me.linked && !me.exempt) {
-      if (!silent) {
-        if (appState.state.accessType === "public" && !isOrganizer()) askReminder();
-        else startLinking();
-        return;
-      }
-      appState.screen = "main";
-    } else {
-      appState.screen = appState.viewer ? "main" : "gate";
-    }
-  }
-  if (appState.viewer && appState.state) mineRemember();
-  if (appState.viewer && appState.state && appState.screen === "main") khatmahStateSave();
-  if (!silent) render();
-  return true;
-}
-var KHATMAH_STATE_KEY = "zad:khatmah-state-v1";
-function khatmahStateSave() {
-  try {
-    localStorage.setItem(KHATMAH_STATE_KEY, JSON.stringify({ code: appState.code, state: appState.state }));
-  } catch (_) {
-  }
-}
-function khatmahStateSaved(c) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(KHATMAH_STATE_KEY) || "null");
-    return saved && saved.code === c && saved.state && Array.isArray(saved.state.juz) ? saved.state : null;
+    return JSON.parse(localStorage.getItem(key) || "null");
   } catch (_) {
     return null;
   }
 }
-function khatmahStateForget() {
-  try {
-    localStorage.removeItem(KHATMAH_STATE_KEY);
-  } catch (_) {
-  }
+var ZT_ORDINALS = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر"];
+function ztJuzOrder(k, n) {
+  const count = n === 2 ? "جزأين" : n <= 10 ? `${ar(n)} أجزاء` : `${ar(n)} جزءًا`;
+  return k <= 10 ? `جزؤك ${ZT_ORDINALS[k - 1]} من ${count}` : `جزؤك رقم ${ar(k)} من ${count}`;
 }
-async function doSignIn(id, name, ocode) {
-  let r;
-  try {
-    r = await rpc("sign_in", {
-      p_code: appState.code,
-      p_id: id,
-      p_name: name,
-      p_device: deviceId(),
-      p_org_code: ocode
-    });
-  } catch (e) {
-    return toast("تعذّر الاتصال");
-  }
-  if (!r || !r.ok) {
-    if (r && r.needCode) {
-      appState.gateName = name;
-      appState.screen = "gate";
-      render();
-      return;
-    }
-    if (r && r.taken) return nameTaken(r.name, r.linked, id);
-    return toast(r && r.error || "تعذّر الدخول");
-  }
-  appState.viewer = { id: r.id, name: r.name };
-  localStorage.setItem(vKey(), JSON.stringify(appState.viewer));
-  activeKhatmahSet(appState.code, true);
-  if (ocode) localStorage.setItem(cKey(), ocode);
-  appState.gateName = "";
-  if (!await refresh(true)) {
-    appState.screen = "gate";
-    render();
-    toast("تعذّر الاتصال بقاعدة البيانات");
-    return;
-  }
-  const me = memberOf(appState.viewer.id);
-  if (me && !me.linked && !me.exempt) {
-    if (appState.state.accessType === "public" && !isOrganizer()) askReminder();
-    else startLinking();
-    return;
-  }
-  render();
-  toast("أهلًا بك");
-}
-function nameTaken(name, linked, id) {
-  if (linked) {
-    modal(`<div class="display" style="font-size:1.4rem">هذا الاسم مسجَّل</div>
-      <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
-        اسم «${esc(name)}» مسجَّل من جهاز أو متصفح آخر.<br>
-        إن كان اسمك، فادخل عبر تيليغرام المربوط به.<br>
-        وإلا فادخل باسم يميّزك عنه.</p>
-      <div class="actions">
-        <button class="btn tg-login" id="nt-tg">${TG_ICON}<span>هذا اسمي، ادخل عبر تيليغرام</span></button>
-        <button class="btn quiet" id="nt-ok">ليس اسمي</button></div>`);
-    document.getElementById("nt-tg").onclick = () => {
-      closeLayer();
-      tgLogin(id);
-    };
-    document.getElementById("nt-ok").onclick = closeLayer;
-    return;
-  }
-  modal(`<div class="display" style="font-size:1.4rem">هذا الاسم لصاحبه</div>
-    <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
-      اسم «${esc(name)}» مسجَّل من جهاز آخر، فلا يُدخل به من هنا.<br>
-      إن كان اسمك أنت وغيّرت هاتفك، فاطلب من المنظّم فتحه لك.<br>
-      وإلا فادخل باسم يميّزك عنه.</p>
-    <div class="actions"><button class="btn gold" id="nt-ok">حسنًا</button></div>`);
-  document.getElementById("nt-ok").onclick = closeLayer;
-}
-onDeviceNotRecognised(() => deviceNotRecognised());
-function deviceNotRecognised() {
-  if (tgLoginTimer || document.getElementById("nt-tg") || document.getElementById("dn-ok")) return;
-  const me = appState.viewer ? memberOf(appState.viewer.id) : null;
-  if (me && me.linked) {
-    modal(`<div class="display" style="font-size:1.35rem">هذا المتصفح غير مسجَّل باسمك</div>
-      <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
-        لتكمل باسم «${esc(me.name)}» من هنا، أكّد عبر تيليغرام المربوط به، ثم أعد ما كنت تفعله.</p>
-      <div class="actions">
-        <button class="btn tg-login" id="nt-tg">${TG_ICON}<span>تأكيد عبر تيليغرام</span></button>
-        <button class="btn quiet" id="dn-ok">لاحقًا</button></div>`);
-    document.getElementById("nt-tg").onclick = () => {
-      closeLayer();
-      tgLogin(appState.viewer && appState.viewer.id);
-    };
-    document.getElementById("dn-ok").onclick = closeLayer;
-    return;
-  }
-  modal(`<div class="display" style="font-size:1.35rem">هذا المتصفح غير مسجَّل باسمك</div>
-    <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
-      اسمك مسجَّل من جهاز آخر، فلا يُعدَّل من هنا. اطلب من المنظّم فتحه لك.</p>
-    <div class="actions"><button class="btn gold" id="dn-ok">حسنًا</button></div>`);
-  document.getElementById("dn-ok").onclick = closeLayer;
-}
-function askSimilar(list, typed) {
-  const rows = list.map((m) => {
-    const n = appState.state.juz.filter((j) => j.ownerId === m.id).length;
-    return `<button class="asg-row" data-pick="${esc(m.id)}">
-      <span class="avatar">${esc(norm(m.name).charAt(0) || "؟")}</span>
-      <span class="asg-name">${esc(m.name)}</span>
-      <span class="asg-n">${n ? `${ar(n)} ${n === 1 ? "جزء" : "أجزاء"}` : "لم يحجز"}</span>
-    </button>`;
-  }).join("");
-  modal(`<div class="display" style="font-size:1.35rem">هل أنت أحد هؤلاء؟</div>
-    <p class="hint" style="margin:.6rem 0 1rem">
-      كتبت «${esc(typed)}»، ويوجد في الختمة اسم يشبهه.
-      إن كان أحدهم اسمك فاختره لتجد أجزاءك وتذكيرك كما تركتها.</p>
-    <div class="asg-list">${rows}</div>
-    <div class="actions" style="margin-top:1rem">
-      <button class="btn quiet" id="sim-no">لا، أنا شخص آخر</button></div>`);
-  document.querySelectorAll("[data-pick]").forEach((b) => b.onclick = async () => {
-    const m = list.find((x) => x.id === b.dataset.pick);
-    closeLayer();
-    if (m.id === appState.state.organizerId) {
-      appState.gateName = m.name;
-      appState.screen = "gate";
-      render();
-      return;
-    }
-    await doSignIn(m.id, m.name, null);
-  });
-  document.getElementById("sim-no").onclick = async () => {
-    closeLayer();
-    const id = keyOf(typed);
-    if (id === appState.state.organizerId) {
-      appState.gateName = typed;
-      appState.screen = "gate";
-      render();
-      return;
-    }
-    await doSignIn(id, typed, null);
+
+// src/home/ui-bindings.mjs
+function bind() {
+  const $ = (id) => document.getElementById(id);
+  if ($("lk-retry")) $("lk-retry").onclick = async () => {
+    const ok = await openBot();
+    if (!ok) toast("تعذّر فتح تلغرام، تأكّد أنه مثبَّت");
   };
+  if ($("cd-hms")) zTick();
+  if ($("deadline-trigger")) $("deadline-trigger").onclick = deadlineDialog;
+  if ($("btn-leave")) $("btn-leave").onclick = leaveDialog;
+  document.querySelectorAll("[data-mine]").forEach((b) => b.onclick = () => {
+    zkReplaceHash(b.dataset.mine);
+    boot();
+  });
+  if ($("btn-new")) $("btn-new").onclick = () => {
+    appState.screen = "create";
+    render();
+  };
+  document.querySelectorAll("[data-khatmah-card]").forEach((button) => button.onclick = () => joinKhatmahCard(button.dataset.khatmahCard));
+  document.querySelectorAll("[data-home]").forEach((b) => b.onclick = goHome);
+  if ($("btn-join")) {
+    const go = () => {
+      const c = norm($("f-join").value).toUpperCase();
+      if (c.length !== 4) return toast("الرمز أربعة محارف");
+      zkReplaceHash(c);
+      boot();
+    };
+    $("btn-join").onclick = go;
+    $("f-join").onkeydown = (e) => {
+      if (e.key === "Enter") go();
+    };
+  }
+  if ($("f-end")) {
+    const u = () => {
+      $("p-fend").textContent = $("f-end").value ? `${fmtG($("f-end").value)}، ${fmtH($("f-end").value)}` : "";
+    };
+    $("f-end").oninput = u;
+    u();
+  }
+  if ($("btn-create")) $("btn-create").onclick = async () => {
+    const org = norm($("f-org").value), end = $("f-end").value, oc = norm($("f-code2").value);
+    const access = document.querySelector('input[name="f-access"]:checked')?.value || "private";
+    if (!org) return toast("اكتب اسمك");
+    if (!end) return toast("اختر تاريخ الانتهاء");
+    if (!oc) return toast("اختر رمزًا للمنظّم");
+    if (oc.length < 6) return toast("رمز المنظّم ستة محارف فأكثر");
+    try {
+      const r = await rpc("create_khatmah", {
+        p_title: norm($("f-title").value) || "زاد الخير",
+        p_dedication: norm($("f-ded").value),
+        p_end: end,
+        p_hour: +$("f-hour").value,
+        p_minute: 0,
+        p_org_id: keyOf(org),
+        p_org_name: org,
+        p_org_code: oc,
+        p_device: deviceId(),
+        p_access_type: access
+      });
+      if (!r.ok) return toast(r.error || "تعذّر الإنشاء");
+      appState.code = r.code;
+      zkReplaceHash(appState.code);
+      appState.viewer = { id: keyOf(org), name: org };
+      localStorage.setItem(vKey(), JSON.stringify(appState.viewer));
+      activeKhatmahSet(appState.code, true);
+      localStorage.setItem(cKey(), oc);
+      await refresh(true);
+      appState.justCreated = true;
+      startLinking();
+    } catch (e) {
+      toast("تعذّر الاتصال");
+    }
+  };
+  if ($("btn-copy")) $("btn-copy").onclick = copyLink;
+  if ($("btn-enter")) $("btn-enter").onclick = () => refresh();
+  if ($("btn-login")) {
+    const go = async () => {
+      const name = norm($("f-name").value);
+      if (!name) return toast("اكتب اسمك أولًا");
+      await refresh(true);
+      if (!appState.state) return;
+      const id = keyOf(name);
+      const exact = (appState.state.members || []).find((m) => m.id === id);
+      if (!exact) {
+        const near = similarTo(name, appState.state.members);
+        if (near.length) return askSimilar(near, name);
+      }
+      if (id === appState.state.organizerId) {
+        appState.gateName = name;
+        render();
+        return;
+      }
+      await doSignIn(id, name, null);
+    };
+    $("btn-login").onclick = go;
+    $("f-name").onkeydown = (e) => {
+      if (e.key === "Enter") go();
+    };
+    $("f-name").focus();
+  }
+  if ($("btn-tg-login")) $("btn-tg-login").onclick = () => tgLogin();
+  if ($("btn-code")) {
+    const go = async () => {
+      const c = norm($("f-code").value);
+      if (!c) return toast("أدخل الرمز");
+      const before = appState.gateName;
+      await doSignIn(keyOf(before), before, c);
+      if (appState.gateName) toast("الرمز غير صحيح");
+    };
+    $("btn-code").onclick = go;
+    $("f-code").onkeydown = (e) => {
+      if (e.key === "Enter") go();
+    };
+    $("f-code").focus();
+    $("btn-back").onclick = () => {
+      appState.gateName = "";
+      render();
+    };
+  }
+  document.querySelectorAll(".cell").forEach((el) => el.onclick = () => openSheet(+el.dataset.i));
+  document.querySelectorAll("[data-sheet]").forEach((el) => el.onclick = () => openSheet(+el.dataset.sheet));
+  document.querySelectorAll("[data-complete]").forEach((b) => b.onclick = async () => {
+    const i = +b.dataset.complete;
+    if (!await appConfirm(`هل أتممت قراءة الجزء ${ar(i + 1)}؟`, { title: "إتمام الجزء", ok: "نعم، أتممته" })) return;
+    act("done", i);
+  });
+  document.querySelectorAll("[data-jf]").forEach((b) => b.onclick = () => {
+    appState.juzFilter = b.dataset.jf;
+    $("juz-grid")?.classList.toggle("only-free", appState.juzFilter === "free");
+    document.querySelectorAll("[data-jf]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.jf === appState.juzFilter)));
+  });
+  if ($("people-panel")) $("people-panel").ontoggle = (e) => {
+    appState.peopleOpen = e.target.open;
+  };
+  document.querySelectorAll("[data-member]").forEach((b) => b.onclick = () => memberDialog(b.dataset.member));
+  if ($("btn-link-big")) $("btn-link-big").onclick = () => {
+    if (appState.state && appState.state.accessType === "public") askReminderHour();
+    else linkTelegram();
+  };
+  if ($("btn-share")) $("btn-share").onclick = shareText;
+  if ($("btn-next")) $("btn-next").onclick = settings;
+  if ($("btn-extend")) $("btn-extend").onclick = () => datePicker(
+    "تمديد الموعد",
+    "تبقى الحجوزات كما هي، ويعود التذكير إلى العمل.",
+    "مدّد",
+    async (d) => {
+      const oc = await organizerCode();
+      if (!oc) return;
+      const r = await rpc("update_settings", {
+        p_code: appState.code,
+        p_org_code: oc,
+        p_title: appState.state.title,
+        p_dedication: appState.state.dedication || "",
+        p_end: d,
+        p_hour: appState.state.reminderHour,
+        p_minute: 0,
+        p_device: deviceId(),
+        p_access_type: appState.state.accessType || "private"
+      });
+      if (!r.ok) return toast("تعذّر التمديد");
+      closeLayer();
+      await refresh();
+      toast("مُدّد الموعد");
+    }
+  );
+  if ($("btn-broadcast")) $("btn-broadcast").onclick = () => messageDialog(null, "");
+  if ($("btn-settings")) $("btn-settings").onclick = settings;
+  if ($("btn-reset")) $("btn-reset").onclick = cancelKhatmah;
+}
+function settings() {
+  modal(`<div class="display" style="font-size:1.4rem">إعدادات الختمة</div>
+
+    <div class="field-row" style="margin-top:1rem;margin-bottom:.7rem">
+      <label for="s-title">اسم الختمة</label>
+      <input id="s-title" class="field" value="${esc(appState.state.title)}"></div>
+    <div class="field-row" style="margin-bottom:.9rem">
+      <label for="s-ded">على نية:</label>
+      <input id="s-ded" class="field" value="${esc(appState.state.dedication || "")}"></div>
+
+    <fieldset class="access-picker">
+      <legend>نوع الختمة</legend>
+      <div class="access-options">
+        <label class="access-option">
+          <input type="radio" name="s-access" value="private"${appState.state.accessType === "public" ? "" : " checked"}>
+          <span class="access-option-body"><b>خاصة</b>
+            <small>تتطلب رمز الختمة عند الدخول من بطاقتها.</small></span>
+        </label>
+        <label class="access-option">
+          <input type="radio" name="s-access" value="public"${appState.state.accessType === "public" ? " checked" : ""}>
+          <span class="access-option-body"><b>عامة</b>
+            <small>مفتوحة للانضمام مباشرة من الصفحة الرئيسية.</small></span>
+        </label>
+      </div>
+    </fieldset>
+
+    <div class="dtgrid">
+      <div class="dtcell"><label for="s-end">تنتهي في</label>
+        <input id="s-end" class="field" type="date" value="${appState.state.endDate}">
+        <p class="dtprev" id="p-end"></p></div>
+      <div class="dtcell"><label for="s-hour">التذكير عند</label>
+        <select id="s-hour" class="field">${hourOptions(appState.state.reminderHour)}</select>
+        <p class="dtprev">كل يوم</p></div>
+    </div>
+
+    <div class="pairbtn" style="margin-top:.3rem">
+      <button class="btn sm" id="s-transfer">سلّم الإشراف</button>
+      <button class="btn sm" id="s-orgcode">غيّر رمز المشرف</button></div>
+    <div class="pairbtn" style="margin-top:.5rem">
+      <button class="btn sm" id="s-next">ابدأ ختمة جديدة</button>
+      <button class="btn danger sm" id="s-del">إلغاء الختمة</button></div>
+
+    <div class="rule" style="margin:1.1rem 0 .8rem"><i>◆</i></div>
+    <div class="pairbtn">
+      <button class="btn gold sm" id="s-save">حفظ</button>
+      <button class="btn quiet sm" id="s-close2">إغلاق</button></div>`);
+  const eEnd = document.getElementById("s-end");
+  const upd = () => {
+    document.getElementById("p-end").textContent = eEnd.value ? `${fmtG(eEnd.value)}، ${fmtH(eEnd.value)}` : "";
+  };
+  eEnd.oninput = upd;
+  upd();
+  document.getElementById("s-close2").onclick = closeLayer;
+  document.getElementById("s-save").onclick = async () => {
+    if (!eEnd.value) return toast("اختر تاريخ الانتهاء");
+    const oc = await organizerCode();
+    if (!oc) return;
+    try {
+      const r = await rpc("update_settings", {
+        p_code: appState.code,
+        p_org_code: oc,
+        p_title: norm(document.getElementById("s-title").value),
+        p_dedication: norm(document.getElementById("s-ded").value),
+        p_end: eEnd.value,
+        p_hour: +document.getElementById("s-hour").value,
+        p_minute: 0,
+        p_device: deviceId(),
+        p_access_type: document.querySelector('input[name="s-access"]:checked')?.value || "private"
+      });
+      if (!r.ok) return toast("تعذّر الحفظ");
+      closeLayer();
+      await refresh();
+      toast("حُفظت الإعدادات");
+    } catch (e) {
+      toast("تعذّر الاتصال");
+    }
+  };
+  document.getElementById("s-next").onclick = () => datePicker(
+    "ختمة جديدة",
+    "تُفرَّغ الأجزاء الثلاثون، ويبقى المشاركون وتذكيراتهم. ويصلهم إشعار بالبداية.",
+    "ابدأ",
+    async (d) => {
+      const oc = await organizerCode();
+      if (!oc) return;
+      const round = appState.state.roundNo || 1;
+      const requestId = `${appState.code}:${round}:${d}`;
+      const body = { kind: "round", code: appState.code, orgCode: oc, device: deviceId(), end: d, requestId };
+      toast("جارٍ البدء وإبلاغ المشاركين…");
+      let r;
+      try {
+        r = await edge("announce", body, { key: `round:${requestId}`, timeout: GROUP_SEND_TIMEOUT });
+      } catch (err) {
+        if (err && err.status) throw err;
+        await refresh();
+        if (!appState.state || (appState.state.roundNo || 1) <= round) throw err;
+        closeLayer();
+        return toast("بدأت ختمة جديدة");
+      }
+      if (!r.ok) return toast(r.error || "تعذّر البدء");
+      if (r.failed) enqueueEdge("announce", body, `round-notify:${requestId}`);
+      closeLayer();
+      await refresh();
+      toast(r.sent ? `بدأت ختمة جديدة، وأُبلغ ${ar(r.sent)}` : "بدأت ختمة جديدة");
+    }
+  );
+  document.getElementById("s-transfer").onclick = transferDialog;
+  document.getElementById("s-orgcode").onclick = orgCodeDialog;
+  document.getElementById("s-del").onclick = cancelKhatmah;
+}
+function datePicker(title, note, okLabel, onOk) {
+  modal(`<div class="display" style="font-size:1.4rem">${title}</div>
+    <p class="hint" style="margin:.6rem 0 1.1rem">${note}</p>
+    <div class="dtcell" style="margin-bottom:1.1rem"><label for="d-end">التاريخ</label>
+      <input id="d-end" class="field" type="date" value="${plusDays(7)}" min="${todayISO()}">
+      <p class="dtprev" id="p-dend"></p></div>
+    <div class="actions">
+      <button class="btn gold" id="d-go">${okLabel}</button>
+      <button class="btn quiet" id="d-no">إلغاء</button></div>`);
+  const e = document.getElementById("d-end");
+  const u = () => {
+    document.getElementById("p-dend").textContent = e.value ? `${fmtG(e.value)}، ${fmtH(e.value)}` : "";
+  };
+  e.oninput = u;
+  u();
+  document.getElementById("d-no").onclick = closeLayer;
+  document.getElementById("d-go").onclick = async () => {
+    if (!e.value) return toast("اختر التاريخ");
+    try {
+      await onOk(e.value);
+    } catch (err) {
+      toast(requestError(err));
+    }
+  };
+}
+async function cancelKhatmah() {
+  if (!await appConfirm(`سيُحذف كل شيء نهائيًا: المشاركون وتذكيراتهم ورمز الختمة، ويتعطّل الرابط الذي شاركته، وتصل المجموعة رسالة بالإلغاء.
+
+لبدء ختمة جديدة بنفس المجموعة استعمل «ابدأ ختمة جديدة» بدلًا من هذا.`, { title: "إلغاء الختمة", ok: "نعم، ألغِ الختمة", danger: true })) return;
+  const oc = await organizerCode();
+  if (!oc) return;
+  try {
+    const body = { code: appState.code, orgCode: oc, device: deviceId() };
+    const r = await edge("cancel-khatmah", body, { key: `cancel:${appState.code}` });
+    if (!r.ok) return toast(r.error || "الرمز غير صحيح");
+    mineForget(appState.code);
+    localStorage.removeItem(vKey());
+    localStorage.removeItem(cKey());
+    activeKhatmahForget(appState.code);
+    zkReplaceHash("");
+    appState.code = "";
+    appState.state = null;
+    appState.viewer = null;
+    appState.screen = "home";
+    closeLayer();
+    render();
+    loadPublicKhatmahs(true);
+    toast("أُلغيت الختمة");
+  } catch (e) {
+    toast(requestError(e));
+  }
+}
+
+// src/home/views.mjs
+function shamsa() {
+  const cx = 100, cy = 100, r1 = 66, r2 = 90, step = 12, gap = 1.6;
+  const pt = (r, d) => {
+    const a = d * Math.PI / 180;
+    return [(cx + r * Math.cos(a)).toFixed(2), (cy + r * Math.sin(a)).toFixed(2)];
+  };
+  let w = "", dots = "";
+  appState.state.juz.forEach((j, i) => {
+    const a1 = -90 + i * step + gap / 2, a2 = -90 + (i + 1) * step - gap / 2;
+    const [x1, y1] = pt(r2, a1), [x2, y2] = pt(r2, a2), [x3, y3] = pt(r1, a2), [x4, y4] = pt(r1, a1);
+    const cls = j.status === "done" ? "done" : j.status === "taken" ? "taken" : "free";
+    w += `<path class="kw ${cls}" style="animation-delay:${i * 18}ms" d="M${x1} ${y1}A${r2} ${r2} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${r1} ${r1} 0 0 0 ${x4} ${y4}Z"/>`;
+    if (j.ownerId === appState.viewer.id) {
+      const [x, y] = pt(97, -90 + (i + 0.5) * step);
+      dots += `<circle class="kdot" cx="${x}" cy="${y}" r="2.8"/>`;
+    }
+  });
+  const done = appState.state.juz.filter((j) => j.status === "done").length;
+  return `<svg class="shamsa" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img"
+      aria-label="تمّت قراءة ${ar(done)} من ثلاثين جزءًا">
+    <defs><linearGradient id="kgold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E9CF8C"/><stop offset="1" stop-color="#C59A4A"/></linearGradient></defs>
+    <circle cx="100" cy="100" r="62" fill="#FFFCF4" stroke="#C59A4A" stroke-opacity=".35"/>
+    ${w}${dots}
+  </svg>`;
+}
+function khatmahProgress() {
+  const n = (s) => appState.state.juz.filter(s).length;
+  const done = n((j) => j.status === "done"), free = n((j) => j.status === "free"), mine = n((j) => j.ownerId === appState.viewer.id);
+  return `<div class="kp">
+    <div class="kp-row">
+      <div class="kp-ring">${shamsa()}
+        <div class="kp-center" aria-hidden="true"><b>${ar(done)}</b><span>من ٣٠ جزءًا</span></div>
+      </div>
+      <div class="kp-legend">
+        <span class="kp-eyebrow">تقدّم الختمة</span>
+        <span class="kp-item"><i class="k-done"></i><span>تمّت قراءته</span><b>${ar(done)}</b></span>
+        <span class="kp-item"><i class="k-take"></i><span>قيد القراءة</span><b>${ar(30 - done - free)}</b></span>
+        <span class="kp-item"><i class="k-free"></i><span>متاح</span><b>${ar(free)}</b></span>
+        ${mine ? `<span class="kp-item"><i class="k-mine"></i><span>أجزاؤك</span><b>${ar(mine)}</b></span>` : ""}
+      </div>
+    </div>
+    <button class="kp-left deadline-trigger" id="deadline-trigger" type="button" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>
+      <span class="kp-lab" id="cd-lab">الوقت المتبقّي لقراءة جزءك</span>
+      <b class="kp-time"><span id="cd-days"></span> <bdi dir="ltr" id="cd-hms">—</bdi></b>
+    </button>
+  </div>`;
+}
+var juzCountWord = (n) => n === 1 ? "جزء واحد" : n === 2 ? "جزءان" : n <= 10 ? `${ar(n)} أجزاء` : `${ar(n)} جزءًا`;
+function juzBadge(n, done, big = false) {
+  return `<span class="jbadge ${done ? "done" : "taken"}${big ? " big" : ""}" aria-hidden="true"><b>${ar(n)}</b></span>`;
+}
+function juzReading(n) {
+  const [first, last] = JUZ_PAGES[n - 1], total = last - first + 1;
+  const reached = Number((ztReadJson(ZT_JUZ_PROGRESS) || {})[appState.code]?.[n]);
+  const started = reached >= first && reached <= last;
+  return { total, reached, started, read: started ? reached - first : 0, atEnd: started && reached === last };
+}
+function myJuzCard() {
+  const mine = appState.state.juz.map((j, i) => ({ i, n: i + 1, done: j.status === "done", own: j.ownerId === appState.viewer.id })).filter((x) => x.own);
+  const head = (sub2) => `<div class="sec-head"><h2 class="sec">أجزاؤك</h2>${sub2 ? `<span class="myjuz-sub">${sub2}</span>` : ""}</div>`;
+  if (!mine.length) return `<section class="frame myjuz">${head("")}
+      <div class="myjuz-empty"><span class="jbadge free big" aria-hidden="true"><b>+</b></span>
+        <div><strong>لم تحجز جزءًا بعد</strong><span>اختر جزءًا متاحًا من الأجزاء الثلاثين</span></div></div></section>`;
+  const doneCount = mine.filter((x) => x.done).length;
+  const sub = `${juzCountWord(mine.length)} · أتممت ${ar(doneCount)}`;
+  const pending = mine.filter((x) => !x.done);
+  if (!pending.length) return `<section class="frame myjuz all-done">${head(sub)}
+      <div class="myjuz-empty"><span class="jbadge done big" aria-hidden="true"><b>✓</b></span>
+        <div><strong>أتممت أجزاءك، تقبّل الله منك</strong><span>${mine.length === 1 ? "الجزء" : "الأجزاء"} ${mine.map((x) => ar(x.n)).join(" و")}</span></div></div></section>`;
+  const cur = pending[0], r = juzReading(cur.n);
+  const href = readerLink(cur.n, appState.code, r.started ? r.reached : null);
+  const readLabel = !r.started ? "اقرأ جزءك" : r.atEnd ? "راجع جزءك" : "تابع القراءة";
+  const order = mine.length > 1 ? `<span class="myjuz-order">${ztJuzOrder(doneCount + 1, mine.length)}</span>` : "";
+  const rows = mine.filter((x) => x !== cur).map((x) => {
+    const rr = juzReading(x.n);
+    const note = x.done ? "" : rr.started ? ` · قرأت ${ar(rr.read)} من ${ar(rr.total)} صفحة` : " · لم تبدأه بعد";
+    return `<div class="myjuz-row">
+      <button class="myjuz-open" type="button" data-sheet="${x.i}">${juzBadge(x.n, x.done)}
+        <span class="myjuz-text"><strong>الجزء ${ar(x.n)}</strong><span>${JUZ[x.i]}${note}</span></span></button>
+      ${x.done ? `<span class="myjuz-pill">تمّت قراءته ✓</span>` : `<a class="myjuz-read" href="${readerLink(x.n)}">اقرأ</a>`}
+    </div>`;
+  }).join("");
+  return `<section class="frame myjuz">${head(sub)}
+    <button class="myjuz-cur" type="button" data-sheet="${cur.i}">${juzBadge(cur.n, false, true)}
+      <span class="myjuz-text">${order}<strong class="myjuz-title">الجزء ${ar(cur.n)}</strong><span class="myjuz-range">${JUZ[cur.i]}</span></span>
+    </button>
+    <div class="myjuz-progress">
+      <div><span>${r.atEnd ? "وصلت إلى آخر صفحة في جزئك" : `قرأت ${ar(r.read)} من ${ar(r.total)} صفحة`}</span><span>${r.started ? `الصفحة ${ar(r.reached)}` : ""}</span></div>
+      <span class="myjuz-bar"><i style="width:${(r.atEnd ? 100 : r.read / r.total * 100).toFixed(1)}%"></i></span>
+    </div>
+    <div class="myjuz-actions">
+      <a class="btn${r.atEnd ? " quiet" : ""}" href="${href}">${BOOK_ICON}<span>${readLabel}</span></a>
+      <button class="btn ${r.atEnd ? "gold" : "quiet"}" type="button" data-complete="${cur.i}">أتممت الجزء</button>
+    </div>
+    ${rows ? `<div class="myjuz-rows">${rows}</div>` : ""}
+  </section>`;
+}
+function cardShamsa(done, reserved) {
+  let rays = "";
+  for (let i = 0; i < 30; i++) {
+    const color = i < done ? "#C59A4A" : i < reserved ? "#2C8B6C" : "#8CB5C0";
+    const opacity = i < reserved ? 1 : 0.42;
+    rays += `<path d="M60 10V24" transform="rotate(${i * 12} 60 60)"
+      stroke="${color}" stroke-opacity="${opacity}" stroke-width="4.2" stroke-linecap="round"/>`;
+  }
+  return `<svg class="card-shamsa" viewBox="0 0 120 120" aria-hidden="true">
+    <circle cx="60" cy="60" r="55" fill="#FFFCF4" stroke="#C59A4A" stroke-opacity=".26"/>
+    ${rays}
+    <circle cx="60" cy="60" r="27" fill="#0A473E" stroke="#E4C980" stroke-width="1.4"/>
+    <text x="60" y="66" text-anchor="middle" font-family="Amiri,serif" font-size="23" fill="#FFF9EA">${ar(done)}</text>
+  </svg>`;
+}
+function participantWord(n) {
+  if (n === 1) return "مشارك";
+  if (n === 2) return "مشاركان";
+  if (n >= 3 && n <= 10) return "مشاركين";
+  return "مشاركًا";
+}
+var pct = (n) => Math.max(0, Math.min(100, (Number(n) || 0) / 30 * 100));
+function khatmahCardsGroup(accessType, title, note) {
+  const items = appState.publicKhatmahs.filter((k) => (k.accessType === "public" ? "public" : "private") === accessType);
+  const cards = items.length ? `<div class="khatmah-cards">${items.map((k) => {
+    const done = Number(k.doneCount) || 0, reserved = Number(k.reservedCount) || 0;
+    const people = Number(k.participantCount) || 0, overdue = daysLeft(k.endDate) < 0;
+    const isPublic = accessType === "public";
+    const label = mineByPublicId(k.publicId) ? "افتح الختمة" : isPublic ? "انضم الآن" : "أدخل الرمز";
+    return `<article class="khatmah-card">
+      ${cardShamsa(done, reserved)}
+      <div class="card-khatmah-body">
+        <h3 class="card-khatmah-title">${esc(k.title || "زاد الخير")}</h3>
+        <div class="card-khatmah-stats">
+          <span><b>${ar(people)}</b> ${participantWord(people)}</span>
+          <span><b>${ar(done)}</b> من ٣٠ مقروء${overdue ? " · تجاوزت الموعد" : ""}</span>
+        </div>
+        <div class="card-progress" role="img"
+             aria-label="محجوز ${reserved} من 30، ومقروء ${done}">
+          <i class="p-res" style="width:${pct(reserved)}%"></i>
+          <i class="p-done" style="width:${pct(done)}%"></i>
+        </div>
+        <p class="card-slots ${reserved >= 30 ? "full" : ""}">${reserved >= 30 ? "جميع الأجزاء الثلاثين محجوزة" : `<b>${ar(30 - reserved)}</b> ${30 - reserved === 1 ? "جزء متاح" : "جزءًا متاحًا"} · محجوز ${ar(reserved)} من ٣٠`}</p>
+        <button class="btn gold card-join" data-khatmah-card="${esc(k.publicId)}">${label}</button>
+      </div>
+    </article>`;
+  }).join("")}</div>` : `<div class="cards-empty">${accessType === "public" ? "لا توجد ختمة عامة جارية الآن." : "لا توجد ختمة خاصة جارية الآن."}</div>`;
+  return `<section class="khatmah-kind" aria-label="${esc(title)}">
+    <div class="khatmah-kind-head">
+      <h3 class="khatmah-kind-title">${esc(title)}</h3>
+      <span class="khatmah-kind-note">${esc(note)}</span>
+    </div>
+    ${cards}
+  </section>`;
+}
+function publicCardsMarkup() {
+  if (appState.publicKhatmahsLoading && !appState.publicKhatmahsLoaded) {
+    return `<div class="khatmah-cards cards-loading">${Array.from({ length: 4 }, () => '<div class="khatmah-card" aria-hidden="true"></div>').join("")}</div>`;
+  }
+  if (appState.publicKhatmahsError && !appState.publicKhatmahs.length) {
+    return `<div class="cards-empty">تعذّر تحميل الختمات الجارية الآن.</div>`;
+  }
+  return `<div class="khatmah-kinds">
+    ${khatmahCardsGroup("public", "الختمات العامة", "مفتوحة لكل من يرغب في المشاركة")}
+    ${khatmahCardsGroup("private", "الختمات الخاصة", "تحتاج إلى رمز الختمة من منظّمها")}
+  </div>`;
+}
+function closeTopMenu() {
+  const menu = document.getElementById("tb-popover"), btn = document.getElementById("tb-user");
+  if (menu) {
+    menu.hidden = true;
+    menu.innerHTML = "";
+  }
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+function topMineMarkup(withBack = false) {
+  const list = mineGet();
+  return `${withBack ? '<button class="tb-menu-item tb-menu-back" data-top-action="account">‹ رجوع</button>' : ""}
+    ${list.length ? list.map((x) => `<button class="tb-menu-item" data-top-mine="${esc(x.code)}">
+      <span>${esc(x.title || "ختمة")}</span><small>${esc(x.name || "")}</small></button>`).join("") : '<div class="tb-menu-empty">لا توجد ختمات محفوظة على هذا الجهاز.</div>'}`;
+}
+function topAccountMarkup() {
+  const me = appState.viewer && appState.state ? memberOf(appState.viewer.id) : null;
+  const head = appState.viewer ? `<div class="tb-menu-head"><b>${esc(appState.viewer.name)}</b>
+      ${isOrganizer() ? '<span class="tag">المنظّم</span>' : ""}${me && me.linked ? '<span class="tag j">التذكير مفعّل</span>' : ""}</div>` : "";
+  return `${head}<button class="tb-menu-item" data-top-action="mine">ختماتي</button>
+    <button class="tb-menu-item" data-top-action="history">سجلي</button>
+    <button class="tb-menu-item" data-top-action="reminder">${me && me.linked ? "أعد تفعيل التذكير" : "فعّل التذكير"}</button>
+    <button class="tb-menu-item" data-top-action="logout">خروج</button>
+    ${appState.viewer && appState.state && !isOrganizer() ? '<button class="tb-menu-item danger" data-top-action="leave">مغادرة الختمة</button>' : ""}`;
+}
+function showTopMenu(kind, mineBack = kind === "mine" && appState.screen === "main") {
+  const menu = document.getElementById("tb-popover"), btn = document.getElementById("tb-user");
+  if (!menu || !btn) return;
+  menu.innerHTML = kind === "mine" ? topMineMarkup(mineBack) : topAccountMarkup();
+  menu.hidden = false;
+  btn.setAttribute("aria-expanded", "true");
+}
+function toggleTopMenu() {
+  const menu = document.getElementById("tb-popover"), btn = document.getElementById("tb-user");
+  if (!menu || !btn || !btn.textContent.trim()) return;
+  if (!menu.hidden) {
+    closeTopMenu();
+    return;
+  }
+  showTopMenu(appState.screen === "home" ? "mine" : "account");
+}
+var TOP_USER_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20.5c.8-3.8 3.6-5.8 7-5.8s6.2 2 7 5.8"/></svg>`;
+function syncTopUser() {
+  const topUser = document.getElementById("tb-user");
+  if (!topUser) return;
+  closeTopMenu();
+  const inMain = !!(appState.viewer && appState.screen === "main");
+  document.body.classList.remove("show-top-user", "show-home-mine");
+  document.body.classList.toggle("kh-head", appState.screen === "home" || inMain);
+  topUser.textContent = "";
+  topUser.removeAttribute("aria-label");
+  topUser.disabled = true;
+  if (appState.screen === "home" && mineGet().length) {
+    topUser.innerHTML = `${TOP_USER_ICON}<span class="tb-sr">ختماتي</span>`;
+    topUser.setAttribute("aria-label", "ختماتي");
+    topUser.disabled = false;
+    document.body.classList.add("show-home-mine");
+  } else if (inMain) {
+    topUser.innerHTML = `${TOP_USER_ICON}<span class="tb-sr">${esc(appState.viewer.name)}</span>`;
+    topUser.setAttribute("aria-label", `حسابي: ${appState.viewer.name}`);
+    topUser.disabled = false;
+    document.body.classList.add("show-top-user");
+  }
+}
+var lastRendered = { screen: "", html: "" };
+onPrayerSettingsChange(() => render());
+function render() {
+  const v = {
+    boot: viewBoot,
+    home: viewHome,
+    create: viewSetup,
+    share: viewShare,
+    gate: viewGate,
+    main: viewMain,
+    notfound: viewNotFound,
+    linking: viewLinking
+  }[appState.screen] || viewBoot;
+  const app = document.getElementById("app"), html = v();
+  const sameScreen = lastRendered.screen === appState.screen;
+  if (sameScreen && lastRendered.html === html && app.firstChild) {
+    requestAnimationFrame(syncTopUser);
+    return;
+  }
+  lastRendered = { screen: appState.screen, html };
+  app.classList.toggle("no-intro", sameScreen);
+  app.innerHTML = html;
+  bind();
+  requestAnimationFrame(syncTopUser);
+}
+var viewBoot = () => `<div class="gate"><p class="lede">جارٍ التحميل…</p></div>`;
+function viewLinking() {
+  const org = appState.justCreated || appState.state && appState.viewer && appState.state.organizerId === appState.viewer.id;
+  return `<div class="gate">
+    <div class="display">${esc(appState.state && appState.state.title ? appState.state.title : "زاد الخير")}</div>
+    ${rule()}
+    <div class="frame card">
+      <div class="tgbig">${TG_ICON}</div>
+      <p class="lede" style="margin:.4rem 0 0">جارٍ فتح تلغرام لتفعيل بوت زاد الخير المرتبط بهذه الختمة…</p>
+      <div id="lk-fallback" class="lk-hidden">
+        <div class="rule" style="margin:1.2rem 0 .9rem"><i>◆</i></div>
+        <p class="hint" style="margin:0 0 .8rem">لم يفتح تلغرام؟</p>
+        <button class="btn gold wide" id="lk-retry">أعد المحاولة</button>
+        <p class="hint" style="margin-top:.9rem;line-height:1.9">${org ? "نعتذر عن أي إزعاج قد يسببه هذا، لكن الختمة لن تُنشأ قبل ربط بوت تلغرام التطبيق بحساب المشرف — حيث به يصلك التذكير، وتُدار بعض صلاحياتك." : "وإن لم يكن تلغرام على هاتفك، أخبر مشرف الختمة ليأذن لك بالدخول."}</p>
+      </div>
+    </div>
+  </div>`;
+}
+function viewHome() {
+  return `<div class="gate home-gate">
+    <div class="brand">كلام الباري يجمعنا</div>
+    ${rule()}
+    <p class="lede">بتوفيق الله وهمّة بعضنا البعض، نبقى على تماس مع كلام الرحمن.</p>
+    <div class="frame card" style="margin-top:1.7rem">
+      <button class="btn gold wide" id="btn-new">نظّم ختمة جديدة</button>
+      <div class="rule" style="margin:1.3rem 0 1.1rem"><i>أو</i></div>
+      <div class="field-row" style="margin-bottom:.7rem">
+        <label for="f-join">انضم إلى ختمة برمزها</label>
+        <input id="f-join" class="field codebox" maxlength="4" autocomplete="off"
+               placeholder="ABCD" inputmode="text"></div>
+      <button class="btn wide" id="btn-join">انضمام</button>
+      <p class="hint">الرمز أربعة محارف يعطيك إياها منظّم الختمة.</p>
+    </div>
+    <section class="public-khatmahs" aria-labelledby="active-khatmahs-title">
+      <div class="public-khatmahs-head">
+        <h2 id="active-khatmahs-title">الختمات الجارية</h2>
+      </div>
+      ${publicCardsMarkup()}
+    </section>
+  </div>`;
+}
+function viewNotFound() {
+  return `<div class="gate">
+    <div class="display">لا توجد ختمة بهذا الرمز</div>
+    ${rule()}
+    <p class="lede">تأكّد من الرمز <b>${esc(appState.code)}</b>، أو اطلبه من المنظّم من جديد.</p>
+    <button class="btn gold wide" data-home style="margin-top:1.2rem">رجوع</button>
+  </div>`;
+}
+function viewSetup() {
+  return `<div class="gate" style="max-width:46ch">
+    <div class="display">ابدأ الختمة</div>
+    ${rule()}
+    <div class="frame card">
+      <div class="field-row"><label for="f-org">اسمك (المنظّم)</label>
+        <input id="f-org" class="field" autocomplete="name"></div>
+      <div class="field-row"><label for="f-title">اسم الختمة</label>
+        <input id="f-title" class="field" value="زاد الخير"></div>
+      <div class="field-row"><label for="f-ded">على نية:</label>
+        <input id="f-ded" class="field"></div>
+      <fieldset class="access-picker">
+        <legend>نوع الختمة</legend>
+        <div class="access-options">
+          <label class="access-option">
+            <input type="radio" name="f-access" value="private" checked>
+            <span class="access-option-body"><b>خاصة</b>
+              <small>تظهر بطاقتها، ولا يدخلها القارئ إلا برمز الختمة.</small></span>
+          </label>
+          <label class="access-option">
+            <input type="radio" name="f-access" value="public">
+            <span class="access-option-body"><b>عامة</b>
+              <small>مفتوحة، وينضم إليها أي قارئ مباشرة.</small></span>
+          </label>
+        </div>
+      </fieldset>
+      <div class="dtgrid">
+        <div class="dtcell"><label for="f-end">تنتهي في</label>
+          <input id="f-end" class="field" type="date" value="${plusDays(7)}" min="${todayISO()}">
+          <p class="dtprev" id="p-fend"></p></div>
+        <div class="dtcell"><label for="f-hour">التذكير عند</label>
+          <select id="f-hour" class="field">${hourOptions(20)}</select>
+          <p class="dtprev">كل يوم</p></div>
+      </div>
+      <div class="field-row"><label for="f-code2">رمز المنظّم</label>
+        <input id="f-code2" class="field" placeholder="ستة محارف فأكثر، تحفظها لنفسك">
+        <p class="hint">هذا الرمز لضمان وجود منظّم واحد للختمة، وتجنّب الأخطاء.</p></div>
+      <button class="btn gold wide" id="btn-create">ابدأ الختمة</button>
+      <button class="btn quiet wide" data-home style="margin-top:.5rem">رجوع</button>
+    </div>
+  </div>`;
+}
+function viewShare() {
+  const isPublic = appState.state && appState.state.accessType === "public";
+  return `<div class="gate" style="max-width:44ch">
+    <div class="display">بدأت الختمة</div>
+    ${rule()}
+    <p class="lede">${isPublic ? "ختمتك عامة؛ يستطيع أي قارئ الانضمام إليها من الصفحة الرئيسية، ويمكنك أيضًا مشاركة رابطها." : "شارك هذا الرابط مع المجموعة. من يفتحه يكتب اسمه ويحجز جزءه مباشرة."}</p>
+    <div class="frame card">
+      ${isPublic ? '<span class="access-badge public">ختمة عامة</span>' : `
+        <div class="codebig">${esc(appState.code)}</div>
+        <p class="hint" style="margin:0 0 1.1rem">رمز الختمة، لمن أراد الانضمام يدويًا</p>`}
+      <div class="linkbox">${esc(linkFor(appState.code))}</div>
+      <button class="btn gold wide" id="btn-copy" style="margin-top:.9rem">نسخ رابط الدعوة</button>
+      <button class="btn wide" id="btn-enter" style="margin-top:.5rem">ادخل إلى الختمة</button>
+      <p class="hint">احفظ رمز المنظّم الذي اخترته، فهو ما يثبت أنك مشرف الختمة.</p>
+    </div>
+  </div>`;
+}
+function viewGate() {
+  const asks = !!appState.gateName;
+  const org = memberOf(appState.state.organizerId);
+  const isPublic = appState.state.accessType === "public";
+  return `<div class="gate">
+    <p class="joining">انضمامك إلى ختمة</p>
+    <div class="display">${esc(appState.state.title)}</div>
+    ${appState.state.dedication ? `<p class="lede" style="margin-top:.2rem">على نية: ${esc(appState.state.dedication)}</p>` : ""}
+    <p class="joining">بإشراف ${esc(org ? org.name : "—")} · ${isPublic ? '<span class="access-badge public">ختمة عامة</span>' : `رمز الختمة <b>${esc(appState.code)}</b>`}</p>
+    ${rule()}
+    <div class="frame card">
+    ${asks ? `
+      <div class="field-row"><label for="f-code">رمز المنظّم</label>
+        <input id="f-code" class="field" type="password" autocomplete="off" placeholder="الرمز الذي اخترته">
+        <p class="hint">اسم «${esc(appState.gateName)}» هو منظّم الختمة، ورمزه يضمن أن يبقى منظّمًا واحدًا.</p></div>
+      <button class="btn gold wide" id="btn-code">تأكيد</button>
+      <button class="btn quiet wide" id="btn-back" style="margin-top:.5rem">رجوع</button>` : `
+      <div class="field-row"><input id="f-name" class="field" placeholder="أدخل اسمك لو سمحت" autocomplete="name"></div>
+      <button class="btn gold wide" id="btn-login">دخول</button>
+      <p class="hint">اسمك هو هويتك هنا. ادخل بالاسم نفسه في كل مرة لتجد أجزاءك.</p>
+      ${(appState.state.members || []).some((m) => m.linked) ? `<div class="rule" style="margin:1.1rem 0 .8rem"><i>◆</i></div>
+      <p class="hint" style="margin:0 0 .6rem">دخلت هذه الختمة من قبل؟</p>
+      <button class="btn tg-login outline wide" id="btn-tg-login">${TG_ICON}<span>ادخل عبر تيليغرام</span></button>` : ""}`}
+    </div>
+    ${asks ? "" : `<p class="hint" style="margin-top:1.1rem">
+      أتريد ختمة أخرى؟
+      <button class="btn quiet sm" data-home>صفحة الختمات</button></p>`}
+  </div>`;
+}
+function viewMain() {
+  const done = appState.state.juz.filter((j) => j.status === "done").length;
+  const free = appState.state.juz.filter((j) => j.status === "free").length;
+  const dl = daysLeft(appState.state.endDate);
+  const me = memberOf(appState.viewer.id) || {};
+  const cells = appState.state.juz.map((j, i) => {
+    const cls = j.status === "done" ? "done" : j.status === "taken" ? "taken" : "";
+    const mine = j.ownerId === appState.viewer.id ? " mine" : "";
+    const o = j.ownerId ? memberOf(j.ownerId) : null;
+    return `<button class="cell ${cls}${mine}" data-i="${i}" style="animation-delay:${i * 14}ms" aria-label="الجزء ${i + 1}">
+      <span class="num">${ar(i + 1)}</span>
+      <span class="range">${JUZ[i]}</span>
+      <span class="who">${o ? esc(o.name) : j.status === "done" ? "مقروء" : "متاح"}</span></button>`;
+  }).join("");
+  const sortedMembers = [...appState.state.members || []].sort((a, b) => norm(a.name).localeCompare(norm(b.name), "ar", { sensitivity: "base" }));
+  const roster = sortedMembers.map((m) => {
+    const n = appState.state.juz.filter((j) => j.ownerId === m.id).length;
+    const d = appState.state.juz.filter((j) => j.ownerId === m.id && j.status === "done").length;
+    return `<div class="roster-row">
+      <span class="avatar">${esc(norm(m.name).charAt(0) || "؟")}</span>
+      <span class="rwho">
+        <span class="rname">${esc(m.name)}</span>
+        ${m.id === appState.state.organizerId ? '<span class="tag">المنظّم</span>' : ""}
+      </span>
+      <span class="rtag">
+        ${m.linked ? '<span class="tag j">التذكير مفعّل</span>' : !m.linked && m.exempt ? '<span class="tag ex">بلا تذكير</span>' : ""}
+      </span>
+      <span class="n">${n ? `${ar(d)} / ${ar(n)}` : "—"}</span>
+      ${isOrganizer() ? m.id !== appState.viewer.id ? `<button class="btn quiet sm dots" data-member="${esc(m.id)}" aria-label="خيارات">⋯</button>` : `<span class="dots-gap" aria-hidden="true"></span>` : ""}
+    </div>`;
+  }).join("");
+  return `<div class="khatma-shell">
+  <div class="frame hero">
+    <div class="hero-intro">
+      <div class="display">${esc(appState.state.title)}</div>
+      ${appState.state.dedication ? `<div class="dedication">على نية: ${esc(appState.state.dedication)}</div>` : ""}
+    </div>
+    ${khatmahProgress()}
+  </div>
+  ${myJuzCard()}
+
+  ${me.linked ? "" : viewLinkCall()}
+  ${done === 30 ? viewKhatm() : dl === 0 ? viewOverdue() : ""}
+
+  <div class="main-layout">
+    <section class="juz-panel">
+      <div class="sec-head"><h2 class="sec">الأجزاء الثلاثون</h2>
+        ${free ? `<div class="jfilter" role="group" aria-label="عرض الأجزاء">
+          <button type="button" data-jf="all" aria-pressed="${appState.juzFilter !== "free"}">الكل</button>
+          <button type="button" data-jf="free" aria-pressed="${appState.juzFilter === "free"}">المتاحة ${ar(free)}</button>
+        </div>` : ""}
+        <div class="legend"><b class="lg-free">متاح</b><b class="lg-take">محجوز</b><b class="lg-done">تمّت قراءته</b></div>
+      </div>
+      <div class="grid${free && appState.juzFilter === "free" ? " only-free" : ""}" id="juz-grid">${cells}</div>
+    </section>
+
+    <details class="people-panel" id="people-panel"${appState.peopleOpen ? " open" : ""}>
+      <summary class="sec-head"><h2 class="sec">المشاركون</h2>
+        <span class="people-count">${ar((appState.state.members || []).length)}</span>
+        <svg class="people-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="frame roster-list">${roster}</div>
+    </details>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn quiet" data-home>صفحة الختمات</button>
+    <button class="btn" id="btn-share">نسخ رابط الدعوة</button>
+    <span class="codechip">رمز الختمة <b>${esc(appState.code)}</b></span>
+    ${isOrganizer() ? `<button class="btn quiet" id="btn-broadcast">رسالة للمجموعة</button>` : ""}
+    ${isOrganizer() ? `<button class="btn quiet" id="btn-settings">إعدادات الختمة</button>` : ""}
+    ${isOrganizer() ? `<button class="btn danger" id="btn-reset">إلغاء الختمة</button>` : ""}
+    ${isOrganizer() ? "" : `<button class="btn danger spacer" id="btn-leave">مغادرة الختمة</button>`}
+  </div>
+  ${appState.state.accessType === "public" ? me.linked ? `<p class="hint">موعد تذكيرك اليومي: ${fmtTime(me.reminderHour ?? appState.state.reminderHour, me.reminderMinute ?? 0)}.</p>` : "" : `<p class="hint">يصل التذكير يوميًا في ${fmtTime(appState.state.reminderHour, appState.state.reminderMinute ?? 0)} إلى كل من فعّل التذكير وحجز جزءًا ولم يُتمّه.</p>`}
+  </div>`;
+}
+function viewLinkCall() {
+  return `<div class="frame linkcall">
+    <div class="lc-text">
+      <h3>فعّل التذكير في تلغرام ${TG_ICON}</h3>
+      <p>يصلك جزؤك ووردك اليومي برسالة تذكيرية لطيفة في وقتها كل يوم، إن شاء الله.</p>
+    </div>
+    <button class="btn green lc-btn" id="btn-link-big">فعّل الآن</button>
+  </div>`;
+}
+function viewOverdue() {
+  const left = appState.state.juz.filter((j) => j.status !== "done").length;
+  return `<div class="frame overdue">
+    <h2>انقضى الموعد</h2>
+    <p>بقي ${ar(left)} ${left === 1 ? "جزء لم يُقرأ" : "أجزاء لم تُقرأ"}. لا يُلغى شيء، والتذكير يستمر أسبوعًا بعد الموعد.</p>
+    ${isOrganizer() ? `<button class="btn gold" id="btn-extend">مدّد الموعد</button>
+        <p class="hint">أو ابدأ ختمة جديدة من الإعدادات.</p>` : `<p class="hint">باب الخير مفتوح، فأتمّ جزءك متى تيسّر.</p>`}
+  </div>`;
+}
+function viewKhatm() {
+  return `<div class="frame khatm">
+    <h2>تمّت الختمة</h2>
+    <p>اللهم ارحمنا بالقرآن، واجعله لنا إمامًا ونورًا وهدًى ورحمة.</p>
+    ${isOrganizer() ? `<button class="btn gold" id="btn-next">ابدأ ختمة جديدة</button>
+        <p class="hint">يبقى المشاركون كما هم، وتُفتح الأجزاء الثلاثون من جديد.</p>` : `<p class="hint">ينتظر المشاركون أن يفتح المنظّم ختمة جديدة.</p>`}
+  </div>`;
 }
 
 // src/home/telegram.mjs
@@ -4172,6 +4754,1149 @@ function tgLoginWait(p) {
   window.addEventListener("focus", tgLoginWake);
   tgLoginTimer = setInterval(check, 2500);
   check();
+}
+
+// src/home/state-sync.mjs
+var refreshSeq = 0;
+async function refresh(silent = false) {
+  const requestedCode = appState.code;
+  if (!requestedCode) return false;
+  const seq = ++refreshSeq;
+  let nextState;
+  try {
+    nextState = await rpc("get_state", { p_code: requestedCode });
+  } catch (e) {
+    if (seq === refreshSeq && appState.code === requestedCode && !silent) toast("تعذّر الاتصال بقاعدة البيانات");
+    return false;
+  }
+  if (seq !== refreshSeq || appState.code !== requestedCode) return false;
+  appState.state = nextState;
+  if (!appState.state) {
+    mineForget(appState.code);
+    activeKhatmahForget(appState.code);
+    khatmahStateForget();
+    appState.screen = "notfound";
+    if (!silent) render();
+    return true;
+  }
+  if (appState.viewer && !memberOf(appState.viewer.id)) {
+    appState.viewer = null;
+    localStorage.removeItem(vKey());
+  }
+  if (appState.screen !== "linking") {
+    const me = appState.viewer ? memberOf(appState.viewer.id) : null;
+    if (me && !me.linked && !me.exempt) {
+      if (!silent) {
+        if (appState.state.accessType === "public" && !isOrganizer()) askReminder();
+        else startLinking();
+        return;
+      }
+      appState.screen = "main";
+    } else {
+      appState.screen = appState.viewer ? "main" : "gate";
+    }
+  }
+  if (appState.viewer && appState.state) mineRemember();
+  if (appState.viewer && appState.state && appState.screen === "main") khatmahStateSave();
+  if (!silent) render();
+  return true;
+}
+var KHATMAH_STATE_KEY = "zad:khatmah-state-v1";
+function khatmahStateSave() {
+  try {
+    localStorage.setItem(KHATMAH_STATE_KEY, JSON.stringify({ code: appState.code, state: appState.state }));
+  } catch (_) {
+  }
+}
+function khatmahStateSaved(c) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KHATMAH_STATE_KEY) || "null");
+    return saved && saved.code === c && saved.state && Array.isArray(saved.state.juz) ? saved.state : null;
+  } catch (_) {
+    return null;
+  }
+}
+function khatmahStateForget() {
+  try {
+    localStorage.removeItem(KHATMAH_STATE_KEY);
+  } catch (_) {
+  }
+}
+async function doSignIn(id, name, ocode) {
+  let r;
+  try {
+    r = await rpc("sign_in", {
+      p_code: appState.code,
+      p_id: id,
+      p_name: name,
+      p_device: deviceId(),
+      p_org_code: ocode
+    });
+  } catch (e) {
+    return toast("تعذّر الاتصال");
+  }
+  if (!r || !r.ok) {
+    if (r && r.needCode) {
+      appState.gateName = name;
+      appState.screen = "gate";
+      render();
+      return;
+    }
+    if (r && r.taken) return nameTaken(r.name, r.linked, id);
+    return toast(r && r.error || "تعذّر الدخول");
+  }
+  appState.viewer = { id: r.id, name: r.name };
+  localStorage.setItem(vKey(), JSON.stringify(appState.viewer));
+  activeKhatmahSet(appState.code, true);
+  if (ocode) localStorage.setItem(cKey(), ocode);
+  appState.gateName = "";
+  if (!await refresh(true)) {
+    appState.screen = "gate";
+    render();
+    toast("تعذّر الاتصال بقاعدة البيانات");
+    return;
+  }
+  const me = memberOf(appState.viewer.id);
+  if (me && !me.linked && !me.exempt) {
+    if (appState.state.accessType === "public" && !isOrganizer()) askReminder();
+    else startLinking();
+    return;
+  }
+  render();
+  toast("أهلًا بك");
+}
+function nameTaken(name, linked, id) {
+  if (linked) {
+    modal(`<div class="display" style="font-size:1.4rem">هذا الاسم مسجَّل</div>
+      <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
+        اسم «${esc(name)}» مسجَّل من جهاز أو متصفح آخر.<br>
+        إن كان اسمك، فادخل عبر تيليغرام المربوط به.<br>
+        وإلا فادخل باسم يميّزك عنه.</p>
+      <div class="actions">
+        <button class="btn tg-login" id="nt-tg">${TG_ICON}<span>هذا اسمي، ادخل عبر تيليغرام</span></button>
+        <button class="btn quiet" id="nt-ok">ليس اسمي</button></div>`);
+    document.getElementById("nt-tg").onclick = () => {
+      closeLayer();
+      tgLogin(id);
+    };
+    document.getElementById("nt-ok").onclick = closeLayer;
+    return;
+  }
+  modal(`<div class="display" style="font-size:1.4rem">هذا الاسم لصاحبه</div>
+    <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
+      اسم «${esc(name)}» مسجَّل من جهاز آخر، فلا يُدخل به من هنا.<br>
+      إن كان اسمك أنت وغيّرت هاتفك، فاطلب من المنظّم فتحه لك.<br>
+      وإلا فادخل باسم يميّزك عنه.</p>
+    <div class="actions"><button class="btn gold" id="nt-ok">حسنًا</button></div>`);
+  document.getElementById("nt-ok").onclick = closeLayer;
+}
+onDeviceNotRecognised(() => deviceNotRecognised());
+function deviceNotRecognised() {
+  if (tgLoginTimer || document.getElementById("nt-tg") || document.getElementById("dn-ok")) return;
+  const me = appState.viewer ? memberOf(appState.viewer.id) : null;
+  if (me && me.linked) {
+    modal(`<div class="display" style="font-size:1.35rem">هذا المتصفح غير مسجَّل باسمك</div>
+      <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
+        لتكمل باسم «${esc(me.name)}» من هنا، أكّد عبر تيليغرام المربوط به، ثم أعد ما كنت تفعله.</p>
+      <div class="actions">
+        <button class="btn tg-login" id="nt-tg">${TG_ICON}<span>تأكيد عبر تيليغرام</span></button>
+        <button class="btn quiet" id="dn-ok">لاحقًا</button></div>`);
+    document.getElementById("nt-tg").onclick = () => {
+      closeLayer();
+      tgLogin(appState.viewer && appState.viewer.id);
+    };
+    document.getElementById("dn-ok").onclick = closeLayer;
+    return;
+  }
+  modal(`<div class="display" style="font-size:1.35rem">هذا المتصفح غير مسجَّل باسمك</div>
+    <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
+      اسمك مسجَّل من جهاز آخر، فلا يُعدَّل من هنا. اطلب من المنظّم فتحه لك.</p>
+    <div class="actions"><button class="btn gold" id="dn-ok">حسنًا</button></div>`);
+  document.getElementById("dn-ok").onclick = closeLayer;
+}
+function askSimilar(list, typed) {
+  const rows = list.map((m) => {
+    const n = appState.state.juz.filter((j) => j.ownerId === m.id).length;
+    return `<button class="asg-row" data-pick="${esc(m.id)}">
+      <span class="avatar">${esc(norm(m.name).charAt(0) || "؟")}</span>
+      <span class="asg-name">${esc(m.name)}</span>
+      <span class="asg-n">${n ? `${ar(n)} ${n === 1 ? "جزء" : "أجزاء"}` : "لم يحجز"}</span>
+    </button>`;
+  }).join("");
+  modal(`<div class="display" style="font-size:1.35rem">هل أنت أحد هؤلاء؟</div>
+    <p class="hint" style="margin:.6rem 0 1rem">
+      كتبت «${esc(typed)}»، ويوجد في الختمة اسم يشبهه.
+      إن كان أحدهم اسمك فاختره لتجد أجزاءك وتذكيرك كما تركتها.</p>
+    <div class="asg-list">${rows}</div>
+    <div class="actions" style="margin-top:1rem">
+      <button class="btn quiet" id="sim-no">لا، أنا شخص آخر</button></div>`);
+  document.querySelectorAll("[data-pick]").forEach((b) => b.onclick = async () => {
+    const m = list.find((x) => x.id === b.dataset.pick);
+    closeLayer();
+    if (m.id === appState.state.organizerId) {
+      appState.gateName = m.name;
+      appState.screen = "gate";
+      render();
+      return;
+    }
+    await doSignIn(m.id, m.name, null);
+  });
+  document.getElementById("sim-no").onclick = async () => {
+    closeLayer();
+    const id = keyOf(typed);
+    if (id === appState.state.organizerId) {
+      appState.gateName = typed;
+      appState.screen = "gate";
+      render();
+      return;
+    }
+    await doSignIn(id, typed, null);
+  };
+}
+
+// src/home/organizer.mjs
+function assignDialog(i) {
+  const num = i + 1;
+  const cur = appState.state.juz[i].ownerId;
+  const rows = (appState.state.members || []).map((m) => {
+    const n = appState.state.juz.filter((j) => j.ownerId === m.id).length;
+    return `<button class="asg-row${m.id === cur ? " cur" : ""}" data-to="${esc(m.id)}">
+      <span class="avatar">${esc(norm(m.name).charAt(0) || "؟")}</span>
+      <span class="asg-name">${esc(m.name)}</span>
+      ${m.linked ? '<span class="tag j">تذكير</span>' : '<span class="tag warn">بلا تذكير</span>'}
+      <span class="asg-n">${n ? `${ar(n)} ${n === 1 ? "جزء" : "أجزاء"}` : "لم يحجز"}</span>
+    </button>`;
+  }).join("");
+  modal(`<div class="display" style="font-size:1.4rem">إسناد الجزء ${ar(num)}</div>
+    <p class="hint" style="margin:.6rem 0 1rem">${esc(JUZ[i])}</p>
+    <div class="asg-list">${rows}</div>
+    <div class="rule" style="margin:1rem 0 .8rem"><i>◆</i></div>
+    <p class="seclabel">مشارك جديد</p>
+    <div class="field-row" style="margin-bottom:.7rem">
+      <input id="asg-new" class="field" placeholder="اسم من لا يملك تلغرام"></div>
+    <div class="actions">
+      <button class="btn" id="asg-add">أضفه وأسنده</button>
+      <button class="btn quiet" id="asg-no">إغلاق</button></div>
+    <p class="hint">من تضيفه هنا لن يصله تذكير، فبلّغه بنفسك.</p>`);
+  document.getElementById("asg-no").onclick = closeLayer;
+  document.querySelectorAll("[data-to]").forEach((b) => b.onclick = async () => {
+    const m = memberOf(b.dataset.to);
+    if (!await appConfirm(`سيُسنَد الجزء ${ar(num)} إلى ${m ? m.name : ""}.`, { title: "إسناد الجزء", ok: "نعم، أسنده" })) return;
+    await doAssign(num, b.dataset.to);
+  });
+  document.getElementById("asg-add").onclick = async () => {
+    const nm = norm(document.getElementById("asg-new").value);
+    if (!nm) return toast("اكتب الاسم");
+    const id = keyOf(nm);
+    if (memberOf(id)) return toast("الاسم مسجَّل، اختره من القائمة");
+    if (!await appConfirm(`سيُضاف ${nm} إلى المشاركين ويُسنَد إليه الجزء ${ar(num)}.
+لن يصله تذكير حتى يدخل بنفسه ويفعّله.`, { title: "إضافة مشارك", ok: "أضفه وأسنده" })) return;
+    const oc = await organizerCode();
+    if (!oc) return;
+    try {
+      const r = await rpc("add_member", { p_code: appState.code, p_org_code: oc, p_id: id, p_name: nm, p_device: deviceId() });
+      if (!r.ok) return toast(r.error || "تعذّر الإضافة");
+      await doAssign(num, id);
+    } catch (e) {
+      toast("تعذّر الاتصال");
+    }
+  };
+}
+async function doAssign(num, to) {
+  const oc = await organizerCode();
+  if (!oc) return;
+  try {
+    const r = await rpc("assign_juz", { p_code: appState.code, p_org_code: oc, p_num: num, p_to: to, p_device: deviceId() });
+    if (!r.ok) return toast(r.error || "تعذّر الإسناد");
+    closeLayer();
+    await refresh();
+    toast(r.linked ? `أُسنِد إلى ${r.name}` : `أُسنِد إلى ${r.name} — بلّغه بنفسك`);
+  } catch (e) {
+    toast("تعذّر الاتصال");
+  }
+}
+function mergeDialog(fromId) {
+  const from = memberOf(fromId);
+  if (!from) return;
+  const others = (appState.state.members || []).filter((m) => m.id !== fromId);
+  modal(`<div class="display" style="font-size:1.4rem">دمج مشارك</div>
+    <p class="hint" style="margin:.6rem 0 1rem">
+      ستُنقل أجزاء «${esc(from.name)}» وربط تلغرامه إلى الاسم الذي تختاره، ثم يُحذف اسمه.</p>
+    <div class="field-row"><label for="f-to">ادمجه في</label>
+      <select id="f-to" class="field">
+        ${others.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("")}
+      </select></div>
+    <div class="actions">
+      <button class="btn gold" id="mg-go">دمج</button>
+      <button class="btn quiet" id="mg-no">إلغاء</button></div>`);
+  document.getElementById("mg-no").onclick = closeLayer;
+  document.getElementById("mg-go").onclick = async () => {
+    const to = document.getElementById("f-to").value;
+    const oc = await organizerCode();
+    if (!oc) return;
+    try {
+      const r = await rpc("merge_members", { p_code: appState.code, p_org_code: oc, p_from: fromId, p_to: to, p_device: deviceId() });
+      if (!r.ok) return toast(r.error || "تعذّر الدمج");
+      closeLayer();
+      await refresh();
+      toast(`نُقلت ${ar(r.moved)} أجزاء إلى ${r.name}`);
+    } catch (e) {
+      toast("تعذّر الاتصال");
+    }
+  };
+}
+var HELP_ORG = [
+  {
+    t: "قبل أن تبدأ",
+    b: [
+      "شارك رابط الدعوة مع المجموعة، فمن يفتحه يكتب اسمه ويحجز جزءه مباشرة.",
+      "<b>اختر نوع الختمة:</b> <b>العامة</b> تظهر في الصفحة الرئيسية ويدخلها أي قارئ بضغطة، فاخترها إن أردت أن يشاركك من لا تعرفه. و<b>الخاصة</b> لا يدخلها أحد من بطاقتها إلا برمز الختمة، فاخترها لجماعة بعينها: أهل بيت أو حلقة مسجد.",
+      "ولك تغيير النوع متى شئت من «إعدادات الختمة»، فما حُجز يبقى كما هو.",
+      "احفظ رمز المنظّم في مكان آمن. هو ما يثبت أنك مشرف الختمة، ولا يمكن استعادته إن ضاع.",
+      "تفعيل التذكير في تلغرام يلزمك كما يلزم غيرك، ولا يظهر رمز الختمة ولا رابط الدعوة قبله.",
+      "رمز الختمة يظهر في أسفل الصفحة، ويصلح لمن أراد الانضمام يدويًا بلا رابط."
+    ]
+  },
+  {
+    t: "كيف يدخل المشاركون",
+    b: [
+      "يكتب كلٌّ اسمه. في الختمة العامة يختار إن كان يريد تذكيرًا، وفي الخاصة يفعّله أو يأذن له المشرف بالدخول بلا تذكير.",
+      "الختمة العامة تُفتح مباشرة من بطاقتها، أما الخاصة فتطلب رمز الختمة.",
+      "بعد فتح تلغرام، عليه ضغط زر «start» في أسفل الشاشة.",
+      "الاسم يُقفل على جهاز صاحبه، فلا يدخل به غيره."
+    ]
+  },
+  {
+    t: "من لا يملك تلغرام",
+    b: [
+      "في الختمة العامة يختار المشارك بنفسه عند الدخول: تذكير في تلغرام أو متابعة بلا تذكير، فلا يحتاج إلى إذن المشرف.",
+      "في الختمة الخاصة، إن كان المشارك لا يملك تلغرام، افتح نافذته من زر ⋯ واختر «ائذن له بالدخول بلا تلغرام».",
+      "سيدخل ويحجز كالجميع، لكن لن يصله تذكير.",
+      "ولا يصحّ هذا الإذن لك أنت، فالمشرف يلزمه التفعيل.",
+      "ويظهر أمام اسمه وسم «بلا تذكير»."
+    ]
+  },
+  {
+    t: "توزيع الأجزاء",
+    b: [
+      "الأصل أن يحجز كلٌّ جزءه بنفسه.",
+      "ولمن يصعب عليه، افتح الجزء واضغط «أسنده إلى مشارك» واختره من القائمة.",
+      "وتستطيع إضافة اسم جديد من النافذة نفسها لمن ليس في القائمة بعد.",
+      "وإن نسي أحدهم تعليم جزئه، افتح الجزء واضغط «علّمه مقروءًا نيابةً عنه»، وستصله رسالة شكر."
+    ]
+  },
+  {
+    t: "نافذة المشارك — زر ⋯",
+    b: [
+      "<b>أرسل له رسالة</b>: تصله في تلغرام تحت عنوان الختمة.",
+      "<b>افتح الاسم</b>: افتحه لمرة واحدة أو دائماً، ويمكنك إلغاء الفتح الدائم لاحقاً.",
+      "<b>ادمجه في اسم آخر</b>: لمن دخل باسمين مختلفين، فتنتقل أجزاؤه وتذكيره إلى اسم واحد.",
+      "<b>احذفه</b>: في حال إنشاء حساب بالخطأ وتركه مثلًا. وتعود أجزاؤه متاحة ويُفقد تذكيره."
+    ]
+  },
+  {
+    t: "الإعدادات وما بعد الختمة",
+    b: [
+      "في الختمة الخاصة يكون وقت التذكير موحّدًا وتضبطه من الإعدادات. أمّا في الختمة العامة فيختار كل مشارك ساعته بنفسه.",
+      "<b>ابدأ ختمة جديدة</b> من الإعدادات: تُفرَّغ الأجزاء الثلاثون، ويبقى المشاركون وتذكيراتهم والرابط كما هي.",
+      "<b>سلّم الإشراف</b>: تختار من يخلفك من المشاركين وتضع له رمزًا، فتصير أنت مشاركًا عاديًّا وتبقى أجزاؤك وتذكيرك كما هي. والمشرف لا يغادر ختمته، فإن أردت الخروج منها فسلّم الإشراف أوّلًا ثم غادر.",
+      "<b>غيّر رمز المشرف</b>: لمن تسرّب رمزه أو أراد تبديله. القديم يبطل فورًا.",
+      "<b>إلغاء الختمة</b>: يمحو كل شيء نهائيًا ويُبطل الرابط، وتصل المجموعة رسالة بالإلغاء. لا تستعمله إلا للتخلّص من ختمة أنشئت بالخطأ.",
+      "إن انقضى الموعد ولم تكتمل، فالتذكير يستمر أسبوعًا عبر تلغرام، ولك أن تمدّد الموعد بضغطة."
+    ]
+  }
+];
+var HELP_ONE = [
+  {
+    t: "الختمات العامة والخاصة",
+    b: [
+      "في الصفحة الرئيسية بطاقتان: <b>الختمات العامة</b> و<b>الختمات الخاصة</b>، وفي كل بطاقة اسم الختمة وعدد المشاركين وشريط يبيّن كم جزءًا حُجز.",
+      "<b>العامة</b> مفتوحة لكل من يرغب في المشاركة، تدخلها بضغطة «انضم الآن» بلا رمز.",
+      "<b>الخاصة</b> لجماعة بعينها، فلا تدخلها إلا برمز الختمة الذي يعطيك إياه منظّمها.",
+      "في الختمة العامة يُسألُ القارئ: أتريد تذكيرًا يوميًّا في تلغرام؟ فإن قال نعم اختار ساعته وربط حسابه، وإن قال لا دخل وحجز جزءه وتابع من التطبيق.",
+      "وقبل أن تدخل، انظر إلى شريط الحجز: إن قال «جميع الأجزاء الثلاثين محجوزة» فلا جزء متاحًا فيها، وإلا فالشريط يخبرك كم بقي."
+    ]
+  },
+  {
+    t: "كيف تشارك",
+    b: [
+      "اختر جزءًا متاحًا واضغطه، ثم «احجز هذا الجزء».",
+      "تستطيع حجز أكثر من جزء إن أردت.",
+      "وإن غيّرت رأيك، افتح جزءك واضغط «تراجع عن الحجز»، فيعود متاحًا لغيرك."
+    ]
+  },
+  {
+    t: "إذا أتممت جزءك",
+    b: [
+      "افتحه واضغط «أتممت قراءته»، فيصير ذهبيًا.",
+      "عندها يتوقف تذكيرك به، وتصلك رسالة شكر في تلغرام.",
+      "فإن نسيت، بقي التذكير يصلك حتى تعلّمه."
+    ]
+  },
+  {
+    t: "التذكير",
+    b: [
+      "يصلك في تلغرام مرة كل يوم، فيه جزؤك ووردك اليومي وآية أو حديث.",
+      "ولا يصلك شيء إن لم يبق لك جزء غير مقروء."
+    ]
+  },
+  {
+    t: "إن أردت المغادرة",
+    b: [
+      "في أسفل صفحة الختمة زرّ <b>مغادرة الختمة</b>.",
+      "ما لم تُتمّه من أجزاء يعود متاحًا لغيرك، <b>وما أتممتَه يبقى محسوبًا للختمة باسمك</b> — القراءة لا تُلغى بالمغادرة.",
+      "ويتوقّف تذكيرك، ويُرفع اسمك من قائمة المشاركين.",
+      "ولك أن تعود متى شئت بالاسم نفسه."
+    ]
+  }
+];
+function helpDialog() {
+  const inside = !!(appState.state && appState.viewer && appState.screen === "main");
+  const org = inside && isOrganizer();
+  const block = (secs) => secs.map((x) => `<section class="hsec">
+      <h4>${x.t}</h4>
+      <ul>${x.b.map((li) => `<li>${li}</li>`).join("")}</ul>
+    </section>`).join("");
+  let title, body;
+  if (!inside) {
+    title = "التعليمات";
+    body = `<p class="hgroup">للمشارك</p>${block(HELP_ONE)}
+          <p class="hgroup">لمشرف الختمة</p>${block(HELP_ORG)}`;
+  } else if (org) {
+    title = "دليل المشرف";
+    body = block(HELP_ORG);
+  } else {
+    title = "كيف تشارك";
+    body = block(HELP_ONE);
+  }
+  modal(`<div class="display" style="font-size:1.4rem;margin-bottom:1rem">${title}</div>
+    <div class="hbody">${body}</div>
+    <div class="actions" style="margin-top:1rem;justify-content:center">
+      <button class="btn gold" id="h-close">حسنًا</button></div>`);
+  document.getElementById("h-close").onclick = closeLayer;
+}
+function nameAccessDialog(id) {
+  const m = memberOf(id);
+  if (!m) return;
+  modal(`<div class="display" style="font-size:1.4rem">فتح اسم «${esc(m.name)}»</div>
+    ${m.linked ? `<p class="hint" style="line-height:2;margin:.7rem 0">«${esc(m.name)}» مربوط بتيليغرام، فيستطيع الدخول من أي جهاز بنفسه عبر «ادخل عبر تيليغرام»، أو من زر «افتح زاد الخير» في رسائل البوت. لا حاجة لفتح اسمه غالبًا.</p>` : `<p class="hint" style="line-height:2;margin:.7rem 0">إن غيّر المشارك هاتفه أو متصفحه، افتح اسمه لمرة واحدة ليدخل من جهازه الجديد.</p>`}
+    <div class="mlist">
+      <button class="mact" id="access-once"><b>فتح لمرة واحدة</b>
+        <span>أول متصفح يدخل بالاسم يصبح الجهاز المسموح له، ثم يُقفل الاسم مجدداً.</span></button>
+      ${m.openPermanently ? `<button class="mact" id="access-lock"><b>إلغاء الفتح الدائم</b><span>تعود الحماية للأجهزة المسموح لها قبل الفتح الدائم.</span></button>` : ""}
+    </div>
+    <div class="actions"><button class="btn quiet" id="access-back">رجوع</button></div>`);
+  document.getElementById("access-back").onclick = () => memberDialog(id);
+  async function setAccess(mode) {
+    const message = mode === "once" ? `سيتمكن أول متصفح يدخل باسم «${m.name}» من استخدامه، ثم يُقفل الاسم عليه. تأكد أن صاحبه سيدخل فوراً.` : `ستعود حماية اسم «${m.name}» للأجهزة التي كانت مسموحة قبل الفتح الدائم.`;
+    if (!await appConfirm(message, { title: "فتح الاسم", ok: mode === "lock" ? "ألغِ الفتح" : "تأكيد" })) return;
+    const oc = await organizerCode();
+    if (!oc) return;
+    try {
+      const r = await rpc("set_name_access", { p_code: appState.code, p_org_code: oc, p_id: id, p_device: deviceId(), p_mode: mode });
+      if (!r?.ok) return toast(r?.error || "تعذّر التنفيذ");
+      closeLayer();
+      await refresh();
+      toast(mode === "once" ? "فُتح الاسم لمرة واحدة" : "أُلغي الفتح الدائم");
+    } catch (e) {
+      toast("تعذّر الاتصال");
+    }
+  }
+  document.getElementById("access-once").onclick = () => setAccess("once");
+  document.getElementById("access-lock")?.addEventListener("click", () => setAccess("lock"));
+}
+function memberDialog(id) {
+  const m = memberOf(id);
+  if (!m) return;
+  const n = appState.state.juz.filter((j) => j.ownerId === id).length;
+  const d = appState.state.juz.filter((j) => j.ownerId === id && j.status === "done").length;
+  modal(`<div class="mhead">
+      <span class="avatar big">${esc(norm(m.name).charAt(0) || "؟")}</span>
+      <div>
+        <div class="display" style="font-size:1.35rem">${esc(m.name)}</div>
+        <p class="hint" style="margin:0">
+          ${n ? `${ar(d)} من ${ar(n)} ${n === 1 ? "جزء" : "أجزاء"} أتمّها` : "لم يحجز جزءًا بعد"}
+          · ${m.linked ? "التذكير مفعّل" : "بلا تذكير"}
+          ${m.exempt ? appState.state.accessType === "public" ? "· اختار المتابعة بلا تذكير" : "· يدخل بلا تذكير بإذن منك" : ""}
+        </p>
+      </div></div>
+
+    <div class="mlist">
+      ${m.linked ? `<button class="mact" id="m-msg"><b>أرسل له رسالة</b>
+        <span>تصله في تلغرام من البوت</span></button>` : ""}
+      ${appState.state.accessType !== "public" && !m.linked && m.id !== appState.state.organizerId ? `<button class="mact" id="m-exempt">
+        <b>${m.exempt ? "اسحب إذن الدخول" : "ائذن له بالدخول بلا تلغرام"}</b>
+        <span>${m.exempt ? "سيُطلب منه تفعيل تلغرام في المرة القادمة" : "لمن لا تلغرام على هاتفه، فيدخل ويحجز بنفسه"}</span></button>` : ""}
+      ${m.id !== appState.state.organizerId ? `<button class="mact" id="m-release"><b>${m.openPermanently ? "إدارة فتح الاسم" : "افتح الاسم"}</b>
+        <span>${m.openPermanently ? "الاسم مفتوح على جميع الأجهزة" : "ليدخل من جهاز جديد"}</span></button>` : ""}
+      <button class="mact" id="m-merge"><b>ادمجه في اسم آخر</b>
+        <span>تنتقل أجزاؤه وتذكيره، ويُحذف هذا الاسم</span></button>
+      <button class="mact danger" id="m-remove"><b>احذفه</b>
+        <span>تعود أجزاؤه متاحة، ويُفقد تذكيره</span></button>
+    </div>
+    <div class="actions" style="margin-top:1rem">
+      <button class="btn quiet" id="m-close">إغلاق</button></div>`);
+  document.getElementById("m-close").onclick = closeLayer;
+  const msgBtn = document.getElementById("m-msg");
+  if (msgBtn) msgBtn.onclick = () => messageDialog(id, m.name);
+  const rel = document.getElementById("m-release");
+  if (rel) rel.onclick = () => nameAccessDialog(id);
+  const ex = document.getElementById("m-exempt");
+  if (ex) ex.onclick = async () => {
+    const on = !m.exempt;
+    if (on && !await appConfirm(`سيدخل «${m.name}» ويحجز بلا تفعيل تلغرام، ولن يصله تذكير.`, { title: "الدخول بلا تذكير", ok: "ائذن له" })) return;
+    const oc = await organizerCode();
+    if (!oc) return;
+    try {
+      const r = await rpc("set_exempt", { p_code: appState.code, p_org_code: oc, p_id: id, p_on: on, p_device: deviceId() });
+      if (!r.ok) return toast(r.error || "تعذّر التنفيذ");
+      closeLayer();
+      await refresh();
+      toast(on ? "أُذِن له بالدخول" : "سُحب الإذن");
+    } catch (e) {
+      toast("تعذّر الاتصال");
+    }
+  };
+  document.getElementById("m-merge").onclick = () => mergeDialog(id);
+  document.getElementById("m-remove").onclick = () => removeDialog(id);
+}
+function askReminder() {
+  closeLayer();
+  modal(`<div class="display" style="font-size:1.4rem">هل تفضّل أن يصلك تذكير يومي؟</div>
+    <p class="hint" style="margin:.7rem 0 1.2rem;line-height:2">
+      يصلك في تلغرام كل يوم: جزؤك ووردك ورابط لقراءته.
+      لك أن تشارك بلا تذكير، فتتابع من التطبيق متى شئت.</p>
+    <div class="mlist">
+      <button class="mact" id="rm-yes"><b>نعم، عندي تلغرام</b>
+        <span>أختار ساعة التذكير ثم أربط حسابي</span></button>
+      <button class="mact" id="rm-no"><b>لا، بلا تذكير</b>
+        <span>أدخل الآن وأحجز جزئي، وأتابع من التطبيق</span></button>
+    </div>`);
+  document.getElementById("rm-yes").onclick = askReminderHour;
+  document.getElementById("rm-no").onclick = async () => {
+    try {
+      const r = await rpc("set_my_reminder", {
+        p_code: appState.code,
+        p_id: appState.viewer.id,
+        p_device: deviceId(),
+        p_wants: false,
+        p_hour: null,
+        p_minute: null
+      });
+      if (!r || !r.ok) return toast(r && r.error || "تعذّر التنفيذ");
+      closeLayer();
+      await refresh();
+      toast("أهلًا بك");
+    } catch (e) {
+      toast("تعذّر الاتصال");
+    }
+  };
+}
+function askReminderHour() {
+  const me = appState.viewer ? memberOf(appState.viewer.id) : null;
+  const h = me && me.reminderHour != null ? me.reminderHour : appState.state && appState.state.reminderHour != null ? appState.state.reminderHour : 20;
+  modal(`<div class="display" style="font-size:1.4rem">متى يصلك التذكير؟</div>
+    <p class="hint" style="margin:.7rem 0 1rem">اختر ساعة تناسب قراءتك. ولك تغييرها لاحقًا.</p>
+    <div class="field-row"><label for="rm-hour">ساعة التذكير</label>
+      <select id="rm-hour" class="field">${hourOptions(h)}</select></div>
+    <div class="actions">
+      <button class="btn gold" id="rm-go">تابِع إلى تلغرام</button>
+      <button class="btn quiet spacer" id="rm-back">رجوع</button></div>`);
+  document.getElementById("rm-back").onclick = askReminder;
+  document.getElementById("rm-go").onclick = async () => {
+    const hh = +document.getElementById("rm-hour").value;
+    try {
+      const r = await rpc("set_my_reminder", {
+        p_code: appState.code,
+        p_id: appState.viewer.id,
+        p_device: deviceId(),
+        p_wants: true,
+        p_hour: hh,
+        p_minute: 0
+      });
+      if (!r || !r.ok) return toast(r && r.error || "تعذّر التنفيذ");
+    } catch (e) {
+      return toast("تعذّر الاتصال");
+    }
+    closeLayer();
+    startLinking();
+  };
+}
+function leaveDialog() {
+  const mine = appState.state.juz.filter((j) => j.ownerId === appState.viewer.id);
+  const done = mine.filter((j) => j.status === "done").length;
+  const open = mine.length - done;
+  modal(`<div class="display" style="font-size:1.4rem">مغادرة الختمة</div>
+    <p class="hint" style="margin:.7rem 0 .9rem;line-height:2">
+      ستخرج من «${esc(appState.state.title)}» ويُرفع اسمك من المشاركين، ويتوقّف تذكيرك.</p>
+    ${open ? `<p class="warnbox">${arCount(open, "جزء لم تُتمّه سيعود متاحًا", "جزءان لم تُتمّهما سيعودان متاحين", "أجزاء لم تُتمّها ستعود متاحة", "جزءًا لم تُتمّها ستعود متاحة")} لغيرك.</p>` : ""}
+    ${done ? `<p class="hint" style="margin:0 0 .9rem">وما أتممتَه (${ar(done)} ${done === 1 ? "جزء" : "أجزاء"}) يبقى محسوبًا للختمة باسمك — القراءة لا تُلغى بالمغادرة.</p>` : ""}
+    <p class="hint" style="margin:0 0 1.1rem">ولك أن تعود متى شئت بالاسم نفسه.</p>
+    <div class="actions">
+      <button class="btn danger" id="lv-go">غادر الختمة</button>
+      <button class="btn quiet spacer" id="lv-no">بقاء</button></div>`);
+  document.getElementById("lv-no").onclick = closeLayer;
+  document.getElementById("lv-go").onclick = async () => {
+    try {
+      const r = await rpc("leave_khatmah", { p_code: appState.code, p_id: appState.viewer.id, p_device: deviceId() });
+      if (!r || !r.ok) return toast(r && r.error || "تعذّر التنفيذ");
+      mineForget(appState.code);
+      localStorage.removeItem(vKey());
+      localStorage.removeItem(cKey());
+      activeKhatmahForget(appState.code);
+      toast(r.freed ? `غادرتَ الختمة، وتحرّرت ${ar(r.freed)} ${r.freed === 1 ? "جزء" : "أجزاء"}` : "غادرتَ الختمة");
+      goHome();
+    } catch (e) {
+      toast("تعذّر الاتصال");
+    }
+  };
+}
+function transferDialog() {
+  const others = (appState.state.members || []).filter((m) => m.id !== appState.state.organizerId);
+  if (!others.length) return toast("لا يوجد مشارك آخر لتسلّمه الإشراف");
+  modal(`<div class="display" style="font-size:1.4rem">تسليم الإشراف</div>
+    <p class="hint" style="margin:.7rem 0 1rem;line-height:2">
+      اختر من يخلفك، وضع له رمزًا يدخل به. وتصير أنت مشاركًا عاديًّا،
+      وتبقى أجزاؤك وتذكيرك كما هي.</p>
+    <div class="field-row"><label for="tr-to">المشرف الجديد</label>
+      <select id="tr-to" class="field">
+        ${others.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("")}
+      </select></div>
+    <div class="field-row"><label for="tr-code">رمز المشرف الجديد</label>
+      <input id="tr-code" class="field" autocomplete="off" placeholder="ستة محارف فأكثر">
+      <p class="hint">أبلغه به بنفسك، فلا سبيل لاستعادته إن ضاع.</p></div>
+    <div class="actions">
+      <button class="btn gold" id="tr-go">سلّم الإشراف</button>
+      <button class="btn quiet spacer" id="tr-no">إلغاء</button></div>`);
+  document.getElementById("tr-no").onclick = settings;
+  document.getElementById("tr-go").onclick = async () => {
+    const to = document.getElementById("tr-to").value;
+    const nc = norm(document.getElementById("tr-code").value);
+    const who = memberOf(to);
+    if (nc.length < 6) return toast("الرمز ستة محارف فأكثر");
+    if (!await appConfirm(`سيصير ${who ? who.name : ""} مشرف الختمة، وتفقد أنت صلاحيات الإشراف.`, { title: "تسليم الإشراف", ok: "سلّم الإشراف", danger: true })) return;
+    const oc = await organizerCode();
+    if (!oc) return;
+    try {
+      const r = await rpc("transfer_organizer", {
+        p_code: appState.code,
+        p_org_code: oc,
+        p_device: deviceId(),
+        p_to: to,
+        p_new_code: nc
+      });
+      if (!r || !r.ok) return toast(r && r.error || "تعذّر التسليم");
+      localStorage.removeItem(cKey());
+      closeLayer();
+      await refresh();
+      toast(`صار ${r.name} مشرف الختمة`);
+    } catch (e) {
+      toast("تعذّر الاتصال");
+    }
+  };
+}
+function orgCodeDialog() {
+  modal(`<div class="display" style="font-size:1.4rem">تغيير رمز المشرف</div>
+    <p class="hint" style="margin:.7rem 0 1rem">لمن تسرّب رمزه أو أراد تبديله. الرمز القديم يبطل فورًا.</p>
+    <div class="field-row"><label for="oc-new">الرمز الجديد</label>
+      <input id="oc-new" class="field" autocomplete="off" placeholder="ستة محارف فأكثر"></div>
+    <div class="actions">
+      <button class="btn gold" id="oc-go">غيّر الرمز</button>
+      <button class="btn quiet spacer" id="oc-no">إلغاء</button></div>`);
+  document.getElementById("oc-no").onclick = settings;
+  document.getElementById("oc-go").onclick = async () => {
+    const nc = norm(document.getElementById("oc-new").value);
+    if (nc.length < 6) return toast("الرمز ستة محارف فأكثر");
+    const oc = await organizerCode();
+    if (!oc) return;
+    try {
+      const r = await rpc("change_organizer_code", {
+        p_code: appState.code,
+        p_org_code: oc,
+        p_device: deviceId(),
+        p_new_code: nc
+      });
+      if (!r || !r.ok) return toast(r && r.error || "تعذّر التغيير");
+      localStorage.setItem(cKey(), nc);
+      closeLayer();
+      toast("تغيّر رمز المشرف، فاحفظه");
+    } catch (e) {
+      toast("تعذّر الاتصال");
+    }
+  };
+}
+function messageDialog(id, name) {
+  const all = !id;
+  const n = (appState.state.members || []).filter((m) => m.linked).length;
+  modal(`<div class="display" style="font-size:1.4rem">${all ? "رسالة للمجموعة" : "رسالة إلى " + esc(name)}</div>
+    <p class="hint" style="margin:.6rem 0 .9rem">${all ? `تصل ${ar(n)} ${n === 1 ? "مشاركًا فعّل" : "مشاركين فعّلوا"} التذكير. ومن لم يفعّل لا يصله شيء.` : "تصله في تلغرام من البوت، تحت عنوان الختمة."}</p>
+    <div class="field-row">
+      <textarea id="msg-text" class="field msgbox" rows="6"
+        placeholder="اكتب رسالتك…"></textarea></div>
+    <div class="actions">
+      <button class="btn gold" id="msg-go">أرسل</button>
+      <button class="btn quiet" id="msg-no">إلغاء</button></div>`);
+  const ta = document.getElementById("msg-text");
+  ta.focus();
+  document.getElementById("msg-no").onclick = closeLayer;
+  document.getElementById("msg-go").onclick = async () => {
+    const t = ta.value.trim();
+    if (!t) return toast("اكتب الرسالة");
+    const oc = await organizerCode();
+    if (!oc) return;
+    if (all && !await appConfirm(`ستُرسل هذه الرسالة إلى ${ar(n)} من المشاركين.`, { title: "رسالة للمجموعة", ok: "أرسل" })) return;
+    toast("جارٍ الإرسال…");
+    try {
+      const body = { code: appState.code, orgCode: oc, device: deviceId(), to: id || null, text: t };
+      const r = await edge(
+        "send-message",
+        body,
+        { key: `message:${appState.code}:${id || "all"}:${t}`, timeout: GROUP_SEND_TIMEOUT }
+      );
+      if (!r.ok) return toast(r.error || "تعذّر الإرسال");
+      closeLayer();
+      toast(r.sent ? `وصلت ${ar(r.sent)} ${r.sent === 1 ? "رسالة" : "رسائل"}` : "لم تصل أي رسالة");
+    } catch (e) {
+      toast(e && e.status ? requestError(e) : navigator.onLine === false ? "تعذّر الاتصال" : "لم يصل الرد، وربما خرجت الرسائل. تأكد قبل الإعادة");
+    }
+  };
+}
+function removeDialog(id) {
+  const m = memberOf(id);
+  if (!m) return;
+  const n = appState.state.juz.filter((j) => j.ownerId === id).length;
+  const d = appState.state.juz.filter((j) => j.ownerId === id && j.status === "done").length;
+  const warn = n ? `<p class="warnbox">يحمل ${ar(n)} ${n === 1 ? "جزءًا" : "أجزاء"}${d ? `، أتمّ منها ${ar(d)}` : ""}.
+       ستعود كلها متاحة للجميع.</p>` : "";
+  const tg = m.linked ? `<p class="warnbox">تذكيره في تلغرام مفعّل، وسيُفقد. فإن عاد فعليه تفعيله من جديد.</p>` : "";
+  modal(`<div class="display" style="font-size:1.4rem">حذف مشارك</div>
+    <p class="hint" style="margin:.7rem 0 .9rem">سيُحذف «${esc(m.name)}» من قائمة المشاركين.</p>
+    ${warn}${tg}
+    <p class="hint" style="margin:.9rem 0 1.1rem">
+      وإن كان يريد تغيير اسمه لا حذفه، فالأفضل أن يدخل بالاسم الجديد ثم تدمج القديم فيه،
+      فتنتقل أجزاؤه وتذكيره معه.</p>
+    <div class="actions">
+      <button class="btn danger" id="rm-go">احذفه</button>
+      <button class="btn quiet" id="rm-no">إلغاء</button></div>`);
+  document.getElementById("rm-no").onclick = closeLayer;
+  document.getElementById("rm-go").onclick = async () => {
+    const oc = await organizerCode();
+    if (!oc) return;
+    try {
+      const r = await rpc("remove_member", { p_code: appState.code, p_org_code: oc, p_id: id, p_device: deviceId() });
+      if (!r.ok) return toast(r.error || "تعذّر الحذف");
+      closeLayer();
+      await refresh();
+      toast(r.freed ? `حُذف ${r.name}، وتحرّرت ${ar(r.freed)} أجزاء` : `حُذف ${r.name}`);
+    } catch (e) {
+      toast("تعذّر الاتصال");
+    }
+  };
+}
+
+// src/home/actions.mjs
+var actionBusy = false;
+async function act(a, i) {
+  const num = i + 1;
+  const j = appState.state.juz[i];
+  const mine = j.ownerId === appState.viewer.id;
+  const o = j.ownerId ? memberOf(j.ownerId) : null;
+  if (!mine && o) {
+    if (a === "done" && !await appConfirm(`هل أتمّ ${o.name} الجزء ${ar(num)} فعلًا؟
+سيتوقف تذكيره به، وتصله رسالة شكر.`, { title: "تأكيد القراءة", ok: "نعم، أتمّه" })) return;
+    if (a === "undone" && !await appConfirm(`سيعود الجزء ${ar(num)} إلى «لم يُتمّ» باسم ${o.name}، ويعود تذكيره به.`, { title: "إعادة حالة الجزء", ok: "أعده" })) return;
+    if (a === "free" && !await appConfirm(`سيُحرَّر الجزء ${ar(num)} من ${o.name} ويعود متاحًا للجميع.`, { title: "تحرير الجزء", ok: "حرّر الجزء", danger: true })) return;
+  }
+  if (actionBusy) return;
+  actionBusy = true;
+  let ownerId = j.ownerId;
+  const unreadBefore = appState.state.juz.filter((x) => x.status !== "done").length;
+  try {
+    try {
+      let r;
+      if (a === "take") r = await rpc("claim_juz", { p_code: appState.code, p_id: appState.viewer.id, p_num: num, p_device: deviceId() });
+      else if (a === "free") r = await rpc("release_juz", { p_code: appState.code, p_id: appState.viewer.id, p_num: num, p_org_code: orgCode(), p_device: deviceId() });
+      else if (a === "done") r = await rpc("set_done", { p_code: appState.code, p_id: appState.viewer.id, p_num: num, p_done: true, p_org_code: orgCode(), p_device: deviceId() });
+      else if (a === "undone") r = await rpc("set_done", { p_code: appState.code, p_id: appState.viewer.id, p_num: num, p_done: false, p_org_code: orgCode(), p_device: deviceId() });
+      if (r && !r.ok) {
+        await refresh();
+        return r.handled ? void 0 : toast(r.error || "تعذّر التنفيذ");
+      }
+      if (r && r.ownerId) ownerId = r.ownerId;
+    } catch (e) {
+      return toast("تعذّر الاتصال");
+    }
+    closeLayer();
+    const loaded = await refresh();
+    if (a === "done") {
+      enqueueEdge(
+        "notify-done",
+        { code: appState.code, id: ownerId, num },
+        `notify:${appState.code}:${appState.state.roundNo || 1}:${ownerId}:${num}:done`
+      );
+      const left = loaded && appState.state ? appState.state.juz.filter((x) => x.status !== "done").length : Math.max(0, unreadBefore - 1);
+      if (left === 0) {
+        enqueueEdge(
+          "announce",
+          { kind: "done", code: appState.code },
+          `announce:${appState.code}:${appState.state.roundNo || 1}:done`
+        );
+      }
+      toast(left === 0 ? "تمّت الختمة، تقبّل الله" : mine ? `تقبّل الله. بقي ${ar(left)} جزءًا` : `سُجّل جزء ${o ? o.name : ""}`);
+    }
+  } finally {
+    actionBusy = false;
+  }
+}
+function copyLink() {
+  const url = linkFor(appState.code);
+  navigator.clipboard.writeText(url).then(() => toast("نُسخ الرابط")).catch(() => appCopyFallback("نسخ رابط الدعوة", url));
+}
+function shareText() {
+  const free = appState.state.juz.map((j, i) => j.status === "free" ? i + 1 : null).filter(Boolean);
+  const done = appState.state.juz.filter((j) => j.status === "done").length;
+  const msg = `${appState.state.title}${appState.state.dedication ? "\nعلى نية: " + appState.state.dedication : ""}
+تنتهي: ${fmtG(appState.state.endDate)} — ${fmtH(appState.state.endDate)}
+تمّت قراءة ${done} من 30 جزءًا.
+${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتملت الحجوزات، بارك الله فيكم."}
+ادخل واحجز جزءك: ${linkFor(appState.code)}`;
+  navigator.clipboard.writeText(msg).then(() => toast("نُسخت الرسالة، أرسلها للمجموعة")).catch(() => appCopyFallback("نسخ رسالة الدعوة", msg));
+}
+function logoutCurrent() {
+  localStorage.removeItem(vKey());
+  localStorage.removeItem(cKey());
+  activeKhatmahForget(appState.code);
+  clearInterval(appState.lkTimer);
+  appState.lkTimer = null;
+  appState.linking = false;
+  appState.viewer = null;
+  appState.gateName = "";
+  closeTopMenu();
+  closeLayer();
+  appState.screen = "gate";
+  render();
+}
+function reminderFromAccountMenu() {
+  if (appState.state && appState.state.accessType === "public") askReminderHour();
+  else linkTelegram();
+}
+function handleTopMenuClick(e) {
+  const mine = e.target.closest("[data-top-mine]");
+  if (mine) {
+    closeTopMenu();
+    zkReplaceHash(mine.dataset.topMine);
+    boot();
+    return;
+  }
+  const action = e.target.closest("[data-top-action]")?.dataset.topAction;
+  if (!action) return;
+  if (action === "mine") {
+    showTopMenu("mine");
+    return;
+  }
+  if (action === "account") {
+    showTopMenu("account");
+    return;
+  }
+  closeTopMenu();
+  if (action === "history") historyDialog();
+  else if (action === "reminder") reminderFromAccountMenu();
+  else if (action === "logout") logoutCurrent();
+  else if (action === "leave") leaveDialog();
+}
+
+// src/home/dialogs.mjs
+function openSheet(i) {
+  appState.selected = i;
+  const j = appState.state.juz[i];
+  const o = j.ownerId ? memberOf(j.ownerId) : null, mine = j.ownerId === appState.viewer.id;
+  let acts = "", note = "";
+  if (j.status === "free") acts = `<button class="btn green" data-act="take" data-i="${i}">احجز هذا الجزء</button>` + (isOrganizer() ? `<button class="btn" id="s-assign" data-i="${i}">أسنده إلى مشارك</button>` : "");
+  else if (mine && j.status === "taken") acts = `<button class="btn gold" data-act="done" data-i="${i}">أتممت قراءته</button>
+    <button class="btn quiet" data-act="free" data-i="${i}">تراجع عن الحجز</button>`;
+  else if (mine) acts = `<button class="btn quiet" data-act="undone" data-i="${i}">تراجع عن الإتمام</button>`;
+  else {
+    note = j.status === "done" && !o ? "هذا الجزء مقروء، وقد غادر قارئه الختمة." : `محجوز باسم ${esc(o ? o.name : "—")}${j.status === "done" ? "، وقد أتمّه." : "."}`;
+    if (isOrganizer() && j.status === "taken")
+      acts = `<button class="btn gold" data-act="done" data-i="${i}">علّمه مقروءًا نيابةً عنه</button>
+            <button class="btn" id="s-assign" data-i="${i}">أسنده إلى غيره</button>
+            <button class="btn" data-act="free" data-i="${i}">حرِّر الجزء للجميع</button>`;
+    else if (isOrganizer() && j.status === "done")
+      acts = `<button class="btn quiet" data-act="undone" data-i="${i}">تراجع عن الإتمام</button>`;
+  }
+  document.getElementById("layer").innerHTML = `
+    <div class="scrim" id="scrim"></div>
+    <div class="frame sheet">
+      <div class="grip"></div>
+      <h3>الجزء ${ar(i + 1)}</h3>
+      <div class="range">${JUZ[i]}</div>
+      <a class="readbtn" href="${readerLink(i + 1)}">
+        <span class="rb-icon">${BOOK_ICON}</span>
+        <span class="rb-text">اقرأ الجزء</span>
+        <span class="rb-src">قارئ زاد الخير</span>
+        <span class="rb-fill"></span>
+      </a>
+      <div class="ward">
+        <p class="motiv">${MOTIV[i].t}</p>
+        <p class="quote ${MOTIV[i].k === "a" ? "ayah" : "hadith"}">${MOTIV[i].k === "a" ? "﴿ " + MOTIV[i].q + " ﴾" : "قال ﷺ: «" + MOTIV[i].q + "»"}</p>
+        <p class="src">${MOTIV[i].s}</p>
+      </div>
+      ${note ? `<p class="hint">${note}</p>` : ""}
+      <div class="actions">${acts}<button class="btn quiet spacer" id="s-close">إغلاق</button></div>
+    </div>`;
+  document.getElementById("scrim").onclick = closeLayer;
+  document.getElementById("s-close").onclick = closeLayer;
+  const asg = document.getElementById("s-assign");
+  if (asg) asg.onclick = () => assignDialog(i);
+  document.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => act(b.dataset.act, +b.dataset.i));
+}
+async function organizerCode() {
+  return orgCode() || await askOrganizerCode();
+}
+function askOrganizerCode() {
+  return new Promise((resolve) => {
+    const host = document.createElement("div");
+    host.className = "modal app-confirm-overlay";
+    host.setAttribute("role", "presentation");
+    host.innerHTML = `<div class="frame app-confirm-card" role="dialog" aria-modal="true" aria-labelledby="org-code-title">
+      <div class="display" id="org-code-title" style="font-size:1.4rem">رمز المنظّم</div>
+      <p class="hint" style="margin:.7rem 0 .9rem;line-height:2">دخلت من هذا الجهاز دون رمز المنظّم. اكتبه مرة واحدة ليُحفظ هنا.</p>
+      <div class="field-row"><input id="org-code-input" class="field" type="password" autocomplete="off" placeholder="الرمز الذي اخترته"></div>
+      <div class="actions">
+        <button class="btn gold" data-code-ok>متابعة</button>
+        <button class="btn quiet" data-code-cancel>إلغاء</button>
+      </div>
+    </div>`;
+    document.body.appendChild(host);
+    const input = host.querySelector("#org-code-input");
+    const okBtn = host.querySelector("[data-code-ok]");
+    let settled = false, busy = false;
+    const done = (value) => {
+      if (settled) return;
+      settled = true;
+      document.removeEventListener("keydown", onKey, true);
+      host.remove();
+      resolve(value);
+    };
+    const submit = async () => {
+      if (busy) return;
+      const oc = norm(input.value);
+      if (!oc) return toast("أدخل الرمز");
+      busy = true;
+      okBtn.disabled = true;
+      try {
+        const r = await rpc("sign_in", {
+          p_code: appState.code,
+          p_id: appState.viewer.id,
+          p_name: appState.viewer.name,
+          p_device: deviceId(),
+          p_org_code: oc
+        });
+        if (r && r.ok) {
+          localStorage.setItem(cKey(), oc);
+          return done(oc);
+        }
+        toast(r && r.needCode ? "الرمز غير صحيح" : r && r.error || "تعذّر التحقق");
+      } catch (e) {
+        toast("تعذّر الاتصال");
+      } finally {
+        busy = false;
+        okBtn.disabled = false;
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        done(null);
+      } else if (e.key === "Enter" && e.target === input) {
+        e.preventDefault();
+        submit();
+      }
+    };
+    okBtn.onclick = submit;
+    host.querySelector("[data-code-cancel]").onclick = () => done(null);
+    host.onclick = (e) => {
+      if (e.target === host) done(null);
+    };
+    document.addEventListener("keydown", onKey, true);
+    requestAnimationFrame(() => input.focus({ preventScroll: true }));
+  });
+}
+async function loadPublicKhatmahs(force = false) {
+  if (appState.publicKhatmahsLoading || !force && appState.publicKhatmahsLoaded) return;
+  appState.publicKhatmahsLoading = true;
+  appState.publicKhatmahsError = false;
+  if (appState.screen === "home") render();
+  try {
+    const rows = await rpc("list_active_khatmahs", {});
+    appState.publicKhatmahs = Array.isArray(rows) ? rows : [];
+    appState.publicKhatmahsLoaded = true;
+  } catch (e) {
+    if (location.hostname === "terminal.local") {
+      appState.publicKhatmahs = [
+        { publicId: "preview-1", title: "ختمة أهل القرآن", accessType: "public", participantCount: 12, reservedCount: 23, doneCount: 14, endDate: plusDays(5) },
+        { publicId: "preview-2", title: "ختمة المحبة", accessType: "public", participantCount: 8, reservedCount: 17, doneCount: 9, endDate: plusDays(8) },
+        { publicId: "preview-3", title: "رفقة النور", accessType: "private", participantCount: 21, reservedCount: 30, doneCount: 26, endDate: plusDays(2) },
+        { publicId: "preview-4", title: "ختمة العائلة", accessType: "private", participantCount: 6, reservedCount: 11, doneCount: 4, endDate: plusDays(10) }
+      ];
+      appState.publicKhatmahsLoaded = true;
+    } else appState.publicKhatmahsError = true;
+  } finally {
+    appState.publicKhatmahsLoading = false;
+    if (appState.screen === "home") render();
+  }
+}
+async function joinKhatmahCard(publicId) {
+  const item = appState.publicKhatmahs.find((k) => k.publicId === publicId);
+  if (!item) return;
+  const mine = mineByPublicId(publicId);
+  if (mine) {
+    zkReplaceHash(mine.code);
+    boot();
+    return;
+  }
+  if (item.accessType === "public") {
+    toast("جارٍ فتح الختمة…");
+    let publicCode;
+    try {
+      publicCode = await rpc("open_public_khatmah", { p_public_id: publicId });
+    } catch (e) {
+      return toast("تعذّر فتح الختمة الآن");
+    }
+    if (!publicCode) return toast("لم تعد هذه الختمة متاحة");
+    zkReplaceHash(String(publicCode).toUpperCase());
+    boot();
+    return;
+  }
+  modal(`<div class="display" style="font-size:1.35rem">${esc(item.title)}</div>
+    <p class="hint" style="margin:.55rem 0 1rem">أدخل رمز هذه الختمة للانضمام إليها.</p>
+    <div class="field-row"><input id="card-code" class="field codebox" maxlength="4"
+      autocomplete="off" inputmode="text" placeholder="ABCD"></div>
+    <div class="actions"><button class="btn gold" id="card-go">انضمام</button>
+      <button class="btn quiet" id="card-no">إلغاء</button></div>`);
+  const field = document.getElementById("card-code");
+  const go = async () => {
+    const c = norm(field.value).toUpperCase();
+    if (c.length !== 4) return toast("الرمز أربعة محارف");
+    let matches = false;
+    try {
+      matches = await rpc("match_khatmah_code", { p_public_id: publicId, p_code: c });
+    } catch (e) {
+      return toast("تعذّر التحقق من الرمز");
+    }
+    if (!matches) return toast("هذا الرمز لا يخصّ الختمة المختارة");
+    closeLayer();
+    zkReplaceHash(c);
+    boot();
+  };
+  document.getElementById("card-go").onclick = go;
+  document.getElementById("card-no").onclick = closeLayer;
+  field.onkeydown = (e) => {
+    if (e.key === "Enter") go();
+  };
+  field.focus();
+}
+async function historyDialog() {
+  modal(`<div class="display" style="font-size:1.4rem">سجلي في هذه الختمة</div>
+    <p class="hint" style="margin:.8rem 0">جارٍ جمع ما قرأت عبر دورات هذه الختمة…</p>`);
+  let result;
+  try {
+    result = await rpc("get_my_history", {
+      p_code: appState.code,
+      p_id: appState.viewer.id,
+      p_device: deviceId()
+    });
+  } catch (e) {
+    modal(`<div class="display" style="font-size:1.35rem">سجلي في هذه الختمة</div>
+      <p class="hint" style="margin:.8rem 0 1rem">تعذّر تحميل السجل الآن.</p>
+      <div class="actions"><button class="btn quiet" id="history-close">إغلاق</button></div>`);
+    document.getElementById("history-close").onclick = closeLayer;
+    return;
+  }
+  if (!result || !result.ok) {
+    modal(`<div class="display" style="font-size:1.35rem">سجلي في هذه الختمة</div>
+      <p class="hint" style="margin:.8rem 0 1rem">${esc(result && result.error || "تعذّر تحميل السجل")}</p>
+      <div class="actions"><button class="btn quiet" id="history-close">إغلاق</button></div>`);
+    document.getElementById("history-close").onclick = closeLayer;
+    return;
+  }
+  const rows = Array.isArray(result.history) ? result.history : [];
+  const groups = /* @__PURE__ */ new Map();
+  rows.forEach((row) => {
+    const round = Number(row.roundNo) || 1;
+    if (!groups.has(round)) groups.set(round, []);
+    groups.get(round).push(Number(row.number));
+  });
+  const rounds = [...groups.entries()].sort((a, b) => b[0] - a[0]);
+  const body = rounds.length ? rounds.map(([round, parts]) => `
+    <section class="history-round">
+      <h4>الختمة ${ar(round)}</h4>
+      <div class="history-parts">${parts.sort((a, b) => a - b).map((n) => `<span class="history-part" title="الجزء ${n}">${ar(n)}</span>`).join("")}</div>
+    </section>`).join("") : `<p class="hint" style="padding:1rem 0">لم يُسجّل لك جزء مقروء بعد.</p>`;
+  modal(`<div class="display" style="font-size:1.4rem">سجلي في هذه الختمة</div>
+    <p class="hint" style="margin:.5rem 0 .2rem">الأجزاء التي قرأتها، لتختار غيرها.</p>
+    <div class="history-rounds">${body}</div>
+    <div class="actions"><button class="btn quiet" id="history-close">إغلاق</button></div>`);
+  document.getElementById("history-close").onclick = closeLayer;
+}
+
+// src/home/account.mjs
+function takeLoginToken() {
+  try {
+    const url = new URL(location.href);
+    const token = url.searchParams.get("login");
+    if (token === null) return "";
+    url.searchParams.delete("login");
+    history.replaceState(history.state, "", url.href);
+    return /^[0-9a-f]{36}$/.test(token) ? token : "";
+  } catch (_) {
+    return "";
+  }
+}
+async function redeemLoginLink(token) {
+  if (!token) return;
+  let r = null;
+  try {
+    r = await Promise.race([
+      rpc("redeem_login_link", { p_token: token, p_device: deviceId() }),
+      new Promise((resolve) => setTimeout(() => resolve(null), 8e3))
+    ]);
+  } catch (_) {
+    return;
+  }
+  if (!r || !r.ok) return;
+  storeMemberships(r.memberships);
+}
+function storeMemberships(list) {
+  if (!Array.isArray(list)) return;
+  for (const m of list) {
+    const c = cleanKhatmahCode(m && m.code);
+    if (!c || !m.id) continue;
+    try {
+      localStorage.setItem("zad:viewer:" + c, JSON.stringify({ id: m.id, name: m.name }));
+    } catch (_) {
+    }
+  }
+}
+function loadViewer() {
+  try {
+    appState.viewer = JSON.parse(localStorage.getItem(vKey()) || "null");
+  } catch (e) {
+    appState.viewer = null;
+  }
+}
+function goHome() {
+  clearInterval(appState.lkTimer);
+  appState.lkTimer = null;
+  appState.linking = false;
+  closeLayer();
+  zkReplaceHash("");
+  appState.code = "";
+  appState.state = null;
+  appState.viewer = null;
+  appState.screen = "home";
+  render();
+  loadPublicKhatmahs(true);
 }
 
 // src/home/adhkar.mjs
@@ -4723,733 +6448,7 @@ function zwReset() {
 })();
 
 // src/home/app.js
-registerLegacy({ render: render2, loadPublicKhatmahs: loadPublicKhatmahs2, askReminder: askReminder2, zkArmRootGuard: zkArmRootGuard2, zkCountSurface: zkCountSurface2 });
-function shamsa() {
-  const cx = 100, cy = 100, r1 = 66, r2 = 90, step = 12, gap = 1.6;
-  const pt = (r, d) => {
-    const a = d * Math.PI / 180;
-    return [(cx + r * Math.cos(a)).toFixed(2), (cy + r * Math.sin(a)).toFixed(2)];
-  };
-  let w = "", dots = "";
-  appState.state.juz.forEach((j, i) => {
-    const a1 = -90 + i * step + gap / 2, a2 = -90 + (i + 1) * step - gap / 2;
-    const [x1, y1] = pt(r2, a1), [x2, y2] = pt(r2, a2), [x3, y3] = pt(r1, a2), [x4, y4] = pt(r1, a1);
-    const cls = j.status === "done" ? "done" : j.status === "taken" ? "taken" : "free";
-    w += `<path class="kw ${cls}" style="animation-delay:${i * 18}ms" d="M${x1} ${y1}A${r2} ${r2} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${r1} ${r1} 0 0 0 ${x4} ${y4}Z"/>`;
-    if (j.ownerId === appState.viewer.id) {
-      const [x, y] = pt(97, -90 + (i + 0.5) * step);
-      dots += `<circle class="kdot" cx="${x}" cy="${y}" r="2.8"/>`;
-    }
-  });
-  const done = appState.state.juz.filter((j) => j.status === "done").length;
-  return `<svg class="shamsa" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img"
-      aria-label="تمّت قراءة ${ar(done)} من ثلاثين جزءًا">
-    <defs><linearGradient id="kgold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#E9CF8C"/><stop offset="1" stop-color="#C59A4A"/></linearGradient></defs>
-    <circle cx="100" cy="100" r="62" fill="#FFFCF4" stroke="#C59A4A" stroke-opacity=".35"/>
-    ${w}${dots}
-  </svg>`;
-}
-function khatmahProgress() {
-  const n = (s) => appState.state.juz.filter(s).length;
-  const done = n((j) => j.status === "done"), free = n((j) => j.status === "free"), mine = n((j) => j.ownerId === appState.viewer.id);
-  return `<div class="kp">
-    <div class="kp-row">
-      <div class="kp-ring">${shamsa()}
-        <div class="kp-center" aria-hidden="true"><b>${ar(done)}</b><span>من ٣٠ جزءًا</span></div>
-      </div>
-      <div class="kp-legend">
-        <span class="kp-eyebrow">تقدّم الختمة</span>
-        <span class="kp-item"><i class="k-done"></i><span>تمّت قراءته</span><b>${ar(done)}</b></span>
-        <span class="kp-item"><i class="k-take"></i><span>قيد القراءة</span><b>${ar(30 - done - free)}</b></span>
-        <span class="kp-item"><i class="k-free"></i><span>متاح</span><b>${ar(free)}</b></span>
-        ${mine ? `<span class="kp-item"><i class="k-mine"></i><span>أجزاؤك</span><b>${ar(mine)}</b></span>` : ""}
-      </div>
-    </div>
-    <button class="kp-left deadline-trigger" id="deadline-trigger" type="button" aria-haspopup="dialog">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>
-      <span class="kp-lab" id="cd-lab">الوقت المتبقّي لقراءة جزءك</span>
-      <b class="kp-time"><span id="cd-days"></span> <bdi dir="ltr" id="cd-hms">—</bdi></b>
-    </button>
-  </div>`;
-}
-var juzCountWord = (n) => n === 1 ? "جزء واحد" : n === 2 ? "جزءان" : n <= 10 ? `${ar(n)} أجزاء` : `${ar(n)} جزءًا`;
-function juzBadge(n, done, big = false) {
-  return `<span class="jbadge ${done ? "done" : "taken"}${big ? " big" : ""}" aria-hidden="true"><b>${ar(n)}</b></span>`;
-}
-function juzReading(n) {
-  const [first, last] = JUZ_PAGES[n - 1], total = last - first + 1;
-  const reached = Number((ztReadJson(ZT_JUZ_PROGRESS) || {})[appState.code]?.[n]);
-  const started = reached >= first && reached <= last;
-  return { total, reached, started, read: started ? reached - first : 0, atEnd: started && reached === last };
-}
-function myJuzCard() {
-  const mine = appState.state.juz.map((j, i) => ({ i, n: i + 1, done: j.status === "done", own: j.ownerId === appState.viewer.id })).filter((x) => x.own);
-  const head = (sub2) => `<div class="sec-head"><h2 class="sec">أجزاؤك</h2>${sub2 ? `<span class="myjuz-sub">${sub2}</span>` : ""}</div>`;
-  if (!mine.length) return `<section class="frame myjuz">${head("")}
-      <div class="myjuz-empty"><span class="jbadge free big" aria-hidden="true"><b>+</b></span>
-        <div><strong>لم تحجز جزءًا بعد</strong><span>اختر جزءًا متاحًا من الأجزاء الثلاثين</span></div></div></section>`;
-  const doneCount = mine.filter((x) => x.done).length;
-  const sub = `${juzCountWord(mine.length)} · أتممت ${ar(doneCount)}`;
-  const pending = mine.filter((x) => !x.done);
-  if (!pending.length) return `<section class="frame myjuz all-done">${head(sub)}
-      <div class="myjuz-empty"><span class="jbadge done big" aria-hidden="true"><b>✓</b></span>
-        <div><strong>أتممت أجزاءك، تقبّل الله منك</strong><span>${mine.length === 1 ? "الجزء" : "الأجزاء"} ${mine.map((x) => ar(x.n)).join(" و")}</span></div></div></section>`;
-  const cur = pending[0], r = juzReading(cur.n);
-  const href = readerLink(cur.n, appState.code, r.started ? r.reached : null);
-  const readLabel = !r.started ? "اقرأ جزءك" : r.atEnd ? "راجع جزءك" : "تابع القراءة";
-  const order = mine.length > 1 ? `<span class="myjuz-order">${ztJuzOrder(doneCount + 1, mine.length)}</span>` : "";
-  const rows = mine.filter((x) => x !== cur).map((x) => {
-    const rr = juzReading(x.n);
-    const note = x.done ? "" : rr.started ? ` · قرأت ${ar(rr.read)} من ${ar(rr.total)} صفحة` : " · لم تبدأه بعد";
-    return `<div class="myjuz-row">
-      <button class="myjuz-open" type="button" data-sheet="${x.i}">${juzBadge(x.n, x.done)}
-        <span class="myjuz-text"><strong>الجزء ${ar(x.n)}</strong><span>${JUZ[x.i]}${note}</span></span></button>
-      ${x.done ? `<span class="myjuz-pill">تمّت قراءته ✓</span>` : `<a class="myjuz-read" href="${readerLink(x.n)}">اقرأ</a>`}
-    </div>`;
-  }).join("");
-  return `<section class="frame myjuz">${head(sub)}
-    <button class="myjuz-cur" type="button" data-sheet="${cur.i}">${juzBadge(cur.n, false, true)}
-      <span class="myjuz-text">${order}<strong class="myjuz-title">الجزء ${ar(cur.n)}</strong><span class="myjuz-range">${JUZ[cur.i]}</span></span>
-    </button>
-    <div class="myjuz-progress">
-      <div><span>${r.atEnd ? "وصلت إلى آخر صفحة في جزئك" : `قرأت ${ar(r.read)} من ${ar(r.total)} صفحة`}</span><span>${r.started ? `الصفحة ${ar(r.reached)}` : ""}</span></div>
-      <span class="myjuz-bar"><i style="width:${(r.atEnd ? 100 : r.read / r.total * 100).toFixed(1)}%"></i></span>
-    </div>
-    <div class="myjuz-actions">
-      <a class="btn${r.atEnd ? " quiet" : ""}" href="${href}">${BOOK_ICON}<span>${readLabel}</span></a>
-      <button class="btn ${r.atEnd ? "gold" : "quiet"}" type="button" data-complete="${cur.i}">أتممت الجزء</button>
-    </div>
-    ${rows ? `<div class="myjuz-rows">${rows}</div>` : ""}
-  </section>`;
-}
-function cardShamsa(done, reserved) {
-  let rays = "";
-  for (let i = 0; i < 30; i++) {
-    const color = i < done ? "#C59A4A" : i < reserved ? "#2C8B6C" : "#8CB5C0";
-    const opacity = i < reserved ? 1 : 0.42;
-    rays += `<path d="M60 10V24" transform="rotate(${i * 12} 60 60)"
-      stroke="${color}" stroke-opacity="${opacity}" stroke-width="4.2" stroke-linecap="round"/>`;
-  }
-  return `<svg class="card-shamsa" viewBox="0 0 120 120" aria-hidden="true">
-    <circle cx="60" cy="60" r="55" fill="#FFFCF4" stroke="#C59A4A" stroke-opacity=".26"/>
-    ${rays}
-    <circle cx="60" cy="60" r="27" fill="#0A473E" stroke="#E4C980" stroke-width="1.4"/>
-    <text x="60" y="66" text-anchor="middle" font-family="Amiri,serif" font-size="23" fill="#FFF9EA">${ar(done)}</text>
-  </svg>`;
-}
-function participantWord(n) {
-  if (n === 1) return "مشارك";
-  if (n === 2) return "مشاركان";
-  if (n >= 3 && n <= 10) return "مشاركين";
-  return "مشاركًا";
-}
-var pct = (n) => Math.max(0, Math.min(100, (Number(n) || 0) / 30 * 100));
-function khatmahCardsGroup(accessType, title, note) {
-  const items = appState.publicKhatmahs.filter((k) => (k.accessType === "public" ? "public" : "private") === accessType);
-  const cards = items.length ? `<div class="khatmah-cards">${items.map((k) => {
-    const done = Number(k.doneCount) || 0, reserved = Number(k.reservedCount) || 0;
-    const people = Number(k.participantCount) || 0, overdue = daysLeft(k.endDate) < 0;
-    const isPublic = accessType === "public";
-    const label = mineByPublicId(k.publicId) ? "افتح الختمة" : isPublic ? "انضم الآن" : "أدخل الرمز";
-    return `<article class="khatmah-card">
-      ${cardShamsa(done, reserved)}
-      <div class="card-khatmah-body">
-        <h3 class="card-khatmah-title">${esc(k.title || "زاد الخير")}</h3>
-        <div class="card-khatmah-stats">
-          <span><b>${ar(people)}</b> ${participantWord(people)}</span>
-          <span><b>${ar(done)}</b> من ٣٠ مقروء${overdue ? " · تجاوزت الموعد" : ""}</span>
-        </div>
-        <div class="card-progress" role="img"
-             aria-label="محجوز ${reserved} من 30، ومقروء ${done}">
-          <i class="p-res" style="width:${pct(reserved)}%"></i>
-          <i class="p-done" style="width:${pct(done)}%"></i>
-        </div>
-        <p class="card-slots ${reserved >= 30 ? "full" : ""}">${reserved >= 30 ? "جميع الأجزاء الثلاثين محجوزة" : `<b>${ar(30 - reserved)}</b> ${30 - reserved === 1 ? "جزء متاح" : "جزءًا متاحًا"} · محجوز ${ar(reserved)} من ٣٠`}</p>
-        <button class="btn gold card-join" data-khatmah-card="${esc(k.publicId)}">${label}</button>
-      </div>
-    </article>`;
-  }).join("")}</div>` : `<div class="cards-empty">${accessType === "public" ? "لا توجد ختمة عامة جارية الآن." : "لا توجد ختمة خاصة جارية الآن."}</div>`;
-  return `<section class="khatmah-kind" aria-label="${esc(title)}">
-    <div class="khatmah-kind-head">
-      <h3 class="khatmah-kind-title">${esc(title)}</h3>
-      <span class="khatmah-kind-note">${esc(note)}</span>
-    </div>
-    ${cards}
-  </section>`;
-}
-function publicCardsMarkup() {
-  if (appState.publicKhatmahsLoading && !appState.publicKhatmahsLoaded) {
-    return `<div class="khatmah-cards cards-loading">${Array.from({ length: 4 }, () => '<div class="khatmah-card" aria-hidden="true"></div>').join("")}</div>`;
-  }
-  if (appState.publicKhatmahsError && !appState.publicKhatmahs.length) {
-    return `<div class="cards-empty">تعذّر تحميل الختمات الجارية الآن.</div>`;
-  }
-  return `<div class="khatmah-kinds">
-    ${khatmahCardsGroup("public", "الختمات العامة", "مفتوحة لكل من يرغب في المشاركة")}
-    ${khatmahCardsGroup("private", "الختمات الخاصة", "تحتاج إلى رمز الختمة من منظّمها")}
-  </div>`;
-}
-function closeTopMenu() {
-  const menu = document.getElementById("tb-popover"), btn = document.getElementById("tb-user");
-  if (menu) {
-    menu.hidden = true;
-    menu.innerHTML = "";
-  }
-  if (btn) btn.setAttribute("aria-expanded", "false");
-}
-function topMineMarkup(withBack = false) {
-  const list = mineGet();
-  return `${withBack ? '<button class="tb-menu-item tb-menu-back" data-top-action="account">‹ رجوع</button>' : ""}
-    ${list.length ? list.map((x) => `<button class="tb-menu-item" data-top-mine="${esc(x.code)}">
-      <span>${esc(x.title || "ختمة")}</span><small>${esc(x.name || "")}</small></button>`).join("") : '<div class="tb-menu-empty">لا توجد ختمات محفوظة على هذا الجهاز.</div>'}`;
-}
-function topAccountMarkup() {
-  const me = appState.viewer && appState.state ? memberOf(appState.viewer.id) : null;
-  const head = appState.viewer ? `<div class="tb-menu-head"><b>${esc(appState.viewer.name)}</b>
-      ${isOrganizer() ? '<span class="tag">المنظّم</span>' : ""}${me && me.linked ? '<span class="tag j">التذكير مفعّل</span>' : ""}</div>` : "";
-  return `${head}<button class="tb-menu-item" data-top-action="mine">ختماتي</button>
-    <button class="tb-menu-item" data-top-action="history">سجلي</button>
-    <button class="tb-menu-item" data-top-action="reminder">${me && me.linked ? "أعد تفعيل التذكير" : "فعّل التذكير"}</button>
-    <button class="tb-menu-item" data-top-action="logout">خروج</button>
-    ${appState.viewer && appState.state && !isOrganizer() ? '<button class="tb-menu-item danger" data-top-action="leave">مغادرة الختمة</button>' : ""}`;
-}
-function showTopMenu(kind, mineBack = kind === "mine" && appState.screen === "main") {
-  const menu = document.getElementById("tb-popover"), btn = document.getElementById("tb-user");
-  if (!menu || !btn) return;
-  menu.innerHTML = kind === "mine" ? topMineMarkup(mineBack) : topAccountMarkup();
-  menu.hidden = false;
-  btn.setAttribute("aria-expanded", "true");
-}
-function toggleTopMenu() {
-  const menu = document.getElementById("tb-popover"), btn = document.getElementById("tb-user");
-  if (!menu || !btn || !btn.textContent.trim()) return;
-  if (!menu.hidden) {
-    closeTopMenu();
-    return;
-  }
-  showTopMenu(appState.screen === "home" ? "mine" : "account");
-}
-var TOP_USER_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20.5c.8-3.8 3.6-5.8 7-5.8s6.2 2 7 5.8"/></svg>`;
-function syncTopUser() {
-  const topUser = document.getElementById("tb-user");
-  if (!topUser) return;
-  closeTopMenu();
-  const inMain = !!(appState.viewer && appState.screen === "main");
-  document.body.classList.remove("show-top-user", "show-home-mine");
-  document.body.classList.toggle("kh-head", appState.screen === "home" || inMain);
-  topUser.textContent = "";
-  topUser.removeAttribute("aria-label");
-  topUser.disabled = true;
-  if (appState.screen === "home" && mineGet().length) {
-    topUser.innerHTML = `${TOP_USER_ICON}<span class="tb-sr">ختماتي</span>`;
-    topUser.setAttribute("aria-label", "ختماتي");
-    topUser.disabled = false;
-    document.body.classList.add("show-home-mine");
-  } else if (inMain) {
-    topUser.innerHTML = `${TOP_USER_ICON}<span class="tb-sr">${esc(appState.viewer.name)}</span>`;
-    topUser.setAttribute("aria-label", `حسابي: ${appState.viewer.name}`);
-    topUser.disabled = false;
-    document.body.classList.add("show-top-user");
-  }
-}
-var lastRendered = { screen: "", html: "" };
-onPrayerSettingsChange(() => render2());
-function render2() {
-  const v = {
-    boot: viewBoot,
-    home: viewHome,
-    create: viewSetup,
-    share: viewShare,
-    gate: viewGate,
-    main: viewMain,
-    notfound: viewNotFound,
-    linking: viewLinking
-  }[appState.screen] || viewBoot;
-  const app = document.getElementById("app"), html = v();
-  const sameScreen = lastRendered.screen === appState.screen;
-  if (sameScreen && lastRendered.html === html && app.firstChild) {
-    requestAnimationFrame(syncTopUser);
-    return;
-  }
-  lastRendered = { screen: appState.screen, html };
-  app.classList.toggle("no-intro", sameScreen);
-  app.innerHTML = html;
-  bind();
-  requestAnimationFrame(syncTopUser);
-}
-var viewBoot = () => `<div class="gate"><p class="lede">جارٍ التحميل…</p></div>`;
-function viewLinking() {
-  const org = appState.justCreated || appState.state && appState.viewer && appState.state.organizerId === appState.viewer.id;
-  return `<div class="gate">
-    <div class="display">${esc(appState.state && appState.state.title ? appState.state.title : "زاد الخير")}</div>
-    ${rule()}
-    <div class="frame card">
-      <div class="tgbig">${TG_ICON}</div>
-      <p class="lede" style="margin:.4rem 0 0">جارٍ فتح تلغرام لتفعيل بوت زاد الخير المرتبط بهذه الختمة…</p>
-      <div id="lk-fallback" class="lk-hidden">
-        <div class="rule" style="margin:1.2rem 0 .9rem"><i>◆</i></div>
-        <p class="hint" style="margin:0 0 .8rem">لم يفتح تلغرام؟</p>
-        <button class="btn gold wide" id="lk-retry">أعد المحاولة</button>
-        <p class="hint" style="margin-top:.9rem;line-height:1.9">${org ? "نعتذر عن أي إزعاج قد يسببه هذا، لكن الختمة لن تُنشأ قبل ربط بوت تلغرام التطبيق بحساب المشرف — حيث به يصلك التذكير، وتُدار بعض صلاحياتك." : "وإن لم يكن تلغرام على هاتفك، أخبر مشرف الختمة ليأذن لك بالدخول."}</p>
-      </div>
-    </div>
-  </div>`;
-}
-function viewHome() {
-  return `<div class="gate home-gate">
-    <div class="brand">كلام الباري يجمعنا</div>
-    ${rule()}
-    <p class="lede">بتوفيق الله وهمّة بعضنا البعض، نبقى على تماس مع كلام الرحمن.</p>
-    <div class="frame card" style="margin-top:1.7rem">
-      <button class="btn gold wide" id="btn-new">نظّم ختمة جديدة</button>
-      <div class="rule" style="margin:1.3rem 0 1.1rem"><i>أو</i></div>
-      <div class="field-row" style="margin-bottom:.7rem">
-        <label for="f-join">انضم إلى ختمة برمزها</label>
-        <input id="f-join" class="field codebox" maxlength="4" autocomplete="off"
-               placeholder="ABCD" inputmode="text"></div>
-      <button class="btn wide" id="btn-join">انضمام</button>
-      <p class="hint">الرمز أربعة محارف يعطيك إياها منظّم الختمة.</p>
-    </div>
-    <section class="public-khatmahs" aria-labelledby="active-khatmahs-title">
-      <div class="public-khatmahs-head">
-        <h2 id="active-khatmahs-title">الختمات الجارية</h2>
-      </div>
-      ${publicCardsMarkup()}
-    </section>
-  </div>`;
-}
-function viewNotFound() {
-  return `<div class="gate">
-    <div class="display">لا توجد ختمة بهذا الرمز</div>
-    ${rule()}
-    <p class="lede">تأكّد من الرمز <b>${esc(appState.code)}</b>، أو اطلبه من المنظّم من جديد.</p>
-    <button class="btn gold wide" data-home style="margin-top:1.2rem">رجوع</button>
-  </div>`;
-}
-function viewSetup() {
-  return `<div class="gate" style="max-width:46ch">
-    <div class="display">ابدأ الختمة</div>
-    ${rule()}
-    <div class="frame card">
-      <div class="field-row"><label for="f-org">اسمك (المنظّم)</label>
-        <input id="f-org" class="field" autocomplete="name"></div>
-      <div class="field-row"><label for="f-title">اسم الختمة</label>
-        <input id="f-title" class="field" value="زاد الخير"></div>
-      <div class="field-row"><label for="f-ded">على نية:</label>
-        <input id="f-ded" class="field"></div>
-      <fieldset class="access-picker">
-        <legend>نوع الختمة</legend>
-        <div class="access-options">
-          <label class="access-option">
-            <input type="radio" name="f-access" value="private" checked>
-            <span class="access-option-body"><b>خاصة</b>
-              <small>تظهر بطاقتها، ولا يدخلها القارئ إلا برمز الختمة.</small></span>
-          </label>
-          <label class="access-option">
-            <input type="radio" name="f-access" value="public">
-            <span class="access-option-body"><b>عامة</b>
-              <small>مفتوحة، وينضم إليها أي قارئ مباشرة.</small></span>
-          </label>
-        </div>
-      </fieldset>
-      <div class="dtgrid">
-        <div class="dtcell"><label for="f-end">تنتهي في</label>
-          <input id="f-end" class="field" type="date" value="${plusDays(7)}" min="${todayISO()}">
-          <p class="dtprev" id="p-fend"></p></div>
-        <div class="dtcell"><label for="f-hour">التذكير عند</label>
-          <select id="f-hour" class="field">${hourOptions(20)}</select>
-          <p class="dtprev">كل يوم</p></div>
-      </div>
-      <div class="field-row"><label for="f-code2">رمز المنظّم</label>
-        <input id="f-code2" class="field" placeholder="ستة محارف فأكثر، تحفظها لنفسك">
-        <p class="hint">هذا الرمز لضمان وجود منظّم واحد للختمة، وتجنّب الأخطاء.</p></div>
-      <button class="btn gold wide" id="btn-create">ابدأ الختمة</button>
-      <button class="btn quiet wide" data-home style="margin-top:.5rem">رجوع</button>
-    </div>
-  </div>`;
-}
-function viewShare() {
-  const isPublic = appState.state && appState.state.accessType === "public";
-  return `<div class="gate" style="max-width:44ch">
-    <div class="display">بدأت الختمة</div>
-    ${rule()}
-    <p class="lede">${isPublic ? "ختمتك عامة؛ يستطيع أي قارئ الانضمام إليها من الصفحة الرئيسية، ويمكنك أيضًا مشاركة رابطها." : "شارك هذا الرابط مع المجموعة. من يفتحه يكتب اسمه ويحجز جزءه مباشرة."}</p>
-    <div class="frame card">
-      ${isPublic ? '<span class="access-badge public">ختمة عامة</span>' : `
-        <div class="codebig">${esc(appState.code)}</div>
-        <p class="hint" style="margin:0 0 1.1rem">رمز الختمة، لمن أراد الانضمام يدويًا</p>`}
-      <div class="linkbox">${esc(linkFor(appState.code))}</div>
-      <button class="btn gold wide" id="btn-copy" style="margin-top:.9rem">نسخ رابط الدعوة</button>
-      <button class="btn wide" id="btn-enter" style="margin-top:.5rem">ادخل إلى الختمة</button>
-      <p class="hint">احفظ رمز المنظّم الذي اخترته، فهو ما يثبت أنك مشرف الختمة.</p>
-    </div>
-  </div>`;
-}
-function viewGate() {
-  const asks = !!appState.gateName;
-  const org = memberOf(appState.state.organizerId);
-  const isPublic = appState.state.accessType === "public";
-  return `<div class="gate">
-    <p class="joining">انضمامك إلى ختمة</p>
-    <div class="display">${esc(appState.state.title)}</div>
-    ${appState.state.dedication ? `<p class="lede" style="margin-top:.2rem">على نية: ${esc(appState.state.dedication)}</p>` : ""}
-    <p class="joining">بإشراف ${esc(org ? org.name : "—")} · ${isPublic ? '<span class="access-badge public">ختمة عامة</span>' : `رمز الختمة <b>${esc(appState.code)}</b>`}</p>
-    ${rule()}
-    <div class="frame card">
-    ${asks ? `
-      <div class="field-row"><label for="f-code">رمز المنظّم</label>
-        <input id="f-code" class="field" type="password" autocomplete="off" placeholder="الرمز الذي اخترته">
-        <p class="hint">اسم «${esc(appState.gateName)}» هو منظّم الختمة، ورمزه يضمن أن يبقى منظّمًا واحدًا.</p></div>
-      <button class="btn gold wide" id="btn-code">تأكيد</button>
-      <button class="btn quiet wide" id="btn-back" style="margin-top:.5rem">رجوع</button>` : `
-      <div class="field-row"><input id="f-name" class="field" placeholder="أدخل اسمك لو سمحت" autocomplete="name"></div>
-      <button class="btn gold wide" id="btn-login">دخول</button>
-      <p class="hint">اسمك هو هويتك هنا. ادخل بالاسم نفسه في كل مرة لتجد أجزاءك.</p>
-      ${(appState.state.members || []).some((m) => m.linked) ? `<div class="rule" style="margin:1.1rem 0 .8rem"><i>◆</i></div>
-      <p class="hint" style="margin:0 0 .6rem">دخلت هذه الختمة من قبل؟</p>
-      <button class="btn tg-login outline wide" id="btn-tg-login">${TG_ICON}<span>ادخل عبر تيليغرام</span></button>` : ""}`}
-    </div>
-    ${asks ? "" : `<p class="hint" style="margin-top:1.1rem">
-      أتريد ختمة أخرى؟
-      <button class="btn quiet sm" data-home>صفحة الختمات</button></p>`}
-  </div>`;
-}
-function viewMain() {
-  const done = appState.state.juz.filter((j) => j.status === "done").length;
-  const free = appState.state.juz.filter((j) => j.status === "free").length;
-  const dl = daysLeft(appState.state.endDate);
-  const me = memberOf(appState.viewer.id) || {};
-  const cells = appState.state.juz.map((j, i) => {
-    const cls = j.status === "done" ? "done" : j.status === "taken" ? "taken" : "";
-    const mine = j.ownerId === appState.viewer.id ? " mine" : "";
-    const o = j.ownerId ? memberOf(j.ownerId) : null;
-    return `<button class="cell ${cls}${mine}" data-i="${i}" style="animation-delay:${i * 14}ms" aria-label="الجزء ${i + 1}">
-      <span class="num">${ar(i + 1)}</span>
-      <span class="range">${JUZ[i]}</span>
-      <span class="who">${o ? esc(o.name) : j.status === "done" ? "مقروء" : "متاح"}</span></button>`;
-  }).join("");
-  const sortedMembers = [...appState.state.members || []].sort((a, b) => norm(a.name).localeCompare(norm(b.name), "ar", { sensitivity: "base" }));
-  const roster = sortedMembers.map((m) => {
-    const n = appState.state.juz.filter((j) => j.ownerId === m.id).length;
-    const d = appState.state.juz.filter((j) => j.ownerId === m.id && j.status === "done").length;
-    return `<div class="roster-row">
-      <span class="avatar">${esc(norm(m.name).charAt(0) || "؟")}</span>
-      <span class="rwho">
-        <span class="rname">${esc(m.name)}</span>
-        ${m.id === appState.state.organizerId ? '<span class="tag">المنظّم</span>' : ""}
-      </span>
-      <span class="rtag">
-        ${m.linked ? '<span class="tag j">التذكير مفعّل</span>' : !m.linked && m.exempt ? '<span class="tag ex">بلا تذكير</span>' : ""}
-      </span>
-      <span class="n">${n ? `${ar(d)} / ${ar(n)}` : "—"}</span>
-      ${isOrganizer() ? m.id !== appState.viewer.id ? `<button class="btn quiet sm dots" data-member="${esc(m.id)}" aria-label="خيارات">⋯</button>` : `<span class="dots-gap" aria-hidden="true"></span>` : ""}
-    </div>`;
-  }).join("");
-  return `<div class="khatma-shell">
-  <div class="frame hero">
-    <div class="hero-intro">
-      <div class="display">${esc(appState.state.title)}</div>
-      ${appState.state.dedication ? `<div class="dedication">على نية: ${esc(appState.state.dedication)}</div>` : ""}
-    </div>
-    ${khatmahProgress()}
-  </div>
-  ${myJuzCard()}
-
-  ${me.linked ? "" : viewLinkCall()}
-  ${done === 30 ? viewKhatm() : dl === 0 ? viewOverdue() : ""}
-
-  <div class="main-layout">
-    <section class="juz-panel">
-      <div class="sec-head"><h2 class="sec">الأجزاء الثلاثون</h2>
-        ${free ? `<div class="jfilter" role="group" aria-label="عرض الأجزاء">
-          <button type="button" data-jf="all" aria-pressed="${appState.juzFilter !== "free"}">الكل</button>
-          <button type="button" data-jf="free" aria-pressed="${appState.juzFilter === "free"}">المتاحة ${ar(free)}</button>
-        </div>` : ""}
-        <div class="legend"><b class="lg-free">متاح</b><b class="lg-take">محجوز</b><b class="lg-done">تمّت قراءته</b></div>
-      </div>
-      <div class="grid${free && appState.juzFilter === "free" ? " only-free" : ""}" id="juz-grid">${cells}</div>
-    </section>
-
-    <details class="people-panel" id="people-panel"${appState.peopleOpen ? " open" : ""}>
-      <summary class="sec-head"><h2 class="sec">المشاركون</h2>
-        <span class="people-count">${ar((appState.state.members || []).length)}</span>
-        <svg class="people-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-      <div class="frame roster-list">${roster}</div>
-    </details>
-  </div>
-
-  <div class="toolbar">
-    <button class="btn quiet" data-home>صفحة الختمات</button>
-    <button class="btn" id="btn-share">نسخ رابط الدعوة</button>
-    <span class="codechip">رمز الختمة <b>${esc(appState.code)}</b></span>
-    ${isOrganizer() ? `<button class="btn quiet" id="btn-broadcast">رسالة للمجموعة</button>` : ""}
-    ${isOrganizer() ? `<button class="btn quiet" id="btn-settings">إعدادات الختمة</button>` : ""}
-    ${isOrganizer() ? `<button class="btn danger" id="btn-reset">إلغاء الختمة</button>` : ""}
-    ${isOrganizer() ? "" : `<button class="btn danger spacer" id="btn-leave">مغادرة الختمة</button>`}
-  </div>
-  ${appState.state.accessType === "public" ? me.linked ? `<p class="hint">موعد تذكيرك اليومي: ${fmtTime(me.reminderHour ?? appState.state.reminderHour, me.reminderMinute ?? 0)}.</p>` : "" : `<p class="hint">يصل التذكير يوميًا في ${fmtTime(appState.state.reminderHour, appState.state.reminderMinute ?? 0)} إلى كل من فعّل التذكير وحجز جزءًا ولم يُتمّه.</p>`}
-  </div>`;
-}
-function viewLinkCall() {
-  return `<div class="frame linkcall">
-    <div class="lc-text">
-      <h3>فعّل التذكير في تلغرام ${TG_ICON}</h3>
-      <p>يصلك جزؤك ووردك اليومي برسالة تذكيرية لطيفة في وقتها كل يوم، إن شاء الله.</p>
-    </div>
-    <button class="btn green lc-btn" id="btn-link-big">فعّل الآن</button>
-  </div>`;
-}
-function viewOverdue() {
-  const left = appState.state.juz.filter((j) => j.status !== "done").length;
-  return `<div class="frame overdue">
-    <h2>انقضى الموعد</h2>
-    <p>بقي ${ar(left)} ${left === 1 ? "جزء لم يُقرأ" : "أجزاء لم تُقرأ"}. لا يُلغى شيء، والتذكير يستمر أسبوعًا بعد الموعد.</p>
-    ${isOrganizer() ? `<button class="btn gold" id="btn-extend">مدّد الموعد</button>
-        <p class="hint">أو ابدأ ختمة جديدة من الإعدادات.</p>` : `<p class="hint">باب الخير مفتوح، فأتمّ جزءك متى تيسّر.</p>`}
-  </div>`;
-}
-function viewKhatm() {
-  return `<div class="frame khatm">
-    <h2>تمّت الختمة</h2>
-    <p>اللهم ارحمنا بالقرآن، واجعله لنا إمامًا ونورًا وهدًى ورحمة.</p>
-    ${isOrganizer() ? `<button class="btn gold" id="btn-next">ابدأ ختمة جديدة</button>
-        <p class="hint">يبقى المشاركون كما هم، وتُفتح الأجزاء الثلاثون من جديد.</p>` : `<p class="hint">ينتظر المشاركون أن يفتح المنظّم ختمة جديدة.</p>`}
-  </div>`;
-}
-function openSheet(i) {
-  appState.selected = i;
-  const j = appState.state.juz[i];
-  const o = j.ownerId ? memberOf(j.ownerId) : null, mine = j.ownerId === appState.viewer.id;
-  let acts = "", note = "";
-  if (j.status === "free") acts = `<button class="btn green" data-act="take" data-i="${i}">احجز هذا الجزء</button>` + (isOrganizer() ? `<button class="btn" id="s-assign" data-i="${i}">أسنده إلى مشارك</button>` : "");
-  else if (mine && j.status === "taken") acts = `<button class="btn gold" data-act="done" data-i="${i}">أتممت قراءته</button>
-    <button class="btn quiet" data-act="free" data-i="${i}">تراجع عن الحجز</button>`;
-  else if (mine) acts = `<button class="btn quiet" data-act="undone" data-i="${i}">تراجع عن الإتمام</button>`;
-  else {
-    note = j.status === "done" && !o ? "هذا الجزء مقروء، وقد غادر قارئه الختمة." : `محجوز باسم ${esc(o ? o.name : "—")}${j.status === "done" ? "، وقد أتمّه." : "."}`;
-    if (isOrganizer() && j.status === "taken")
-      acts = `<button class="btn gold" data-act="done" data-i="${i}">علّمه مقروءًا نيابةً عنه</button>
-            <button class="btn" id="s-assign" data-i="${i}">أسنده إلى غيره</button>
-            <button class="btn" data-act="free" data-i="${i}">حرِّر الجزء للجميع</button>`;
-    else if (isOrganizer() && j.status === "done")
-      acts = `<button class="btn quiet" data-act="undone" data-i="${i}">تراجع عن الإتمام</button>`;
-  }
-  document.getElementById("layer").innerHTML = `
-    <div class="scrim" id="scrim"></div>
-    <div class="frame sheet">
-      <div class="grip"></div>
-      <h3>الجزء ${ar(i + 1)}</h3>
-      <div class="range">${JUZ[i]}</div>
-      <a class="readbtn" href="${readerLink(i + 1)}">
-        <span class="rb-icon">${BOOK_ICON}</span>
-        <span class="rb-text">اقرأ الجزء</span>
-        <span class="rb-src">قارئ زاد الخير</span>
-        <span class="rb-fill"></span>
-      </a>
-      <div class="ward">
-        <p class="motiv">${MOTIV[i].t}</p>
-        <p class="quote ${MOTIV[i].k === "a" ? "ayah" : "hadith"}">${MOTIV[i].k === "a" ? "﴿ " + MOTIV[i].q + " ﴾" : "قال ﷺ: «" + MOTIV[i].q + "»"}</p>
-        <p class="src">${MOTIV[i].s}</p>
-      </div>
-      ${note ? `<p class="hint">${note}</p>` : ""}
-      <div class="actions">${acts}<button class="btn quiet spacer" id="s-close">إغلاق</button></div>
-    </div>`;
-  document.getElementById("scrim").onclick = closeLayer;
-  document.getElementById("s-close").onclick = closeLayer;
-  const asg = document.getElementById("s-assign");
-  if (asg) asg.onclick = () => assignDialog(i);
-  document.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => act(b.dataset.act, +b.dataset.i));
-}
-async function organizerCode() {
-  return orgCode() || await askOrganizerCode();
-}
-function askOrganizerCode() {
-  return new Promise((resolve) => {
-    const host = document.createElement("div");
-    host.className = "modal app-confirm-overlay";
-    host.setAttribute("role", "presentation");
-    host.innerHTML = `<div class="frame app-confirm-card" role="dialog" aria-modal="true" aria-labelledby="org-code-title">
-      <div class="display" id="org-code-title" style="font-size:1.4rem">رمز المنظّم</div>
-      <p class="hint" style="margin:.7rem 0 .9rem;line-height:2">دخلت من هذا الجهاز دون رمز المنظّم. اكتبه مرة واحدة ليُحفظ هنا.</p>
-      <div class="field-row"><input id="org-code-input" class="field" type="password" autocomplete="off" placeholder="الرمز الذي اخترته"></div>
-      <div class="actions">
-        <button class="btn gold" data-code-ok>متابعة</button>
-        <button class="btn quiet" data-code-cancel>إلغاء</button>
-      </div>
-    </div>`;
-    document.body.appendChild(host);
-    const input = host.querySelector("#org-code-input");
-    const okBtn = host.querySelector("[data-code-ok]");
-    let settled = false, busy = false;
-    const done = (value) => {
-      if (settled) return;
-      settled = true;
-      document.removeEventListener("keydown", onKey, true);
-      host.remove();
-      resolve(value);
-    };
-    const submit = async () => {
-      if (busy) return;
-      const oc = norm(input.value);
-      if (!oc) return toast("أدخل الرمز");
-      busy = true;
-      okBtn.disabled = true;
-      try {
-        const r = await rpc("sign_in", {
-          p_code: appState.code,
-          p_id: appState.viewer.id,
-          p_name: appState.viewer.name,
-          p_device: deviceId(),
-          p_org_code: oc
-        });
-        if (r && r.ok) {
-          localStorage.setItem(cKey(), oc);
-          return done(oc);
-        }
-        toast(r && r.needCode ? "الرمز غير صحيح" : r && r.error || "تعذّر التحقق");
-      } catch (e) {
-        toast("تعذّر الاتصال");
-      } finally {
-        busy = false;
-        okBtn.disabled = false;
-      }
-    };
-    const onKey = (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        done(null);
-      } else if (e.key === "Enter" && e.target === input) {
-        e.preventDefault();
-        submit();
-      }
-    };
-    okBtn.onclick = submit;
-    host.querySelector("[data-code-cancel]").onclick = () => done(null);
-    host.onclick = (e) => {
-      if (e.target === host) done(null);
-    };
-    document.addEventListener("keydown", onKey, true);
-    requestAnimationFrame(() => input.focus({ preventScroll: true }));
-  });
-}
-async function loadPublicKhatmahs2(force = false) {
-  if (appState.publicKhatmahsLoading || !force && appState.publicKhatmahsLoaded) return;
-  appState.publicKhatmahsLoading = true;
-  appState.publicKhatmahsError = false;
-  if (appState.screen === "home") render2();
-  try {
-    const rows = await rpc("list_active_khatmahs", {});
-    appState.publicKhatmahs = Array.isArray(rows) ? rows : [];
-    appState.publicKhatmahsLoaded = true;
-  } catch (e) {
-    if (location.hostname === "terminal.local") {
-      appState.publicKhatmahs = [
-        { publicId: "preview-1", title: "ختمة أهل القرآن", accessType: "public", participantCount: 12, reservedCount: 23, doneCount: 14, endDate: plusDays(5) },
-        { publicId: "preview-2", title: "ختمة المحبة", accessType: "public", participantCount: 8, reservedCount: 17, doneCount: 9, endDate: plusDays(8) },
-        { publicId: "preview-3", title: "رفقة النور", accessType: "private", participantCount: 21, reservedCount: 30, doneCount: 26, endDate: plusDays(2) },
-        { publicId: "preview-4", title: "ختمة العائلة", accessType: "private", participantCount: 6, reservedCount: 11, doneCount: 4, endDate: plusDays(10) }
-      ];
-      appState.publicKhatmahsLoaded = true;
-    } else appState.publicKhatmahsError = true;
-  } finally {
-    appState.publicKhatmahsLoading = false;
-    if (appState.screen === "home") render2();
-  }
-}
-async function joinKhatmahCard(publicId) {
-  const item = appState.publicKhatmahs.find((k) => k.publicId === publicId);
-  if (!item) return;
-  const mine = mineByPublicId(publicId);
-  if (mine) {
-    zkReplaceHash(mine.code);
-    boot();
-    return;
-  }
-  if (item.accessType === "public") {
-    toast("جارٍ فتح الختمة…");
-    let publicCode;
-    try {
-      publicCode = await rpc("open_public_khatmah", { p_public_id: publicId });
-    } catch (e) {
-      return toast("تعذّر فتح الختمة الآن");
-    }
-    if (!publicCode) return toast("لم تعد هذه الختمة متاحة");
-    zkReplaceHash(String(publicCode).toUpperCase());
-    boot();
-    return;
-  }
-  modal(`<div class="display" style="font-size:1.35rem">${esc(item.title)}</div>
-    <p class="hint" style="margin:.55rem 0 1rem">أدخل رمز هذه الختمة للانضمام إليها.</p>
-    <div class="field-row"><input id="card-code" class="field codebox" maxlength="4"
-      autocomplete="off" inputmode="text" placeholder="ABCD"></div>
-    <div class="actions"><button class="btn gold" id="card-go">انضمام</button>
-      <button class="btn quiet" id="card-no">إلغاء</button></div>`);
-  const field = document.getElementById("card-code");
-  const go = async () => {
-    const c = norm(field.value).toUpperCase();
-    if (c.length !== 4) return toast("الرمز أربعة محارف");
-    let matches = false;
-    try {
-      matches = await rpc("match_khatmah_code", { p_public_id: publicId, p_code: c });
-    } catch (e) {
-      return toast("تعذّر التحقق من الرمز");
-    }
-    if (!matches) return toast("هذا الرمز لا يخصّ الختمة المختارة");
-    closeLayer();
-    zkReplaceHash(c);
-    boot();
-  };
-  document.getElementById("card-go").onclick = go;
-  document.getElementById("card-no").onclick = closeLayer;
-  field.onkeydown = (e) => {
-    if (e.key === "Enter") go();
-  };
-  field.focus();
-}
-async function historyDialog() {
-  modal(`<div class="display" style="font-size:1.4rem">سجلي في هذه الختمة</div>
-    <p class="hint" style="margin:.8rem 0">جارٍ جمع ما قرأت عبر دورات هذه الختمة…</p>`);
-  let result;
-  try {
-    result = await rpc("get_my_history", {
-      p_code: appState.code,
-      p_id: appState.viewer.id,
-      p_device: deviceId()
-    });
-  } catch (e) {
-    modal(`<div class="display" style="font-size:1.35rem">سجلي في هذه الختمة</div>
-      <p class="hint" style="margin:.8rem 0 1rem">تعذّر تحميل السجل الآن.</p>
-      <div class="actions"><button class="btn quiet" id="history-close">إغلاق</button></div>`);
-    document.getElementById("history-close").onclick = closeLayer;
-    return;
-  }
-  if (!result || !result.ok) {
-    modal(`<div class="display" style="font-size:1.35rem">سجلي في هذه الختمة</div>
-      <p class="hint" style="margin:.8rem 0 1rem">${esc(result && result.error || "تعذّر تحميل السجل")}</p>
-      <div class="actions"><button class="btn quiet" id="history-close">إغلاق</button></div>`);
-    document.getElementById("history-close").onclick = closeLayer;
-    return;
-  }
-  const rows = Array.isArray(result.history) ? result.history : [];
-  const groups = /* @__PURE__ */ new Map();
-  rows.forEach((row) => {
-    const round = Number(row.roundNo) || 1;
-    if (!groups.has(round)) groups.set(round, []);
-    groups.get(round).push(Number(row.number));
-  });
-  const rounds = [...groups.entries()].sort((a, b) => b[0] - a[0]);
-  const body = rounds.length ? rounds.map(([round, parts]) => `
-    <section class="history-round">
-      <h4>الختمة ${ar(round)}</h4>
-      <div class="history-parts">${parts.sort((a, b) => a - b).map((n) => `<span class="history-part" title="الجزء ${n}">${ar(n)}</span>`).join("")}</div>
-    </section>`).join("") : `<p class="hint" style="padding:1rem 0">لم يُسجّل لك جزء مقروء بعد.</p>`;
-  modal(`<div class="display" style="font-size:1.4rem">سجلي في هذه الختمة</div>
-    <p class="hint" style="margin:.5rem 0 .2rem">الأجزاء التي قرأتها، لتختار غيرها.</p>
-    <div class="history-rounds">${body}</div>
-    <div class="actions"><button class="btn quiet" id="history-close">إغلاق</button></div>`);
-  document.getElementById("history-close").onclick = closeLayer;
-}
+registerLegacy({ boot: boot2, zkArmRootGuard: zkArmRootGuard2, zkCountSurface: zkCountSurface2 });
 var ZL_URL = SUPABASE_URL.replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(SUPABASE_KEY) + "&vsn=1.0.0";
 var ZL_HEARTBEAT = 25e3;
 var ZL_BACKOFF = [1e3, 2e3, 5e3, 1e4, 3e4];
@@ -5621,986 +6620,9 @@ async function zlApply() {
     }
   });
 })();
-function assignDialog(i) {
-  const num = i + 1;
-  const cur = appState.state.juz[i].ownerId;
-  const rows = (appState.state.members || []).map((m) => {
-    const n = appState.state.juz.filter((j) => j.ownerId === m.id).length;
-    return `<button class="asg-row${m.id === cur ? " cur" : ""}" data-to="${esc(m.id)}">
-      <span class="avatar">${esc(norm(m.name).charAt(0) || "؟")}</span>
-      <span class="asg-name">${esc(m.name)}</span>
-      ${m.linked ? '<span class="tag j">تذكير</span>' : '<span class="tag warn">بلا تذكير</span>'}
-      <span class="asg-n">${n ? `${ar(n)} ${n === 1 ? "جزء" : "أجزاء"}` : "لم يحجز"}</span>
-    </button>`;
-  }).join("");
-  modal(`<div class="display" style="font-size:1.4rem">إسناد الجزء ${ar(num)}</div>
-    <p class="hint" style="margin:.6rem 0 1rem">${esc(JUZ[i])}</p>
-    <div class="asg-list">${rows}</div>
-    <div class="rule" style="margin:1rem 0 .8rem"><i>◆</i></div>
-    <p class="seclabel">مشارك جديد</p>
-    <div class="field-row" style="margin-bottom:.7rem">
-      <input id="asg-new" class="field" placeholder="اسم من لا يملك تلغرام"></div>
-    <div class="actions">
-      <button class="btn" id="asg-add">أضفه وأسنده</button>
-      <button class="btn quiet" id="asg-no">إغلاق</button></div>
-    <p class="hint">من تضيفه هنا لن يصله تذكير، فبلّغه بنفسك.</p>`);
-  document.getElementById("asg-no").onclick = closeLayer;
-  document.querySelectorAll("[data-to]").forEach((b) => b.onclick = async () => {
-    const m = memberOf(b.dataset.to);
-    if (!await appConfirm(`سيُسنَد الجزء ${ar(num)} إلى ${m ? m.name : ""}.`, { title: "إسناد الجزء", ok: "نعم، أسنده" })) return;
-    await doAssign(num, b.dataset.to);
-  });
-  document.getElementById("asg-add").onclick = async () => {
-    const nm = norm(document.getElementById("asg-new").value);
-    if (!nm) return toast("اكتب الاسم");
-    const id = keyOf(nm);
-    if (memberOf(id)) return toast("الاسم مسجَّل، اختره من القائمة");
-    if (!await appConfirm(`سيُضاف ${nm} إلى المشاركين ويُسنَد إليه الجزء ${ar(num)}.
-لن يصله تذكير حتى يدخل بنفسه ويفعّله.`, { title: "إضافة مشارك", ok: "أضفه وأسنده" })) return;
-    const oc = await organizerCode();
-    if (!oc) return;
-    try {
-      const r = await rpc("add_member", { p_code: appState.code, p_org_code: oc, p_id: id, p_name: nm, p_device: deviceId() });
-      if (!r.ok) return toast(r.error || "تعذّر الإضافة");
-      await doAssign(num, id);
-    } catch (e) {
-      toast("تعذّر الاتصال");
-    }
-  };
-}
-async function doAssign(num, to) {
-  const oc = await organizerCode();
-  if (!oc) return;
-  try {
-    const r = await rpc("assign_juz", { p_code: appState.code, p_org_code: oc, p_num: num, p_to: to, p_device: deviceId() });
-    if (!r.ok) return toast(r.error || "تعذّر الإسناد");
-    closeLayer();
-    await refresh();
-    toast(r.linked ? `أُسنِد إلى ${r.name}` : `أُسنِد إلى ${r.name} — بلّغه بنفسك`);
-  } catch (e) {
-    toast("تعذّر الاتصال");
-  }
-}
-function mergeDialog(fromId) {
-  const from = memberOf(fromId);
-  if (!from) return;
-  const others = (appState.state.members || []).filter((m) => m.id !== fromId);
-  modal(`<div class="display" style="font-size:1.4rem">دمج مشارك</div>
-    <p class="hint" style="margin:.6rem 0 1rem">
-      ستُنقل أجزاء «${esc(from.name)}» وربط تلغرامه إلى الاسم الذي تختاره، ثم يُحذف اسمه.</p>
-    <div class="field-row"><label for="f-to">ادمجه في</label>
-      <select id="f-to" class="field">
-        ${others.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("")}
-      </select></div>
-    <div class="actions">
-      <button class="btn gold" id="mg-go">دمج</button>
-      <button class="btn quiet" id="mg-no">إلغاء</button></div>`);
-  document.getElementById("mg-no").onclick = closeLayer;
-  document.getElementById("mg-go").onclick = async () => {
-    const to = document.getElementById("f-to").value;
-    const oc = await organizerCode();
-    if (!oc) return;
-    try {
-      const r = await rpc("merge_members", { p_code: appState.code, p_org_code: oc, p_from: fromId, p_to: to, p_device: deviceId() });
-      if (!r.ok) return toast(r.error || "تعذّر الدمج");
-      closeLayer();
-      await refresh();
-      toast(`نُقلت ${ar(r.moved)} أجزاء إلى ${r.name}`);
-    } catch (e) {
-      toast("تعذّر الاتصال");
-    }
-  };
-}
-var HELP_ORG = [
-  {
-    t: "قبل أن تبدأ",
-    b: [
-      "شارك رابط الدعوة مع المجموعة، فمن يفتحه يكتب اسمه ويحجز جزءه مباشرة.",
-      "<b>اختر نوع الختمة:</b> <b>العامة</b> تظهر في الصفحة الرئيسية ويدخلها أي قارئ بضغطة، فاخترها إن أردت أن يشاركك من لا تعرفه. و<b>الخاصة</b> لا يدخلها أحد من بطاقتها إلا برمز الختمة، فاخترها لجماعة بعينها: أهل بيت أو حلقة مسجد.",
-      "ولك تغيير النوع متى شئت من «إعدادات الختمة»، فما حُجز يبقى كما هو.",
-      "احفظ رمز المنظّم في مكان آمن. هو ما يثبت أنك مشرف الختمة، ولا يمكن استعادته إن ضاع.",
-      "تفعيل التذكير في تلغرام يلزمك كما يلزم غيرك، ولا يظهر رمز الختمة ولا رابط الدعوة قبله.",
-      "رمز الختمة يظهر في أسفل الصفحة، ويصلح لمن أراد الانضمام يدويًا بلا رابط."
-    ]
-  },
-  {
-    t: "كيف يدخل المشاركون",
-    b: [
-      "يكتب كلٌّ اسمه. في الختمة العامة يختار إن كان يريد تذكيرًا، وفي الخاصة يفعّله أو يأذن له المشرف بالدخول بلا تذكير.",
-      "الختمة العامة تُفتح مباشرة من بطاقتها، أما الخاصة فتطلب رمز الختمة.",
-      "بعد فتح تلغرام، عليه ضغط زر «start» في أسفل الشاشة.",
-      "الاسم يُقفل على جهاز صاحبه، فلا يدخل به غيره."
-    ]
-  },
-  {
-    t: "من لا يملك تلغرام",
-    b: [
-      "في الختمة العامة يختار المشارك بنفسه عند الدخول: تذكير في تلغرام أو متابعة بلا تذكير، فلا يحتاج إلى إذن المشرف.",
-      "في الختمة الخاصة، إن كان المشارك لا يملك تلغرام، افتح نافذته من زر ⋯ واختر «ائذن له بالدخول بلا تلغرام».",
-      "سيدخل ويحجز كالجميع، لكن لن يصله تذكير.",
-      "ولا يصحّ هذا الإذن لك أنت، فالمشرف يلزمه التفعيل.",
-      "ويظهر أمام اسمه وسم «بلا تذكير»."
-    ]
-  },
-  {
-    t: "توزيع الأجزاء",
-    b: [
-      "الأصل أن يحجز كلٌّ جزءه بنفسه.",
-      "ولمن يصعب عليه، افتح الجزء واضغط «أسنده إلى مشارك» واختره من القائمة.",
-      "وتستطيع إضافة اسم جديد من النافذة نفسها لمن ليس في القائمة بعد.",
-      "وإن نسي أحدهم تعليم جزئه، افتح الجزء واضغط «علّمه مقروءًا نيابةً عنه»، وستصله رسالة شكر."
-    ]
-  },
-  {
-    t: "نافذة المشارك — زر ⋯",
-    b: [
-      "<b>أرسل له رسالة</b>: تصله في تلغرام تحت عنوان الختمة.",
-      "<b>افتح الاسم</b>: افتحه لمرة واحدة أو دائماً، ويمكنك إلغاء الفتح الدائم لاحقاً.",
-      "<b>ادمجه في اسم آخر</b>: لمن دخل باسمين مختلفين، فتنتقل أجزاؤه وتذكيره إلى اسم واحد.",
-      "<b>احذفه</b>: في حال إنشاء حساب بالخطأ وتركه مثلًا. وتعود أجزاؤه متاحة ويُفقد تذكيره."
-    ]
-  },
-  {
-    t: "الإعدادات وما بعد الختمة",
-    b: [
-      "في الختمة الخاصة يكون وقت التذكير موحّدًا وتضبطه من الإعدادات. أمّا في الختمة العامة فيختار كل مشارك ساعته بنفسه.",
-      "<b>ابدأ ختمة جديدة</b> من الإعدادات: تُفرَّغ الأجزاء الثلاثون، ويبقى المشاركون وتذكيراتهم والرابط كما هي.",
-      "<b>سلّم الإشراف</b>: تختار من يخلفك من المشاركين وتضع له رمزًا، فتصير أنت مشاركًا عاديًّا وتبقى أجزاؤك وتذكيرك كما هي. والمشرف لا يغادر ختمته، فإن أردت الخروج منها فسلّم الإشراف أوّلًا ثم غادر.",
-      "<b>غيّر رمز المشرف</b>: لمن تسرّب رمزه أو أراد تبديله. القديم يبطل فورًا.",
-      "<b>إلغاء الختمة</b>: يمحو كل شيء نهائيًا ويُبطل الرابط، وتصل المجموعة رسالة بالإلغاء. لا تستعمله إلا للتخلّص من ختمة أنشئت بالخطأ.",
-      "إن انقضى الموعد ولم تكتمل، فالتذكير يستمر أسبوعًا عبر تلغرام، ولك أن تمدّد الموعد بضغطة."
-    ]
-  }
-];
-var HELP_ONE = [
-  {
-    t: "الختمات العامة والخاصة",
-    b: [
-      "في الصفحة الرئيسية بطاقتان: <b>الختمات العامة</b> و<b>الختمات الخاصة</b>، وفي كل بطاقة اسم الختمة وعدد المشاركين وشريط يبيّن كم جزءًا حُجز.",
-      "<b>العامة</b> مفتوحة لكل من يرغب في المشاركة، تدخلها بضغطة «انضم الآن» بلا رمز.",
-      "<b>الخاصة</b> لجماعة بعينها، فلا تدخلها إلا برمز الختمة الذي يعطيك إياه منظّمها.",
-      "في الختمة العامة يُسألُ القارئ: أتريد تذكيرًا يوميًّا في تلغرام؟ فإن قال نعم اختار ساعته وربط حسابه، وإن قال لا دخل وحجز جزءه وتابع من التطبيق.",
-      "وقبل أن تدخل، انظر إلى شريط الحجز: إن قال «جميع الأجزاء الثلاثين محجوزة» فلا جزء متاحًا فيها، وإلا فالشريط يخبرك كم بقي."
-    ]
-  },
-  {
-    t: "كيف تشارك",
-    b: [
-      "اختر جزءًا متاحًا واضغطه، ثم «احجز هذا الجزء».",
-      "تستطيع حجز أكثر من جزء إن أردت.",
-      "وإن غيّرت رأيك، افتح جزءك واضغط «تراجع عن الحجز»، فيعود متاحًا لغيرك."
-    ]
-  },
-  {
-    t: "إذا أتممت جزءك",
-    b: [
-      "افتحه واضغط «أتممت قراءته»، فيصير ذهبيًا.",
-      "عندها يتوقف تذكيرك به، وتصلك رسالة شكر في تلغرام.",
-      "فإن نسيت، بقي التذكير يصلك حتى تعلّمه."
-    ]
-  },
-  {
-    t: "التذكير",
-    b: [
-      "يصلك في تلغرام مرة كل يوم، فيه جزؤك ووردك اليومي وآية أو حديث.",
-      "ولا يصلك شيء إن لم يبق لك جزء غير مقروء."
-    ]
-  },
-  {
-    t: "إن أردت المغادرة",
-    b: [
-      "في أسفل صفحة الختمة زرّ <b>مغادرة الختمة</b>.",
-      "ما لم تُتمّه من أجزاء يعود متاحًا لغيرك، <b>وما أتممتَه يبقى محسوبًا للختمة باسمك</b> — القراءة لا تُلغى بالمغادرة.",
-      "ويتوقّف تذكيرك، ويُرفع اسمك من قائمة المشاركين.",
-      "ولك أن تعود متى شئت بالاسم نفسه."
-    ]
-  }
-];
-function helpDialog() {
-  const inside = !!(appState.state && appState.viewer && appState.screen === "main");
-  const org = inside && isOrganizer();
-  const block = (secs) => secs.map((x) => `<section class="hsec">
-      <h4>${x.t}</h4>
-      <ul>${x.b.map((li) => `<li>${li}</li>`).join("")}</ul>
-    </section>`).join("");
-  let title, body;
-  if (!inside) {
-    title = "التعليمات";
-    body = `<p class="hgroup">للمشارك</p>${block(HELP_ONE)}
-          <p class="hgroup">لمشرف الختمة</p>${block(HELP_ORG)}`;
-  } else if (org) {
-    title = "دليل المشرف";
-    body = block(HELP_ORG);
-  } else {
-    title = "كيف تشارك";
-    body = block(HELP_ONE);
-  }
-  modal(`<div class="display" style="font-size:1.4rem;margin-bottom:1rem">${title}</div>
-    <div class="hbody">${body}</div>
-    <div class="actions" style="margin-top:1rem;justify-content:center">
-      <button class="btn gold" id="h-close">حسنًا</button></div>`);
-  document.getElementById("h-close").onclick = closeLayer;
-}
-function nameAccessDialog(id) {
-  const m = memberOf(id);
-  if (!m) return;
-  modal(`<div class="display" style="font-size:1.4rem">فتح اسم «${esc(m.name)}»</div>
-    ${m.linked ? `<p class="hint" style="line-height:2;margin:.7rem 0">«${esc(m.name)}» مربوط بتيليغرام، فيستطيع الدخول من أي جهاز بنفسه عبر «ادخل عبر تيليغرام»، أو من زر «افتح زاد الخير» في رسائل البوت. لا حاجة لفتح اسمه غالبًا.</p>` : `<p class="hint" style="line-height:2;margin:.7rem 0">إن غيّر المشارك هاتفه أو متصفحه، افتح اسمه لمرة واحدة ليدخل من جهازه الجديد.</p>`}
-    <div class="mlist">
-      <button class="mact" id="access-once"><b>فتح لمرة واحدة</b>
-        <span>أول متصفح يدخل بالاسم يصبح الجهاز المسموح له، ثم يُقفل الاسم مجدداً.</span></button>
-      ${m.openPermanently ? `<button class="mact" id="access-lock"><b>إلغاء الفتح الدائم</b><span>تعود الحماية للأجهزة المسموح لها قبل الفتح الدائم.</span></button>` : ""}
-    </div>
-    <div class="actions"><button class="btn quiet" id="access-back">رجوع</button></div>`);
-  document.getElementById("access-back").onclick = () => memberDialog(id);
-  async function setAccess(mode) {
-    const message = mode === "once" ? `سيتمكن أول متصفح يدخل باسم «${m.name}» من استخدامه، ثم يُقفل الاسم عليه. تأكد أن صاحبه سيدخل فوراً.` : `ستعود حماية اسم «${m.name}» للأجهزة التي كانت مسموحة قبل الفتح الدائم.`;
-    if (!await appConfirm(message, { title: "فتح الاسم", ok: mode === "lock" ? "ألغِ الفتح" : "تأكيد" })) return;
-    const oc = await organizerCode();
-    if (!oc) return;
-    try {
-      const r = await rpc("set_name_access", { p_code: appState.code, p_org_code: oc, p_id: id, p_device: deviceId(), p_mode: mode });
-      if (!r?.ok) return toast(r?.error || "تعذّر التنفيذ");
-      closeLayer();
-      await refresh();
-      toast(mode === "once" ? "فُتح الاسم لمرة واحدة" : "أُلغي الفتح الدائم");
-    } catch (e) {
-      toast("تعذّر الاتصال");
-    }
-  }
-  document.getElementById("access-once").onclick = () => setAccess("once");
-  document.getElementById("access-lock")?.addEventListener("click", () => setAccess("lock"));
-}
-function memberDialog(id) {
-  const m = memberOf(id);
-  if (!m) return;
-  const n = appState.state.juz.filter((j) => j.ownerId === id).length;
-  const d = appState.state.juz.filter((j) => j.ownerId === id && j.status === "done").length;
-  modal(`<div class="mhead">
-      <span class="avatar big">${esc(norm(m.name).charAt(0) || "؟")}</span>
-      <div>
-        <div class="display" style="font-size:1.35rem">${esc(m.name)}</div>
-        <p class="hint" style="margin:0">
-          ${n ? `${ar(d)} من ${ar(n)} ${n === 1 ? "جزء" : "أجزاء"} أتمّها` : "لم يحجز جزءًا بعد"}
-          · ${m.linked ? "التذكير مفعّل" : "بلا تذكير"}
-          ${m.exempt ? appState.state.accessType === "public" ? "· اختار المتابعة بلا تذكير" : "· يدخل بلا تذكير بإذن منك" : ""}
-        </p>
-      </div></div>
-
-    <div class="mlist">
-      ${m.linked ? `<button class="mact" id="m-msg"><b>أرسل له رسالة</b>
-        <span>تصله في تلغرام من البوت</span></button>` : ""}
-      ${appState.state.accessType !== "public" && !m.linked && m.id !== appState.state.organizerId ? `<button class="mact" id="m-exempt">
-        <b>${m.exempt ? "اسحب إذن الدخول" : "ائذن له بالدخول بلا تلغرام"}</b>
-        <span>${m.exempt ? "سيُطلب منه تفعيل تلغرام في المرة القادمة" : "لمن لا تلغرام على هاتفه، فيدخل ويحجز بنفسه"}</span></button>` : ""}
-      ${m.id !== appState.state.organizerId ? `<button class="mact" id="m-release"><b>${m.openPermanently ? "إدارة فتح الاسم" : "افتح الاسم"}</b>
-        <span>${m.openPermanently ? "الاسم مفتوح على جميع الأجهزة" : "ليدخل من جهاز جديد"}</span></button>` : ""}
-      <button class="mact" id="m-merge"><b>ادمجه في اسم آخر</b>
-        <span>تنتقل أجزاؤه وتذكيره، ويُحذف هذا الاسم</span></button>
-      <button class="mact danger" id="m-remove"><b>احذفه</b>
-        <span>تعود أجزاؤه متاحة، ويُفقد تذكيره</span></button>
-    </div>
-    <div class="actions" style="margin-top:1rem">
-      <button class="btn quiet" id="m-close">إغلاق</button></div>`);
-  document.getElementById("m-close").onclick = closeLayer;
-  const msgBtn = document.getElementById("m-msg");
-  if (msgBtn) msgBtn.onclick = () => messageDialog(id, m.name);
-  const rel = document.getElementById("m-release");
-  if (rel) rel.onclick = () => nameAccessDialog(id);
-  const ex = document.getElementById("m-exempt");
-  if (ex) ex.onclick = async () => {
-    const on = !m.exempt;
-    if (on && !await appConfirm(`سيدخل «${m.name}» ويحجز بلا تفعيل تلغرام، ولن يصله تذكير.`, { title: "الدخول بلا تذكير", ok: "ائذن له" })) return;
-    const oc = await organizerCode();
-    if (!oc) return;
-    try {
-      const r = await rpc("set_exempt", { p_code: appState.code, p_org_code: oc, p_id: id, p_on: on, p_device: deviceId() });
-      if (!r.ok) return toast(r.error || "تعذّر التنفيذ");
-      closeLayer();
-      await refresh();
-      toast(on ? "أُذِن له بالدخول" : "سُحب الإذن");
-    } catch (e) {
-      toast("تعذّر الاتصال");
-    }
-  };
-  document.getElementById("m-merge").onclick = () => mergeDialog(id);
-  document.getElementById("m-remove").onclick = () => removeDialog(id);
-}
-function askReminder2() {
-  closeLayer();
-  modal(`<div class="display" style="font-size:1.4rem">هل تفضّل أن يصلك تذكير يومي؟</div>
-    <p class="hint" style="margin:.7rem 0 1.2rem;line-height:2">
-      يصلك في تلغرام كل يوم: جزؤك ووردك ورابط لقراءته.
-      لك أن تشارك بلا تذكير، فتتابع من التطبيق متى شئت.</p>
-    <div class="mlist">
-      <button class="mact" id="rm-yes"><b>نعم، عندي تلغرام</b>
-        <span>أختار ساعة التذكير ثم أربط حسابي</span></button>
-      <button class="mact" id="rm-no"><b>لا، بلا تذكير</b>
-        <span>أدخل الآن وأحجز جزئي، وأتابع من التطبيق</span></button>
-    </div>`);
-  document.getElementById("rm-yes").onclick = askReminderHour;
-  document.getElementById("rm-no").onclick = async () => {
-    try {
-      const r = await rpc("set_my_reminder", {
-        p_code: appState.code,
-        p_id: appState.viewer.id,
-        p_device: deviceId(),
-        p_wants: false,
-        p_hour: null,
-        p_minute: null
-      });
-      if (!r || !r.ok) return toast(r && r.error || "تعذّر التنفيذ");
-      closeLayer();
-      await refresh();
-      toast("أهلًا بك");
-    } catch (e) {
-      toast("تعذّر الاتصال");
-    }
-  };
-}
-function askReminderHour() {
-  const me = appState.viewer ? memberOf(appState.viewer.id) : null;
-  const h = me && me.reminderHour != null ? me.reminderHour : appState.state && appState.state.reminderHour != null ? appState.state.reminderHour : 20;
-  modal(`<div class="display" style="font-size:1.4rem">متى يصلك التذكير؟</div>
-    <p class="hint" style="margin:.7rem 0 1rem">اختر ساعة تناسب قراءتك. ولك تغييرها لاحقًا.</p>
-    <div class="field-row"><label for="rm-hour">ساعة التذكير</label>
-      <select id="rm-hour" class="field">${hourOptions(h)}</select></div>
-    <div class="actions">
-      <button class="btn gold" id="rm-go">تابِع إلى تلغرام</button>
-      <button class="btn quiet spacer" id="rm-back">رجوع</button></div>`);
-  document.getElementById("rm-back").onclick = askReminder2;
-  document.getElementById("rm-go").onclick = async () => {
-    const hh = +document.getElementById("rm-hour").value;
-    try {
-      const r = await rpc("set_my_reminder", {
-        p_code: appState.code,
-        p_id: appState.viewer.id,
-        p_device: deviceId(),
-        p_wants: true,
-        p_hour: hh,
-        p_minute: 0
-      });
-      if (!r || !r.ok) return toast(r && r.error || "تعذّر التنفيذ");
-    } catch (e) {
-      return toast("تعذّر الاتصال");
-    }
-    closeLayer();
-    startLinking();
-  };
-}
-function leaveDialog() {
-  const mine = appState.state.juz.filter((j) => j.ownerId === appState.viewer.id);
-  const done = mine.filter((j) => j.status === "done").length;
-  const open = mine.length - done;
-  modal(`<div class="display" style="font-size:1.4rem">مغادرة الختمة</div>
-    <p class="hint" style="margin:.7rem 0 .9rem;line-height:2">
-      ستخرج من «${esc(appState.state.title)}» ويُرفع اسمك من المشاركين، ويتوقّف تذكيرك.</p>
-    ${open ? `<p class="warnbox">${arCount(open, "جزء لم تُتمّه سيعود متاحًا", "جزءان لم تُتمّهما سيعودان متاحين", "أجزاء لم تُتمّها ستعود متاحة", "جزءًا لم تُتمّها ستعود متاحة")} لغيرك.</p>` : ""}
-    ${done ? `<p class="hint" style="margin:0 0 .9rem">وما أتممتَه (${ar(done)} ${done === 1 ? "جزء" : "أجزاء"}) يبقى محسوبًا للختمة باسمك — القراءة لا تُلغى بالمغادرة.</p>` : ""}
-    <p class="hint" style="margin:0 0 1.1rem">ولك أن تعود متى شئت بالاسم نفسه.</p>
-    <div class="actions">
-      <button class="btn danger" id="lv-go">غادر الختمة</button>
-      <button class="btn quiet spacer" id="lv-no">بقاء</button></div>`);
-  document.getElementById("lv-no").onclick = closeLayer;
-  document.getElementById("lv-go").onclick = async () => {
-    try {
-      const r = await rpc("leave_khatmah", { p_code: appState.code, p_id: appState.viewer.id, p_device: deviceId() });
-      if (!r || !r.ok) return toast(r && r.error || "تعذّر التنفيذ");
-      mineForget(appState.code);
-      localStorage.removeItem(vKey());
-      localStorage.removeItem(cKey());
-      activeKhatmahForget(appState.code);
-      toast(r.freed ? `غادرتَ الختمة، وتحرّرت ${ar(r.freed)} ${r.freed === 1 ? "جزء" : "أجزاء"}` : "غادرتَ الختمة");
-      goHome();
-    } catch (e) {
-      toast("تعذّر الاتصال");
-    }
-  };
-}
-function transferDialog() {
-  const others = (appState.state.members || []).filter((m) => m.id !== appState.state.organizerId);
-  if (!others.length) return toast("لا يوجد مشارك آخر لتسلّمه الإشراف");
-  modal(`<div class="display" style="font-size:1.4rem">تسليم الإشراف</div>
-    <p class="hint" style="margin:.7rem 0 1rem;line-height:2">
-      اختر من يخلفك، وضع له رمزًا يدخل به. وتصير أنت مشاركًا عاديًّا،
-      وتبقى أجزاؤك وتذكيرك كما هي.</p>
-    <div class="field-row"><label for="tr-to">المشرف الجديد</label>
-      <select id="tr-to" class="field">
-        ${others.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("")}
-      </select></div>
-    <div class="field-row"><label for="tr-code">رمز المشرف الجديد</label>
-      <input id="tr-code" class="field" autocomplete="off" placeholder="ستة محارف فأكثر">
-      <p class="hint">أبلغه به بنفسك، فلا سبيل لاستعادته إن ضاع.</p></div>
-    <div class="actions">
-      <button class="btn gold" id="tr-go">سلّم الإشراف</button>
-      <button class="btn quiet spacer" id="tr-no">إلغاء</button></div>`);
-  document.getElementById("tr-no").onclick = settings;
-  document.getElementById("tr-go").onclick = async () => {
-    const to = document.getElementById("tr-to").value;
-    const nc = norm(document.getElementById("tr-code").value);
-    const who = memberOf(to);
-    if (nc.length < 6) return toast("الرمز ستة محارف فأكثر");
-    if (!await appConfirm(`سيصير ${who ? who.name : ""} مشرف الختمة، وتفقد أنت صلاحيات الإشراف.`, { title: "تسليم الإشراف", ok: "سلّم الإشراف", danger: true })) return;
-    const oc = await organizerCode();
-    if (!oc) return;
-    try {
-      const r = await rpc("transfer_organizer", {
-        p_code: appState.code,
-        p_org_code: oc,
-        p_device: deviceId(),
-        p_to: to,
-        p_new_code: nc
-      });
-      if (!r || !r.ok) return toast(r && r.error || "تعذّر التسليم");
-      localStorage.removeItem(cKey());
-      closeLayer();
-      await refresh();
-      toast(`صار ${r.name} مشرف الختمة`);
-    } catch (e) {
-      toast("تعذّر الاتصال");
-    }
-  };
-}
-function orgCodeDialog() {
-  modal(`<div class="display" style="font-size:1.4rem">تغيير رمز المشرف</div>
-    <p class="hint" style="margin:.7rem 0 1rem">لمن تسرّب رمزه أو أراد تبديله. الرمز القديم يبطل فورًا.</p>
-    <div class="field-row"><label for="oc-new">الرمز الجديد</label>
-      <input id="oc-new" class="field" autocomplete="off" placeholder="ستة محارف فأكثر"></div>
-    <div class="actions">
-      <button class="btn gold" id="oc-go">غيّر الرمز</button>
-      <button class="btn quiet spacer" id="oc-no">إلغاء</button></div>`);
-  document.getElementById("oc-no").onclick = settings;
-  document.getElementById("oc-go").onclick = async () => {
-    const nc = norm(document.getElementById("oc-new").value);
-    if (nc.length < 6) return toast("الرمز ستة محارف فأكثر");
-    const oc = await organizerCode();
-    if (!oc) return;
-    try {
-      const r = await rpc("change_organizer_code", {
-        p_code: appState.code,
-        p_org_code: oc,
-        p_device: deviceId(),
-        p_new_code: nc
-      });
-      if (!r || !r.ok) return toast(r && r.error || "تعذّر التغيير");
-      localStorage.setItem(cKey(), nc);
-      closeLayer();
-      toast("تغيّر رمز المشرف، فاحفظه");
-    } catch (e) {
-      toast("تعذّر الاتصال");
-    }
-  };
-}
-function messageDialog(id, name) {
-  const all = !id;
-  const n = (appState.state.members || []).filter((m) => m.linked).length;
-  modal(`<div class="display" style="font-size:1.4rem">${all ? "رسالة للمجموعة" : "رسالة إلى " + esc(name)}</div>
-    <p class="hint" style="margin:.6rem 0 .9rem">${all ? `تصل ${ar(n)} ${n === 1 ? "مشاركًا فعّل" : "مشاركين فعّلوا"} التذكير. ومن لم يفعّل لا يصله شيء.` : "تصله في تلغرام من البوت، تحت عنوان الختمة."}</p>
-    <div class="field-row">
-      <textarea id="msg-text" class="field msgbox" rows="6"
-        placeholder="اكتب رسالتك…"></textarea></div>
-    <div class="actions">
-      <button class="btn gold" id="msg-go">أرسل</button>
-      <button class="btn quiet" id="msg-no">إلغاء</button></div>`);
-  const ta = document.getElementById("msg-text");
-  ta.focus();
-  document.getElementById("msg-no").onclick = closeLayer;
-  document.getElementById("msg-go").onclick = async () => {
-    const t = ta.value.trim();
-    if (!t) return toast("اكتب الرسالة");
-    const oc = await organizerCode();
-    if (!oc) return;
-    if (all && !await appConfirm(`ستُرسل هذه الرسالة إلى ${ar(n)} من المشاركين.`, { title: "رسالة للمجموعة", ok: "أرسل" })) return;
-    toast("جارٍ الإرسال…");
-    try {
-      const body = { code: appState.code, orgCode: oc, device: deviceId(), to: id || null, text: t };
-      const r = await edge(
-        "send-message",
-        body,
-        { key: `message:${appState.code}:${id || "all"}:${t}`, timeout: GROUP_SEND_TIMEOUT }
-      );
-      if (!r.ok) return toast(r.error || "تعذّر الإرسال");
-      closeLayer();
-      toast(r.sent ? `وصلت ${ar(r.sent)} ${r.sent === 1 ? "رسالة" : "رسائل"}` : "لم تصل أي رسالة");
-    } catch (e) {
-      toast(e && e.status ? requestError(e) : navigator.onLine === false ? "تعذّر الاتصال" : "لم يصل الرد، وربما خرجت الرسائل. تأكد قبل الإعادة");
-    }
-  };
-}
-function removeDialog(id) {
-  const m = memberOf(id);
-  if (!m) return;
-  const n = appState.state.juz.filter((j) => j.ownerId === id).length;
-  const d = appState.state.juz.filter((j) => j.ownerId === id && j.status === "done").length;
-  const warn = n ? `<p class="warnbox">يحمل ${ar(n)} ${n === 1 ? "جزءًا" : "أجزاء"}${d ? `، أتمّ منها ${ar(d)}` : ""}.
-       ستعود كلها متاحة للجميع.</p>` : "";
-  const tg = m.linked ? `<p class="warnbox">تذكيره في تلغرام مفعّل، وسيُفقد. فإن عاد فعليه تفعيله من جديد.</p>` : "";
-  modal(`<div class="display" style="font-size:1.4rem">حذف مشارك</div>
-    <p class="hint" style="margin:.7rem 0 .9rem">سيُحذف «${esc(m.name)}» من قائمة المشاركين.</p>
-    ${warn}${tg}
-    <p class="hint" style="margin:.9rem 0 1.1rem">
-      وإن كان يريد تغيير اسمه لا حذفه، فالأفضل أن يدخل بالاسم الجديد ثم تدمج القديم فيه،
-      فتنتقل أجزاؤه وتذكيره معه.</p>
-    <div class="actions">
-      <button class="btn danger" id="rm-go">احذفه</button>
-      <button class="btn quiet" id="rm-no">إلغاء</button></div>`);
-  document.getElementById("rm-no").onclick = closeLayer;
-  document.getElementById("rm-go").onclick = async () => {
-    const oc = await organizerCode();
-    if (!oc) return;
-    try {
-      const r = await rpc("remove_member", { p_code: appState.code, p_org_code: oc, p_id: id, p_device: deviceId() });
-      if (!r.ok) return toast(r.error || "تعذّر الحذف");
-      closeLayer();
-      await refresh();
-      toast(r.freed ? `حُذف ${r.name}، وتحرّرت ${ar(r.freed)} أجزاء` : `حُذف ${r.name}`);
-    } catch (e) {
-      toast("تعذّر الاتصال");
-    }
-  };
-}
-var actionBusy = false;
-async function act(a, i) {
-  const num = i + 1;
-  const j = appState.state.juz[i];
-  const mine = j.ownerId === appState.viewer.id;
-  const o = j.ownerId ? memberOf(j.ownerId) : null;
-  if (!mine && o) {
-    if (a === "done" && !await appConfirm(`هل أتمّ ${o.name} الجزء ${ar(num)} فعلًا؟
-سيتوقف تذكيره به، وتصله رسالة شكر.`, { title: "تأكيد القراءة", ok: "نعم، أتمّه" })) return;
-    if (a === "undone" && !await appConfirm(`سيعود الجزء ${ar(num)} إلى «لم يُتمّ» باسم ${o.name}، ويعود تذكيره به.`, { title: "إعادة حالة الجزء", ok: "أعده" })) return;
-    if (a === "free" && !await appConfirm(`سيُحرَّر الجزء ${ar(num)} من ${o.name} ويعود متاحًا للجميع.`, { title: "تحرير الجزء", ok: "حرّر الجزء", danger: true })) return;
-  }
-  if (actionBusy) return;
-  actionBusy = true;
-  let ownerId = j.ownerId;
-  const unreadBefore = appState.state.juz.filter((x) => x.status !== "done").length;
-  try {
-    try {
-      let r;
-      if (a === "take") r = await rpc("claim_juz", { p_code: appState.code, p_id: appState.viewer.id, p_num: num, p_device: deviceId() });
-      else if (a === "free") r = await rpc("release_juz", { p_code: appState.code, p_id: appState.viewer.id, p_num: num, p_org_code: orgCode(), p_device: deviceId() });
-      else if (a === "done") r = await rpc("set_done", { p_code: appState.code, p_id: appState.viewer.id, p_num: num, p_done: true, p_org_code: orgCode(), p_device: deviceId() });
-      else if (a === "undone") r = await rpc("set_done", { p_code: appState.code, p_id: appState.viewer.id, p_num: num, p_done: false, p_org_code: orgCode(), p_device: deviceId() });
-      if (r && !r.ok) {
-        await refresh();
-        return r.handled ? void 0 : toast(r.error || "تعذّر التنفيذ");
-      }
-      if (r && r.ownerId) ownerId = r.ownerId;
-    } catch (e) {
-      return toast("تعذّر الاتصال");
-    }
-    closeLayer();
-    const loaded = await refresh();
-    if (a === "done") {
-      enqueueEdge(
-        "notify-done",
-        { code: appState.code, id: ownerId, num },
-        `notify:${appState.code}:${appState.state.roundNo || 1}:${ownerId}:${num}:done`
-      );
-      const left = loaded && appState.state ? appState.state.juz.filter((x) => x.status !== "done").length : Math.max(0, unreadBefore - 1);
-      if (left === 0) {
-        enqueueEdge(
-          "announce",
-          { kind: "done", code: appState.code },
-          `announce:${appState.code}:${appState.state.roundNo || 1}:done`
-        );
-      }
-      toast(left === 0 ? "تمّت الختمة، تقبّل الله" : mine ? `تقبّل الله. بقي ${ar(left)} جزءًا` : `سُجّل جزء ${o ? o.name : ""}`);
-    }
-  } finally {
-    actionBusy = false;
-  }
-}
-function copyLink() {
-  const url = linkFor(appState.code);
-  navigator.clipboard.writeText(url).then(() => toast("نُسخ الرابط")).catch(() => appCopyFallback("نسخ رابط الدعوة", url));
-}
-function shareText() {
-  const free = appState.state.juz.map((j, i) => j.status === "free" ? i + 1 : null).filter(Boolean);
-  const done = appState.state.juz.filter((j) => j.status === "done").length;
-  const msg = `${appState.state.title}${appState.state.dedication ? "\nعلى نية: " + appState.state.dedication : ""}
-تنتهي: ${fmtG(appState.state.endDate)} — ${fmtH(appState.state.endDate)}
-تمّت قراءة ${done} من 30 جزءًا.
-${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتملت الحجوزات، بارك الله فيكم."}
-ادخل واحجز جزءك: ${linkFor(appState.code)}`;
-  navigator.clipboard.writeText(msg).then(() => toast("نُسخت الرسالة، أرسلها للمجموعة")).catch(() => appCopyFallback("نسخ رسالة الدعوة", msg));
-}
-function logoutCurrent() {
-  localStorage.removeItem(vKey());
-  localStorage.removeItem(cKey());
-  activeKhatmahForget(appState.code);
-  clearInterval(appState.lkTimer);
-  appState.lkTimer = null;
-  appState.linking = false;
-  appState.viewer = null;
-  appState.gateName = "";
-  closeTopMenu();
-  closeLayer();
-  appState.screen = "gate";
-  render2();
-}
-function reminderFromAccountMenu() {
-  if (appState.state && appState.state.accessType === "public") askReminderHour();
-  else linkTelegram();
-}
-function handleTopMenuClick(e) {
-  const mine = e.target.closest("[data-top-mine]");
-  if (mine) {
-    closeTopMenu();
-    zkReplaceHash(mine.dataset.topMine);
-    boot();
-    return;
-  }
-  const action = e.target.closest("[data-top-action]")?.dataset.topAction;
-  if (!action) return;
-  if (action === "mine") {
-    showTopMenu("mine");
-    return;
-  }
-  if (action === "account") {
-    showTopMenu("account");
-    return;
-  }
-  closeTopMenu();
-  if (action === "history") historyDialog();
-  else if (action === "reminder") reminderFromAccountMenu();
-  else if (action === "logout") logoutCurrent();
-  else if (action === "leave") leaveDialog();
-}
-function bind() {
-  const $ = (id) => document.getElementById(id);
-  if ($("lk-retry")) $("lk-retry").onclick = async () => {
-    const ok = await openBot();
-    if (!ok) toast("تعذّر فتح تلغرام، تأكّد أنه مثبَّت");
-  };
-  if ($("cd-hms")) zTick();
-  if ($("deadline-trigger")) $("deadline-trigger").onclick = deadlineDialog;
-  if ($("btn-leave")) $("btn-leave").onclick = leaveDialog;
-  document.querySelectorAll("[data-mine]").forEach((b) => b.onclick = () => {
-    zkReplaceHash(b.dataset.mine);
-    boot();
-  });
-  if ($("btn-new")) $("btn-new").onclick = () => {
-    appState.screen = "create";
-    render2();
-  };
-  document.querySelectorAll("[data-khatmah-card]").forEach((button) => button.onclick = () => joinKhatmahCard(button.dataset.khatmahCard));
-  document.querySelectorAll("[data-home]").forEach((b) => b.onclick = goHome);
-  if ($("btn-join")) {
-    const go = () => {
-      const c = norm($("f-join").value).toUpperCase();
-      if (c.length !== 4) return toast("الرمز أربعة محارف");
-      zkReplaceHash(c);
-      boot();
-    };
-    $("btn-join").onclick = go;
-    $("f-join").onkeydown = (e) => {
-      if (e.key === "Enter") go();
-    };
-  }
-  if ($("f-end")) {
-    const u = () => {
-      $("p-fend").textContent = $("f-end").value ? `${fmtG($("f-end").value)}، ${fmtH($("f-end").value)}` : "";
-    };
-    $("f-end").oninput = u;
-    u();
-  }
-  if ($("btn-create")) $("btn-create").onclick = async () => {
-    const org = norm($("f-org").value), end = $("f-end").value, oc = norm($("f-code2").value);
-    const access = document.querySelector('input[name="f-access"]:checked')?.value || "private";
-    if (!org) return toast("اكتب اسمك");
-    if (!end) return toast("اختر تاريخ الانتهاء");
-    if (!oc) return toast("اختر رمزًا للمنظّم");
-    if (oc.length < 6) return toast("رمز المنظّم ستة محارف فأكثر");
-    try {
-      const r = await rpc("create_khatmah", {
-        p_title: norm($("f-title").value) || "زاد الخير",
-        p_dedication: norm($("f-ded").value),
-        p_end: end,
-        p_hour: +$("f-hour").value,
-        p_minute: 0,
-        p_org_id: keyOf(org),
-        p_org_name: org,
-        p_org_code: oc,
-        p_device: deviceId(),
-        p_access_type: access
-      });
-      if (!r.ok) return toast(r.error || "تعذّر الإنشاء");
-      appState.code = r.code;
-      zkReplaceHash(appState.code);
-      appState.viewer = { id: keyOf(org), name: org };
-      localStorage.setItem(vKey(), JSON.stringify(appState.viewer));
-      activeKhatmahSet(appState.code, true);
-      localStorage.setItem(cKey(), oc);
-      await refresh(true);
-      appState.justCreated = true;
-      startLinking();
-    } catch (e) {
-      toast("تعذّر الاتصال");
-    }
-  };
-  if ($("btn-copy")) $("btn-copy").onclick = copyLink;
-  if ($("btn-enter")) $("btn-enter").onclick = () => refresh();
-  if ($("btn-login")) {
-    const go = async () => {
-      const name = norm($("f-name").value);
-      if (!name) return toast("اكتب اسمك أولًا");
-      await refresh(true);
-      if (!appState.state) return;
-      const id = keyOf(name);
-      const exact = (appState.state.members || []).find((m) => m.id === id);
-      if (!exact) {
-        const near = similarTo(name, appState.state.members);
-        if (near.length) return askSimilar(near, name);
-      }
-      if (id === appState.state.organizerId) {
-        appState.gateName = name;
-        render2();
-        return;
-      }
-      await doSignIn(id, name, null);
-    };
-    $("btn-login").onclick = go;
-    $("f-name").onkeydown = (e) => {
-      if (e.key === "Enter") go();
-    };
-    $("f-name").focus();
-  }
-  if ($("btn-tg-login")) $("btn-tg-login").onclick = () => tgLogin();
-  if ($("btn-code")) {
-    const go = async () => {
-      const c = norm($("f-code").value);
-      if (!c) return toast("أدخل الرمز");
-      const before = appState.gateName;
-      await doSignIn(keyOf(before), before, c);
-      if (appState.gateName) toast("الرمز غير صحيح");
-    };
-    $("btn-code").onclick = go;
-    $("f-code").onkeydown = (e) => {
-      if (e.key === "Enter") go();
-    };
-    $("f-code").focus();
-    $("btn-back").onclick = () => {
-      appState.gateName = "";
-      render2();
-    };
-  }
-  document.querySelectorAll(".cell").forEach((el) => el.onclick = () => openSheet(+el.dataset.i));
-  document.querySelectorAll("[data-sheet]").forEach((el) => el.onclick = () => openSheet(+el.dataset.sheet));
-  document.querySelectorAll("[data-complete]").forEach((b) => b.onclick = async () => {
-    const i = +b.dataset.complete;
-    if (!await appConfirm(`هل أتممت قراءة الجزء ${ar(i + 1)}؟`, { title: "إتمام الجزء", ok: "نعم، أتممته" })) return;
-    act("done", i);
-  });
-  document.querySelectorAll("[data-jf]").forEach((b) => b.onclick = () => {
-    appState.juzFilter = b.dataset.jf;
-    $("juz-grid")?.classList.toggle("only-free", appState.juzFilter === "free");
-    document.querySelectorAll("[data-jf]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.jf === appState.juzFilter)));
-  });
-  if ($("people-panel")) $("people-panel").ontoggle = (e) => {
-    appState.peopleOpen = e.target.open;
-  };
-  document.querySelectorAll("[data-member]").forEach((b) => b.onclick = () => memberDialog(b.dataset.member));
-  if ($("btn-link-big")) $("btn-link-big").onclick = () => {
-    if (appState.state && appState.state.accessType === "public") askReminderHour();
-    else linkTelegram();
-  };
-  if ($("btn-share")) $("btn-share").onclick = shareText;
-  if ($("btn-next")) $("btn-next").onclick = settings;
-  if ($("btn-extend")) $("btn-extend").onclick = () => datePicker(
-    "تمديد الموعد",
-    "تبقى الحجوزات كما هي، ويعود التذكير إلى العمل.",
-    "مدّد",
-    async (d) => {
-      const oc = await organizerCode();
-      if (!oc) return;
-      const r = await rpc("update_settings", {
-        p_code: appState.code,
-        p_org_code: oc,
-        p_title: appState.state.title,
-        p_dedication: appState.state.dedication || "",
-        p_end: d,
-        p_hour: appState.state.reminderHour,
-        p_minute: 0,
-        p_device: deviceId(),
-        p_access_type: appState.state.accessType || "private"
-      });
-      if (!r.ok) return toast("تعذّر التمديد");
-      closeLayer();
-      await refresh();
-      toast("مُدّد الموعد");
-    }
-  );
-  if ($("btn-broadcast")) $("btn-broadcast").onclick = () => messageDialog(null, "");
-  if ($("btn-settings")) $("btn-settings").onclick = settings;
-  if ($("btn-reset")) $("btn-reset").onclick = cancelKhatmah;
-}
-function settings() {
-  modal(`<div class="display" style="font-size:1.4rem">إعدادات الختمة</div>
-
-    <div class="field-row" style="margin-top:1rem;margin-bottom:.7rem">
-      <label for="s-title">اسم الختمة</label>
-      <input id="s-title" class="field" value="${esc(appState.state.title)}"></div>
-    <div class="field-row" style="margin-bottom:.9rem">
-      <label for="s-ded">على نية:</label>
-      <input id="s-ded" class="field" value="${esc(appState.state.dedication || "")}"></div>
-
-    <fieldset class="access-picker">
-      <legend>نوع الختمة</legend>
-      <div class="access-options">
-        <label class="access-option">
-          <input type="radio" name="s-access" value="private"${appState.state.accessType === "public" ? "" : " checked"}>
-          <span class="access-option-body"><b>خاصة</b>
-            <small>تتطلب رمز الختمة عند الدخول من بطاقتها.</small></span>
-        </label>
-        <label class="access-option">
-          <input type="radio" name="s-access" value="public"${appState.state.accessType === "public" ? " checked" : ""}>
-          <span class="access-option-body"><b>عامة</b>
-            <small>مفتوحة للانضمام مباشرة من الصفحة الرئيسية.</small></span>
-        </label>
-      </div>
-    </fieldset>
-
-    <div class="dtgrid">
-      <div class="dtcell"><label for="s-end">تنتهي في</label>
-        <input id="s-end" class="field" type="date" value="${appState.state.endDate}">
-        <p class="dtprev" id="p-end"></p></div>
-      <div class="dtcell"><label for="s-hour">التذكير عند</label>
-        <select id="s-hour" class="field">${hourOptions(appState.state.reminderHour)}</select>
-        <p class="dtprev">كل يوم</p></div>
-    </div>
-
-    <div class="pairbtn" style="margin-top:.3rem">
-      <button class="btn sm" id="s-transfer">سلّم الإشراف</button>
-      <button class="btn sm" id="s-orgcode">غيّر رمز المشرف</button></div>
-    <div class="pairbtn" style="margin-top:.5rem">
-      <button class="btn sm" id="s-next">ابدأ ختمة جديدة</button>
-      <button class="btn danger sm" id="s-del">إلغاء الختمة</button></div>
-
-    <div class="rule" style="margin:1.1rem 0 .8rem"><i>◆</i></div>
-    <div class="pairbtn">
-      <button class="btn gold sm" id="s-save">حفظ</button>
-      <button class="btn quiet sm" id="s-close2">إغلاق</button></div>`);
-  const eEnd = document.getElementById("s-end");
-  const upd = () => {
-    document.getElementById("p-end").textContent = eEnd.value ? `${fmtG(eEnd.value)}، ${fmtH(eEnd.value)}` : "";
-  };
-  eEnd.oninput = upd;
-  upd();
-  document.getElementById("s-close2").onclick = closeLayer;
-  document.getElementById("s-save").onclick = async () => {
-    if (!eEnd.value) return toast("اختر تاريخ الانتهاء");
-    const oc = await organizerCode();
-    if (!oc) return;
-    try {
-      const r = await rpc("update_settings", {
-        p_code: appState.code,
-        p_org_code: oc,
-        p_title: norm(document.getElementById("s-title").value),
-        p_dedication: norm(document.getElementById("s-ded").value),
-        p_end: eEnd.value,
-        p_hour: +document.getElementById("s-hour").value,
-        p_minute: 0,
-        p_device: deviceId(),
-        p_access_type: document.querySelector('input[name="s-access"]:checked')?.value || "private"
-      });
-      if (!r.ok) return toast("تعذّر الحفظ");
-      closeLayer();
-      await refresh();
-      toast("حُفظت الإعدادات");
-    } catch (e) {
-      toast("تعذّر الاتصال");
-    }
-  };
-  document.getElementById("s-next").onclick = () => datePicker(
-    "ختمة جديدة",
-    "تُفرَّغ الأجزاء الثلاثون، ويبقى المشاركون وتذكيراتهم. ويصلهم إشعار بالبداية.",
-    "ابدأ",
-    async (d) => {
-      const oc = await organizerCode();
-      if (!oc) return;
-      const round = appState.state.roundNo || 1;
-      const requestId = `${appState.code}:${round}:${d}`;
-      const body = { kind: "round", code: appState.code, orgCode: oc, device: deviceId(), end: d, requestId };
-      toast("جارٍ البدء وإبلاغ المشاركين…");
-      let r;
-      try {
-        r = await edge("announce", body, { key: `round:${requestId}`, timeout: GROUP_SEND_TIMEOUT });
-      } catch (err) {
-        if (err && err.status) throw err;
-        await refresh();
-        if (!appState.state || (appState.state.roundNo || 1) <= round) throw err;
-        closeLayer();
-        return toast("بدأت ختمة جديدة");
-      }
-      if (!r.ok) return toast(r.error || "تعذّر البدء");
-      if (r.failed) enqueueEdge("announce", body, `round-notify:${requestId}`);
-      closeLayer();
-      await refresh();
-      toast(r.sent ? `بدأت ختمة جديدة، وأُبلغ ${ar(r.sent)}` : "بدأت ختمة جديدة");
-    }
-  );
-  document.getElementById("s-transfer").onclick = transferDialog;
-  document.getElementById("s-orgcode").onclick = orgCodeDialog;
-  document.getElementById("s-del").onclick = cancelKhatmah;
-}
-function datePicker(title, note, okLabel, onOk) {
-  modal(`<div class="display" style="font-size:1.4rem">${title}</div>
-    <p class="hint" style="margin:.6rem 0 1.1rem">${note}</p>
-    <div class="dtcell" style="margin-bottom:1.1rem"><label for="d-end">التاريخ</label>
-      <input id="d-end" class="field" type="date" value="${plusDays(7)}" min="${todayISO()}">
-      <p class="dtprev" id="p-dend"></p></div>
-    <div class="actions">
-      <button class="btn gold" id="d-go">${okLabel}</button>
-      <button class="btn quiet" id="d-no">إلغاء</button></div>`);
-  const e = document.getElementById("d-end");
-  const u = () => {
-    document.getElementById("p-dend").textContent = e.value ? `${fmtG(e.value)}، ${fmtH(e.value)}` : "";
-  };
-  e.oninput = u;
-  u();
-  document.getElementById("d-no").onclick = closeLayer;
-  document.getElementById("d-go").onclick = async () => {
-    if (!e.value) return toast("اختر التاريخ");
-    try {
-      await onOk(e.value);
-    } catch (err) {
-      toast(requestError(err));
-    }
-  };
-}
-async function cancelKhatmah() {
-  if (!await appConfirm(`سيُحذف كل شيء نهائيًا: المشاركون وتذكيراتهم ورمز الختمة، ويتعطّل الرابط الذي شاركته، وتصل المجموعة رسالة بالإلغاء.
-
-لبدء ختمة جديدة بنفس المجموعة استعمل «ابدأ ختمة جديدة» بدلًا من هذا.`, { title: "إلغاء الختمة", ok: "نعم، ألغِ الختمة", danger: true })) return;
-  const oc = await organizerCode();
-  if (!oc) return;
-  try {
-    const body = { code: appState.code, orgCode: oc, device: deviceId() };
-    const r = await edge("cancel-khatmah", body, { key: `cancel:${appState.code}` });
-    if (!r.ok) return toast(r.error || "الرمز غير صحيح");
-    mineForget(appState.code);
-    localStorage.removeItem(vKey());
-    localStorage.removeItem(cKey());
-    activeKhatmahForget(appState.code);
-    zkReplaceHash("");
-    appState.code = "";
-    appState.state = null;
-    appState.viewer = null;
-    appState.screen = "home";
-    closeLayer();
-    render2();
-    loadPublicKhatmahs2(true);
-    toast("أُلغيت الختمة");
-  } catch (e) {
-    toast(requestError(e));
-  }
-}
 var ZT_THEME_KEY = "zad:qcf4:theme";
 var ZT_KHATMAH_CACHE = "zad:today-khatmah-v1";
 var ZT_LAST_POSITION = "zad:qcf4:last-position";
-var ZT_JUZ_PROGRESS = "zad:juz-progress-v1";
 var ztEl = (id) => document.getElementById(id);
 var ztArabic = (value) => String(value).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
 function ztTheme() {
@@ -6714,13 +6736,6 @@ function ztPrayerTick() {
     sun.style.transform = `translate(${(110 + 96 * Math.cos(a)).toFixed(1)}px,${(110 - 96 * Math.sin(a)).toFixed(1)}px)`;
   }
 }
-function ztReadJson(key) {
-  try {
-    return JSON.parse(localStorage.getItem(key) || "null");
-  } catch (_) {
-    return null;
-  }
-}
 function ztKhatmahSummary(khatmahCode, me, remote) {
   const juz = Array.isArray(remote && remote.juz) ? remote.juz : [];
   return {
@@ -6773,7 +6788,7 @@ function ztReadingCard(summary) {
     if (!ztPaintReading(host, html)) return;
     host.querySelectorAll("[data-zt-open-khatmah]").forEach((b) => b.onclick = () => {
       zkHideLaunch();
-      boot();
+      boot2();
     });
     host.querySelectorAll("[data-zt-complete]").forEach((b) => b.onclick = () => ztCompleteJuz(summary.code, Number(b.dataset.ztComplete)));
     return;
@@ -6818,7 +6833,7 @@ function ztPaintReading(host, html) {
 async function ztCompleteJuz(khatmahCode, n) {
   if (activeKhatmahGet() !== khatmahCode) return;
   zkHideLaunch();
-  await boot();
+  await boot2();
   if (!appState.state || !appState.viewer || appState.code !== khatmahCode) return;
   const j = appState.state.juz[n - 1];
   if (!j || j.ownerId !== appState.viewer.id || j.status === "done") return;
@@ -6826,11 +6841,6 @@ async function ztCompleteJuz(khatmahCode, n) {
   await act("done", n - 1);
 }
 var ztReadingSeq = 0;
-var ZT_ORDINALS = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر"];
-function ztJuzOrder(k, n) {
-  const count = n === 2 ? "جزأين" : n <= 10 ? `${ztArabic(n)} أجزاء` : `${ztArabic(n)} جزءًا`;
-  return k <= 10 ? `جزؤك ${ZT_ORDINALS[k - 1]} من ${count}` : `جزؤك رقم ${ztArabic(k)} من ${count}`;
-}
 async function ztReadingRender() {
   const seq = ++ztReadingSeq;
   const khatmahCode = activeKhatmahGet();
@@ -7015,10 +7025,10 @@ function ztMenu(open) {
     if (document.body.classList.contains("zk-launch-open") && ztView === "today") ztReadingRender();
   });
 })();
-async function boot() {
+async function boot2() {
   flushOutbox();
   minePruneMissing().then((changed) => {
-    if (changed && appState.screen === "home") render2();
+    if (changed && appState.screen === "home") render();
   });
   appState.code = hashCode();
   closeLayer();
@@ -7034,8 +7044,8 @@ async function boot() {
       appState.state = null;
       appState.viewer = null;
       appState.screen = "home";
-      render2();
-      loadPublicKhatmahs2();
+      render();
+      loadPublicKhatmahs();
       return;
     }
   }
@@ -7049,15 +7059,15 @@ async function boot() {
     const me = memberOf(appState.viewer.id);
     if (me && (me.linked || me.exempt)) {
       appState.screen = "main";
-      render2();
+      render();
     } else {
       appState.state = null;
       appState.screen = "boot";
-      render2();
+      render();
     }
   } else {
     appState.screen = "boot";
-    render2();
+    render();
   }
   await refresh();
 }
@@ -7244,7 +7254,7 @@ document.getElementById("zk-launch-listen")?.addEventListener("click", (event) =
 document.getElementById("zk-launch-zad")?.addEventListener("click", (event) => {
   event.preventDefault();
   zkHideLaunch();
-  boot();
+  boot2();
 });
 document.getElementById("zk-launch-prayer")?.addEventListener("click", () => {
   if (!zkLaunchVisible()) zkShowLaunch();
@@ -7258,10 +7268,10 @@ window.addEventListener("hashchange", () => {
     activeKhatmahSet(incoming, known);
     zkReplaceHash("");
     zkHideLaunch();
-    boot();
+    boot2();
     return;
   }
-  if (!zkLaunchVisible()) boot();
+  if (!zkLaunchVisible()) boot2();
 });
 window.addEventListener("resize", zkFitLaunch, { passive: true });
 window.visualViewport?.addEventListener("resize", zkFitLaunch, { passive: true });
@@ -7293,7 +7303,7 @@ function zkCountSurface2() {
 }
 if (zkIncomingKhatmah || zkSection === "khatmahs") {
   zkHideLaunch();
-  const booted = zkLoginReady ? (appState.screen = "boot", render2(), zkLoginReady.finally(boot)) : boot();
+  const booted = zkLoginReady ? (appState.screen = "boot", render(), zkLoginReady.finally(boot2)) : boot2();
   Promise.resolve(booted).finally(resumeTgLogin);
 } else {
   zkShowLaunch();
@@ -7361,7 +7371,7 @@ async function syncState() {
   const before = JSON.stringify(appState.state);
   try {
     const loaded = await refresh(true);
-    if (loaded && JSON.stringify(appState.state) !== before) render2();
+    if (loaded && JSON.stringify(appState.state) !== before) render();
   } finally {
     syncBusy = false;
   }

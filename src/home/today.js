@@ -5,7 +5,6 @@
 const ZT_THEME_KEY="zad:qcf4:theme";
 const ZT_KHATMAH_CACHE="zad:today-khatmah-v1";
 const ZT_LAST_POSITION="zad:qcf4:last-position";
-const ZT_JUZ_PROGRESS="zad:juz-progress-v1";   /* يكتبه القارئ */
 const ztEl=id=>document.getElementById(id);
 const ztArabic=value=>String(value).replace(/\d/g,d=>"٠١٢٣٤٥٦٧٨٩"[d]);
 
@@ -104,7 +103,6 @@ function ztPrayerTick(){
 }
 
 /* ── بطاقة القراءة: جزؤك في الختمة، أو تابع القراءة ── */
-function ztReadJson(key){try{return JSON.parse(localStorage.getItem(key)||"null")}catch(_){return null}}
 function ztKhatmahSummary(khatmahCode,me,remote){
   const juz=Array.isArray(remote&&remote.juz)?remote.juz:[];
   return {
@@ -218,11 +216,6 @@ async function ztCompleteJuz(khatmahCode,n){
 }
 let ztReadingSeq=0;
 /* «جزؤك الثاني من ٣ أجزاء»: ترتيب الجزء الحالي بين أجزاء القارئ في الختمة. */
-const ZT_ORDINALS=["الأول","الثاني","الثالث","الرابع","الخامس","السادس","السابع","الثامن","التاسع","العاشر"];
-function ztJuzOrder(k,n){
-  const count=n===2?"جزأين":n<=10?`${ztArabic(n)} أجزاء`:`${ztArabic(n)} جزءًا`;
-  return k<=10?`جزؤك ${ZT_ORDINALS[k-1]} من ${count}`:`جزؤك رقم ${ztArabic(k)} من ${count}`;
-}
 async function ztReadingRender(){
   const seq=++ztReadingSeq;
   const khatmahCode=activeKhatmahGet();

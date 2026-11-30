@@ -1,6 +1,19 @@
 /* ===================== الأفعال ===================== */
+import { rpc } from "./api.mjs";
+import { appState } from "./app-state.mjs";
+import { historyDialog } from "./dialogs.mjs";
+import { ar, fmtG, fmtH } from "./format.mjs";
+import { cKey, deviceId, memberOf, orgCode, vKey } from "./identity.mjs";
+import { boot } from "./legacy-hooks.mjs";
+import { enqueueEdge } from "./notification-outbox.mjs";
+import { askReminderHour, leaveDialog } from "./organizer.mjs";
+import { activeKhatmahForget, linkFor, zkReplaceHash } from "./session.mjs";
+import { refresh } from "./state-sync.mjs";
+import { linkTelegram } from "./telegram.mjs";
+import { appConfirm, appCopyFallback, closeLayer, toast } from "./ui.mjs";
+import { closeTopMenu, render, showTopMenu } from "./views.mjs";
 let actionBusy=false;
-async function act(a,i){
+export async function act(a,i){
   const num=i+1;
   const j=appState.state.juz[i];
   const mine=j.ownerId===appState.viewer.id;
@@ -49,13 +62,13 @@ async function act(a,i){
   }finally{ actionBusy=false; }
 }
 
-function copyLink(){
+export function copyLink(){
   const url=linkFor(appState.code);
   navigator.clipboard.writeText(url).then(()=>toast("نُسخ الرابط"))
     .catch(()=>appCopyFallback("نسخ رابط الدعوة",url));
 }
 
-function shareText(){
+export function shareText(){
   const free=appState.state.juz.map((j,i)=>j.status==="free"?i+1:null).filter(Boolean);
   const done=appState.state.juz.filter(j=>j.status==="done").length;
   const msg=`${appState.state.title}${appState.state.dedication?"\nعلى نية: "+appState.state.dedication:""}
@@ -79,7 +92,7 @@ function reminderFromAccountMenu(){
   if(appState.state&&appState.state.accessType==="public") askReminderHour();
   else linkTelegram();
 }
-function handleTopMenuClick(e){
+export function handleTopMenuClick(e){
   const mine=e.target.closest("[data-top-mine]");
   if(mine){closeTopMenu();zkReplaceHash(mine.dataset.topMine);boot();return;}
   const action=e.target.closest("[data-top-action]")?.dataset.topAction;

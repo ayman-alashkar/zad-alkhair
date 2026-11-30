@@ -7,7 +7,7 @@ import { activeKhatmahSet } from "./session.mjs";
 import { deviceId, memberOf } from "./identity.mjs";
 import { loadViewer, storeMemberships } from "./account.mjs";
 import { refresh } from "./state-sync.mjs";
-import { render } from "./legacy-hooks.mjs";
+import { render } from "./views.mjs";
 
 /* يفتح البوت ويظلّ يراقب حتى يتمّ التفعيل (appState.linking يمنع رمزًا ثانيًا) */
 

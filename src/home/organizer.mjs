@@ -1,5 +1,18 @@
 /* ===================== إسناد الأجزاء ===================== */
-function assignDialog(i){
+import { goHome } from "./account.mjs";
+import { edge, GROUP_SEND_TIMEOUT, requestError, rpc } from "./api.mjs";
+import { appState } from "./app-state.mjs";
+import { JUZ } from "./content.mjs";
+import { organizerCode } from "./dialogs.mjs";
+import { ar, esc, hourOptions, keyOf, norm } from "./format.mjs";
+import { cKey, deviceId, isOrganizer, memberOf, vKey } from "./identity.mjs";
+import { arCount } from "./prayer.mjs";
+import { activeKhatmahForget, mineForget } from "./session.mjs";
+import { refresh } from "./state-sync.mjs";
+import { startLinking } from "./telegram.mjs";
+import { settings } from "./ui-bindings.mjs";
+import { appConfirm, closeLayer, modal, toast } from "./ui.mjs";
+export function assignDialog(i){
   const num=i+1;
   const cur=appState.state.juz[i].ownerId;
   const rows=(appState.state.members||[]).map(m=>{
@@ -148,7 +161,7 @@ const HELP_ONE=[
      "ولك أن تعود متى شئت بالاسم نفسه."]}
 ];
 
-function helpDialog(){
+export function helpDialog(){
   const inside = !!(appState.state && appState.viewer && appState.screen==="main");
   const org = inside && isOrganizer();
 
@@ -207,7 +220,7 @@ function nameAccessDialog(id){
   document.getElementById("access-lock")?.addEventListener("click",()=>setAccess("lock"));
 }
 
-function memberDialog(id){
+export function memberDialog(id){
   const m=memberOf(id); if(!m) return;
   const n=appState.state.juz.filter(j=>j.ownerId===id).length;
   const d=appState.state.juz.filter(j=>j.ownerId===id&&j.status==="done").length;
@@ -263,7 +276,7 @@ function memberDialog(id){
 
 /* ═══════════ التذكير في الختمة العامة ═══════════
    سؤالان لا سوق: أتريد تذكيرًا؟ فمتى؟ ثم تلغرام. */
-function askReminder(){
+export function askReminder(){
   closeLayer();
   modal(`<div class="display" style="font-size:1.4rem">هل تفضّل أن يصلك تذكير يومي؟</div>
     <p class="hint" style="margin:.7rem 0 1.2rem;line-height:2">
@@ -286,7 +299,7 @@ function askReminder(){
   };
 }
 
-function askReminderHour(){
+export function askReminderHour(){
   const me=appState.viewer?memberOf(appState.viewer.id):null;
   const h=me&&me.reminderHour!=null
     ? me.reminderHour
@@ -311,7 +324,7 @@ function askReminderHour(){
 }
 
 /* ═══════════ مغادرة الختمة ═══════════ */
-function leaveDialog(){
+export function leaveDialog(){
   const mine=appState.state.juz.filter(j=>j.ownerId===appState.viewer.id);
   const done=mine.filter(j=>j.status==="done").length;
   const open=mine.length-done;
@@ -340,7 +353,7 @@ function leaveDialog(){
 
 /* ═══════════ تسليم الإشراف ═══════════
    ينتقل الإشراف وحده. لا تُنقل أجزاء ولا روابط تلغرام. */
-function transferDialog(){
+export function transferDialog(){
   const others=(appState.state.members||[]).filter(m=>m.id!==appState.state.organizerId);
   if(!others.length) return toast("لا يوجد مشارك آخر لتسلّمه الإشراف");
   modal(`<div class="display" style="font-size:1.4rem">تسليم الإشراف</div>
@@ -376,7 +389,7 @@ function transferDialog(){
 }
 
 /* ═══════════ تغيير رمز المشرف ═══════════ */
-function orgCodeDialog(){
+export function orgCodeDialog(){
   modal(`<div class="display" style="font-size:1.4rem">تغيير رمز المشرف</div>
     <p class="hint" style="margin:.7rem 0 1rem">لمن تسرّب رمزه أو أراد تبديله. الرمز القديم يبطل فورًا.</p>
     <div class="field-row"><label for="oc-new">الرمز الجديد</label>
@@ -400,7 +413,7 @@ function orgCodeDialog(){
 }
 
 /* ===================== الرسائل ===================== */
-function messageDialog(id,name){
+export function messageDialog(id,name){
   const all=!id;
   const n=(appState.state.members||[]).filter(m=>m.linked).length;
   modal(`<div class="display" style="font-size:1.4rem">${all?"رسالة للمجموعة":"رسالة إلى "+esc(name)}</div>

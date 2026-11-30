@@ -8,7 +8,8 @@ import { closeLayer } from "./ui.mjs";
 import { rpc } from "./api.mjs";
 import { cleanKhatmahCode, zkReplaceHash } from "./session.mjs";
 import { deviceId, vKey } from "./identity.mjs";
-import { loadPublicKhatmahs, render } from "./legacy-hooks.mjs";
+import { loadPublicKhatmahs } from "./dialogs.mjs";
+import { render } from "./views.mjs";
 export function takeLoginToken(){
   try{
     const url=new URL(location.href);
