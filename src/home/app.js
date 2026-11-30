@@ -16,6 +16,13 @@ import { JUZ_PAGES, SURAH_NAMES, SURAH_START_PAGES, surahForPage } from "./quran
 import { PT_NAMES, PT_ORDER, arCount, arDur, dateISOInZone, onPrayerSettingsChange, ptCurrent, ptFmt, ptGet, ptName, ptNext, ptReady, ptSetupDialog, ptTimes } from "./prayer.mjs";
 import { onDatesChange, zpHijriLong, zpRender, zpReset, zpTick, zpTodayNoon } from "./prayer-screen.mjs";
 import { deadlineDialog, zLoop, zTick } from "./khatmah-deadline.mjs";
+import { goHome, loadViewer, redeemLoginLink, storeMemberships, takeLoginToken } from "./account.mjs";
+import { linkTelegram, openBot, resumeTgLogin, startLinking, tgLogin } from "./telegram.mjs";
+import { askSimilar, doSignIn, khatmahStateSaved, refresh } from "./state-sync.mjs";
+import { registerLegacy } from "./legacy-hooks.mjs";
+
+/* ما تحتاجه الوحدات من الأقسام القديمة الملصقة أدناه (legacy-hooks.mjs). */
+registerLegacy({ render, loadPublicKhatmahs, askReminder });
 
 
 
@@ -27,16 +34,13 @@ import { deadlineDialog, zLoop, zTick } from "./khatmah-deadline.mjs";
 
 
 
-/* @include account.js */
 
 /* @include views.js */
 
 /* @include dialogs.js */
 
-/* @include state-sync.js */
 /* @include live-sync.js */
 
-/* @include telegram.js */
 
 /* @include organizer.js */
 

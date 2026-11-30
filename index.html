@@ -3655,7 +3655,16 @@ function zLoop() {
   setTimeout(zLoop, 1e3 - Date.now() % 1e3);
 }
 
-// src/home/app.js
+// src/home/legacy-hooks.mjs
+var legacy = {};
+function registerLegacy(fns) {
+  Object.assign(legacy, fns);
+}
+var render = (...args) => legacy.render(...args);
+var loadPublicKhatmahs = (...args) => legacy.loadPublicKhatmahs(...args);
+var askReminder = (...args) => legacy.askReminder(...args);
+
+// src/home/account.mjs
 function takeLoginToken() {
   try {
     const url = new URL(location.href);
@@ -3713,6 +3722,458 @@ function goHome() {
   render();
   loadPublicKhatmahs(true);
 }
+
+// src/home/state-sync.mjs
+var refreshSeq = 0;
+async function refresh(silent = false) {
+  const requestedCode = appState.code;
+  if (!requestedCode) return false;
+  const seq = ++refreshSeq;
+  let nextState;
+  try {
+    nextState = await rpc("get_state", { p_code: requestedCode });
+  } catch (e) {
+    if (seq === refreshSeq && appState.code === requestedCode && !silent) toast("تعذّر الاتصال بقاعدة البيانات");
+    return false;
+  }
+  if (seq !== refreshSeq || appState.code !== requestedCode) return false;
+  appState.state = nextState;
+  if (!appState.state) {
+    mineForget(appState.code);
+    activeKhatmahForget(appState.code);
+    khatmahStateForget();
+    appState.screen = "notfound";
+    if (!silent) render();
+    return true;
+  }
+  if (appState.viewer && !memberOf(appState.viewer.id)) {
+    appState.viewer = null;
+    localStorage.removeItem(vKey());
+  }
+  if (appState.screen !== "linking") {
+    const me = appState.viewer ? memberOf(appState.viewer.id) : null;
+    if (me && !me.linked && !me.exempt) {
+      if (!silent) {
+        if (appState.state.accessType === "public" && !isOrganizer()) askReminder();
+        else startLinking();
+        return;
+      }
+      appState.screen = "main";
+    } else {
+      appState.screen = appState.viewer ? "main" : "gate";
+    }
+  }
+  if (appState.viewer && appState.state) mineRemember();
+  if (appState.viewer && appState.state && appState.screen === "main") khatmahStateSave();
+  if (!silent) render();
+  return true;
+}
+var KHATMAH_STATE_KEY = "zad:khatmah-state-v1";
+function khatmahStateSave() {
+  try {
+    localStorage.setItem(KHATMAH_STATE_KEY, JSON.stringify({ code: appState.code, state: appState.state }));
+  } catch (_) {
+  }
+}
+function khatmahStateSaved(c) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KHATMAH_STATE_KEY) || "null");
+    return saved && saved.code === c && saved.state && Array.isArray(saved.state.juz) ? saved.state : null;
+  } catch (_) {
+    return null;
+  }
+}
+function khatmahStateForget() {
+  try {
+    localStorage.removeItem(KHATMAH_STATE_KEY);
+  } catch (_) {
+  }
+}
+async function doSignIn(id, name, ocode) {
+  let r;
+  try {
+    r = await rpc("sign_in", {
+      p_code: appState.code,
+      p_id: id,
+      p_name: name,
+      p_device: deviceId(),
+      p_org_code: ocode
+    });
+  } catch (e) {
+    return toast("تعذّر الاتصال");
+  }
+  if (!r || !r.ok) {
+    if (r && r.needCode) {
+      appState.gateName = name;
+      appState.screen = "gate";
+      render();
+      return;
+    }
+    if (r && r.taken) return nameTaken(r.name, r.linked, id);
+    return toast(r && r.error || "تعذّر الدخول");
+  }
+  appState.viewer = { id: r.id, name: r.name };
+  localStorage.setItem(vKey(), JSON.stringify(appState.viewer));
+  activeKhatmahSet(appState.code, true);
+  if (ocode) localStorage.setItem(cKey(), ocode);
+  appState.gateName = "";
+  if (!await refresh(true)) {
+    appState.screen = "gate";
+    render();
+    toast("تعذّر الاتصال بقاعدة البيانات");
+    return;
+  }
+  const me = memberOf(appState.viewer.id);
+  if (me && !me.linked && !me.exempt) {
+    if (appState.state.accessType === "public" && !isOrganizer()) askReminder();
+    else startLinking();
+    return;
+  }
+  render();
+  toast("أهلًا بك");
+}
+function nameTaken(name, linked, id) {
+  if (linked) {
+    modal(`<div class="display" style="font-size:1.4rem">هذا الاسم مسجَّل</div>
+      <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
+        اسم «${esc(name)}» مسجَّل من جهاز أو متصفح آخر.<br>
+        إن كان اسمك، فادخل عبر تيليغرام المربوط به.<br>
+        وإلا فادخل باسم يميّزك عنه.</p>
+      <div class="actions">
+        <button class="btn tg-login" id="nt-tg">${TG_ICON}<span>هذا اسمي، ادخل عبر تيليغرام</span></button>
+        <button class="btn quiet" id="nt-ok">ليس اسمي</button></div>`);
+    document.getElementById("nt-tg").onclick = () => {
+      closeLayer();
+      tgLogin(id);
+    };
+    document.getElementById("nt-ok").onclick = closeLayer;
+    return;
+  }
+  modal(`<div class="display" style="font-size:1.4rem">هذا الاسم لصاحبه</div>
+    <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
+      اسم «${esc(name)}» مسجَّل من جهاز آخر، فلا يُدخل به من هنا.<br>
+      إن كان اسمك أنت وغيّرت هاتفك، فاطلب من المنظّم فتحه لك.<br>
+      وإلا فادخل باسم يميّزك عنه.</p>
+    <div class="actions"><button class="btn gold" id="nt-ok">حسنًا</button></div>`);
+  document.getElementById("nt-ok").onclick = closeLayer;
+}
+onDeviceNotRecognised(() => deviceNotRecognised());
+function deviceNotRecognised() {
+  if (tgLoginTimer || document.getElementById("nt-tg") || document.getElementById("dn-ok")) return;
+  const me = appState.viewer ? memberOf(appState.viewer.id) : null;
+  if (me && me.linked) {
+    modal(`<div class="display" style="font-size:1.35rem">هذا المتصفح غير مسجَّل باسمك</div>
+      <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
+        لتكمل باسم «${esc(me.name)}» من هنا، أكّد عبر تيليغرام المربوط به، ثم أعد ما كنت تفعله.</p>
+      <div class="actions">
+        <button class="btn tg-login" id="nt-tg">${TG_ICON}<span>تأكيد عبر تيليغرام</span></button>
+        <button class="btn quiet" id="dn-ok">لاحقًا</button></div>`);
+    document.getElementById("nt-tg").onclick = () => {
+      closeLayer();
+      tgLogin(appState.viewer && appState.viewer.id);
+    };
+    document.getElementById("dn-ok").onclick = closeLayer;
+    return;
+  }
+  modal(`<div class="display" style="font-size:1.35rem">هذا المتصفح غير مسجَّل باسمك</div>
+    <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
+      اسمك مسجَّل من جهاز آخر، فلا يُعدَّل من هنا. اطلب من المنظّم فتحه لك.</p>
+    <div class="actions"><button class="btn gold" id="dn-ok">حسنًا</button></div>`);
+  document.getElementById("dn-ok").onclick = closeLayer;
+}
+function askSimilar(list, typed) {
+  const rows = list.map((m) => {
+    const n = appState.state.juz.filter((j) => j.ownerId === m.id).length;
+    return `<button class="asg-row" data-pick="${esc(m.id)}">
+      <span class="avatar">${esc(norm(m.name).charAt(0) || "؟")}</span>
+      <span class="asg-name">${esc(m.name)}</span>
+      <span class="asg-n">${n ? `${ar(n)} ${n === 1 ? "جزء" : "أجزاء"}` : "لم يحجز"}</span>
+    </button>`;
+  }).join("");
+  modal(`<div class="display" style="font-size:1.35rem">هل أنت أحد هؤلاء؟</div>
+    <p class="hint" style="margin:.6rem 0 1rem">
+      كتبت «${esc(typed)}»، ويوجد في الختمة اسم يشبهه.
+      إن كان أحدهم اسمك فاختره لتجد أجزاءك وتذكيرك كما تركتها.</p>
+    <div class="asg-list">${rows}</div>
+    <div class="actions" style="margin-top:1rem">
+      <button class="btn quiet" id="sim-no">لا، أنا شخص آخر</button></div>`);
+  document.querySelectorAll("[data-pick]").forEach((b) => b.onclick = async () => {
+    const m = list.find((x) => x.id === b.dataset.pick);
+    closeLayer();
+    if (m.id === appState.state.organizerId) {
+      appState.gateName = m.name;
+      appState.screen = "gate";
+      render();
+      return;
+    }
+    await doSignIn(m.id, m.name, null);
+  });
+  document.getElementById("sim-no").onclick = async () => {
+    closeLayer();
+    const id = keyOf(typed);
+    if (id === appState.state.organizerId) {
+      appState.gateName = typed;
+      appState.screen = "gate";
+      render();
+      return;
+    }
+    await doSignIn(id, typed, null);
+  };
+}
+
+// src/home/telegram.mjs
+async function startLinking(force) {
+  if (appState.linking && !force) {
+    if (appState.screen !== "linking") {
+      appState.screen = "linking";
+      render();
+    }
+    return;
+  }
+  appState.linking = true;
+  appState.screen = "linking";
+  render();
+  const opened = await openBot();
+  if (!opened) showFallback();
+  setTimeout(showFallback, 5e3);
+  clearInterval(appState.lkTimer);
+  let tries = 0, checking = false;
+  appState.lkTimer = setInterval(async () => {
+    if (appState.screen !== "linking" || !appState.viewer) {
+      clearInterval(appState.lkTimer);
+      appState.lkTimer = null;
+      appState.linking = false;
+      return;
+    }
+    if (checking) return;
+    checking = true;
+    tries++;
+    try {
+      if (!await refresh(true)) return;
+      if (!appState.state) {
+        clearInterval(appState.lkTimer);
+        appState.lkTimer = null;
+        appState.linking = false;
+        render();
+        return;
+      }
+      const m = memberOf(appState.viewer.id);
+      if (m && (m.linked || m.exempt)) {
+        clearInterval(appState.lkTimer);
+        appState.lkTimer = null;
+        appState.linking = false;
+        if (appState.justCreated) {
+          appState.justCreated = false;
+          appState.screen = "share";
+          render();
+          toast("بدأت الختمة");
+          return;
+        }
+        appState.screen = "main";
+        render();
+        toast(m.linked ? "تم تفعيل التذكير، تقبّل الله" : "أذن لك المنظّم بالدخول");
+      } else if (tries >= 100) {
+        clearInterval(appState.lkTimer);
+        appState.lkTimer = null;
+        appState.linking = false;
+        showFallback();
+      }
+    } finally {
+      checking = false;
+    }
+  }, 3e3);
+}
+function showFallback() {
+  const el = document.getElementById("lk-fallback");
+  if (el) el.classList.remove("lk-hidden");
+}
+async function openBot() {
+  const w = window.open("about:blank", "_blank");
+  if (w) w.opener = null;
+  let lc;
+  try {
+    lc = await rpc("make_link_code", { p_code: appState.code, p_id: appState.viewer.id, p_device: deviceId() });
+  } catch (e) {
+    if (w) w.close();
+    return false;
+  }
+  if (!lc) {
+    if (w) w.close();
+    return false;
+  }
+  const url = `https://t.me/${BOT_USERNAME}?start=${lc}`;
+  if (w) {
+    w.location.replace(url);
+    return true;
+  }
+  return false;
+}
+var linkBusy = false;
+async function linkTelegram() {
+  if (linkBusy) return;
+  linkBusy = true;
+  const ok = await openBot();
+  toast(ok ? "اضغط زر البدء في تلغرام ثم عد إلى هنا" : "تعذّر فتح تلغرام");
+  if (!ok) {
+    linkBusy = false;
+    return;
+  }
+  let n = 0, checking = false;
+  const t = setInterval(async () => {
+    if (checking) return;
+    checking = true;
+    n++;
+    try {
+      if (!await refresh(true)) return;
+      if (!appState.state) {
+        clearInterval(t);
+        linkBusy = false;
+        render();
+        return;
+      }
+      const m = memberOf(appState.viewer.id);
+      if (m && m.linked) {
+        clearInterval(t);
+        linkBusy = false;
+        render();
+        toast("تم تفعيل التذكير");
+      } else if (n >= 20) {
+        clearInterval(t);
+        linkBusy = false;
+      }
+    } finally {
+      checking = false;
+    }
+  }, 3e3);
+}
+var tgLoginTimer = null;
+var tgLoginWake = () => {
+};
+var TG_PENDING_KEY = "zad:tglogin";
+var TG_PENDING_MS = 15 * 60 * 1e3;
+function tgPendingSave(p) {
+  try {
+    localStorage.setItem(TG_PENDING_KEY, JSON.stringify(p));
+  } catch (_) {
+  }
+}
+function tgPendingClear() {
+  try {
+    localStorage.removeItem(TG_PENDING_KEY);
+  } catch (_) {
+  }
+}
+function tgPendingGet() {
+  try {
+    const p = JSON.parse(localStorage.getItem(TG_PENDING_KEY) || "null");
+    if (p && /^[0-9a-f]{32}$/.test(p.nonce) && Date.now() - p.at < TG_PENDING_MS) return p;
+  } catch (_) {
+  }
+  tgPendingClear();
+  return null;
+}
+function tgLoginStop() {
+  clearInterval(tgLoginTimer);
+  tgLoginTimer = null;
+  document.removeEventListener("visibilitychange", tgLoginWake);
+  window.removeEventListener("pageshow", tgLoginWake);
+  window.removeEventListener("focus", tgLoginWake);
+}
+async function tgLogin(wantedId) {
+  if (tgLoginTimer) return;
+  const w = window.open("about:blank", "_blank");
+  if (w) w.opener = null;
+  const wanted = typeof wantedId === "string" ? wantedId : null;
+  let nonce = null;
+  try {
+    nonce = await rpc("start_tg_login", { p_device: deviceId(), p_code: appState.code || null, p_id: wanted });
+  } catch (_) {
+  }
+  if (typeof nonce !== "string" || !/^[0-9a-f]{32}$/.test(nonce)) {
+    if (w) w.close();
+    return toast("تعذّر الآن، حاول بعد قليل");
+  }
+  const pending = { nonce, code: appState.code || null, wanted, at: Date.now() };
+  tgPendingSave(pending);
+  if (w) w.location.replace(tgLoginUrl(nonce));
+  tgLoginWait(pending);
+}
+function tgLoginUrl(nonce) {
+  return `https://t.me/${BOT_USERNAME}?start=login_${nonce}`;
+}
+function resumeTgLogin() {
+  if (tgLoginTimer) return;
+  const p = tgPendingGet();
+  if (p) tgLoginWait(p);
+}
+function tgLoginWait(p) {
+  const nonce = p.nonce, wantedId = p.wanted;
+  modal(`<div class="display" style="font-size:1.35rem">أكمل الدخول في تيليغرام</div>
+    <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
+      في محادثة بوت زاد الخير اضغط «ابدأ»، ثم «نعم، أدخلني»، وارجع إلى هنا.</p>
+    <div class="actions">
+      <a class="btn tg-login" id="tl-open" href="${tgLoginUrl(nonce)}" target="_blank" rel="noopener">${TG_ICON}<span>افتح تيليغرام</span></a>
+      <button class="btn quiet" id="tl-cancel">إلغاء</button></div>`);
+  document.getElementById("tl-cancel").onclick = () => {
+    tgLoginStop();
+    tgPendingClear();
+    closeLayer();
+  };
+  let checking = false;
+  const check = async () => {
+    if (checking) return;
+    checking = true;
+    try {
+      let r = null;
+      try {
+        r = await rpc("finish_tg_login", { p_nonce: nonce, p_device: deviceId() });
+      } catch (_) {
+        return;
+      }
+      if (r && r.pending) {
+        if (Date.now() - p.at > TG_PENDING_MS) {
+          tgLoginStop();
+          tgPendingClear();
+          closeLayer();
+          toast("انتهت مدة الطلب، حاول من جديد");
+        }
+        return;
+      }
+      tgLoginStop();
+      tgPendingClear();
+      closeLayer();
+      if (!r || !r.ok) return toast("انتهت مدة الطلب، حاول من جديد");
+      storeMemberships(r.memberships);
+      if (!appState.code) {
+        toast("أهلًا بك");
+        return;
+      }
+      loadViewer();
+      if (!appState.viewer) {
+        appState.screen = "gate";
+        render();
+        return toast("حساب تيليغرام هذا ليس في هذه الختمة");
+      }
+      activeKhatmahSet(appState.code, true);
+      appState.gateName = "";
+      await refresh();
+      toast(typeof wantedId === "string" && appState.viewer.id !== wantedId ? `دخلت باسم «${appState.viewer.name}»` : "أهلًا بك");
+    } finally {
+      checking = false;
+    }
+  };
+  tgLoginWake = () => {
+    if (document.visibilityState === "visible") check();
+  };
+  document.addEventListener("visibilitychange", tgLoginWake);
+  window.addEventListener("pageshow", tgLoginWake);
+  window.addEventListener("focus", tgLoginWake);
+  tgLoginTimer = setInterval(check, 2500);
+  check();
+}
+
+// src/home/app.js
+registerLegacy({ render: render2, loadPublicKhatmahs: loadPublicKhatmahs2, askReminder: askReminder2 });
 function shamsa() {
   const cx = 100, cy = 100, r1 = 66, r2 = 90, step = 12, gap = 1.6;
   const pt = (r, d) => {
@@ -3943,8 +4404,8 @@ function syncTopUser() {
   }
 }
 var lastRendered = { screen: "", html: "" };
-onPrayerSettingsChange(() => render());
-function render() {
+onPrayerSettingsChange(() => render2());
+function render2() {
   const v = {
     boot: viewBoot,
     home: viewHome,
@@ -4322,11 +4783,11 @@ function askOrganizerCode() {
     requestAnimationFrame(() => input.focus({ preventScroll: true }));
   });
 }
-async function loadPublicKhatmahs(force = false) {
+async function loadPublicKhatmahs2(force = false) {
   if (appState.publicKhatmahsLoading || !force && appState.publicKhatmahsLoaded) return;
   appState.publicKhatmahsLoading = true;
   appState.publicKhatmahsError = false;
-  if (appState.screen === "home") render();
+  if (appState.screen === "home") render2();
   try {
     const rows = await rpc("list_active_khatmahs", {});
     appState.publicKhatmahs = Array.isArray(rows) ? rows : [];
@@ -4343,7 +4804,7 @@ async function loadPublicKhatmahs(force = false) {
     } else appState.publicKhatmahsError = true;
   } finally {
     appState.publicKhatmahsLoading = false;
-    if (appState.screen === "home") render();
+    if (appState.screen === "home") render2();
   }
 }
 async function joinKhatmahCard(publicId) {
@@ -4438,202 +4899,6 @@ async function historyDialog() {
     <div class="history-rounds">${body}</div>
     <div class="actions"><button class="btn quiet" id="history-close">إغلاق</button></div>`);
   document.getElementById("history-close").onclick = closeLayer;
-}
-var refreshSeq = 0;
-async function refresh(silent = false) {
-  const requestedCode = appState.code;
-  if (!requestedCode) return false;
-  const seq = ++refreshSeq;
-  let nextState;
-  try {
-    nextState = await rpc("get_state", { p_code: requestedCode });
-  } catch (e) {
-    if (seq === refreshSeq && appState.code === requestedCode && !silent) toast("تعذّر الاتصال بقاعدة البيانات");
-    return false;
-  }
-  if (seq !== refreshSeq || appState.code !== requestedCode) return false;
-  appState.state = nextState;
-  if (!appState.state) {
-    mineForget(appState.code);
-    activeKhatmahForget(appState.code);
-    khatmahStateForget();
-    appState.screen = "notfound";
-    if (!silent) render();
-    return true;
-  }
-  if (appState.viewer && !memberOf(appState.viewer.id)) {
-    appState.viewer = null;
-    localStorage.removeItem(vKey());
-  }
-  if (appState.screen !== "linking") {
-    const me = appState.viewer ? memberOf(appState.viewer.id) : null;
-    if (me && !me.linked && !me.exempt) {
-      if (!silent) {
-        if (appState.state.accessType === "public" && !isOrganizer()) askReminder();
-        else startLinking();
-        return;
-      }
-      appState.screen = "main";
-    } else {
-      appState.screen = appState.viewer ? "main" : "gate";
-    }
-  }
-  if (appState.viewer && appState.state) mineRemember();
-  if (appState.viewer && appState.state && appState.screen === "main") khatmahStateSave();
-  if (!silent) render();
-  return true;
-}
-var KHATMAH_STATE_KEY = "zad:khatmah-state-v1";
-function khatmahStateSave() {
-  try {
-    localStorage.setItem(KHATMAH_STATE_KEY, JSON.stringify({ code: appState.code, state: appState.state }));
-  } catch (_) {
-  }
-}
-function khatmahStateSaved(c) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(KHATMAH_STATE_KEY) || "null");
-    return saved && saved.code === c && saved.state && Array.isArray(saved.state.juz) ? saved.state : null;
-  } catch (_) {
-    return null;
-  }
-}
-function khatmahStateForget() {
-  try {
-    localStorage.removeItem(KHATMAH_STATE_KEY);
-  } catch (_) {
-  }
-}
-async function doSignIn(id, name, ocode) {
-  let r;
-  try {
-    r = await rpc("sign_in", {
-      p_code: appState.code,
-      p_id: id,
-      p_name: name,
-      p_device: deviceId(),
-      p_org_code: ocode
-    });
-  } catch (e) {
-    return toast("تعذّر الاتصال");
-  }
-  if (!r || !r.ok) {
-    if (r && r.needCode) {
-      appState.gateName = name;
-      appState.screen = "gate";
-      render();
-      return;
-    }
-    if (r && r.taken) return nameTaken(r.name, r.linked, id);
-    return toast(r && r.error || "تعذّر الدخول");
-  }
-  appState.viewer = { id: r.id, name: r.name };
-  localStorage.setItem(vKey(), JSON.stringify(appState.viewer));
-  activeKhatmahSet(appState.code, true);
-  if (ocode) localStorage.setItem(cKey(), ocode);
-  appState.gateName = "";
-  if (!await refresh(true)) {
-    appState.screen = "gate";
-    render();
-    toast("تعذّر الاتصال بقاعدة البيانات");
-    return;
-  }
-  const me = memberOf(appState.viewer.id);
-  if (me && !me.linked && !me.exempt) {
-    if (appState.state.accessType === "public" && !isOrganizer()) askReminder();
-    else startLinking();
-    return;
-  }
-  render();
-  toast("أهلًا بك");
-}
-function nameTaken(name, linked, id) {
-  if (linked) {
-    modal(`<div class="display" style="font-size:1.4rem">هذا الاسم مسجَّل</div>
-      <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
-        اسم «${esc(name)}» مسجَّل من جهاز أو متصفح آخر.<br>
-        إن كان اسمك، فادخل عبر تيليغرام المربوط به.<br>
-        وإلا فادخل باسم يميّزك عنه.</p>
-      <div class="actions">
-        <button class="btn tg-login" id="nt-tg">${TG_ICON}<span>هذا اسمي، ادخل عبر تيليغرام</span></button>
-        <button class="btn quiet" id="nt-ok">ليس اسمي</button></div>`);
-    document.getElementById("nt-tg").onclick = () => {
-      closeLayer();
-      tgLogin(id);
-    };
-    document.getElementById("nt-ok").onclick = closeLayer;
-    return;
-  }
-  modal(`<div class="display" style="font-size:1.4rem">هذا الاسم لصاحبه</div>
-    <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
-      اسم «${esc(name)}» مسجَّل من جهاز آخر، فلا يُدخل به من هنا.<br>
-      إن كان اسمك أنت وغيّرت هاتفك، فاطلب من المنظّم فتحه لك.<br>
-      وإلا فادخل باسم يميّزك عنه.</p>
-    <div class="actions"><button class="btn gold" id="nt-ok">حسنًا</button></div>`);
-  document.getElementById("nt-ok").onclick = closeLayer;
-}
-onDeviceNotRecognised(() => deviceNotRecognised());
-function deviceNotRecognised() {
-  if (tgLoginTimer || document.getElementById("nt-tg") || document.getElementById("dn-ok")) return;
-  const me = appState.viewer ? memberOf(appState.viewer.id) : null;
-  if (me && me.linked) {
-    modal(`<div class="display" style="font-size:1.35rem">هذا المتصفح غير مسجَّل باسمك</div>
-      <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
-        لتكمل باسم «${esc(me.name)}» من هنا، أكّد عبر تيليغرام المربوط به، ثم أعد ما كنت تفعله.</p>
-      <div class="actions">
-        <button class="btn tg-login" id="nt-tg">${TG_ICON}<span>تأكيد عبر تيليغرام</span></button>
-        <button class="btn quiet" id="dn-ok">لاحقًا</button></div>`);
-    document.getElementById("nt-tg").onclick = () => {
-      closeLayer();
-      tgLogin(appState.viewer && appState.viewer.id);
-    };
-    document.getElementById("dn-ok").onclick = closeLayer;
-    return;
-  }
-  modal(`<div class="display" style="font-size:1.35rem">هذا المتصفح غير مسجَّل باسمك</div>
-    <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
-      اسمك مسجَّل من جهاز آخر، فلا يُعدَّل من هنا. اطلب من المنظّم فتحه لك.</p>
-    <div class="actions"><button class="btn gold" id="dn-ok">حسنًا</button></div>`);
-  document.getElementById("dn-ok").onclick = closeLayer;
-}
-function askSimilar(list, typed) {
-  const rows = list.map((m) => {
-    const n = appState.state.juz.filter((j) => j.ownerId === m.id).length;
-    return `<button class="asg-row" data-pick="${esc(m.id)}">
-      <span class="avatar">${esc(norm(m.name).charAt(0) || "؟")}</span>
-      <span class="asg-name">${esc(m.name)}</span>
-      <span class="asg-n">${n ? `${ar(n)} ${n === 1 ? "جزء" : "أجزاء"}` : "لم يحجز"}</span>
-    </button>`;
-  }).join("");
-  modal(`<div class="display" style="font-size:1.35rem">هل أنت أحد هؤلاء؟</div>
-    <p class="hint" style="margin:.6rem 0 1rem">
-      كتبت «${esc(typed)}»، ويوجد في الختمة اسم يشبهه.
-      إن كان أحدهم اسمك فاختره لتجد أجزاءك وتذكيرك كما تركتها.</p>
-    <div class="asg-list">${rows}</div>
-    <div class="actions" style="margin-top:1rem">
-      <button class="btn quiet" id="sim-no">لا، أنا شخص آخر</button></div>`);
-  document.querySelectorAll("[data-pick]").forEach((b) => b.onclick = async () => {
-    const m = list.find((x) => x.id === b.dataset.pick);
-    closeLayer();
-    if (m.id === appState.state.organizerId) {
-      appState.gateName = m.name;
-      appState.screen = "gate";
-      render();
-      return;
-    }
-    await doSignIn(m.id, m.name, null);
-  });
-  document.getElementById("sim-no").onclick = async () => {
-    closeLayer();
-    const id = keyOf(typed);
-    if (id === appState.state.organizerId) {
-      appState.gateName = typed;
-      appState.screen = "gate";
-      render();
-      return;
-    }
-    await doSignIn(id, typed, null);
-  };
 }
 var ZL_URL = SUPABASE_URL.replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(SUPABASE_KEY) + "&vsn=1.0.0";
 var ZL_HEARTBEAT = 25e3;
@@ -4806,255 +5071,6 @@ async function zlApply() {
     }
   });
 })();
-async function startLinking(force) {
-  if (appState.linking && !force) {
-    if (appState.screen !== "linking") {
-      appState.screen = "linking";
-      render();
-    }
-    return;
-  }
-  appState.linking = true;
-  appState.screen = "linking";
-  render();
-  const opened = await openBot();
-  if (!opened) showFallback();
-  setTimeout(showFallback, 5e3);
-  clearInterval(appState.lkTimer);
-  let tries = 0, checking = false;
-  appState.lkTimer = setInterval(async () => {
-    if (appState.screen !== "linking" || !appState.viewer) {
-      clearInterval(appState.lkTimer);
-      appState.lkTimer = null;
-      appState.linking = false;
-      return;
-    }
-    if (checking) return;
-    checking = true;
-    tries++;
-    try {
-      if (!await refresh(true)) return;
-      if (!appState.state) {
-        clearInterval(appState.lkTimer);
-        appState.lkTimer = null;
-        appState.linking = false;
-        render();
-        return;
-      }
-      const m = memberOf(appState.viewer.id);
-      if (m && (m.linked || m.exempt)) {
-        clearInterval(appState.lkTimer);
-        appState.lkTimer = null;
-        appState.linking = false;
-        if (appState.justCreated) {
-          appState.justCreated = false;
-          appState.screen = "share";
-          render();
-          toast("بدأت الختمة");
-          return;
-        }
-        appState.screen = "main";
-        render();
-        toast(m.linked ? "تم تفعيل التذكير، تقبّل الله" : "أذن لك المنظّم بالدخول");
-      } else if (tries >= 100) {
-        clearInterval(appState.lkTimer);
-        appState.lkTimer = null;
-        appState.linking = false;
-        showFallback();
-      }
-    } finally {
-      checking = false;
-    }
-  }, 3e3);
-}
-function showFallback() {
-  const el = document.getElementById("lk-fallback");
-  if (el) el.classList.remove("lk-hidden");
-}
-async function openBot() {
-  const w = window.open("about:blank", "_blank");
-  if (w) w.opener = null;
-  let lc;
-  try {
-    lc = await rpc("make_link_code", { p_code: appState.code, p_id: appState.viewer.id, p_device: deviceId() });
-  } catch (e) {
-    if (w) w.close();
-    return false;
-  }
-  if (!lc) {
-    if (w) w.close();
-    return false;
-  }
-  const url = `https://t.me/${BOT_USERNAME}?start=${lc}`;
-  if (w) {
-    w.location.replace(url);
-    return true;
-  }
-  return false;
-}
-var linkBusy = false;
-async function linkTelegram() {
-  if (linkBusy) return;
-  linkBusy = true;
-  const ok = await openBot();
-  toast(ok ? "اضغط زر البدء في تلغرام ثم عد إلى هنا" : "تعذّر فتح تلغرام");
-  if (!ok) {
-    linkBusy = false;
-    return;
-  }
-  let n = 0, checking = false;
-  const t = setInterval(async () => {
-    if (checking) return;
-    checking = true;
-    n++;
-    try {
-      if (!await refresh(true)) return;
-      if (!appState.state) {
-        clearInterval(t);
-        linkBusy = false;
-        render();
-        return;
-      }
-      const m = memberOf(appState.viewer.id);
-      if (m && m.linked) {
-        clearInterval(t);
-        linkBusy = false;
-        render();
-        toast("تم تفعيل التذكير");
-      } else if (n >= 20) {
-        clearInterval(t);
-        linkBusy = false;
-      }
-    } finally {
-      checking = false;
-    }
-  }, 3e3);
-}
-var tgLoginTimer = null;
-var tgLoginWake = () => {
-};
-var TG_PENDING_KEY = "zad:tglogin";
-var TG_PENDING_MS = 15 * 60 * 1e3;
-function tgPendingSave(p) {
-  try {
-    localStorage.setItem(TG_PENDING_KEY, JSON.stringify(p));
-  } catch (_) {
-  }
-}
-function tgPendingClear() {
-  try {
-    localStorage.removeItem(TG_PENDING_KEY);
-  } catch (_) {
-  }
-}
-function tgPendingGet() {
-  try {
-    const p = JSON.parse(localStorage.getItem(TG_PENDING_KEY) || "null");
-    if (p && /^[0-9a-f]{32}$/.test(p.nonce) && Date.now() - p.at < TG_PENDING_MS) return p;
-  } catch (_) {
-  }
-  tgPendingClear();
-  return null;
-}
-function tgLoginStop() {
-  clearInterval(tgLoginTimer);
-  tgLoginTimer = null;
-  document.removeEventListener("visibilitychange", tgLoginWake);
-  window.removeEventListener("pageshow", tgLoginWake);
-  window.removeEventListener("focus", tgLoginWake);
-}
-async function tgLogin(wantedId) {
-  if (tgLoginTimer) return;
-  const w = window.open("about:blank", "_blank");
-  if (w) w.opener = null;
-  const wanted = typeof wantedId === "string" ? wantedId : null;
-  let nonce = null;
-  try {
-    nonce = await rpc("start_tg_login", { p_device: deviceId(), p_code: appState.code || null, p_id: wanted });
-  } catch (_) {
-  }
-  if (typeof nonce !== "string" || !/^[0-9a-f]{32}$/.test(nonce)) {
-    if (w) w.close();
-    return toast("تعذّر الآن، حاول بعد قليل");
-  }
-  const pending = { nonce, code: appState.code || null, wanted, at: Date.now() };
-  tgPendingSave(pending);
-  if (w) w.location.replace(tgLoginUrl(nonce));
-  tgLoginWait(pending);
-}
-function tgLoginUrl(nonce) {
-  return `https://t.me/${BOT_USERNAME}?start=login_${nonce}`;
-}
-function resumeTgLogin() {
-  if (tgLoginTimer) return;
-  const p = tgPendingGet();
-  if (p) tgLoginWait(p);
-}
-function tgLoginWait(p) {
-  const nonce = p.nonce, wantedId = p.wanted;
-  modal(`<div class="display" style="font-size:1.35rem">أكمل الدخول في تيليغرام</div>
-    <p class="hint" style="margin:.7rem 0 1.1rem;line-height:2">
-      في محادثة بوت زاد الخير اضغط «ابدأ»، ثم «نعم، أدخلني»، وارجع إلى هنا.</p>
-    <div class="actions">
-      <a class="btn tg-login" id="tl-open" href="${tgLoginUrl(nonce)}" target="_blank" rel="noopener">${TG_ICON}<span>افتح تيليغرام</span></a>
-      <button class="btn quiet" id="tl-cancel">إلغاء</button></div>`);
-  document.getElementById("tl-cancel").onclick = () => {
-    tgLoginStop();
-    tgPendingClear();
-    closeLayer();
-  };
-  let checking = false;
-  const check = async () => {
-    if (checking) return;
-    checking = true;
-    try {
-      let r = null;
-      try {
-        r = await rpc("finish_tg_login", { p_nonce: nonce, p_device: deviceId() });
-      } catch (_) {
-        return;
-      }
-      if (r && r.pending) {
-        if (Date.now() - p.at > TG_PENDING_MS) {
-          tgLoginStop();
-          tgPendingClear();
-          closeLayer();
-          toast("انتهت مدة الطلب، حاول من جديد");
-        }
-        return;
-      }
-      tgLoginStop();
-      tgPendingClear();
-      closeLayer();
-      if (!r || !r.ok) return toast("انتهت مدة الطلب، حاول من جديد");
-      storeMemberships(r.memberships);
-      if (!appState.code) {
-        toast("أهلًا بك");
-        return;
-      }
-      loadViewer();
-      if (!appState.viewer) {
-        appState.screen = "gate";
-        render();
-        return toast("حساب تيليغرام هذا ليس في هذه الختمة");
-      }
-      activeKhatmahSet(appState.code, true);
-      appState.gateName = "";
-      await refresh();
-      toast(typeof wantedId === "string" && appState.viewer.id !== wantedId ? `دخلت باسم «${appState.viewer.name}»` : "أهلًا بك");
-    } finally {
-      checking = false;
-    }
-  };
-  tgLoginWake = () => {
-    if (document.visibilityState === "visible") check();
-  };
-  document.addEventListener("visibilitychange", tgLoginWake);
-  window.addEventListener("pageshow", tgLoginWake);
-  window.addEventListener("focus", tgLoginWake);
-  tgLoginTimer = setInterval(check, 2500);
-  check();
-}
 function assignDialog(i) {
   const num = i + 1;
   const cur = appState.state.juz[i].ownerId;
@@ -5360,7 +5376,7 @@ function memberDialog(id) {
   document.getElementById("m-merge").onclick = () => mergeDialog(id);
   document.getElementById("m-remove").onclick = () => removeDialog(id);
 }
-function askReminder() {
+function askReminder2() {
   closeLayer();
   modal(`<div class="display" style="font-size:1.4rem">هل تفضّل أن يصلك تذكير يومي؟</div>
     <p class="hint" style="margin:.7rem 0 1.2rem;line-height:2">
@@ -5402,7 +5418,7 @@ function askReminderHour() {
     <div class="actions">
       <button class="btn gold" id="rm-go">تابِع إلى تلغرام</button>
       <button class="btn quiet spacer" id="rm-back">رجوع</button></div>`);
-  document.getElementById("rm-back").onclick = askReminder;
+  document.getElementById("rm-back").onclick = askReminder2;
   document.getElementById("rm-go").onclick = async () => {
     const hh = +document.getElementById("rm-hour").value;
     try {
@@ -5672,7 +5688,7 @@ function logoutCurrent() {
   closeTopMenu();
   closeLayer();
   appState.screen = "gate";
-  render();
+  render2();
 }
 function reminderFromAccountMenu() {
   if (appState.state && appState.state.accessType === "public") askReminderHour();
@@ -5717,7 +5733,7 @@ function bind() {
   });
   if ($("btn-new")) $("btn-new").onclick = () => {
     appState.screen = "create";
-    render();
+    render2();
   };
   document.querySelectorAll("[data-khatmah-card]").forEach((button) => button.onclick = () => joinKhatmahCard(button.dataset.khatmahCard));
   document.querySelectorAll("[data-home]").forEach((b) => b.onclick = goHome);
@@ -5790,7 +5806,7 @@ function bind() {
       }
       if (id === appState.state.organizerId) {
         appState.gateName = name;
-        render();
+        render2();
         return;
       }
       await doSignIn(id, name, null);
@@ -5817,7 +5833,7 @@ function bind() {
     $("f-code").focus();
     $("btn-back").onclick = () => {
       appState.gateName = "";
-      render();
+      render2();
     };
   }
   document.querySelectorAll(".cell").forEach((el) => el.onclick = () => openSheet(+el.dataset.i));
@@ -6024,8 +6040,8 @@ async function cancelKhatmah() {
     appState.viewer = null;
     appState.screen = "home";
     closeLayer();
-    render();
-    loadPublicKhatmahs(true);
+    render2();
+    loadPublicKhatmahs2(true);
     toast("أُلغيت الختمة");
   } catch (e) {
     toast(requestError(e));
@@ -6996,7 +7012,7 @@ function zaOnWirdClose() {
 async function boot() {
   flushOutbox();
   minePruneMissing().then((changed) => {
-    if (changed && appState.screen === "home") render();
+    if (changed && appState.screen === "home") render2();
   });
   appState.code = hashCode();
   closeLayer();
@@ -7012,8 +7028,8 @@ async function boot() {
       appState.state = null;
       appState.viewer = null;
       appState.screen = "home";
-      render();
-      loadPublicKhatmahs();
+      render2();
+      loadPublicKhatmahs2();
       return;
     }
   }
@@ -7027,15 +7043,15 @@ async function boot() {
     const me = memberOf(appState.viewer.id);
     if (me && (me.linked || me.exempt)) {
       appState.screen = "main";
-      render();
+      render2();
     } else {
       appState.state = null;
       appState.screen = "boot";
-      render();
+      render2();
     }
   } else {
     appState.screen = "boot";
-    render();
+    render2();
   }
   await refresh();
 }
@@ -7271,7 +7287,7 @@ function zkCountSurface() {
 }
 if (zkIncomingKhatmah || zkSection === "khatmahs") {
   zkHideLaunch();
-  const booted = zkLoginReady ? (appState.screen = "boot", render(), zkLoginReady.finally(boot)) : boot();
+  const booted = zkLoginReady ? (appState.screen = "boot", render2(), zkLoginReady.finally(boot)) : boot();
   Promise.resolve(booted).finally(resumeTgLogin);
 } else {
   zkShowLaunch();
@@ -7339,7 +7355,7 @@ async function syncState() {
   const before = JSON.stringify(appState.state);
   try {
     const loaded = await refresh(true);
-    if (loaded && JSON.stringify(appState.state) !== before) render();
+    if (loaded && JSON.stringify(appState.state) !== before) render2();
   } finally {
     syncBusy = false;
   }
