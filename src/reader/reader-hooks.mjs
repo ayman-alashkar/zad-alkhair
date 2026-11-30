@@ -32,6 +32,8 @@ export const showToast = (...args) => reader.showToast(...args);
 export const trimPageDom = (...args) => reader.trimPageDom(...args);
 export const updatePage = (...args) => reader.updatePage(...args);
 /* هل اكتمل إقلاع القارئ (readerBooted في reading-tools.js) */
+export const afterPageFit = (...args) => reader.afterPageFit(...args);
+export const surahGlyphAspect = (...args) => reader.surahGlyphAspect(...args);
 export const isReaderBooted = () => reader.isReaderBooted();
 /* ثوابت من الأقسام القديمة (library.js)، يسجّلها app.js بعد تعريفها، وتُقرأ عند الاستعمال لا عند التحميل. */
 export const readerValues = {};

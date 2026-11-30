@@ -4,15 +4,17 @@
    (scripts/qcf-palettes.json وscripts/bake-qcf-palettes.py)، وهذا ترتيبها في جدول CPAL.
    تُختار المجموعة برقمها (base-palette) فقط: override-colors على خط ملوّن يُسقط Chromium على Windows
    (STATUS_BREAKPOINT) حين يتخلص المتصفح من الخط (٣٠ نوفمبر). */
+import { showToast } from "./reader-hooks.mjs";
+import { storageGet, storageSet } from "./storage.mjs";
 const QCF_PALETTE_ORDER=["lt","la","lj","dt","da","dj"];
 /* لكل خط صفحة عنصر <style> خاص باختيار مجموعاته، يُضاف عند تحميل الخط ويُحذف عند تحريره
    (releaseQcfFonts)، فلا يكبر عنصر واحد مع كل صفحة. */
 const qcfPaletteStyles=new Map();
-function removeQcfPalettes(fam){
+export function removeQcfPalettes(fam){
   qcfPaletteStyles.get(fam)?.remove();
   qcfPaletteStyles.delete(fam);
 }
-function addQcfPalettes(fam){
+export function addQcfPalettes(fam){
   removeQcfPalettes(fam);
   const n=fam.slice(7),page=`.page[data-qfont="${fam}"]`,css=[];
   QCF_PALETTE_ORDER.forEach((key,index)=>css.push(`@font-palette-values --q${n}${key}{font-family:"${fam}";base-palette:${index}}`));
@@ -46,14 +48,18 @@ function setTajweed(on,announce=false){
   if(btn){btn.setAttribute("aria-pressed",String(on));btn.classList.toggle("active",on)}
   if(announce)showToast(on?"تم تفعيل وضع التجويد":"تم إيقاف وضع التجويد");
 }
-{
-  const btn=document.getElementById("tajweedBtn");
-  const strip=document.getElementById("tajweedStrip");
-  if(strip)strip.innerHTML=TAJWEED_LEGEND.map(([title,items])=>`<div class="tj-col"><b>${title}</b>${items.map(([c,name])=>`<span><i class="tj-swatch ${c}"></i>${name}</span>`).join("")}</div>`).join("");
-  /* التجويد لمصحف حفص وحده: في غيره يبقى الزر ظاهرًا معطّلًا، والضغط عليه يقول السبب. */
-  if(btn){btn.hidden=false;btn.onclick=()=>{
-    const r=document.documentElement.dataset.riwaya;
-    if(r&&r!=="hafs"){showToast("ألوان التجويد لرواية حفص فقط");return}
-    setTajweed(document.documentElement.dataset.tajweed!=="on",true)}}
-  setTajweed(storageGet(TAJWEED_KEY,"0")==="1");
+
+/* ربط الأزرار والأحداث، يستدعيه app.js في موضع هذا القسم القديم فلا يتغيّر ترتيب الإقلاع. */
+export function initQcfPalettes(){
+  {
+    const btn=document.getElementById("tajweedBtn");
+    const strip=document.getElementById("tajweedStrip");
+    if(strip)strip.innerHTML=TAJWEED_LEGEND.map(([title,items])=>`<div class="tj-col"><b>${title}</b>${items.map(([c,name])=>`<span><i class="tj-swatch ${c}"></i>${name}</span>`).join("")}</div>`).join("");
+    /* التجويد لمصحف حفص وحده: في غيره يبقى الزر ظاهرًا معطّلًا، والضغط عليه يقول السبب. */
+    if(btn){btn.hidden=false;btn.onclick=()=>{
+      const r=document.documentElement.dataset.riwaya;
+      if(r&&r!=="hafs"){showToast("ألوان التجويد لرواية حفص فقط");return}
+      setTajweed(document.documentElement.dataset.tajweed!=="on",true)}}
+    setTajweed(storageGet(TAJWEED_KEY,"0")==="1");
+  }
 }

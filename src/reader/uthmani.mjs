@@ -3,9 +3,11 @@
    بقايا رموز (&#1621; و#1969). فما يُنسخ أو يُقرأ نصًّا يُؤخذ من نص مشروع تنزيل العثماني
    (data/quran-uthmani/، يولّده scripts/build-quran-uthmani.cjs)، وتبقى مطابقة البحث على المبسّط.
    يُحمَّل ملف السورة عند الضغط على آية، فيكون جاهزًا عند «نسخ»، ويُحفظ مع حزمة التفسير دون اتصال. */
+import { verseParts } from "./quran-structure.mjs";
+import { pad3 } from "./util.mjs";
 const UTHMANI_BASE="/data/quran-uthmani/";
 const uthmaniSurahs=new Map(),uthmaniReady=new Map();
-function uthmaniLoad(s){
+export function uthmaniLoad(s){
   s=Number(s);
   if(!Number.isInteger(s)||s<1||s>114)return Promise.resolve(null);
   if(!uthmaniSurahs.has(s)){
@@ -31,15 +33,15 @@ function uthmaniPick(verses,s,a){
   return words[0].replace(/[ً-ْ]/g,"")==="بسم"?words.slice(4).join(" "):text;
 }
 /* الآية إن كان ملف سورتها قد وصل، وإلا null (لا ينتظر). */
-function uthmaniVerseNow(k){
+export function uthmaniVerseNow(k){
   const v=verseParts(k);
   return uthmaniPick(uthmaniReady.get(v.s),v.s,v.a);
 }
-async function uthmaniVerse(k){
+export async function uthmaniVerse(k){
   const v=verseParts(k);
   return uthmaniPick(await uthmaniLoad(v.s),v.s,v.a);
 }
 /* النص المبسّط حين لا يتوفر العثماني: تُفكّ الرموز الرقمية، و#1969 علامة السجدة. */
-function cleanSimpleQuranText(text){
+export function cleanSimpleQuranText(text){
   return String(text||"").replace(/&#(\d+);/g,(_,code)=>String.fromCodePoint(Number(code))).replace(/\s*#1969\b/g," ۩").replace(/\s{2,}/g," ").trim();
 }

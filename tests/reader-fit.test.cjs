@@ -2,7 +2,7 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const vm=require("node:vm");
-const source=fs.readFileSync(__dirname+"/../src/reader/page-fit.js","utf8");
+const source=require("./helpers/reader-script.cjs").readerScript("page-fit");
 
 function fixture({width=400,height=800,columnWidth=width,page=42,headerCount=0,normalCount=15,widthFit=false,chromeHeight=0}={}){
   const frames=[];
