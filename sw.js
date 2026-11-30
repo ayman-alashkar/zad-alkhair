@@ -289,6 +289,7 @@ self.addEventListener("activate",event=>{
     await repairCachedBaqarah();
     await cleanupOldCaches();
     await self.clients.claim();
+    compactPackCaches().catch(()=>{});
   })());
 });
 
@@ -299,8 +300,37 @@ function isAppData(request){
   const url=new URL(request.url);
   return url.origin===self.location.origin&&request.mode!=="navigate"&&/^\/(data|fonts)\//.test(url.pathname);
 }
+/* ملفات JSON في مخازن الحزم تُحفظ مضغوطة (gzip)، وتُفك عند تقديمها للتطبيق؛ فالتطبيق يرى JSON
+   عاديًا كما كان، وما على الجهاز قريب من حجم التنزيل بدل أضعافه. المتصفح الذي لا يعرف
+   CompressionStream (iOS قبل 16.4) يحفظها كما هي. */
+const GZ_HEADER="x-zad-gz";
+const canGzip=typeof CompressionStream==="function"&&typeof DecompressionStream==="function";
+function isJsonUrl(url){return /\.json(\?|$)/.test(typeof url==="string"?url:url.url)}
+async function packedResponse(url,response){
+  if(!canGzip||!isJsonUrl(url)||response.headers.get(GZ_HEADER))return response;
+  const body=await new Response(response.body.pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+  return new Response(body,{status:200,headers:{"content-type":"application/json; charset=utf-8",[GZ_HEADER]:"1"}});
+}
+function unpacked(hit){
+  if(!hit||hit.headers.get(GZ_HEADER)!=="1")return hit;
+  return new Response(hit.body.pipeThrough(new DecompressionStream("gzip")),{status:200,headers:{"content-type":"application/json; charset=utf-8"}});
+}
+/* من نزّل الحزم قبل الضغط: تُضغط ملفاته في مكانها مرة واحدة دون تنزيل جديد. */
+async function compactPackCaches(){
+  if(!canGzip)return;
+  for(const name of await caches.keys()){
+    if(!name.startsWith(PACK_CACHE_PREFIX)||name===PACK_META_CACHE)continue;
+    const cache=await caches.open(name);
+    for(const req of await cache.keys()){
+      if(!isJsonUrl(req))continue;
+      const hit=await cache.match(req);
+      if(!hit||hit.headers.get(GZ_HEADER))continue;
+      await cache.put(req,await packedResponse(req,hit));
+    }
+  }
+}
 async function cacheFirst(request,primaryCache){
-  const hit=await caches.match(request);
+  const hit=unpacked(await caches.match(request));
   if(hit)return hit;
   const response=await fetch(isAppData(request)?new Request(request,{cache:"no-store"}):request);
   if(cacheable(response)){
@@ -591,7 +621,8 @@ async function checkOfflineLibrary(){
    الحزمة ولا يُعاد تنزيله. والقراءة تبحث في كل المخازن (cacheFirst)، فلا تتغير طرق الجلب. */
 const PACK_META_CACHE="zad-pack-meta";
 const PACKS_URL="./data/offline-packs.json";
-const packCacheName=id=>"zad-pack-"+id;
+const PACK_CACHE_PREFIX="zad-pack-";
+const packCacheName=id=>PACK_CACHE_PREFIX+id;
 const packMarker=id=>"./__zad_pack_"+id+"__";
 async function packsManifest(){
   const meta=await caches.open(PACK_META_CACHE);
@@ -668,7 +699,7 @@ async function downloadPacks(ids){
         const stale=marker&&marker.files&&marker.files[f[0]]&&marker.files[f[0]]!==f[1];
         if(own&&!stale)continue;
         const elsewhere=!stale&&await caches.match(requestFor(f[0]));
-        if(elsewhere){await cache.put(requestFor(f[0]),elsewhere.clone());continue}
+        if(elsewhere){await cache.put(requestFor(f[0]),await packedResponse(f[0],elsewhere.clone()));continue}
         jobs.push({pack:p.id,cache,url:f[0],bytes:f[2],refresh:!!stale});
       }
     }
@@ -705,7 +736,7 @@ async function putPackFile(cache,url){
   try{
     const response=await fetch(new Request(absoluteUrl(url),{credentials:"same-origin",cache:"no-store"}));
     if(!cacheable(response))return false;
-    await cache.put(requestFor(url),response.clone());
+    await cache.put(requestFor(url),await packedResponse(url,response));
     return true;
   }catch(_){return false}
 }
