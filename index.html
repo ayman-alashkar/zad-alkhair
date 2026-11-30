@@ -1111,11 +1111,14 @@ html.zk-launch-open,body.zk-launch-open{width:100%;height:100%;overflow:hidden!i
 .zt-mark{position:relative;display:block;width:40px;height:40px;overflow:hidden}
 .zt-mark img{display:block;width:40px;height:40px}
 :root[data-zk-theme="dark"] .zt-mark img{content:url("icons/zad-mark-reverse.svg")}
-.zt-mark::after{content:"";position:absolute;inset:0;transform:translateX(120%);
-  background:linear-gradient(105deg,transparent 30%,rgba(255,244,205,.95) 50%,transparent 70%);
+/* اللمعة: شكل الشعار ثابت (القناع)، والضوء وحده يعبره من اليمين إلى اليسار مرة عند الفتح.
+   (كانت تحرّك القناع مع الضوء، فتظهر نسخة باهتة من الشعار تنزلق فوقه.) */
+.zt-mark::after,.zc-mark::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(105deg,transparent 40%,rgba(255,248,225,.85) 50%,transparent 60%) no-repeat;background-size:300% 100%;background-position:0 0;
   -webkit-mask:url("icons/zad-mark.svg") center/contain no-repeat;mask:url("icons/zad-mark.svg") center/contain no-repeat;
-  animation:ztShine 1.4s ease-in-out .7s 1 both}
-@keyframes ztShine{to{transform:translateX(-120%)}}
+  animation:ztShine 1.6s cubic-bezier(.45,0,.25,1) .7s 1 both}
+@keyframes ztShine{from{background-position:0 0}to{background-position:100% 0}}
+@media (prefers-reduced-motion:reduce){.zt-mark::after,.zc-mark::after{animation:none;opacity:0}}
 .zt-tools{display:flex;gap:8px}
 .zt-icon-btn{width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid var(--zt-line);border-radius:14px;
   background:var(--zt-surface);color:var(--zt-gold);cursor:pointer;transition:background .2s ease,border-color .2s ease}
@@ -1719,10 +1722,6 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-mark{position:relative;display:block;width:60px;height:60px;overflow:hidden}
 .zc-mark img{display:block;width:60px;height:60px}
 :root[data-zk-theme="dark"] .zc-mark img{content:url("icons/zad-mark.svg")}
-.zc-mark::after{content:"";position:absolute;inset:0;transform:translateX(120%);
-  background:linear-gradient(105deg,transparent 30%,rgba(255,244,205,.95) 50%,transparent 70%);
-  -webkit-mask:url("icons/zad-mark.svg") center/contain no-repeat;mask:url("icons/zad-mark.svg") center/contain no-repeat;
-  animation:ztShine 1.4s ease-in-out .3s 1 both}
 .zc-icon{color:#E4C980}
 .zc-icon .tgicon{display:block;width:44px;height:44px}
 .zc-name{margin:0;font-family:"Aref Ruqaa",serif;font-weight:700;font-size:27px;line-height:1.35;overflow-wrap:anywhere}
