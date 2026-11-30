@@ -32,14 +32,13 @@ function appSources(dir) {
   return { css, js };
 }
 
-/* esbuild يضمّ إلى الملف الموحّد ما يستورده من وحدات (import). الناتج بصيغة esm دون
-   import أو export باقية، فيعمل في <script> عادي، وأسماء الملف الموحّد تبقى عامة كما
-   كانت (تعتمد عليها اختبارات المتصفح) حتى يتحول كله إلى وحدات. لا تحويل للصياغة ولا
-   تصغير؛ يعيد esbuild تنسيق الشيفرة ويحذف التعليقات، فالمصدر الذي يُعدَّل هو src/. */
+/* esbuild يضمّ إلى الملف الموحّد ما يستورده من وحدات (import)، في دالة مغلقة (iife): لا يبقى منه
+   اسم عام على الصفحة. لا تحويل للصياغة ولا تصغير؛ يعيد esbuild تنسيق الشيفرة ويحذف التعليقات،
+   فالمصدر الذي يُعدَّل هو src/. */
 function bundle(dir, source) {
   const result = esbuild.buildSync({
     stdin: { contents: source, resolveDir: dir, sourcefile: "app.js", loader: "js" },
-    bundle: true, format: "esm", target: "esnext", charset: "utf8",
+    bundle: true, format: "iife", target: "esnext", charset: "utf8",
     legalComments: "inline", write: false, logLevel: "silent",
     /* نسخة المصحف (بصمة بياناته وخطوطه) تحل محل __MUSHAF_VERSION__ في src/reader/reader-config.mjs. */
     define: { __MUSHAF_VERSION__: JSON.stringify(mushafVersion()) },
