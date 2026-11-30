@@ -2717,7 +2717,14 @@ html[data-theme="dark"] .zl-upnext{color:#6B6350}
 .rs-r{flex:1;min-height:44px;border:1px solid var(--border,#DED3BD);border-radius:14px;background:var(--chrome,#FFFCF4);color:inherit;font:inherit;font-size:13.5px}
 .rs-r.on{background:var(--brand,#0F5C50);border-color:var(--brand,#0F5C50);color:#FFF9EA;font-weight:600}
 .rs-legend{display:flex;flex-wrap:wrap;gap:6px 12px;padding-top:6px;border-top:1px solid var(--border,#DED3BD);font-size:11px;opacity:.85}
-.rs-legend span{display:inline-flex;align-items:center;gap:5px}.rs-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.rs-legend span,.rs-legend button{display:inline-flex;align-items:center;gap:5px}.rs-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.rs-legend button{font:inherit;color:inherit;background:none;border:0;padding:3px 2px;cursor:pointer;border-bottom:1px dotted currentColor;border-radius:0}
+.rs-legend button.on{font-weight:700;border-bottom-style:solid}
+.rs-term{margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--ui-surface-2,rgba(0,0,0,.04));font-size:13px;line-height:1.8}
+.rs-term b{display:block;margin-bottom:4px;color:var(--ui-accent,#0F5C46)}
+.rs-term p{margin:0}
+.rs-term blockquote{margin:0 0 4px;font-family:var(--font-quran-text,inherit)}
+.rs-term a{display:block;margin-bottom:8px;font-size:11.5px;color:var(--ui-muted,#6b6b6b)}
 .line-inner.dk{display:inline-flex}
 .dk-line{display:block;height:1.33em;width:auto;overflow:visible;fill:var(--quran,#0B1611)}
 .dk-end{fill:var(--ayah-number,#634314)}.dk-end.ghost{opacity:.28}
@@ -2727,7 +2734,9 @@ html[data-theme="dark"] .zl-upnext{color:#6B6350}
 html[data-theme="dark"] .dk-line{--c1:#B794F4;--c2:#F08AE6;--c3:#7FA8FF;--c4:#4FD1C5;--c5:#FFA05C;--c6:#5EDB8A;--c7:#D9A574;--c8:#FF7A8A;--snd:#D9B86A;--waqf:#8FB8D6;--ayah-plus:#F48FB1}
 .dk-c1{fill:var(--c1);stroke:var(--c1)}.dk-c2{fill:var(--c2);stroke:var(--c2)}.dk-c3{fill:var(--c3);stroke:var(--c3)}.dk-c4{fill:var(--c4);stroke:var(--c4)}
 .dk-c5{fill:var(--c5);stroke:var(--c5)}.dk-c6{fill:var(--c6);stroke:var(--c6)}.dk-c7{fill:var(--c7);stroke:var(--c7)}.dk-c8{fill:var(--c8);stroke:var(--c8)}
-.dk-line use[class^="dk-c"]{stroke-width:14;stroke-linejoin:round}
+.dk-line use[class^="dk-c"]{stroke-width:22;stroke-linejoin:round}
+/* خط DigitalKhatt أنحف من QCF: حدّ بلون الحبر نفسه يغمّقه (اختيار أيمن من أربع عيّنات) */
+.dk-line use:not([class^="dk-c"]){stroke:var(--quran,#0B1611);stroke-width:22;stroke-linejoin:round}
 .dk-amp{fill:var(--ayah-plus)}
 .dk-hit{fill:transparent}
 .dk-line g[data-ayah].selected .dk-hit{fill:var(--select)}
