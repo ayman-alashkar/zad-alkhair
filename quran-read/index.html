@@ -2955,6 +2955,11 @@ html[data-theme="dark"] .op-del{color:#F2A49E}
 .qs-page-label span{color:var(--ui-muted,#777)}
 .qs-page input{width:100%;accent-color:var(--green);height:30px;margin:4px 0 0}
 .qs-page-ends{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ui-muted,#888)}
+
+/* النوافذ السفلية فوق لوحة المفاتيح (--kb من reading-tools.mjs) */
+.backdrop{padding-bottom:var(--kb,0px);transition:padding-bottom .18s ease}
+.backdrop .sheet{max-height:min(79vh,calc(100dvh - var(--kb,0px) - 12px))}
+.riwaya-sheet{bottom:var(--kb,0px);max-height:min(88vh,calc(100dvh - var(--kb,0px) - 12px))}
 </style>
 </head>
 <body class="hidden-tools zad-identity">
@@ -6505,6 +6510,15 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     zadReturnHoldTimer = null;
   }
   function initReadingTools() {
+    const vv = window.visualViewport;
+    if (vv) {
+      const kb = () => {
+        const h = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
+        document.documentElement.style.setProperty("--kb", (h > 60 ? h : 0) + "px");
+      };
+      vv.addEventListener("resize", kb, { passive: true });
+      vv.addEventListener("scroll", kb, { passive: true });
+    }
     onGesture("tap", ({ ayah, anchor, gi, point }) => {
       clearWordPick();
       if (gi != null && markOf(gi)?.n) {

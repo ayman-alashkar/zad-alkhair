@@ -3429,6 +3429,15 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     zadReturnHoldTimer = null;
   }
   function initReadingTools() {
+    const vv = window.visualViewport;
+    if (vv) {
+      const kb = () => {
+        const h = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
+        document.documentElement.style.setProperty("--kb", (h > 60 ? h : 0) + "px");
+      };
+      vv.addEventListener("resize", kb, { passive: true });
+      vv.addEventListener("scroll", kb, { passive: true });
+    }
     onGesture("tap", ({ ayah, anchor, gi, point }) => {
       clearWordPick();
       if (gi != null && markOf(gi)?.n) {
