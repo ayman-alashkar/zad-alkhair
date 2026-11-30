@@ -1,20 +1,26 @@
 /* أقسام مستوى الآية: التفسير (المختصر، السعدي، الوجيز)، الإعراب، التصريف، أسباب النزول. */
 import { registerSection, refresh } from "../card.mjs";
-import { TAFSIRS, tafsir, ayahIrab, ayahWords, wordLayers, nuzool } from "../data.mjs";
+import { TAFSIRS, tafsir, tafsirRecord, ayahIrab, ayahWords, wordLayers, nuzool } from "../data.mjs";
 import { tafsirFadlForSurah } from "../../tafsir.mjs";
-import { esc, node, para, ref, surahName, shareBlock, SOURCE_CENTER } from "./util.mjs";
+import { esc, node, para, ref, surahName, shareBlock, AR, SOURCE_CENTER } from "./util.mjs";
 
 const TAFSIR_SOURCE = {
   "al-mukhtasar": `المختصر في تفسير القرآن الكريم، ${SOURCE_CENTER}`,
   "al-saadi": `تفسير السعدي، عن ${SOURCE_CENTER}`,
   "al-wajeez": "التفسير الوجيز، د. وهبة الزحيلي",
+  "al-baghawi": `معالم التنزيل للبغوي، عن ${SOURCE_CENTER}`,
+  "al-qurtubi": "الجامع لأحكام القرآن للقرطبي، عن ترتيل (مكتبة QUL)",
 };
 /* آخر تفسير اختاره المستخدم؛ والوجيز أولًا كما كان في زاد الخير. */
 const BOOK_KEY = "zad:tafsir-book";
 let book = "al-wajeez";
 try { const b = localStorage.getItem(BOOK_KEY); if (TAFSIRS.some(t => t.id === b)) book = b; } catch {}
-/* علامات المختصر _…_ حول الكلمات المفسَّرة تصير إبرازًا، وتُفصل الفقرات عند الأسطر الجديدة. */
-const rich = text => esc(text).replace(/_([^_\n]+)_/g, '<span class="zc-em">$1</span>');
+/* علامات المختصر _…_ حول الكلمات المفسَّرة تصير إبرازًا، وحواشي القرطبي [[…]] حاشية صغيرة،
+   والآيات بين ﴿…﴾ بلون الآية. تُفصل الفقرات عند الأسطر الجديدة. */
+const rich = text => esc(text)
+  .replace(/_([^_\n]+)_/g, '<span class="zc-em">$1</span>')
+  .replace(/\[\[([^\]]+)\]\]/g, '<span class="zc-fn">$1</span>')
+  .replace(/﴿([^﴾]+)﴾/g, '<span class="zc-em">﴿$1﴾</span>');
 const paras = (text, where, fmt = esc, cls = "") => text.split(/\n+/).filter(Boolean).map(t => para(fmt(t), where, cls)).join("");
 
 registerSection({
@@ -26,8 +32,9 @@ registerSection({
     return book === "al-wajeez" ? { label: "اقرأ المزيد", run: () => window.dispatchEvent(new CustomEvent("zad:tafsir-author")) } : null;
   },
   async render(ctx) {
-    const text = await tafsir(book, ctx.surah, ctx.ayah);
+    const rec = await tafsirRecord(book, ctx.surah, ctx.ayah), text = rec && rec.text;
     const label = TAFSIRS.find(t => t.id === book).label;
+    const range = rec && rec.to > rec.from ? `<div class="zc-note">تفسير الآيات ${AR(rec.from)}–${AR(rec.to)} معًا</div>` : "";
     let fadl = "";
     if (book === "al-wajeez") {
       try {
@@ -38,7 +45,7 @@ registerSection({
     const box = node(`<div class="zc-stack">
       <div class="zc-chips"></div>
       <div class="ref">${esc(await ref(ctx))}</div>
-      ${text ? paras(text, `التفسير: ${label}`, book === "al-mukhtasar" ? rich : esc, "tafsir") : '<div class="zc-none">لم يُنزَّل هذا التفسير بعد</div>'}
+      ${range}${text ? paras(text, `التفسير: ${label}`, rich, "tafsir") : '<div class="zc-none">لم يُنزَّل هذا التفسير بعد</div>'}
       ${fadl}</div>`);
     const chips = box.querySelector(".zc-chips");
     for (const t of TAFSIRS) {
@@ -50,7 +57,7 @@ registerSection({
   },
   async shareText(ctx) {
     const text = await tafsir(book, ctx.surah, ctx.ayah);
-    return text && shareBlock(`التفسير ${TAFSIRS.find(t => t.id === book).label}`, text.replace(/_([^_\n]+)_/g, "$1"), TAFSIR_SOURCE[book], ctx);
+    return text && shareBlock(`التفسير ${TAFSIRS.find(t => t.id === book).label}`, text.replace(/_([^_\n]+)_/g, "$1").replace(/\[\[([^\]]+)\]\]/g, "($1)"), TAFSIR_SOURCE[book], ctx);
   },
 });
 

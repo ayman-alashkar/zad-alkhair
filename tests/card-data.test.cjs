@@ -38,3 +38,18 @@ test("spot checks: 2:74 mukhtasar, page 11 fawaed, al-Baqarah goals, nuzool for 
   assert.match(read("data/surah-goals.json").surahs["2"],/الخلافة في الأرض/);
   const z=read("data/nuzool.json");assert.equal(Object.keys(z.ayahs).length,201);assert.ok(z.ayahs["2:89"]);
 });
+
+test("Baghawi and Qurtubi cover every ayah, with grouped ayahs stored once",()=>{
+
+  for(const book of ["al-baghawi","al-qurtubi"]){
+    let n=0;
+    for(let s=1;s<=114;s++){
+      const S=JSON.parse(fs.readFileSync(path.join(__dirname,"..",`data/tafsir/${book}/${String(s).padStart(3,"0")}.json`),"utf8"));
+      for(const [a,r] of Object.entries(S.ayahs)){n++;if(r.same)assert.ok(S.ayahs[r.same].text&&r.same<Number(a),`${book} ${s}:${a}`);else assert.ok(r.text.length>0)}
+    }
+    assert.equal(n,6236,book);
+  }
+  const Q2=JSON.parse(fs.readFileSync(path.join(__dirname,"..","data/tafsir/al-qurtubi/002.json"),"utf8"));
+  assert.deepEqual(Q2.ayahs[2],{same:1});   // «الم» و«ذلك الكتاب» معًا
+  assert.ok(Q2.ayahs[3].text.startsWith("فِيهَا")&&Q2.ayahs[3].text.includes("[[سورة يوسف"));
+});

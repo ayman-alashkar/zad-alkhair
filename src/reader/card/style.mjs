@@ -31,6 +31,10 @@ html[data-theme="dark"] .zc-sheet{--c1:#B794F4;--c2:#F08AE6;--c3:#7FA8FF;--c4:#4
 .zc-form{display:flex;justify-content:center;padding-top:6px;color:var(--ui-accent)}
 .zc-form-text{font:400 26px/1.6 Amiri,serif}
 .zc-em{color:var(--ui-accent);font-weight:700}
+.zc-fn{font-size:.72em;color:var(--ui-muted);vertical-align:.2em;padding:0 2px}
+.zc-fn::before{content:"["}.zc-fn::after{content:"]"}
+.zc-chips{overflow-x:auto;scrollbar-width:none}
+.zc-chip{white-space:nowrap;padding:0 8px}
 .zc-grp{display:flex;align-items:center;gap:12px;padding:8px;border-top:1px solid var(--ui-line);color:var(--ui-text)}
 .zc-grp.me{background:var(--ui-accent-soft);border-radius:14px;border-top-color:transparent}
 .zc-grp.me+.zc-grp{border-top-color:transparent}

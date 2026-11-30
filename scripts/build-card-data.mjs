@@ -7,6 +7,9 @@
 //   data/tafsir/al-mukhtasar/   المختصر في تفسير القرآن الكريم
 //   data/tafsir/al-saadi/       تيسير الكريم الرحمن (السعدي)
 //   data/i3rab/markaz-tafsir/   إعراب الآية كاملة
+//   data/tafsir/al-baghawi/     معالم التنزيل (البغوي)، من quran.db أيضًا
+//   data/tafsir/al-qurtubi/     الجامع لأحكام القرآن (القرطبي)، من data/tafsir-src/qul-qurtubi.json.gz (مكتبة QUL)
+// وفيهما الآيات التي يجمعها التفسير في نص واحد: النص مع أولاها، وفي البقية {same: رقم أولاها}.
 // وملفات صغيرة كاملة:
 //   data/nuzool.json            أسباب النزول، للآيات التي لها سبب (201 آية)
 //   data/fawaed.json            فوائد كل صفحة من المختصر
@@ -33,8 +36,9 @@ const ATTR = { source: "مركز تفسير للدراسات القرآنية �
 const files = new Map();
 const json = o => JSON.stringify(o) + "\n";
 
-function perSurah(dir, table, source_id, title) {
-  const T = SRC.tables[table];
+/* group: الآيات المتتالية التي نصها واحد (تفسير يجمع آيات) يُخزَّن نصها مع أولاها، وفي البقية
+   {same: رقم أولاها}، فلا يتكرر النص. attr/T: لمصدر غير لقطة مركز تفسير. */
+function perSurah(dir, table, source_id, title, { T = SRC.tables[table], attr = ATTR, group = false } = {}) {
   const by = new Map();
   for (const [s, a, t] of T.rows) { if (!by.has(s)) by.set(s, {}); by.get(s)[a] = clean(t); }
   const surah_files = [], manifestFiles = [];
@@ -42,10 +46,12 @@ function perSurah(dir, table, source_id, title) {
   for (const S of SURAHS) {
     const got = by.get(S.number) || {};
     const ayahs = {};
+    let first = 0;
     for (let a = 1; a <= S.ayahs; a++) {
       const text = got[a];
       if (!text) fail(`${table} ${S.number}:${a} فارغ أو ناقص`);
-      ayahs[a] = { text, sha256: sha(text) };
+      if (group && a > 1 && text === got[a - 1]) ayahs[a] = { same: first };
+      else { ayahs[a] = { text, sha256: sha(text) }; first = a; }
       total++;
     }
     if (Object.keys(got).length !== S.ayahs) fail(`${table} سورة ${S.number}: ${Object.keys(got).length} آية لا ${S.ayahs}`);
@@ -57,12 +63,20 @@ function perSurah(dir, table, source_id, title) {
   }
   if (total !== 6236) fail(`${table}: ${total} آية`);
   files.set(`${dir}/index.json`, json({ schema_version: 1, source_id, title, total_ayah_records: total, surah_files }));
-  files.set(`${dir}/manifest.json`, json({ dataset: `زاد الخير — ${title}`, schema_version: 1, ...ATTR, from: T.from, counts: { surahs: 114, ayah_records: total }, files: manifestFiles }));
+  files.set(`${dir}/manifest.json`, json({ dataset: `زاد الخير — ${title}`, schema_version: 1, ...attr, from: T.from, counts: { surahs: 114, ayah_records: total }, files: manifestFiles }));
 }
 
 perSurah("data/tafsir/al-mukhtasar", "mukhtasar", "markaz_tafsir_al_mukhtasar", "المختصر في تفسير القرآن الكريم");
 perSurah("data/tafsir/al-saadi", "saadi", "al_saadi_taysir", "تيسير الكريم الرحمن في تفسير كلام المنان (السعدي)");
 perSurah("data/i3rab/markaz-tafsir", "irab", "markaz_tafsir_i3rab", "إعراب القرآن الكريم (مركز تفسير)");
+perSurah("data/tafsir/al-baghawi", "baghawi", "al_baghawi_maalim", "معالم التنزيل (تفسير البغوي)", { group: true });
+{
+  const Q = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, "data/tafsir-src/qul-qurtubi.json.gz"))));
+  perSurah("data/tafsir/al-qurtubi", "qurtubi", "al_qurtubi_jami", "الجامع لأحكام القرآن (تفسير القرطبي)", {
+    T: { from: Q.via, rows: Q.rows }, group: true,
+    attr: { source: Q.source, license: "بإذن ترتيل (Tarteel)", source_sha256: sha(JSON.stringify(Q.rows)) },
+  });
+}
 
 // أسباب النزول: {"س:آ": النص}
 {
