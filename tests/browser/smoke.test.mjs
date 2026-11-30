@@ -1471,3 +1471,62 @@ test("a pending Telegram login resumes after the page reloads", async () => {
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+/* «حسابي»: يظهر في القائمة بعد ?account، والدخول بتيليغرام لحساب جديد يسأل الاسم والكنية
+   (خانتان إلزاميتان، اسم تيليغرام مقترح)، ثم تظهر الشاشة باسمه، والخروج ينسى الرمز،
+   والرجوع يغلق الشاشة. */
+test("my account signs in with Telegram, asks a new account its name, and signs out", async () => {
+  const nonce = "abcdefabcdefabcdefabcdefabcdef12";
+  const token = "c".repeat(64);
+  const finishes = [];
+  const outs = [];
+  const { page, errors, context } = await appPage({ rpc: {
+    account_tg_start: nonce,
+    account_me: { first_name: "سالم", family_name: "العلي", birth_date: "1990-05-01", gender: "m", nationality: "SY", phone: "+963944000111", complete: true, providers: ["telegram"] } } });
+  await context.route(/\/rpc\/account_tg_finish/, route => {
+    const body = JSON.parse(route.request().postData());
+    finishes.push(body);
+    const reply = finishes.length < 2 ? { ok: false, pending: true }
+      : !body.p_phone ? { ok: false, need_profile: true, first: "Salem", family: "" }
+      : { ok: true, token, new: true, memberships: [] };
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(reply) });
+  });
+  await context.route(/\/rpc\/account_sign_out/, route => {
+    outs.push(JSON.parse(route.request().postData()));
+    route.fulfill({ status: 200, contentType: "application/json", body: "true" });
+  });
+  await page.goto(`${BASE}/`, { waitUntil: "load" });
+  assert.equal(await page.locator("#zt-account").isHidden(), true, "hidden until the trial is opened");
+  await page.goto(`${BASE}/?account`, { waitUntil: "load" });
+  await page.click("#zt-menu-btn");
+  await page.click("#zt-account");
+  await page.click("#zc-tg");
+  await page.waitForSelector("#zc-first", { timeout: 10000 });
+  assert.equal(await page.inputValue("#zc-first"), "Salem", "the Telegram name is suggested");
+  assert.equal(await page.isDisabled("#zc-save"), true, "no family name, no button");
+  await page.fill("#zc-first", "سالم");
+  await page.fill("#zc-family", "العلي");
+  assert.equal(await page.isDisabled("#zc-save"), true, "birth date, gender and phone are required too");
+  await page.fill("#zc-birth", "1990-05-01");
+  await page.click(".zc-seg-opt:has(input[value=\"m\"])");
+  await page.selectOption("#zc-nation", "SY");
+  await page.selectOption("#zc-code", "SY");
+  await page.fill("#zc-phone", "0944 000 111");
+  assert.equal(await page.isDisabled("#zc-save"), false);
+  await page.click("#zc-save");
+  await page.waitForSelector("#zc-out");
+  assert.match(await page.textContent("#zc-name"), /سالم العلي/);
+  assert.equal(finishes.at(-1).p_family, "العلي");
+  assert.deepEqual([finishes.at(-1).p_birth, finishes.at(-1).p_gender, finishes.at(-1).p_nationality, finishes.at(-1).p_phone], ["1990-05-01", "m", "SY", "+963944000111"],
+    "the leading zero and spaces are dropped and the country code added");
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:account")).token), token);
+  assert.equal(await page.evaluate(() => localStorage.getItem("zad:account-tg")), null, "the pending request is cleared");
+  await page.click("#zc-out");
+  await page.waitForFunction(() => !localStorage.getItem("zad:account"));
+  assert.deepEqual(outs, [{ p_token: token, p_everywhere: false }]);
+  await page.waitForSelector("#zc-tg");
+  await page.goBack();
+  await page.waitForSelector("#zc-screen", { state: "hidden" });
+  assert.deepEqual(errors, []);
+  await context.close();
+});

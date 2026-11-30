@@ -1703,6 +1703,77 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .tb-menu-head{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;padding:.55rem .75rem .7rem;margin-bottom:.3rem;border-bottom:1px solid rgba(228,201,128,.16);color:var(--ivory)}
 .tb-menu-head b{flex:1 1 100%;font-weight:650;font-size:.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tb-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ── «حسابي» (my-account.mjs): على أساس صفحة الأذكار وألوانها ── */
+.zc-body{gap:14px}
+.zc-hero{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 18px 22px;border-radius:24px;text-align:center;
+  background:radial-gradient(circle at 30% 20%,rgba(228,201,128,.16),transparent 18rem),linear-gradient(145deg,#0D3C35,#082D29);color:#FFF9EA;
+  box-shadow:0 18px 40px -22px rgba(6,40,35,.65)}
+:root[data-zk-theme="dark"] .zc-hero{color:#173E35;border:1px solid rgba(228,201,128,.32);
+  background:radial-gradient(circle at 100% 0%,rgba(197,154,74,.18),transparent 28rem),linear-gradient(135deg,#FFFEFA 0%,#F4EDDE 100%);
+  box-shadow:0 22px 50px -26px rgba(0,0,0,.7)}
+:root[data-zk-theme="dark"] .zc-sub{color:#6B6350}
+:root[data-zk-theme="dark"] .zc-chip{background:rgba(197,154,74,.16);color:#8E6A28}
+:root[data-zk-theme="dark"] .zc-icon{color:#8E6A28}
+/* الشعار حرًّا كما في ترأس الرئيسية: الشعار المعكوس على الأخضر نهارًا، والأصلي على العاجي ليلًا. */
+.zc-mark{position:relative;display:block;width:60px;height:60px;overflow:hidden}
+.zc-mark img{display:block;width:60px;height:60px}
+:root[data-zk-theme="dark"] .zc-mark img{content:url("icons/zad-mark.svg")}
+.zc-mark::after{content:"";position:absolute;inset:0;transform:translateX(120%);
+  background:linear-gradient(105deg,transparent 30%,rgba(255,244,205,.95) 50%,transparent 70%);
+  -webkit-mask:url("icons/zad-mark.svg") center/contain no-repeat;mask:url("icons/zad-mark.svg") center/contain no-repeat;
+  animation:ztShine 1.4s ease-in-out .3s 1 both}
+.zc-icon{color:#E4C980}
+.zc-icon .tgicon{display:block;width:44px;height:44px}
+.zc-name{margin:0;font-family:"Aref Ruqaa",serif;font-weight:700;font-size:27px;line-height:1.35;overflow-wrap:anywhere}
+.zc-sub{margin:0;font-size:13px;line-height:1.8;color:rgba(255,249,234,.74)}
+.zc-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:rgba(228,201,128,.16);color:#E4C980;font-size:12px;font-weight:600}
+.zc-chip .tgicon{width:14px;height:14px}
+/* بطاقة الحساب ليلًا عاجية كبطاقة المواقيت (.zt-prayer). */
+.zc-tg{width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:16px;
+  background:linear-gradient(135deg,#34A6DA,#1F86B9);color:#fff;font:inherit;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;
+  box-shadow:0 15px 30px -18px rgba(28,122,167,.75);transition:transform .15s ease}
+.zc-tg:active{transform:scale(.98)}
+.zc-tg .tgicon{width:20px;height:20px}
+.zc-note{margin:0;text-align:center;font-size:12px;line-height:1.8;color:var(--zt-muted)}
+.zc-list{display:flex;flex-direction:column;border:1px solid var(--zt-line);border-radius:22px;background:var(--zt-surface);overflow:hidden}
+.zc-row{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 16px;border:0;background:transparent;color:var(--zt-ink);
+  font:inherit;font-size:14.5px;text-align:start;cursor:pointer}
+.zc-row+.zc-row{border-top:1px solid var(--zt-line)}
+.zc-row:active{background:var(--zt-gold-soft)}
+.zc-row>svg{width:21px;height:21px;flex:none;fill:none;stroke:var(--zt-gold);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.zc-row>span{flex:1}
+.zc-row .zc-chev{width:16px;height:16px;stroke:var(--zt-muted)}
+.zc-row.danger{color:#B04A3F}
+.zc-row.danger>svg{stroke:#B04A3F}
+:root[data-zk-theme="dark"] .zc-row.danger{color:#E8907F}
+:root[data-zk-theme="dark"] .zc-row.danger>svg{stroke:#E8907F}
+.zc-form{display:flex;flex-direction:column;gap:12px;padding:18px;border:1px solid var(--zt-line);border-radius:22px;background:var(--zt-surface)}
+.zc-form label{display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--zt-muted)}
+.zc-form input{min-height:50px;box-sizing:border-box;padding:0 14px;border:1px solid var(--zt-line);border-radius:14px;background:var(--zt-bg);
+  color:var(--zt-ink);font:inherit;font-size:16px;outline:none}
+.zc-form input:focus{border-color:var(--zt-gold);box-shadow:0 0 0 3px var(--zt-gold-soft)}
+.zc-form .zt-btn{margin-top:4px}
+.zc-form .zt-btn:disabled{opacity:.45;cursor:default}
+.zc-cancel{align-self:center;min-height:44px;padding:0 18px;border:0;background:transparent;color:var(--zt-muted);font:inherit;font-size:13px;cursor:pointer}
+.zc-field{display:flex;flex-direction:column;gap:6px}
+.zc-field>span{font-size:12.5px;font-weight:600;color:var(--zt-muted)}
+.zc-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border:1px solid var(--zt-line);border-radius:14px;background:var(--zt-bg)}
+.zc-seg-opt{position:relative;display:block}
+.zc-seg-opt input{position:absolute;opacity:0;pointer-events:none}
+.zc-seg-opt span{display:flex;align-items:center;justify-content:center;min-height:42px;border-radius:11px;color:var(--zt-ink);font-size:14.5px;cursor:pointer}
+.zc-seg-opt input:checked+span{background:var(--zt-active);color:var(--zt-on-active);font-weight:600}
+.zc-seg-opt input:focus-visible+span{box-shadow:0 0 0 3px var(--zt-gold-soft)}
+.zc-phone{display:flex;gap:8px;direction:ltr}
+.zc-phone select{flex:0 0 auto;max-width:46%;min-height:50px;padding:0 10px;border:1px solid var(--zt-line);border-radius:14px;background:var(--zt-bg);
+  color:var(--zt-ink);font:inherit;font-size:14px;direction:rtl}
+.zc-phone input{flex:1;min-width:0;min-height:50px;box-sizing:border-box;padding:0 14px;border:1px solid var(--zt-line);border-radius:14px;
+  background:var(--zt-bg);color:var(--zt-ink);font:inherit;font-size:16px;outline:none;direction:ltr;text-align:left}
+.zc-phone input:focus,.zc-phone select:focus{border-color:var(--zt-gold);box-shadow:0 0 0 3px var(--zt-gold-soft);outline:none}
+.zc-form input[type="date"]{direction:rtl;text-align:right}
+.zc-select{min-height:50px;padding:0 12px;border:1px solid var(--zt-line);border-radius:14px;background:var(--zt-bg);color:var(--zt-ink);font:inherit;font-size:15px}
+.zc-select:focus{border-color:var(--zt-gold);box-shadow:0 0 0 3px var(--zt-gold-soft);outline:none}
+:root[data-zk-theme="dark"] .zc-form input,:root[data-zk-theme="dark"] .zc-form select{color-scheme:dark}
 </style>
 
 
@@ -1740,6 +1811,10 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m-4-4 4 4 4-4M5 17v3h14v-3"/></svg>
                 <span>حمّل التطبيق</span>
               </a>
+              <button type="button" role="menuitem" id="zt-account" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/></svg>
+                <span>حسابي</span>
+              </button>
               <div class="zt-menu-label">دليل زاد الخير</div>
               <a href="/quran-index/" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v15M3 4c4-1 6 0 9 2 3-2 5-3 9-2v15c-4-1-6 0-9 2-3-2-5-3-9-2Z"/></svg><span>الفهرس والقراء</span></a>
               <a href="khatmahs/" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 5"/></svg><span>كيف تعمل الختمات؟</span></a>
@@ -1790,6 +1865,18 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
     </div>
   </header>
   <div class="za-body" id="za-body"></div>
+</section>
+
+<!-- «حسابي» (my-account.mjs): الدخول إلى الحساب، والاسم، والخروج. ترأسه كترأس صفحة الأذكار. -->
+<section class="zw-screen za-screen zc-screen" id="zc-screen" aria-label="حسابي" hidden>
+  <div class="zt-pattern" aria-hidden="true"></div>
+  <header class="zp-head za-head">
+    <h2 id="zc-title">حسابي</h2>
+    <div class="zt-tools">
+      <button class="zt-icon-btn" id="zc-back" type="button" aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+    </div>
+  </header>
+  <div class="za-body zc-body" id="zc-body"></div>
 </section>
 
 <!-- شاشة العدّ لـ«وردك اليوم» (friday-wird.js): تتبع الوضع النهاري والليلي، فوق الشريط السفلي. -->
@@ -2501,22 +2588,22 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
     if (zuOff()) return;
     const store = zuRead(), day = zuDay(), oldest = zuDay(Date.now() - ZU_KEEP_DAYS * 864e5);
     for (const d of Object.keys(store)) if (d < oldest) delete store[d];
-    const row = store[day] || (store[day] = {});
+    const row2 = store[day] || (store[day] = {});
     for (const [key, n] of Object.entries(counts)) {
       if (!ZU_KEYS.includes(key) || !(n > 0)) continue;
-      row[key] = (row[key] || 0) + Math.round(n);
+      row2[key] = (row2[key] || 0) + Math.round(n);
     }
-    if (!Object.keys(row).length) delete store[day];
+    if (!Object.keys(row2).length) delete store[day];
     zuWrite(store);
   }
   function zuSubtract(day, sent) {
-    const store = zuRead(), row = store[day];
-    if (!row) return;
+    const store = zuRead(), row2 = store[day];
+    if (!row2) return;
     for (const [key, n] of Object.entries(sent)) {
-      row[key] = (row[key] || 0) - n;
-      if (row[key] <= 0) delete row[key];
+      row2[key] = (row2[key] || 0) - n;
+      if (row2[key] <= 0) delete row2[key];
     }
-    if (!Object.keys(row).length) delete store[day];
+    if (!Object.keys(row2).length) delete store[day];
     zuWrite(store);
   }
   var zuShown = null;
@@ -3670,6 +3757,552 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
   var zkShowLaunch = (...args) => bootstrap.zkShowLaunch(...args);
   var zkSyncSection = (...args) => bootstrap.zkSyncSection(...args);
 
+  // src/home/phone-codes.mjs
+  var PHONE_CODES = [
+    ["SY", "سوريا", "963"],
+    ["SA", "السعودية", "966"],
+    ["EG", "مصر", "20"],
+    ["JO", "الأردن", "962"],
+    ["LB", "لبنان", "961"],
+    ["PS", "فلسطين", "970"],
+    ["IQ", "العراق", "964"],
+    ["AE", "الإمارات", "971"],
+    ["KW", "الكويت", "965"],
+    ["QA", "قطر", "974"],
+    ["BH", "البحرين", "973"],
+    ["OM", "عُمان", "968"],
+    ["YE", "اليمن", "967"],
+    ["LY", "ليبيا", "218"],
+    ["TN", "تونس", "216"],
+    ["DZ", "الجزائر", "213"],
+    ["MA", "المغرب", "212"],
+    ["SD", "السودان", "249"],
+    ["MR", "موريتانيا", "222"],
+    ["SO", "الصومال", "252"],
+    ["DJ", "جيبوتي", "253"],
+    ["KM", "جزر القمر", "269"],
+    ["TR", "تركيا", "90"],
+    ["DE", "ألمانيا", "49"],
+    ["SE", "السويد", "46"],
+    ["NL", "هولندا", "31"],
+    ["FR", "فرنسا", "33"],
+    ["GB", "المملكة المتحدة", "44"],
+    ["US", "الولايات المتحدة", "1"],
+    ["CA", "كندا", "1"],
+    ["JP", "اليابان", "81"],
+    ["MY", "ماليزيا", "60"],
+    ["ID", "إندونيسيا", "62"],
+    ["PK", "باكستان", "92"],
+    ["IN", "الهند", "91"],
+    ["BD", "بنغلاديش", "880"],
+    ["AT", "النمسا", "43"],
+    ["BE", "بلجيكا", "32"],
+    ["CH", "سويسرا", "41"],
+    ["DK", "الدنمارك", "45"],
+    ["NO", "النرويج", "47"],
+    ["FI", "فنلندا", "358"],
+    ["IT", "إيطاليا", "39"],
+    ["ES", "إسبانيا", "34"],
+    ["GR", "اليونان", "30"],
+    ["CY", "قبرص", "357"],
+    ["IE", "أيرلندا", "353"],
+    ["AU", "أستراليا", "61"],
+    ["NZ", "نيوزيلندا", "64"],
+    ["BR", "البرازيل", "55"],
+    ["AR", "الأرجنتين", "54"],
+    ["CN", "الصين", "86"],
+    ["KR", "كوريا الجنوبية", "82"],
+    ["SG", "سنغافورة", "65"],
+    ["IR", "إيران", "98"],
+    ["AF", "أفغانستان", "93"],
+    ["AZ", "أذربيجان", "994"],
+    ["KZ", "كازاخستان", "7"],
+    ["RU", "روسيا", "7"],
+    ["UA", "أوكرانيا", "380"],
+    ["NG", "نيجيريا", "234"],
+    ["SN", "السنغال", "221"],
+    ["TD", "تشاد", "235"],
+    ["ER", "إريتريا", "291"],
+    ["ET", "إثيوبيا", "251"],
+    ["KE", "كينيا", "254"],
+    ["ZA", "جنوب أفريقيا", "27"]
+  ];
+  var ZONE_COUNTRY = {
+    "Asia/Damascus": "SY",
+    "Asia/Riyadh": "SA",
+    "Africa/Cairo": "EG",
+    "Asia/Amman": "JO",
+    "Asia/Beirut": "LB",
+    "Asia/Gaza": "PS",
+    "Asia/Hebron": "PS",
+    "Asia/Baghdad": "IQ",
+    "Asia/Dubai": "AE",
+    "Asia/Kuwait": "KW",
+    "Asia/Qatar": "QA",
+    "Asia/Bahrain": "BH",
+    "Asia/Muscat": "OM",
+    "Asia/Aden": "YE",
+    "Africa/Tripoli": "LY",
+    "Africa/Tunis": "TN",
+    "Africa/Algiers": "DZ",
+    "Africa/Casablanca": "MA",
+    "Africa/Khartoum": "SD",
+    "Africa/Nouakchott": "MR",
+    "Europe/Istanbul": "TR",
+    "Europe/Berlin": "DE",
+    "Europe/Stockholm": "SE",
+    "Europe/Amsterdam": "NL",
+    "Europe/Paris": "FR",
+    "Europe/London": "GB",
+    "Asia/Tokyo": "JP",
+    "Asia/Kuala_Lumpur": "MY",
+    "Asia/Jakarta": "ID",
+    "Asia/Karachi": "PK",
+    "Asia/Kolkata": "IN",
+    "Asia/Dhaka": "BD",
+    "Europe/Vienna": "AT",
+    "Europe/Brussels": "BE",
+    "Europe/Zurich": "CH",
+    "Europe/Copenhagen": "DK",
+    "Europe/Oslo": "NO",
+    "Europe/Rome": "IT",
+    "Europe/Madrid": "ES",
+    "Australia/Sydney": "AU",
+    "America/Toronto": "CA",
+    "America/New_York": "US"
+  };
+  function guessCountry() {
+    try {
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      if (ZONE_COUNTRY[zone]) return ZONE_COUNTRY[zone];
+      if (zone.startsWith("America/")) return "US";
+    } catch (_) {
+    }
+    return "SY";
+  }
+  function splitPhone(phone, preferred) {
+    const digits = String(phone || "").replace(/^\+/, "");
+    let best = null;
+    for (const [iso, , code] of PHONE_CODES) {
+      if (!digits.startsWith(code)) continue;
+      if (!best || code.length > best[2].length || code.length === best[2].length && iso === preferred) best = [iso, , code];
+    }
+    return best ? [best[0], digits.slice(best[2].length)] : [preferred || guessCountry(), ""];
+  }
+  function joinPhone(iso, local) {
+    const entry = PHONE_CODES.find((c) => c[0] === iso);
+    if (!entry) return "";
+    const digits = String(local || "").replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776)).replace(/\D/g, "").replace(/^0+/, "");
+    const full = entry[2] + digits;
+    return digits.length >= 6 && full.length <= 15 ? "+" + full : "";
+  }
+
+  // src/shared/account-session.mjs
+  var ACCOUNT_KEY = "zad:account";
+  var ACCOUNT_BETA_KEY = "zad:account-beta";
+  function accountSession() {
+    try {
+      const s = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || "null");
+      return s && typeof s.token === "string" && /^[0-9a-f]{64}$/.test(s.token) ? s : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function accountSave(token, me) {
+    const s = {
+      token,
+      first: me && me.first_name || "",
+      family: me && me.family_name || "",
+      providers: me && me.providers || [],
+      birth: me && me.birth_date || "",
+      gender: me && me.gender || "",
+      nationality: me && me.nationality || "",
+      phone: me && me.phone || "",
+      complete: !me || me.complete !== false
+    };
+    try {
+      localStorage.setItem(ACCOUNT_KEY, JSON.stringify(s));
+    } catch (_) {
+    }
+    return s;
+  }
+  function accountClear() {
+    try {
+      localStorage.removeItem(ACCOUNT_KEY);
+    } catch (_) {
+    }
+  }
+  function accountVisible() {
+    try {
+      const q = new URLSearchParams(location.search);
+      if (q.has("account")) localStorage.setItem(ACCOUNT_BETA_KEY, "1");
+      else if (q.has("noaccount")) localStorage.removeItem(ACCOUNT_BETA_KEY);
+      return !!accountSession() || localStorage.getItem(ACCOUNT_BETA_KEY) === "1";
+    } catch (_) {
+      return !!accountSession();
+    }
+  }
+
+  // src/home/my-account.mjs
+  var PENDING_KEY = "zad:account-tg";
+  var PENDING_MS = 15 * 60 * 1e3;
+  var pollTimer = null;
+  var wake = null;
+  var ICONS = {
+    edit: `<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>`,
+    out: `<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/>`,
+    outAll: `<rect x="3" y="4" width="13" height="10" rx="2"/><path d="M8 18h3M17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V9"/>`,
+    trash: `<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>`
+  };
+  var CHEV = `<svg class="zc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>`;
+  var row = (id, icon, label, cls = "") => `<button class="zc-row${cls ? " " + cls : ""}" id="${id}" type="button">
+  <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg><span>${label}</span>${cls ? "" : CHEV}</button>`;
+  var tgUrl = (nonce) => `https://t.me/${BOT_USERNAME}?start=acct_${nonce}`;
+  function pendingGet() {
+    try {
+      const p = JSON.parse(localStorage.getItem(PENDING_KEY) || "null");
+      if (p && /^[0-9a-f]{32}$/.test(p.nonce) && Date.now() - p.at < PENDING_MS) return p;
+    } catch (_) {
+    }
+    pendingClear();
+    return null;
+  }
+  function pendingClear() {
+    try {
+      localStorage.removeItem(PENDING_KEY);
+    } catch (_) {
+    }
+  }
+  function stopPolling() {
+    clearInterval(pollTimer);
+    pollTimer = null;
+    if (wake) {
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("pageshow", wake);
+      window.removeEventListener("focus", wake);
+      wake = null;
+    }
+  }
+  var screen = () => document.getElementById("zc-screen");
+  function zcIsOpen() {
+    const s = screen();
+    return !!(s && !s.hidden);
+  }
+  function show(title, html) {
+    const s = screen();
+    if (!s) return;
+    document.getElementById("zc-title").textContent = title;
+    document.getElementById("zc-body").innerHTML = html;
+    if (s.hidden) {
+      s.hidden = false;
+      document.body.classList.add("zc-open");
+      zkArmRootGuard();
+    }
+  }
+  function zcClose() {
+    const s = screen();
+    if (!s || s.hidden) return false;
+    stopPolling();
+    s.hidden = true;
+    document.body.classList.remove("zc-open");
+    return true;
+  }
+  var on = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = fn;
+  };
+  async function signedIn(token) {
+    let me = null;
+    try {
+      me = await rpc("account_me", { p_token: token });
+    } catch (_) {
+    }
+    accountSave(token, me);
+    syncMenu();
+  }
+  function adoptAccountToken(token) {
+    if (typeof token === "string" && /^[0-9a-f]{64}$/.test(token) && !accountSession()) signedIn(token);
+  }
+  function openMyAccount() {
+    const s = accountSession();
+    if (s) return showAccount(s);
+    const p = pendingGet();
+    if (p) return waitForTelegram(p);
+    showSignedOut();
+  }
+  function showSignedOut() {
+    show("حسابي", `<div class="zc-hero">
+      <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
+      <h3 class="zc-name">حسابك في زاد الخير</h3>
+      <p class="zc-sub">قراءتك وعلاماتك وتفضيلاتك معك على كل أجهزتك</p>
+    </div>
+    <button class="zc-tg" id="zc-tg" type="button">${TG_ICON}<span>ادخل عبر تيليغرام</span></button>
+    <p class="zc-note">التطبيق كله يعمل دون حساب</p>`);
+    on("zc-tg", startTelegram);
+  }
+  async function startTelegram() {
+    const w = window.open("about:blank", "_blank");
+    if (w) w.opener = null;
+    let nonce = null;
+    try {
+      nonce = await rpc("account_tg_start", { p_device: deviceId() });
+    } catch (_) {
+    }
+    if (typeof nonce !== "string" || !/^[0-9a-f]{32}$/.test(nonce)) {
+      if (w) w.close();
+      return toast("تعذّر الآن، حاول بعد قليل");
+    }
+    const p = { nonce, at: Date.now() };
+    try {
+      localStorage.setItem(PENDING_KEY, JSON.stringify(p));
+    } catch (_) {
+    }
+    if (w) w.location.replace(tgUrl(nonce));
+    waitForTelegram(p);
+  }
+  function waitForTelegram(p) {
+    stopPolling();
+    show("حسابي", `<div class="zc-hero">
+      <span class="zc-icon">${TG_ICON}</span>
+      <h3 class="zc-name">أكمل في تيليغرام</h3>
+      <p class="zc-sub">اضغط «ابدأ» ثم «نعم، أدخلني»، وارجع إلى هنا</p>
+    </div>
+    <a class="zc-tg" id="zc-open" href="${tgUrl(p.nonce)}" target="_blank" rel="noopener">${TG_ICON}<span>افتح تيليغرام</span></a>
+    <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`);
+    on("zc-cancel", () => {
+      stopPolling();
+      pendingClear();
+      showSignedOut();
+    });
+    let checking = false;
+    const check = async () => {
+      if (checking) return;
+      checking = true;
+      try {
+        let r = null;
+        try {
+          r = await rpc("account_tg_finish", { p_nonce: p.nonce, p_device: deviceId() });
+        } catch (_) {
+          return;
+        }
+        if (r && r.pending) {
+          if (Date.now() - p.at > PENDING_MS) {
+            stopPolling();
+            pendingClear();
+            showSignedOut();
+            toast("انتهت مدة الطلب، حاول من جديد");
+          }
+          return;
+        }
+        stopPolling();
+        if (r && r.need_profile) return askName(p, r);
+        pendingClear();
+        if (!r || !r.ok) {
+          showSignedOut();
+          return toast("انتهت مدة الطلب، حاول من جديد");
+        }
+        await finish(r);
+      } finally {
+        checking = false;
+      }
+    };
+    wake = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("pageshow", wake);
+    window.addEventListener("focus", wake);
+    pollTimer = setInterval(check, 2500);
+    check();
+  }
+  async function finish(r) {
+    storeMemberships(r.memberships);
+    await signedIn(r.token);
+    showAccount(accountSession());
+    toast(r.new ? "أُنشئ حسابك" : "أهلًا بك");
+  }
+  var today = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  function profileForm(v, submit) {
+    const [iso, local] = splitPhone(v.phone, guessCountry());
+    const options = PHONE_CODES.map(([c, name, code]) => `<option value="${c}"${c === iso ? " selected" : ""}>${name} ‎+${code}</option>`).join("");
+    const nat = v.nationality || "";
+    const nations = [...PHONE_CODES].filter((c, i, a) => a.findIndex((x) => x[0] === c[0]) === i).map(([c, name]) => `<option value="${c}"${c === nat ? " selected" : ""}>${name}</option>`).join("");
+    const sex = (val, label) => `<label class="zc-seg-opt"><input type="radio" name="zc-gender" value="${val}"${v.gender === val ? " checked" : ""}><span>${label}</span></label>`;
+    return `<form class="zc-form" id="zc-form" novalidate>
+      <label>الاسم<input id="zc-first" maxlength="40" autocomplete="given-name" required value="${esc(v.first || "")}"></label>
+      <label>الكنية<input id="zc-family" maxlength="40" autocomplete="family-name" required value="${esc(v.family || "")}"></label>
+      <label>تاريخ الميلاد<input id="zc-birth" type="date" min="1900-01-01" max="${today()}" autocomplete="bday" required value="${esc(v.birth || "")}"></label>
+      <div class="zc-field"><span>الجنس</span><div class="zc-seg">${sex("m", "ذكر")}${sex("f", "أنثى")}</div></div>
+      <label>الجنسية<select id="zc-nation" class="zc-select" required><option value=""${nat ? "" : " selected"} disabled>اختر</option>${nations}</select></label>
+      <div class="zc-field"><span>رقم الهاتف</span><div class="zc-phone">
+        <select id="zc-code" aria-label="رمز الدولة">${options}</select>
+        <input id="zc-phone" type="tel" inputmode="tel" autocomplete="tel-national" required value="${esc(local)}"></div></div>
+      <button class="zt-btn" id="zc-save" type="submit">${submit}</button>
+    </form>
+    <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`;
+  }
+  function bindProfileForm(onSubmit) {
+    const form = document.getElementById("zc-form"), button = document.getElementById("zc-save");
+    const el = (id) => document.getElementById(id);
+    const value = () => {
+      const birth = el("zc-birth").value;
+      return {
+        first: el("zc-first").value.trim(),
+        family: el("zc-family").value.trim(),
+        birth: birth && birth >= "1900-01-01" && birth <= today() ? birth : "",
+        gender: (form.querySelector('input[name="zc-gender"]:checked') || {}).value || "",
+        nationality: el("zc-nation").value,
+        phone: joinPhone(el("zc-code").value, el("zc-phone").value)
+      };
+    };
+    const ready = (v) => !!(v.first && v.family && v.birth && v.gender && v.nationality && v.phone);
+    const sync = () => {
+      button.disabled = !ready(value());
+    };
+    form.oninput = sync;
+    form.onchange = sync;
+    sync();
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const v = value();
+      if (!ready(v)) return;
+      button.disabled = true;
+      try {
+        await onSubmit(v);
+      } finally {
+        if (document.body.contains(button)) sync();
+      }
+    };
+    (el("zc-first").value ? el("zc-family") : el("zc-first")).focus({ preventScroll: true });
+  }
+  function askName(p, r) {
+    show("حساب جديد", profileForm({ first: r.first, family: r.family }, "أنشئ الحساب"));
+    on("zc-cancel", () => {
+      pendingClear();
+      showSignedOut();
+    });
+    bindProfileForm(async (v) => {
+      let res = null;
+      try {
+        res = await rpc("account_tg_finish", {
+          p_nonce: p.nonce,
+          p_device: deviceId(),
+          p_first: v.first,
+          p_family: v.family,
+          p_birth: v.birth,
+          p_gender: v.gender,
+          p_nationality: v.nationality,
+          p_phone: v.phone
+        });
+      } catch (_) {
+        return toast("تعذّر الآن، حاول بعد قليل");
+      }
+      if (res && res.need_profile) return toast("تحقّق من البيانات");
+      pendingClear();
+      if (!res || !res.ok) {
+        showSignedOut();
+        return toast("انتهت مدة الطلب، حاول من جديد");
+      }
+      await finish(res);
+    });
+  }
+  var PROVIDER_NAMES = { telegram: "تيليغرام", google: "Google" };
+  function showAccount(s) {
+    if (!s.complete) return editProfile(s, true);
+    const chips = (s.providers || []).map((p) => `<span class="zc-chip">${p === "telegram" ? TG_ICON : ""}${esc(PROVIDER_NAMES[p] || p)}</span>`).join("");
+    show("حسابي", `<div class="zc-hero">
+      <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
+      <h3 class="zc-name" id="zc-name">${esc(s.first)} ${esc(s.family)}</h3>
+      ${chips}
+    </div>
+    <div class="zc-list">
+      ${row("zc-rename", "edit", "تعديل البيانات")}
+      ${row("zc-out", "out", "الخروج من هذا الجهاز")}
+      ${row("zc-out-all", "outAll", "الخروج من كل الأجهزة")}
+    </div>
+    <div class="zc-list">${row("zc-delete", "trash", "حذف الحساب", "danger")}</div>`);
+    on("zc-rename", () => editProfile(s));
+    on("zc-out", () => signOut(s, false));
+    on("zc-out-all", () => signOut(s, true));
+    on("zc-delete", () => deleteAccount(s));
+    refreshAccount(s);
+  }
+  async function refreshAccount(s) {
+    let me;
+    try {
+      me = await rpc("account_me", { p_token: s.token });
+    } catch (_) {
+      return;
+    }
+    const here = !!document.getElementById("zc-out") || document.getElementById("zc-title")?.textContent === "أكمل بياناتك";
+    if (me === null) {
+      accountClear();
+      syncMenu();
+      if (here) {
+        showSignedOut();
+        toast("خرجت من حسابك على هذا الجهاز");
+      }
+      return;
+    }
+    if (me.first_name !== s.first || me.family_name !== s.family || String(me.providers) !== String(s.providers) || (me.birth_date || "") !== s.birth || (me.gender || "") !== s.gender || (me.nationality || "") !== s.nationality || (me.phone || "") !== s.phone || me.complete !== false !== s.complete) {
+      const next = accountSave(s.token, me);
+      if (here) showAccount(next);
+    }
+  }
+  function editProfile(s, first = false) {
+    show(first ? "أكمل بياناتك" : "تعديل البيانات", profileForm(s, "حفظ"));
+    on("zc-cancel", () => first ? zcClose() : showAccount(s));
+    bindProfileForm(async (v) => {
+      let ok = false;
+      try {
+        ok = await rpc("account_set_profile", { p_token: s.token, p_first: v.first, p_family: v.family, p_birth: v.birth, p_gender: v.gender, p_nationality: v.nationality, p_phone: v.phone });
+      } catch (_) {
+      }
+      if (!ok) return toast("تعذّر الحفظ الآن");
+      showAccount(accountSave(s.token, { first_name: v.first, family_name: v.family, birth_date: v.birth, gender: v.gender, nationality: v.nationality, phone: v.phone, complete: true, providers: s.providers }));
+      toast("حُفظ");
+    });
+  }
+  async function signOut(s, everywhere) {
+    if (everywhere && !await appConfirm("ستخرج من حسابك على كل أجهزتك.", { title: "الخروج من كل الأجهزة", ok: "خروج" })) return;
+    try {
+      await rpc("account_sign_out", { p_token: s.token, p_everywhere: everywhere });
+    } catch (_) {
+    }
+    accountClear();
+    syncMenu();
+    showSignedOut();
+    toast("خرجت من حسابك");
+  }
+  async function deleteAccount(s) {
+    if (!await appConfirm("يُحذف حسابك وما حُفظ فيه نهائيًا. ختماتك لا تتأثر.", { title: "حذف الحساب", ok: "حذف", danger: true })) return;
+    let ok = false;
+    try {
+      ok = await rpc("account_delete", { p_token: s.token });
+    } catch (_) {
+      return toast("تعذّر الحذف الآن");
+    }
+    if (!ok) return toast("تعذّر الحذف الآن");
+    accountClear();
+    syncMenu();
+    showSignedOut();
+    toast("حُذف الحساب");
+  }
+  function syncMenu() {
+    const item = document.getElementById("zt-account");
+    if (item) item.hidden = !accountVisible();
+  }
+  function initMyAccount() {
+    syncMenu();
+    document.getElementById("zt-account")?.addEventListener("click", () => {
+      document.getElementById("zt-menu").hidden = true;
+      document.getElementById("zt-menu-btn")?.setAttribute("aria-expanded", "false");
+      openMyAccount();
+    });
+    document.getElementById("zc-back")?.addEventListener("click", zcClose);
+    if (pendingGet() && !accountSession()) openMyAccount();
+  }
+
   // src/home/reading-progress.mjs
   var ZT_JUZ_PROGRESS = "zad:juz-progress-v1";
   function ztReadJson(key) {
@@ -4734,6 +5367,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
         closeLayer();
         if (!r || !r.ok) return toast("انتهت مدة الطلب، حاول من جديد");
         storeMemberships(r.memberships);
+        adoptAccountToken(r.account);
         if (!appState.code) {
           toast("أهلًا بك");
           return;
@@ -5249,16 +5883,16 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
     if (rel) rel.onclick = () => nameAccessDialog(id);
     const ex = document.getElementById("m-exempt");
     if (ex) ex.onclick = async () => {
-      const on = !m.exempt;
-      if (on && !await appConfirm(`سيدخل «${m.name}» ويحجز بلا تفعيل تلغرام، ولن يصله تذكير.`, { title: "الدخول بلا تذكير", ok: "ائذن له" })) return;
+      const on2 = !m.exempt;
+      if (on2 && !await appConfirm(`سيدخل «${m.name}» ويحجز بلا تفعيل تلغرام، ولن يصله تذكير.`, { title: "الدخول بلا تذكير", ok: "ائذن له" })) return;
       const oc = await organizerCode();
       if (!oc) return;
       try {
-        const r = await rpc("set_exempt", { p_code: appState.code, p_org_code: oc, p_id: id, p_on: on, p_device: deviceId() });
+        const r = await rpc("set_exempt", { p_code: appState.code, p_org_code: oc, p_id: id, p_on: on2, p_device: deviceId() });
         if (!r.ok) return toast(r.error || "تعذّر التنفيذ");
         closeLayer();
         await refresh();
-        toast(on ? "أُذِن له بالدخول" : "سُحب الإذن");
+        toast(on2 ? "أُذِن له بالدخول" : "سُحب الإذن");
       } catch (e) {
         toast("تعذّر الاتصال");
       }
@@ -5828,10 +6462,10 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     }
     const rows = Array.isArray(result.history) ? result.history : [];
     const groups = /* @__PURE__ */ new Map();
-    rows.forEach((row) => {
-      const round = Number(row.roundNo) || 1;
+    rows.forEach((row2) => {
+      const round = Number(row2.roundNo) || 1;
       if (!groups.has(round)) groups.set(round, []);
-      groups.get(round).push(Number(row.number));
+      groups.get(round).push(Number(row2.number));
     });
     const rounds = [...groups.entries()].sort((a, b) => b[0] - a[0]);
     const body = rounds.length ? rounds.map(([round, parts]) => `
@@ -6031,10 +6665,10 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     return !!document.getElementById("za-screen") && !document.getElementById("za-screen").hidden;
   }
   function zaShow() {
-    const screen = document.getElementById("za-screen");
-    if (!screen) return false;
-    if (screen.hidden) {
-      screen.hidden = false;
+    const screen2 = document.getElementById("za-screen");
+    if (!screen2) return false;
+    if (screen2.hidden) {
+      screen2.hidden = false;
       document.body.classList.add("za-open");
       zkArmRootGuard();
       zkCountSurface();
@@ -6042,10 +6676,10 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     return true;
   }
   function zaClose() {
-    const screen = document.getElementById("za-screen");
-    if (!screen || screen.hidden) return false;
+    const screen2 = document.getElementById("za-screen");
+    if (!screen2 || screen2.hidden) return false;
     clearTimeout(zaAdvance);
-    screen.hidden = true;
+    screen2.hidden = true;
     zaView = null;
     document.body.classList.remove("za-open");
     zaCardRender();
@@ -6272,11 +6906,11 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     const cfg = typeof ptGet === "function" && typeof ptReady === "function" && ptReady() ? ptGet() : null;
     if (cfg) {
       try {
-        const day = zfWeekday(now, cfg.tz), today = ptTimes(cfg, new Date(now)), DAY = 864e5;
-        if (day === "Fri" && now < today.maghrib.getTime())
-          return { active: true, start: ptTimes(cfg, new Date(now - DAY)).maghrib.getTime(), end: today.maghrib.getTime() };
-        if (day === "Thu" && now >= today.maghrib.getTime())
-          return { active: true, start: today.maghrib.getTime(), end: ptTimes(cfg, new Date(now + DAY)).maghrib.getTime() };
+        const day = zfWeekday(now, cfg.tz), today2 = ptTimes(cfg, new Date(now)), DAY = 864e5;
+        if (day === "Fri" && now < today2.maghrib.getTime())
+          return { active: true, start: ptTimes(cfg, new Date(now - DAY)).maghrib.getTime(), end: today2.maghrib.getTime() };
+        if (day === "Thu" && now >= today2.maghrib.getTime())
+          return { active: true, start: today2.maghrib.getTime(), end: ptTimes(cfg, new Date(now + DAY)).maghrib.getTime() };
         return { active: false };
       } catch (_) {
       }
@@ -6375,18 +7009,18 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   }
   function zwOpen(i) {
     zwActive = Math.max(0, Math.min(ZW_ITEMS.length - 1, Number(i) || 0));
-    const screen = document.getElementById("zw-screen");
-    if (!screen) return;
-    screen.hidden = false;
+    const screen2 = document.getElementById("zw-screen");
+    if (!screen2) return;
+    screen2.hidden = false;
     document.body.classList.add("zw-open");
     zwPaint();
     zkArmRootGuard();
     document.getElementById("zw-tap")?.focus({ preventScroll: true });
   }
   function zwClose() {
-    const screen = document.getElementById("zw-screen");
-    if (!screen || screen.hidden) return false;
-    screen.hidden = true;
+    const screen2 = document.getElementById("zw-screen");
+    if (!screen2 || screen2.hidden) return false;
+    screen2.hidden = true;
     document.body.classList.remove("zw-open");
     zaOnWirdClose();
     return true;
@@ -6508,13 +7142,13 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       };
       return;
     }
-    let today, next, prevAt;
+    let today2, next, prevAt;
     try {
-      today = ptTimes(cfg);
+      today2 = ptTimes(cfg);
       next = ptNext(cfg);
       const now = Date.now();
-      const passed = ZT_PRAYERS.filter((k) => today[k].getTime() <= now);
-      prevAt = passed.length ? today[passed[passed.length - 1]].getTime() : ptTimes(cfg, new Date(now - 864e5)).isha.getTime();
+      const passed = ZT_PRAYERS.filter((k) => today2[k].getTime() <= now);
+      prevAt = passed.length ? today2[passed[passed.length - 1]].getTime() : ptTimes(cfg, new Date(now - 864e5)).isha.getTime();
     } catch (_) {
       host.hidden = true;
       ztPrayerTimes = null;
@@ -6528,9 +7162,9 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     }
     const items = ZT_PRAYERS.map((k) => {
       const cls = k === next.key ? "is-next" : k === current ? "is-now" : "";
-      return `<li class="${cls}">${k === current ? '<span class="zt-now">الآن</span>' : ""}<span>${ptName(k, today[k], cfg.tz)}</span><span class="t"><bdi>${ptFmt(today[k], cfg.tz, false)}</bdi></span></li>`;
+      return `<li class="${cls}">${k === current ? '<span class="zt-now">الآن</span>' : ""}<span>${ptName(k, today2[k], cfg.tz)}</span><span class="t"><bdi>${ptFmt(today2[k], cfg.tz, false)}</bdi></span></li>`;
     }).join("");
-    const adhkarLink = current ? `<button class="zt-adhkar-link" type="button" data-za-prayer="${current}"><span>أذكار بعد صلاة ${ptName(current, today[current], cfg.tz)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>` : "";
+    const adhkarLink = current ? `<button class="zt-adhkar-link" type="button" data-za-prayer="${current}"><span>أذكار بعد صلاة ${ptName(current, today2[current], cfg.tz)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>` : "";
     host.innerHTML = `<div class="zt-prayer-top"><span>الصلاة القادمة في ${esc(cfg.city)}</span><span class="zt-clock" id="zt-clock"></span></div>
     <div class="zt-arc">
       <svg viewBox="-8 -2 236 124" aria-hidden="true">
@@ -6768,8 +7402,8 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   var ztView = "today";
   function ztSetView(view) {
     ztView = view === "prayer" ? "prayer" : "today";
-    const today = ztEl("zt-today-page"), prayer = ztEl("zt-prayer-page");
-    if (today) today.hidden = ztView !== "today";
+    const today2 = ztEl("zt-today-page"), prayer = ztEl("zt-prayer-page");
+    if (today2) today2.hidden = ztView !== "today";
     if (prayer) prayer.hidden = ztView !== "prayer";
     const scroll = document.querySelector("#zk-launch .zt-scroll");
     if (scroll) scroll.scrollTop = 0;
@@ -7228,6 +7862,11 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       zkArmRootGuard2();
       return;
     }
+    if (zcIsOpen() && !document.getElementById("layer")?.innerHTML && !document.querySelector(".app-confirm-overlay")) {
+      zcClose();
+      zkArmRootGuard2();
+      return;
+    }
     if (document.getElementById("layer")?.innerHTML) {
       closeLayer();
       zkArmRootGuard2();
@@ -7319,6 +7958,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     zkShowLaunch2();
     if (zkSection === "prayer") ztSetView("prayer");
   }
+  initMyAccount();
   zkArmRootGuard2();
   (function zkOpenHelpFromLink() {
     try {
