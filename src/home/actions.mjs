@@ -4,7 +4,7 @@ import { appState } from "./app-state.mjs";
 import { historyDialog } from "./dialogs.mjs";
 import { ar, fmtG, fmtH } from "./format.mjs";
 import { cKey, deviceId, memberOf, orgCode, vKey } from "./identity.mjs";
-import { boot } from "./legacy-hooks.mjs";
+import { boot } from "./bootstrap-hooks.mjs";
 import { enqueueEdge } from "./notification-outbox.mjs";
 import { askReminderHour, leaveDialog } from "./organizer.mjs";
 import { activeKhatmahForget, linkFor, zkReplaceHash } from "./session.mjs";

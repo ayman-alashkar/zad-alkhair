@@ -4,7 +4,7 @@
 import { ar } from "./format.mjs";
 import { dateISOInZone, ptGet, ptReady, ptTimes } from "./prayer.mjs";
 import { zaOnWirdClose } from "./adhkar.mjs";
-import { zkArmRootGuard } from "./legacy-hooks.mjs";
+import { zkArmRootGuard } from "./bootstrap-hooks.mjs";
 
 /* ── يوم الجمعة: من مغرب الخميس إلى مغرب الجمعة ──
    بمواقيت المدينة المختارة وتوقيتها. وإن لم تُختر مدينة فاليوم كله بساعة الجهاز. */

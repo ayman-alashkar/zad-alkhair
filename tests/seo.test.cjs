@@ -103,7 +103,7 @@ test("homepage gives Google real links without changing app actions",()=>{
   assert.match(home,/<a class="zk-tab" id="zk-launch-quran" href="\/quran-index\/">/);
   assert.match(home,/<a class="zk-tab" id="zk-launch-zad" href="khatmahs\/">/);
   assert.match(home,/<a class="zk-launch-install zt-menu-install" id="zk-launch-install" href="install\/" role="menuitem" hidden>/);
-  assert.match(appSource("home"),/event=>\{event\.preventDefault\(\);zkHideLaunch\(\);boot\(\)\}/);
+  assert.match(read("src/home/bootstrap.mjs"),/event=>\{event\.preventDefault\(\);zkHideLaunch\(\);boot\(\)\}/);
   assert.match(home,/القرآن العظيم، ختمات جماعية ومواقيت الصلاة/);
   assert.match(home,/<div class="zt-menu-label">دليل زاد الخير<\/div>/);
   assert.match(home,/<a href="\/quran-index\/" role="menuitem">.*?<span>الفهرس والقراء<\/span><\/a>/);

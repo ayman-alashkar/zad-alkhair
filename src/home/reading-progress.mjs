@@ -1,4 +1,4 @@
-/* تقدّم القارئ في جزئه من الختمة، تعرضه بطاقة «اليوم» (today.js) ولوحة الختمة (views.mjs). */
+/* تقدّم القارئ في جزئه من الختمة، تعرضه بطاقة «اليوم» (today.mjs) ولوحة الختمة (views.mjs). */
 import { ar } from "./format.mjs";
 
 export const ZT_JUZ_PROGRESS = "zad:juz-progress-v1";   /* يكتبه القارئ */

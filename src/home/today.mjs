@@ -2,6 +2,22 @@
    بطاقة الصلاة القادمة من حاسبة المواقيت الموجودة (prayer.mjs)، وبطاقة القراءة
    من الختمة النشطة لهذا الجهاز أو من آخر صفحة في القارئ. لا تغيّر هذه الشاشة
    حالة الختمات العامة (code و viewer و state)؛ تقرأ بياناتها في متغيرات خاصة. */
+import { act } from "./actions.mjs";
+import { zaCardRender, zaOpen } from "./adhkar.mjs";
+import { rpc } from "./api.mjs";
+import { appState } from "./app-state.mjs";
+import { boot, zkArmRootGuard, zkHideLaunch, zkShowLaunch, zkSyncSection } from "./bootstrap-hooks.mjs";
+import { JUZ } from "./content.mjs";
+import { ar, esc } from "./format.mjs";
+import { zfFriday, zfKahfRender } from "./friday-wird.mjs";
+import { helpDialog } from "./organizer.mjs";
+import { onDatesChange, zpHijriLong, zpRender, zpReset, zpTick, zpTodayNoon } from "./prayer-screen.mjs";
+import { ptCurrent, ptFmt, ptGet, ptName, ptNext, ptReady, ptSetupDialog, ptTimes } from "./prayer.mjs";
+import { JUZ_PAGES, surahForPage } from "./quran-map.mjs";
+import { readerLink } from "./reader-links.mjs";
+import { ZT_JUZ_PROGRESS, ztJuzOrder, ztReadJson } from "./reading-progress.mjs";
+import { activeKhatmahGet } from "./session.mjs";
+import { appConfirm, appCopyFallback, toast } from "./ui.mjs";
 const ZT_THEME_KEY="zad:qcf4:theme";
 const ZT_KHATMAH_CACHE="zad:today-khatmah-v1";
 const ZT_LAST_POSITION="zad:qcf4:last-position";
@@ -216,7 +232,7 @@ async function ztCompleteJuz(khatmahCode,n){
 }
 let ztReadingSeq=0;
 /* «جزؤك الثاني من ٣ أجزاء»: ترتيب الجزء الحالي بين أجزاء القارئ في الختمة. */
-async function ztReadingRender(){
+export async function ztReadingRender(){
   const seq=++ztReadingSeq;
   const khatmahCode=activeKhatmahGet();
   const me=khatmahCode?ztReadJson("zad:viewer:"+khatmahCode):null;
@@ -259,7 +275,7 @@ function ztMarkTab(id){
   ZT_TAB_IDS.forEach((tab,i)=>{const el=ztEl(tab);if(!el)return;
     if(tab===id){el.setAttribute("aria-current","page");tabs.style.setProperty("--zk-tab",String(i))}else el.removeAttribute("aria-current")});
 }
-function ztNavigateAfterTab(id,url){
+export function ztNavigateAfterTab(id,url){
   ztMarkTab(id);
   const still=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   setTimeout(()=>{location.href=url},still?0:280);
@@ -268,7 +284,7 @@ function ztNavigateAfterTab(id,url){
    الذي غادرنا منه. فيُعاد رسمه على القسم الظاهر فعلًا. */
 window.addEventListener("pageshow",event=>{if(event.persisted)ztPaintTabs()});
 /* تُستدعى من zkShowLaunch و zkHideLaunch */
-function ztOnLaunchChange(){
+export function ztOnLaunchChange(){
   ztPaintTabs();ztMenu(false);
   if(document.body.classList.contains("zk-launch-open"))ztRefresh();
 }
@@ -280,8 +296,8 @@ function ztRefresh(){
   else{ztPrayerRender();zfKahfRender();zaCardRender();ztReadingRender()}
 }
 /* صفحتان داخل طبقة الرئيسية: «اليوم» و«مواقيت الصلاة». */
-let ztView="today";
-function ztSetView(view){
+export let ztView="today";
+export function ztSetView(view){
   ztView=view==="prayer"?"prayer":"today";
   const today=ztEl("zt-today-page"),prayer=ztEl("zt-prayer-page");
   if(today)today.hidden=ztView!=="today";

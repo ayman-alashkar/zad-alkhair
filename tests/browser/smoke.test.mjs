@@ -951,7 +951,7 @@ test("an adhkar link opens its section, Back leads to the adhkar page, and the h
   await page.waitForSelector("#za-screen .za-tiles");
   assert.equal(await page.textContent("#za-title"), "الأذكار");
   assert.equal(new URL(page.url()).search, "", "Back does not return to ?adhkar=");
-  /* الضغطة الثانية على الزر نفسه خلال ٧٠٠ ملّي ثانية تُهمل عمدًا (bootstrap.js). */
+  /* الضغطة الثانية على الزر نفسه خلال ٧٠٠ ملّي ثانية تُهمل عمدًا (bootstrap.mjs). */
   await page.waitForTimeout(750);
   await page.click("#za-share");
   await page.waitForFunction(() => window.__copied?.endsWith("/adhkar/"), null, { timeout: 2000 });

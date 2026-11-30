@@ -7,7 +7,7 @@ import { joinKhatmahCard, loadPublicKhatmahs, openSheet, organizerCode } from ".
 import { ar, esc, fmtG, fmtH, hourOptions, keyOf, norm, plusDays, todayISO } from "./format.mjs";
 import { cKey, deviceId, vKey } from "./identity.mjs";
 import { deadlineDialog, zTick } from "./khatmah-deadline.mjs";
-import { boot } from "./legacy-hooks.mjs";
+import { boot } from "./bootstrap-hooks.mjs";
 import { similarTo } from "./name-matching.mjs";
 import { enqueueEdge } from "./notification-outbox.mjs";
 import { askReminderHour, leaveDialog, memberDialog, messageDialog, orgCodeDialog, transferDialog } from "./organizer.mjs";
