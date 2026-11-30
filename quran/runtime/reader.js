@@ -641,10 +641,18 @@ function packsMessage(d) {
       localStorage.setItem(STATUS_KEY, JSON.stringify(packStatus));
     } catch {
     }
-  } else if (d.type === "PACKS_PROGRESS") job = { done: d.done, total: d.total, ids: d.ids };
+    const p = d.pending;
+    if (p && !(job && !job.paused)) job = { done: p.done || 0, total: p.total || 1, ids: p.ids, paused: p.reason || "offline" };
+    else if (!p && job && job.paused) job = null;
+  } else if (d.type === "PACKS_PROGRESS") job = { done: d.done, total: d.total, ids: d.ids, paused: null };
   else if (d.type === "PACKS_DONE") {
-    job = null;
-    if (env) env.showToast(d.ok ? "اكتمل التنزيل، وصار ما اخترته يعمل دون اتصال" : "لم يكتمل التنزيل؛ أعد المحاولة حين يستقر الاتصال");
+    if (d.paused) {
+      job = { done: d.done, total: d.total, ids: d.ids, paused: d.paused };
+      if (env && d.paused === "offline") env.showToast("توقف التنزيل لانقطاع الاتصال، ويكمل حين يعود");
+    } else {
+      job = null;
+      if (env) env.showToast(d.ok ? "اكتمل التنزيل، وصار ما اخترته يعمل دون اتصال" : "لم يكتمل تنزيل بعض الملفات؛ اضغط «إكمال» حين يستقر الاتصال");
+    }
   }
   changed();
 }
@@ -663,8 +671,22 @@ function explainBlocked(id) {
     openDownloads();
   };
 }
+function ensureCtrlStyle() {
+  if (document.getElementById("op-ctrl-style")) return;
+  const s = document.createElement("style");
+  s.id = "op-ctrl-style";
+  s.textContent = `.op-prow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.op-ptext{display:flex;flex-direction:column;gap:2px}
+.op-why{color:var(--ui-gold,#C59A4A)}
+.op-ctrl{display:inline-flex;align-items:center;gap:6px;flex:none;border:1px solid var(--ui-line,rgba(0,0,0,.12));background:var(--ui-surface-2,transparent);color:var(--ui-text,inherit);border-radius:99px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer}
+.op-ctrl svg{width:15px;height:15px;fill:currentColor}
+.op-ctrl[data-ctrl="resume"]{background:var(--ui-accent,#0F5C46);border-color:transparent;color:#fff}
+.op-progress.paused .op-bar i{background:var(--ui-gold,#C59A4A)}`;
+  document.head.appendChild(s);
+}
 function openDownloads() {
   if (!env) return;
+  ensureCtrlStyle();
   env.post({ type: "PACKS_STATUS" });
   const b = env.sheet("التنزيل للقراءة دون اتصال", `<div class="op-page"><div class="op-intro">كل شيء يعمل متصلًا بالإنترنت. اختر ما تريده ليعمل دون اتصال، فينزل مرة واحدة ويبقى على جهازك.</div><div class="op-body"><div class="op-loading">جارٍ فحص ما على جهازك…</div></div></div>`);
   b.querySelector(".sheet")?.classList.add("op-sheet");
@@ -690,11 +712,13 @@ function openDownloads() {
           <span class="op-sizes">${sizesLine(st)}</span>
           <span class="op-meta"><span class="op-state s-${st.state}">${STATE[st.state]}</span>${st.state !== "none" ? `<button type="button" class="op-del" data-del="${id}">حذف</button>` : ""}</span></div></div>`;
     };
-    const busy = !!job;
-    const pct = busy ? Math.round(job.done / Math.max(1, job.total) * 100) : 0;
+    const busy = !!job && !job.paused, paused = !!job && !!job.paused;
+    const pct = job ? Math.min(100, Math.round(job.done / Math.max(1, job.total) * 100)) : 0;
+    const why = !paused ? "" : job.paused === "user" ? "متوقف مؤقتًا" : "توقف لانقطاع الاتصال، ويكمل وحده حين يعود";
+    const ctrl = busy ? `<button type="button" class="op-ctrl" data-ctrl="pause" aria-label="إيقاف مؤقت"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>إيقاف مؤقت</button>` : `<button type="button" class="op-ctrl" data-ctrl="resume" aria-label="إكمال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12 7 18V6z"/></svg>إكمال</button>`;
     body.innerHTML = `${row("base")}<div class="op-h">بنود اختيارية</div>${ids.filter((id) => P[id].optional).map(row).join("")}
-      ${busy ? `<div class="op-progress"><div class="op-bar"><i style="width:${pct}%"></i></div><span>نزل ${mb(job.done)} من ${mb(job.total)}</span><span>${AR(pct)}٪</span></div>` : ""}
-      <button type="button" class="op-primary" ${busy || !total ? "disabled" : ""}>${busy ? "جارٍ التنزيل…" : total ? `تنزيل (${mb(total)})` : "كل ما اخترته منزّل"}</button>
+      ${job ? `<div class="op-progress${paused ? " paused" : ""}"><div class="op-bar"><i style="width:${pct}%"></i></div><div class="op-prow"><span class="op-ptext"><span>نزل ${mb(job.done)} من ${mb(job.total)}</span><span>${AR(pct)}٪</span>${why ? `<span class="op-why">${why}</span>` : ""}</span>${ctrl}</div></div>` : ""}
+      ${paused ? "" : `<button type="button" class="op-primary" ${busy || !total ? "disabled" : ""}>${busy ? "جارٍ التنزيل…" : total ? `تنزيل (${mb(total)})` : "كل ما اخترته منزّل"}</button>`}
       <div class="op-note op-used"></div>
       <div class="op-note">التلاوات منفصلة: تُنزَّل لكل سورة من زر التنزيل في مشغّل التلاوة.${navigator.onLine ? "" : " لا يوجد اتصال الآن؛ يمكن التنزيل حين يعود."}</div>`;
     body.querySelectorAll(".op-pack input").forEach((inp) => inp.onchange = () => {
@@ -716,8 +740,24 @@ function openDownloads() {
       });
     } catch {
     }
+    const ctl = body.querySelector("[data-ctrl]");
+    if (ctl) ctl.onclick = () => {
+      if (ctl.dataset.ctrl === "pause") {
+        env.post({ type: "PACKS_PAUSE" });
+        job = { ...job, paused: "user" };
+        draw();
+        return;
+      }
+      if (!navigator.onLine) {
+        env.showToast("لا يوجد اتصال الآن");
+        return;
+      }
+      job = { ...job, paused: null };
+      env.post({ type: "PACKS_DOWNLOAD", ids: job.ids });
+      draw();
+    };
     const go2 = body.querySelector(".op-primary");
-    go2.onclick = () => {
+    if (go2) go2.onclick = () => {
       if (!navigator.onLine) {
         env.showToast("لا يوجد اتصال الآن");
         return;
