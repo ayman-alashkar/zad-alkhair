@@ -1,4 +1,4 @@
--- اختبارات الدخول إلى الحساب بتيليغرام (٢٠٢٦١٢٠١). تُشغَّل داخل معاملة تُلغى في آخرها.
+-- اختبارات الدخول إلى الحساب بتيليغرام (٢٠٢٦١٢٠١)، بعد إضافة البيانات الإلزامية (account_profile). تُشغَّل داخل معاملة تُلغى في آخرها.
 do $$
 declare
   r json; c1 text; k1 uuid; nn text; n2 text; tok text;
@@ -34,12 +34,12 @@ begin
 
   -- حساب جديد: يُطلب الاسم والكنية مقترحين من تيليغرام، والطلب يبقى صالحًا
   r := public.account_tg_finish(nn, 'dev-new');
-  if not coalesce((r->>'need_name')::boolean, false) or r->>'first' <> 'سالم' or r->>'family' <> 'العلي' then
-    raise exception 'FAIL: need_name %', r;
+  if not coalesce((r->>'need_profile')::boolean, false) or r->>'first' <> 'سالم' or r->>'family' <> 'العلي' then
+    raise exception 'FAIL: need_profile %', r;
   end if;
   r := public.account_tg_finish(nn, 'dev-new', 'سالم', '');
-  if not coalesce((r->>'need_name')::boolean, false) then raise exception 'FAIL: blank family accepted %', r; end if;
-  r := public.account_tg_finish(nn, 'dev-new', 'سالم', 'العلي');
+  if not coalesce((r->>'need_profile')::boolean, false) then raise exception 'FAIL: blank family accepted %', r; end if;
+  r := public.account_tg_finish(nn, 'dev-new', 'سالم', 'العلي', '1990-05-01', 'm', 'SY', '+963944000111');
   if not (r->>'ok')::boolean or not (r->>'new')::boolean or length(r->>'token') <> 64 then raise exception 'FAIL: create %', r; end if;
   tok := r->>'token';
   if json_array_length(r->'memberships') <> 1 then raise exception 'FAIL: memberships %', r; end if;
@@ -48,7 +48,7 @@ begin
   end if;
   if public.account_me(tok)->>'family_name' <> 'العلي' then raise exception 'FAIL: me'; end if;
   -- الطلب يُستهلك
-  r := public.account_tg_finish(nn, 'dev-new', 'سالم', 'العلي');
+  r := public.account_tg_finish(nn, 'dev-new', 'سالم', 'العلي', '1990-05-01', 'm', 'SY', '+963944000111');
   if (r->>'ok')::boolean then raise exception 'FAIL: nonce reused %', r; end if;
 
   -- مرة ثانية من جهاز آخر: الحساب نفسه دون سؤال الاسم، والبوت يعرف الاسم
@@ -65,7 +65,7 @@ begin
   -- من ليس في أي ختمة يدخل أيضًا
   n2 := public.account_tg_start('dev-s');
   perform public.account_tg_confirm(n2, stranger, 'Huda', '', true);
-  r := public.account_tg_finish(n2, 'dev-s', 'هدى', 'الحسن');
+  r := public.account_tg_finish(n2, 'dev-s', 'هدى', 'الحسن', '1995-01-02', 'f', 'SY', '+819012345678');
   if not (r->>'ok')::boolean or json_array_length(r->'memberships') <> 0 then raise exception 'FAIL: stranger %', r; end if;
 
   -- دخول الختمات بتيليغرام يعطي جلسة حساب لمن له حساب، ولا يعطيها لغيره
@@ -81,6 +81,6 @@ begin
 
   -- الصلاحيات: المتصفح لا يؤكد
   if has_function_privilege('anon', 'public.account_tg_confirm(text,bigint,text,text,boolean)', 'execute') then raise exception 'FAIL: anon can confirm'; end if;
-  if not has_function_privilege('anon', 'public.account_tg_finish(text,text,text,text)', 'execute') then raise exception 'FAIL: anon cannot finish'; end if;
+  if not has_function_privilege('anon', 'public.account_tg_finish(text,text,text,text,date,text,text,text)', 'execute') then raise exception 'FAIL: anon cannot finish'; end if;
   raise exception 'ALL_TESTS_PASSED';
 end $$;
