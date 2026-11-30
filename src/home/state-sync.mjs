@@ -6,7 +6,8 @@ import { activeKhatmahForget, activeKhatmahSet, mineForget, mineRemember } from 
 import { cKey, deviceId, isOrganizer, memberOf, vKey } from "./identity.mjs";
 import { ar, esc, keyOf, norm } from "./format.mjs";
 import { startLinking, tgLogin, tgLoginTimer } from "./telegram.mjs";
-import { askReminder, render } from "./legacy-hooks.mjs";
+import { askReminder } from "./organizer.mjs";
+import { render } from "./views.mjs";
 let refreshSeq=0;
 export async function refresh(silent=false){
   const requestedCode=appState.code;

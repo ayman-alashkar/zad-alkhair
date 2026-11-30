@@ -21,10 +21,15 @@ import { linkTelegram, openBot, resumeTgLogin, startLinking, tgLogin } from "./t
 import { askSimilar, doSignIn, khatmahStateSaved, refresh } from "./state-sync.mjs";
 import { ZW_BIG, ZW_GOAL, zfFriday, zfKahfRender, zwClose, zwDayKey, zwIsOpen, zwLoad, zwOpen } from "./friday-wird.mjs";
 import { zaBack, zaCardRender, zaIsOpen, zaOnWirdClose, zaOpen } from "./adhkar.mjs";
+import { closeTopMenu, render, toggleTopMenu } from "./views.mjs";
+import { loadPublicKhatmahs } from "./dialogs.mjs";
+import { helpDialog } from "./organizer.mjs";
+import { act, handleTopMenuClick } from "./actions.mjs";
+import { ZT_JUZ_PROGRESS, ztJuzOrder, ztReadJson } from "./reading-progress.mjs";
 import { registerLegacy } from "./legacy-hooks.mjs";
 
 /* ما تحتاجه الوحدات من الأقسام القديمة الملصقة أدناه (legacy-hooks.mjs). */
-registerLegacy({ render, loadPublicKhatmahs, askReminder, zkArmRootGuard, zkCountSurface });
+registerLegacy({ boot, zkArmRootGuard, zkCountSurface });
 
 
 
@@ -37,18 +42,13 @@ registerLegacy({ render, loadPublicKhatmahs, askReminder, zkArmRootGuard, zkCoun
 
 
 
-/* @include views.js */
 
-/* @include dialogs.js */
 
 /* @include live-sync.js */
 
 
-/* @include organizer.js */
 
-/* @include actions.js */
 
-/* @include ui-bindings.js */
 
 /* @include today.js */
 
