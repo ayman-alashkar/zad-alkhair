@@ -3235,33 +3235,38 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     }
     closeMenu();
   }
+  var MARK_KINDS = [["read", "علامة القراءة", "القراءة"], ["hifz", "علامة الحفظ", "الحفظ"], ["review", "علامة المراجعة", "المراجعة"]];
+  var markKind = (x) => MARK_KINDS.some(([k]) => k === x?.kind) ? x.kind : "read";
   function loadPageBookmarks() {
-    const list = loadList(STORAGE_KEYS.pageBookmarks);
-    let mark = null;
+    const list = loadList(STORAGE_KEYS.pageBookmarks), best = /* @__PURE__ */ new Map();
     for (const item of list) {
       const page = Number(item?.page);
       if (!Number.isInteger(page) || page < 1 || page > TOTAL_PAGES) continue;
-      if (!mark || (Number(item.savedAt) || 0) > (Number(mark.savedAt) || 0)) mark = item;
+      const k = markKind(item), cur = best.get(k);
+      if (!cur || (Number(item.savedAt) || 0) > (Number(cur.savedAt) || 0)) best.set(k, { page, savedAt: Number(item.savedAt) || 0, kind: k });
     }
-    const result = mark ? [mark] : [];
-    if (list.length !== result.length) saveList(STORAGE_KEYS.pageBookmarks, result);
+    const result = MARK_KINDS.map(([k]) => best.get(k)).filter(Boolean);
+    if (list.length !== result.length || list.some((x) => !x?.kind)) saveList(STORAGE_KEYS.pageBookmarks, result);
     return result;
   }
-  function hasPageBookmark(page = reading.currentPage) {
-    return loadPageBookmarks().some((x) => Number(x?.page) === Number(page));
+  function marksOnPage(page = reading.currentPage) {
+    return loadPageBookmarks().filter((x) => Number(x.page) === Number(page));
   }
   function syncPageBookmarkButton() {
-    const btn = document.getElementById("bookmarkBtn"), marked = hasPageBookmark();
+    const btn = document.getElementById("bookmarkBtn"), here = marksOnPage(), marked = here.length > 0;
     btn.classList.toggle("marked", marked);
+    btn.dataset.kind = marked ? here[0].kind : "";
     btn.setAttribute("aria-pressed", String(marked));
-    btn.setAttribute("aria-label", marked ? "إزالة العلامة" : "أضف علامة");
-    btn.title = marked ? "إزالة العلامة" : "أضف علامة";
+    btn.setAttribute("aria-label", "العلامات");
+    btn.title = marked ? MARK_KINDS.find(([k]) => k === here[0].kind)[1] : "أضف علامة";
     btn.querySelector(".bookmark-label").textContent = btn.title;
   }
-  function setPageBookmark(page, marked) {
+  function setPageBookmark(page, marked, kind = "read") {
     const p = Number(page);
     if (!Number.isInteger(p) || p < 1 || p > TOTAL_PAGES) return false;
-    const list = marked ? [{ page: p, savedAt: Date.now() }] : loadPageBookmarks().filter((x) => Number(x.page) !== p);
+    const others = loadPageBookmarks().filter((x) => x.kind !== kind);
+    const kept = marked ? others : loadPageBookmarks().filter((x) => !(x.kind === kind && Number(x.page) === p));
+    const list = marked ? [...others, { page: p, savedAt: Date.now(), kind }] : kept;
     if (!saveList(STORAGE_KEYS.pageBookmarks, list)) {
       showToast("تعذّر حفظ التغيير على هذا الجهاز");
       return false;
@@ -3269,37 +3274,56 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     refreshPageBookmarks();
     return true;
   }
+  var ribbon = (kind) => `<svg class="mk-ribbon mk-${kind}" viewBox="0 0 24 32" aria-hidden="true"><path d="M3 0h18v30l-9-6-9 6Z"/></svg>`;
+  function openMarksPicker() {
+    const marks2 = loadPageBookmarks(), page = reading.currentPage;
+    const b = sheet("العلامات", `<div class="mk-list">${MARK_KINDS.map(([k, label2]) => {
+      const m = marks2.find((x) => x.kind === k), here = m && Number(m.page) === Number(page);
+      const where = !m ? "لم تُضف بعد" : here ? "على هذه الصفحة" : `الآن على الصفحة ${ar(m.page)}`;
+      return `<button type="button" class="mk-row${here ? " on" : ""}" data-kind="${k}">${ribbon(k)}<span><b>${label2}</b><small>${where}</small></span><em>${here ? "إزالة" : m ? "انقلها إلى هنا" : "ضعها هنا"}</em></button>`;
+    }).join("")}</div>`);
+    b.querySelectorAll(".mk-row").forEach((r) => r.onclick = () => {
+      const k = r.dataset.kind, here = r.classList.contains("on"), label2 = MARK_KINDS.find(([x]) => x === k)[1];
+      b.remove();
+      if (setPageBookmark(page, !here, k)) showToast(here ? `أُزيلت ${label2}` : `${label2} على الصفحة ${ar(page)}`);
+    });
+  }
   function togglePageBookmark() {
-    const marked = !hasPageBookmark();
-    if (setPageBookmark(reading.currentPage, marked)) showToast(marked ? `أُضيفت علامة للصفحة ${ar(reading.currentPage)}` : "أُزيلت العلامة");
+    openMarksPicker();
   }
   function renderPageBookmark(root) {
-    let pin = root.querySelector(".page-bookmark");
-    if (!hasPageBookmark(root.dataset.page)) {
-      pin?.remove();
-      return;
-    }
-    if (!pin) {
-      pin = document.createElement("span");
-      pin.className = "page-bookmark";
+    const here = marksOnPage(root.dataset.page), meta = root.querySelector(".page-meta");
+    root.querySelectorAll(".page-bookmark").forEach((x) => x.remove());
+    here.forEach((m, i) => {
+      const pin = document.createElement("span");
+      pin.className = `page-bookmark mk-${m.kind}`;
       pin.setAttribute("role", "img");
+      pin.style.setProperty("--mk-i", i);
       pin.innerHTML = '<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M3 0h18v30l-9-6-9 6Z"/></svg>';
-      root.querySelector(".page-meta").appendChild(pin);
-    }
-    pin.setAttribute("aria-label", `علامة الصفحة ${ar(root.dataset.page)}`);
+      pin.setAttribute("aria-label", `${MARK_KINDS.find(([k]) => k === m.kind)[1]} على الصفحة ${ar(root.dataset.page)}`);
+      meta?.appendChild(pin);
+    });
   }
   function refreshPageBookmarks() {
     document.querySelectorAll('.page[data-loaded="1"]').forEach(renderPageBookmark);
     syncPageBookmarkButton();
   }
   async function jumpToPageBookmark() {
-    const mark = loadPageBookmarks()[0];
-    if (!mark) {
+    const marks2 = loadPageBookmarks();
+    if (!marks2.length) {
       showToast("لحفظ موضعك، اضغط «أضف علامة» من أدوات القراءة");
       return;
     }
-    await go(mark.page);
-    showToolsFor(5400);
+    const goMark = async (m) => {
+      await go(m.page);
+      showToolsFor(5400);
+    };
+    if (marks2.length === 1) return goMark(marks2[0]);
+    const b = sheet("الانتقال إلى العلامة", `<div class="mk-list">${marks2.map((m, i) => `<button type="button" class="mk-row" data-i="${i}">${ribbon(m.kind)}<span><b>${MARK_KINDS.find(([k]) => k === m.kind)[1]}</b><small>الصفحة ${ar(m.page)}</small></span></button>`).join("")}</div>`);
+    b.querySelectorAll(".mk-row").forEach((r) => r.onclick = () => {
+      b.remove();
+      goMark(marks2[Number(r.dataset.i)]);
+    });
   }
   function sheet(title, inner) {
     const b = document.createElement("div");
@@ -6005,6 +6029,90 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     };
   }
 
+  // src/reader/page-scrubber.mjs
+  function surahNameOfPage(p) {
+    let best = null, bestStart = 0;
+    for (const [, ch] of reading.chapterMap || []) {
+      const from = Number(ch?.pages?.[0]), to = Number(ch?.pages?.[1]);
+      if (from <= p && p <= to && from >= bestStart) {
+        best = ch;
+        bestStart = from;
+      }
+    }
+    return best?.name_arabic || "";
+  }
+  function openPageScrubber() {
+    if (document.querySelector(".ps-sheet")) return;
+    let focus = Number(reading.currentPage) || 1;
+    const scrim = document.createElement("div");
+    scrim.className = "ps-scrim";
+    const el3 = document.createElement("div");
+    el3.className = "ps-sheet";
+    el3.setAttribute("role", "dialog");
+    el3.setAttribute("aria-label", "تصفّح الصفحات");
+    let cards = "";
+    for (let p = 1; p <= TOTAL_PAGES; p++) cards += `<button type="button" class="ps-card" data-p="${p}" aria-label="الصفحة ${ar(p)}"><i></i><span>${ar(p)}</span></button>`;
+    el3.innerHTML = `<button type="button" class="ps-x" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="ps-title"></div>
+    <div class="ps-row"><button type="button" class="ps-juz" data-dir="-1"></button><div class="ps-track">${cards}</div><button type="button" class="ps-juz" data-dir="1"></button></div>
+    <div class="ps-slide"><span>${ar(1)}</span><input type="range" min="1" max="${TOTAL_PAGES}" step="1" dir="rtl" aria-label="رقم الصفحة"><span>${ar(TOTAL_PAGES)}</span></div>`;
+    document.body.append(scrim, el3);
+    const track2 = el3.querySelector(".ps-track"), range = el3.querySelector("input"), title = el3.querySelector(".ps-title");
+    const [prevJ, nextJ] = el3.querySelectorAll(".ps-juz");
+    const card = (p) => track2.children[p - 1];
+    const mark = (p, scroll, smooth) => {
+      focus = Math.max(1, Math.min(TOTAL_PAGES, p));
+      track2.querySelector(".ps-card.on")?.classList.remove("on");
+      const c = card(focus);
+      c.classList.add("on");
+      if (scroll) c.scrollIntoView({ inline: "center", block: "nearest", behavior: smooth ? "smooth" : "auto" });
+      range.value = String(focus);
+      title.textContent = surahNameOfPage(focus);
+      const j = juzForPage(focus);
+      prevJ.hidden = j <= 1;
+      nextJ.hidden = j >= 30;
+      prevJ.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><b>${ar(j - 1)}</b>`;
+      nextJ.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><b>${ar(j + 1)}</b>`;
+      prevJ.setAttribute("aria-label", `الجزء ${ar(j - 1)}`);
+      nextJ.setAttribute("aria-label", `الجزء ${ar(j + 1)}`);
+    };
+    const open = (p) => {
+      mark(p, true, true);
+      if (p !== Number(reading.currentPage)) go(p);
+    };
+    let raf = 0;
+    track2.addEventListener("scroll", () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const r = track2.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".ps-card");
+        if (hit && Number(hit.dataset.p) !== focus) mark(Number(hit.dataset.p), false);
+      });
+    }, { passive: true });
+    track2.addEventListener("click", (e) => {
+      const c = e.target.closest(".ps-card");
+      if (c) open(Number(c.dataset.p));
+    });
+    range.addEventListener("input", () => mark(Number(range.value), true, false));
+    range.addEventListener("change", () => open(Number(range.value)));
+    el3.querySelectorAll(".ps-juz").forEach((b) => b.onclick = () => {
+      const j = juzForPage(focus) + Number(b.dataset.dir);
+      if (j >= 1 && j <= 30) open(Number(JUZ_PAGES[j - 1][0]));
+    });
+    const close = () => {
+      scrim.remove();
+      el3.remove();
+      document.removeEventListener("keydown", onKey2);
+    };
+    const onKey2 = (e) => {
+      if (e.key === "Escape") close();
+    };
+    el3.querySelector(".ps-x").onclick = close;
+    scrim.onclick = close;
+    document.addEventListener("keydown", onKey2);
+    requestAnimationFrame(() => mark(focus, true, false));
+  }
+
   // src/reader/state.mjs
   var storedReciter = storageJsonGet(STORAGE_KEYS.qari, null);
   var savedQueue = storageJsonGet("zad:player:queue:v1", {}) || {};
@@ -6486,7 +6594,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     <div class="quran-search-results" id="quranSearchResults"></div>
     <div class="qs-jump"><div class="qs-jump-h">انتقل إلى</div>
       <div class="qs-jump-row"><select id="qsJumpSurah" aria-label="السورة">${playerSurahOptions(initialS)}</select><select id="qsJumpAyah" aria-label="الآية">${opts(maxAyah(initialS), 1)}</select><button type="button" class="qs-go" id="qsJumpGo">انتقال</button></div>
-      <div class="qs-jump-row"><input id="qsJumpPage" type="number" inputmode="numeric" min="1" max="604" placeholder="رقم الصفحة (١–٦٠٤)" aria-label="رقم الصفحة"><button type="button" class="qs-go" id="qsPageGo">انتقال</button></div>
+      <div class="qs-jump-row"><button type="button" class="qs-go qs-pages" id="qsPageGo">تصفّح الصفحات</button></div>
     </div></div>`);
     const input = b.querySelector("#quranSearchInput"), status = b.querySelector("#quranSearchStatus"), results = b.querySelector("#quranSearchResults"), recent = b.querySelector(".qs-recent"), jump = b.querySelector(".qs-jump");
     const goKey = async (key, page) => {
@@ -6501,18 +6609,18 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const a = key && ayahElements(key, document.querySelector(`.page[data-page="${p}"]`) || document)[0];
       if (a) selectVerse(key, a, true);
     };
-    const ss = b.querySelector("#qsJumpSurah"), aa = b.querySelector("#qsJumpAyah"), pp = b.querySelector("#qsJumpPage");
+    const ss = b.querySelector("#qsJumpSurah"), aa = b.querySelector("#qsJumpAyah");
     ss.onchange = () => {
       aa.innerHTML = opts(maxAyah(Number(ss.value) || 1), 1);
     };
     b.querySelector("#qsJumpGo").onclick = () => goKey(`${Number(ss.value) || 1}:${Number(aa.value) || 1}`);
     b.querySelector("#qsPageGo").onclick = () => {
-      const p = Math.max(1, Math.min(604, Number(pp.value) || 0));
-      if (p) goKey(null, p);
+      b.remove();
+      const hp = document.querySelector(".quran-index");
+      if (hp?.dataset.homeMode === "1") reading.readerReturnToQuranHome = true;
+      hp?.remove();
+      openPageScrubber();
     };
-    pp.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") b.querySelector("#qsPageGo").click();
-    });
     const drawRecent = () => {
       const list = recentSearches();
       recent.innerHTML = list.map((x, i) => `<button type="button" class="qs-chip" data-i="${i}"><span>${escapeHtml(x.q)}</span>${x.m === "root" ? "<small>جذر</small>" : ""}</button>`).join("");
@@ -6944,11 +7052,11 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       bookmarkHost.dataset.ready = "1";
       bookmarkHost.innerHTML = '<div class="quran-bookmark-empty">تحميل المواضع…</div>';
       const recent = loadList(STORAGE_KEYS.recentVisits).slice(0, RECENT_VISITS_LIMIT), pagesList = loadPageBookmarks(), groups = [];
-      for (const [name, kind, items] of [["آخر الزيارات", "recent", recent], ["الانتقال إلى العلامة", "page", pagesList]]) {
+      for (const [name, kind, items] of [["آخر الزيارات", "recent", recent], ["العلامات", "page", pagesList]]) {
         const rows = [];
         for (const x of items) {
-          const info = await pageDisplayInfo(x.page);
-          rows.push({ kind, page: info.page, title: `سورة ${info.sname}`, meta: `الصفحة ${ar(info.page)}، الجزء ${ar(info.juz)}` });
+          const info = await pageDisplayInfo(x.page), mk = MARK_KINDS.find(([k]) => k === x.kind);
+          rows.push({ kind, mark: x.kind, page: info.page, title: mk ? `${mk[1]}: سورة ${info.sname}` : `سورة ${info.sname}`, meta: `الصفحة ${ar(info.page)}، الجزء ${ar(info.juz)}` });
         }
         groups.push({ name, kind, rows });
       }
@@ -6985,14 +7093,14 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         for (const item of rows) {
           const row = document.createElement("div");
           row.className = "quran-bookmark-row";
-          row.innerHTML = `<button type="button" class="quran-bookmark-open"><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.meta)}</small></button>${kind === "recent" ? "" : `<button type="button" class="quran-bookmark-del" aria-label="إزالة علامة الصفحة ${ar(item.page)}">×</button>`}`;
+          row.innerHTML = `<button type="button" class="quran-bookmark-open"><b>${item.mark ? `<svg class="mk-ribbon mk-${item.mark}" viewBox="0 0 24 32" aria-hidden="true"><path d="M3 0h18v30l-9-6-9 6Z"/></svg>` : ""}${escapeHtml(item.title)}</b><small>${escapeHtml(item.meta)}</small></button>${kind === "recent" ? "" : `<button type="button" class="quran-bookmark-del" aria-label="إزالة ${escapeHtml(MARK_KINDS.find(([k]) => k === item.mark)?.[1] || "العلامة")} من الصفحة ${ar(item.page)}">×</button>`}`;
           row.querySelector(".quran-bookmark-open").onclick = async () => {
             leaveHubForReader();
             await go(item.page);
           };
           const del = row.querySelector(".quran-bookmark-del");
           if (del) del.onclick = () => {
-            if (setPageBookmark(item.page, false)) {
+            if (setPageBookmark(item.page, false, item.mark)) {
               bookmarkHost.dataset.ready = "";
               drawBookmarks();
               showToast("أُزيلت العلامة");
@@ -7525,12 +7633,16 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     root.innerHTML = `<div class="page-stage ${data.page <= 2 ? "special" : "full"}">
     <div class="page-meta"><button class="page-meta-link" type="button" data-index-tab="s" aria-label="فتح فهرس السور">سورة ${escapeHtml(reading.chapterMap.get(surahId)?.name_arabic || data.surahs[0]?.name_arabic || "")}</button><button class="page-meta-link" type="button" data-index-tab="j" aria-label="فتح فهرس الأجزاء">الجزء ${ar(juz)}</button></div>
     <div class="mushaf" id="mushaf-${data.page}"></div>
-    <div class="page-footer"><div class="page-no">${ar(data.page)}</div></div>
+    <div class="page-footer"><button type="button" class="page-no" aria-label="تصفّح الصفحات">${ar(data.page)}</button></div>
   </div>`;
     root.querySelectorAll(".page-meta-link").forEach((btn) => btn.addEventListener("click", (e) => {
       e.stopPropagation();
       openQuranIndex(btn.dataset.indexTab || "s");
     }));
+    root.querySelector(".page-no").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openPageScrubber();
+    });
     decoratePageHeader(root.querySelector(".page-meta"), data.page);
     const host = root.querySelector(".mushaf");
     engine.renderLines(host, prepared, data);

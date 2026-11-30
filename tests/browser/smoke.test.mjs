@@ -772,9 +772,11 @@ test("one reading mark moves between pages and the index keeps five recent visit
     const currentVerse = n => page.locator(`.page[data-page="${n}"] .verse-segment`).first();
     const ribbon = n => page.locator(`.page[data-page="${n}"] .page-bookmark`);
     const storedPages = () => page.evaluate(() => JSON.parse(localStorage.getItem("zad:qcf4:page-bookmarks")).map(x => x.page));
+    /* زر العلامة يعرض القراءة والحفظ والمراجعة؛ الاختبار على علامة القراءة */
+    const setMark = async () => { await page.locator("#bookmarkBtn").click(); await page.locator('.mk-row[data-kind="read"]').click(); };
     const showReaderTools = async n => {
       if (await page.locator("body").evaluate(el => el.classList.contains("hidden-tools")))
-        await page.locator(`.page[data-page="${n}"] .page-no`).click();
+        await page.locator(`.page[data-page="${n}"] .page-footer`).click();   // رقم الصفحة نفسه يفتح «تصفّح الصفحات»
     };
     try {
       await page.goto(BASE + "/quran-read/?page=9");
@@ -782,7 +784,7 @@ test("one reading mark moves between pages and the index keeps five recent visit
       assert.deepEqual(await storedPages(), [8], "the newest previous mark is kept when upgrading an older list");
       assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:qcf4:recent-visits")).map(x => x.page)), [15, 14, 13, 12, 11]);
       await showReaderTools(9);
-      await page.getByRole("button", { name: "أضف علامة", exact: true }).click();
+      await setMark();
       await ribbon(9).waitFor();
       assert.equal(await page.locator("#bookmarkBtn").getAttribute("aria-pressed"), "true");
       assert.ok(await page.locator("#bookmarkBtn").evaluate(btn => {
@@ -842,15 +844,15 @@ test("one reading mark moves between pages and the index keeps five recent visit
       await page.reload();
       await ribbon(9).waitFor();
       await showReaderTools(9);
-      await page.getByRole("button", { name: "إزالة العلامة", exact: true }).click();
+      await setMark();   // علامة القراءة على هذه الصفحة: الضغط يزيلها
       assert.equal(await ribbon(9).count(), 0);
       assert.deepEqual(await storedPages(), []);
 
-      await page.getByRole("button", { name: "أضف علامة", exact: true }).click();
+      await setMark();
       await page.goto(BASE + "/quran-read/?page=10");
       await currentVerse(10).waitFor();
       await showReaderTools(10);
-      await page.getByRole("button", { name: "أضف علامة", exact: true }).click();
+      await setMark();
       assert.deepEqual(await storedPages(), [10]);
       assert.equal(await ribbon(9).count(), 0, "moving the mark clears its previous ribbon");
       await page.goto(BASE + "/quran-read/?page=9");
@@ -863,7 +865,7 @@ test("one reading mark moves between pages and the index keeps five recent visit
       await page.goto(BASE + "/quran-read/?page=9");
       await currentVerse(9).waitFor();
       await showReaderTools(9);
-      await page.getByRole("button", { name: "أضف علامة", exact: true }).click();
+      await setMark();
       assert.deepEqual(await storedPages(), [9]);
       assert.equal(await ribbon(10).count(), 0);
       await page.locator("#quranHomeBtn").click();
@@ -875,11 +877,11 @@ test("one reading mark moves between pages and the index keeps five recent visit
       assert.equal(await page.locator("#quranJuzList .juz-accordion").count(), 30);
       await page.locator('.quran-index-tab[data-tab="m"]').click();
       await page.locator("#quranBookmarkList .ref-pages .quran-bookmark-row").first().waitFor();
-      assert.deepEqual(await page.locator("#quranBookmarkList h4").allTextContents(), ["آخر الزيارات", "الانتقال إلى العلامة"]);
+      assert.deepEqual(await page.locator("#quranBookmarkList h4").allTextContents(), ["آخر الزيارات", "العلامات"]);
       assert.equal(await page.locator("#quranBookmarkList .ref-recent .quran-bookmark-row").count(), 5);
       assert.equal(await page.locator("#quranBookmarkList .ref-pages .quran-bookmark-row").count(), 1);
       assert.equal(await page.locator(".ref-ayahs,[data-ayah-open]").count(), 0);
-      await page.getByRole("button", { name: "إزالة علامة الصفحة ٩", exact: true }).click();
+      await page.getByRole("button", { name: "إزالة علامة القراءة من الصفحة ٩", exact: true }).click();
       assert.deepEqual(await storedPages(), []);
       assert.equal(await ribbon(9).count(), 0, "index deletion updates the rendered page");
       assert.equal(await page.locator("#bookmarkBtn").getAttribute("aria-pressed"), "false");

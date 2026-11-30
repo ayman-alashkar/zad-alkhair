@@ -12,7 +12,8 @@ import { showPlayer, updatePlayer } from "./player-ui.mjs";
 import { JUZ_PAGES, juzForPage, LOCAL_HIZB_QUARTERS, TOTAL_PAGES, verseParts } from "./quran-structure.mjs";
 import { audio, audioPreload, loading } from "./reader-dom.mjs";
 import { reading } from "./reader-state.mjs";
-import { copyText, enterReaderSurface, go, loadList, loadPageBookmarks, openNote, publicJuzUrl, publicSurahUrl, RECENT_VISITS_LIMIT, saveReaderSurface, selectVerse, setPageBookmark, sheet } from "./reading-tools.mjs";
+import { openPageScrubber } from "./page-scrubber.mjs";
+import { copyText, enterReaderSurface, go, loadList, loadPageBookmarks, MARK_KINDS, openNote, publicJuzUrl, publicSurahUrl, RECENT_VISITS_LIMIT, saveReaderSurface, selectVerse, setPageBookmark, sheet } from "./reading-tools.mjs";
 import { isSurahOnly, RECITERS, wholeSurahAudioUrl } from "./reciters.mjs";
 import { shownAyah } from "./riwaya-player.mjs";
 import { searchMatcher, searchNormalize } from "./search-text.mjs";
@@ -318,16 +319,15 @@ export async function openQuranSearch(){
     <div class="quran-search-results" id="quranSearchResults"></div>
     <div class="qs-jump"><div class="qs-jump-h">انتقل إلى</div>
       <div class="qs-jump-row"><select id="qsJumpSurah" aria-label="السورة">${playerSurahOptions(initialS)}</select><select id="qsJumpAyah" aria-label="الآية">${opts(maxAyah(initialS),1)}</select><button type="button" class="qs-go" id="qsJumpGo">انتقال</button></div>
-      <div class="qs-jump-row"><input id="qsJumpPage" type="number" inputmode="numeric" min="1" max="604" placeholder="رقم الصفحة (١–٦٠٤)" aria-label="رقم الصفحة"><button type="button" class="qs-go" id="qsPageGo">انتقال</button></div>
+      <div class="qs-jump-row"><button type="button" class="qs-go qs-pages" id="qsPageGo">تصفّح الصفحات</button></div>
     </div></div>`);
   const input=b.querySelector("#quranSearchInput"),status=b.querySelector("#quranSearchStatus"),results=b.querySelector("#quranSearchResults"),recent=b.querySelector(".qs-recent"),jump=b.querySelector(".qs-jump");
   const goKey=async(key,page)=>{b.remove();const hp=document.querySelector(".quran-index");if(hp?.dataset.homeMode==="1")reading.readerReturnToQuranHome=true;hp?.remove();const p=page||await getVersePage(key);if(!p)return;await go(p);await ensurePage(p);const a=key&&ayahElements(key,document.querySelector(`.page[data-page="${p}"]`)||document)[0];if(a)selectVerse(key,a,true)};
   /* انتقل إلى */
-  const ss=b.querySelector("#qsJumpSurah"),aa=b.querySelector("#qsJumpAyah"),pp=b.querySelector("#qsJumpPage");
+  const ss=b.querySelector("#qsJumpSurah"),aa=b.querySelector("#qsJumpAyah");
   ss.onchange=()=>{aa.innerHTML=opts(maxAyah(Number(ss.value)||1),1)};
   b.querySelector("#qsJumpGo").onclick=()=>goKey(`${Number(ss.value)||1}:${Number(aa.value)||1}`);
-  b.querySelector("#qsPageGo").onclick=()=>{const p=Math.max(1,Math.min(604,Number(pp.value)||0));if(p)goKey(null,p)};
-  pp.addEventListener("keydown",e=>{if(e.key==="Enter")b.querySelector("#qsPageGo").click()});
+  b.querySelector("#qsPageGo").onclick=()=>{b.remove();const hp=document.querySelector(".quran-index");if(hp?.dataset.homeMode==="1")reading.readerReturnToQuranHome=true;hp?.remove();openPageScrubber()};
   /* آخر ما بُحث عنه */
   const drawRecent=()=>{
     const list=recentSearches();
@@ -525,9 +525,9 @@ export function openQuranIndex(initialTab="s",options={}){
   async function drawBookmarks(){
     if(bookmarkHost.dataset.ready==="1")return;bookmarkHost.dataset.ready="1";bookmarkHost.innerHTML='<div class="quran-bookmark-empty">تحميل المواضع…</div>';
     const recent=loadList(STORAGE_KEYS.recentVisits).slice(0,RECENT_VISITS_LIMIT),pagesList=loadPageBookmarks(),groups=[];
-    for(const [name,kind,items] of [["آخر الزيارات","recent",recent],["الانتقال إلى العلامة","page",pagesList]]){
+    for(const [name,kind,items] of [["آخر الزيارات","recent",recent],["العلامات","page",pagesList]]){
       const rows=[];
-      for(const x of items){const info=await pageDisplayInfo(x.page);rows.push({kind,page:info.page,title:`سورة ${info.sname}`,meta:`الصفحة ${ar(info.page)}، الجزء ${ar(info.juz)}`})}
+      for(const x of items){const info=await pageDisplayInfo(x.page),mk=MARK_KINDS.find(([k])=>k===x.kind);rows.push({kind,mark:x.kind,page:info.page,title:mk?`${mk[1]}: سورة ${info.sname}`:`سورة ${info.sname}`,meta:`الصفحة ${ar(info.page)}، الجزء ${ar(info.juz)}`})}
       groups.push({name,kind,rows});
     }
     if(!alive)return;
@@ -550,10 +550,10 @@ export function openQuranIndex(initialTab="s",options={}){
       if(!rows.length)sec.insertAdjacentHTML("beforeend",`<div class="quran-bookmark-empty">${kind==="recent"?"ستظهر هنا مواضع آخر زياراتك.":"لحفظ موضعك، اضغط «أضف علامة» من أدوات القراءة."}</div>`);
       for(const item of rows){
         const row=document.createElement("div");row.className="quran-bookmark-row";
-        row.innerHTML=`<button type="button" class="quran-bookmark-open"><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.meta)}</small></button>${kind==="recent"?"":`<button type="button" class="quran-bookmark-del" aria-label="إزالة علامة الصفحة ${ar(item.page)}">×</button>`}`;
+        row.innerHTML=`<button type="button" class="quran-bookmark-open"><b>${item.mark?`<svg class="mk-ribbon mk-${item.mark}" viewBox="0 0 24 32" aria-hidden="true"><path d="M3 0h18v30l-9-6-9 6Z"/></svg>`:""}${escapeHtml(item.title)}</b><small>${escapeHtml(item.meta)}</small></button>${kind==="recent"?"":`<button type="button" class="quran-bookmark-del" aria-label="إزالة ${escapeHtml(MARK_KINDS.find(([k])=>k===item.mark)?.[1]||"العلامة")} من الصفحة ${ar(item.page)}">×</button>`}`;
         row.querySelector(".quran-bookmark-open").onclick=async()=>{leaveHubForReader();await go(item.page)};
         const del=row.querySelector(".quran-bookmark-del");
-        if(del)del.onclick=()=>{if(setPageBookmark(item.page,false)){bookmarkHost.dataset.ready="";drawBookmarks();showToast("أُزيلت العلامة")}};
+        if(del)del.onclick=()=>{if(setPageBookmark(item.page,false,item.mark)){bookmarkHost.dataset.ready="";drawBookmarks();showToast("أُزيلت العلامة")}};
         sec.appendChild(row);
       }
       bookmarkHost.appendChild(sec);
