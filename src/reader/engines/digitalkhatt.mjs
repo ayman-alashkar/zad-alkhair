@@ -111,6 +111,8 @@ function lineSvg(L, P, meta, first, R) {
     const cat = wordCat(R, t, meta.cats);
     if (cat > 0) g.appendChild(el("rect", { class: `dk-hl dk-b${cat}`, x: l - 60, y: -(LH - ASC - 30), width: r - l + 120, height: LH - 120, rx: 120 }));
     const segs = R.F && R.F[t], snd = R.S && R.S[t] && !segs;
+    /* «ألوان وتظليل» يظلل أيضًا ما خلافه في الأداء أو عند الوقف (لا حرف يُلوَّن فيه)، بلون خطه */
+    if (!cat && (snd || (R.W && R.W[t]))) g.appendChild(el("rect", { class: `dk-hl ${snd ? "dk-bsnd" : "dk-bwq"}`, x: l - 60, y: -(LH - ASC - 30), width: r - l + 120, height: LH - 120, rx: 120 }));
     if (snd) g.appendChild(el("line", { class: "dk-snd", x1: l + 60, x2: r - 60, y1: -(LH - ASC - 80), y2: -(LH - ASC - 80) }));
     if (R.W && R.W[t]) { const y = -(LH - ASC - (snd ? 10 : 80)); g.appendChild(el("line", { class: "dk-wq", x1: l + 50, x2: r - 50, y1: y, y2: y })); }
   }

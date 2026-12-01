@@ -8,7 +8,7 @@ import { verseParts } from "./quran-structure.mjs";
 import { STORAGE_KEYS, storageSet } from "./storage.mjs";
 import { detachQueue, playerSurahOptions } from "./transport-controls.mjs";
 import { ar, escapeHtml } from "./util.mjs";
-function openPlaybackQueue(){
+export function openPlaybackQueue(){
   const b=sheet("قائمة التشغيل",`<div class="settings">
     <div class="queue-source">
       <label class="queue-source-label" for="queueEnabled"><span>التشغيل من القائمة</span><input type="checkbox" role="switch" id="queueEnabled" aria-describedby="queueSourceHint"><span class="queue-switch" aria-hidden="true"></span></label>

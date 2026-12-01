@@ -5,9 +5,9 @@ const CSS = `
 .zc-backdrop{transition:background .2s ease}
 .zc-backdrop:not(.in){background:rgba(0,0,0,0)}
 .zc-sheet{display:flex;flex-direction:column;max-height:82vh;transform:translateY(100%);transition:transform .24s cubic-bezier(.2,.8,.2,1);
-  --c1:#6D28D9;--c2:#C026D3;--c3:#1D63ED;--c4:#0E9F8E;--c5:#E86A00;--c6:#15A34A;--c7:#8B5E34;--c8:#D1203A;--zc-diff:#C2185B}
+  --c1:#6A1B9A;--c2:#E6198C;--c3:#1E3FE0;--c4:#0097A7;--c5:#F07800;--c6:#2E8B22;--c7:#7A4A1E;--c8:#D50000;--zc-diff:#C2185B}
 .zc-backdrop.in .zc-sheet{transform:none}
-html[data-theme="dark"] .zc-sheet{--c1:#B794F4;--c2:#F08AE6;--c3:#7FA8FF;--c4:#4FD1C5;--c5:#FFA05C;--c6:#5EDB8A;--c7:#D9A574;--c8:#FF7A8A;--zc-diff:#F48FB1}
+html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4DD8E8;--c5:#FFA040;--c6:#7BDB6E;--c7:#D6A06C;--c8:#FF6B6B;--zc-diff:#F48FB1}
 .zc-sheet .sheethead{flex:none}
 .zc-switch{flex:none;display:flex;flex-direction:column;gap:8px}
 .zc-switch:not(:empty){padding-top:10px}

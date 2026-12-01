@@ -2742,8 +2742,10 @@ html[data-theme="dark"] .zl-upnext{color:#6B6350}
 .dk-end{fill:var(--ayah-number,#634314)}.dk-end.ghost{opacity:.28}
 /* ألوان الخلاف: مشبعة ومتباعدة، والحرف الملوّن أثقل قليلًا ليُرى المختلف بمسح سريع.
    تظليل الحافظ مختلف عنها تمامًا (ألوان فاتحة مستطيلة خلف الكلمة)، فلا يلتبسان. */
-.dk-line{--c1:#6D28D9;--c2:#C026D3;--c3:#1D63ED;--c4:#0E9F8E;--c5:#E86A00;--c6:#15A34A;--c7:#8B5E34;--c8:#D1203A;--snd:#B8913F;--waqf:#3F6E8C;--ayah-plus:#C2185B}
-html[data-theme="dark"] .dk-line{--c1:#B794F4;--c2:#F08AE6;--c3:#7FA8FF;--c4:#4FD1C5;--c5:#FFA05C;--c6:#5EDB8A;--c7:#D9A574;--c8:#FF7A8A;--snd:#D9B86A;--waqf:#8FB8D6;--ayah-plus:#F48FB1}
+:root{--c1:#6A1B9A;--c2:#E6198C;--c3:#1E3FE0;--c4:#0097A7;--c5:#F07800;--c6:#2E8B22;--c7:#7A4A1E;--c8:#D50000}
+.dk-line{--c1:#6A1B9A;--c2:#E6198C;--c3:#1E3FE0;--c4:#0097A7;--c5:#F07800;--c6:#2E8B22;--c7:#7A4A1E;--c8:#D50000;--snd:#B8913F;--waqf:#3F6E8C;--ayah-plus:#C2185B}
+html[data-theme="dark"]{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4DD8E8;--c5:#FFA040;--c6:#7BDB6E;--c7:#D6A06C;--c8:#FF6B6B}
+html[data-theme="dark"] .dk-line{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4DD8E8;--c5:#FFA040;--c6:#7BDB6E;--c7:#D6A06C;--c8:#FF6B6B;--snd:#D9B86A;--waqf:#8FB8D6;--ayah-plus:#F48FB1}
 .dk-c1{fill:var(--c1);stroke:var(--c1)}.dk-c2{fill:var(--c2);stroke:var(--c2)}.dk-c3{fill:var(--c3);stroke:var(--c3)}.dk-c4{fill:var(--c4);stroke:var(--c4)}
 .dk-c5{fill:var(--c5);stroke:var(--c5)}.dk-c6{fill:var(--c6);stroke:var(--c6)}.dk-c7{fill:var(--c7);stroke:var(--c7)}.dk-c8{fill:var(--c8);stroke:var(--c8)}
 .dk-line use[class^="dk-c"]{stroke-width:22;stroke-linejoin:round}
@@ -2754,9 +2756,10 @@ html[data-theme="dark"] .dk-line{--c1:#B794F4;--c2:#F08AE6;--c3:#7FA8FF;--c4:#4F
 .dk-line g[data-ayah].selected .dk-hit{fill:var(--select)}
 /* «ألوان وتظليل»: خلفية بلون الخلاف نفسه */
 .dk-hl{opacity:0}
-html[data-qshade="on"] .dk-hl{opacity:.16}
-html[data-theme="dark"][data-qshade="on"] .dk-hl{opacity:.24}
-.dk-b1{fill:var(--c1)}.dk-b2{fill:var(--c2)}.dk-b3{fill:var(--c3)}.dk-b4{fill:var(--c4)}.dk-b5{fill:var(--c5)}.dk-b6{fill:var(--c6)}.dk-b7{fill:var(--c7)}.dk-b8{fill:var(--c8)}.dk-bap{fill:var(--ayah-plus)}
+/* تظليل القراءات حبّة محاطة بخط من لونها، فلا يُخلط بتظليل الحافظ الفاتح (--hz1..4) */
+html[data-qshade="on"] .dk-hl{opacity:1;fill-opacity:.2;stroke-opacity:.85;stroke-width:26}
+html[data-theme="dark"][data-qshade="on"] .dk-hl{fill-opacity:.28}
+.dk-b1{fill:var(--c1);stroke:var(--c1)}.dk-b2{fill:var(--c2);stroke:var(--c2)}.dk-b3{fill:var(--c3);stroke:var(--c3)}.dk-b4{fill:var(--c4);stroke:var(--c4)}.dk-b5{fill:var(--c5);stroke:var(--c5)}.dk-b6{fill:var(--c6);stroke:var(--c6)}.dk-b7{fill:var(--c7);stroke:var(--c7)}.dk-b8{fill:var(--c8);stroke:var(--c8)}.dk-bap{fill:var(--ayah-plus);stroke:var(--ayah-plus)}.dk-bsnd{fill:var(--snd);stroke:var(--snd)}.dk-bwq{fill:var(--waqf);stroke:var(--waqf)}
 .dk-snd{stroke:var(--snd);stroke-width:46;stroke-dasharray:60 70;stroke-linecap:round;fill:none}
 .dk-wq{stroke:var(--waqf);stroke-width:72;stroke-dasharray:1 105;stroke-linecap:round;fill:none}
 .rs-seg{display:flex;gap:4px;padding:3px;border-radius:999px;background:var(--chrome,#FFFCF4);border:1px solid var(--border,#DED3BD)}
@@ -2915,7 +2918,7 @@ html[data-theme="dark"] .op-del{color:#F2A49E}
 .qs-page input{width:100%;accent-color:var(--green);height:30px;margin:4px 0 0}
 .qs-page-ends{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ui-muted,#888)}
 
-/* النوافذ السفلية فوق لوحة المفاتيح (--kb من reading-tools.mjs) */
-.backdrop{padding-bottom:var(--kb,0px);transition:padding-bottom .18s ease}
-.backdrop .sheet{max-height:min(79vh,calc(100dvh - var(--kb,0px) - 12px))}
-.riwaya-sheet{bottom:var(--kb,0px);max-height:min(88vh,calc(100dvh - var(--kb,0px) - 12px))}
+/* نافذة الرواية كاملة في صفحة واحدة دون سحب */
+.riwaya-sheet{gap:6px;padding-top:14px;max-height:calc(100dvh - 16px)}
+.rs-r{min-height:36px;border-radius:12px}
+.rs-seg button{min-height:32px}

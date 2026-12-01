@@ -72,6 +72,7 @@ export function openPageScrubber() {
   const close = () => { scrim.remove(); el.remove(); document.removeEventListener("keydown", onKey); };
   const onKey = e => { if (e.key === "Escape") close(); };
   el.querySelector(".ps-x").onclick = close;
+  el._close = close;   // زر الرجوع يغلقه (closeTopReaderSurface في mushaf.mjs)
   scrim.onclick = close;
   document.addEventListener("keydown", onKey);
   requestAnimationFrame(() => mark(focus, true, false));

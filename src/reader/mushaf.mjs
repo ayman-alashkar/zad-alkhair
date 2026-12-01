@@ -162,6 +162,9 @@ export function armReaderBackGuard(){
   }catch(_){ }
 }
 function closeTopReaderSurface(){
+  /* نافذة الرواية وتصفّح الصفحات ليستا .backdrop، ولكل منهما _close */
+  const own=[...document.querySelectorAll(".riwaya-sheet,.ps-sheet")].pop();
+  if(own?._close){own._close();return true}
   const sheets=[...document.querySelectorAll(".backdrop")];
   if(sheets.length){sheets[sheets.length-1].remove();return true}
   if(menu?.classList?.contains("show")){closeMenu();return true}
