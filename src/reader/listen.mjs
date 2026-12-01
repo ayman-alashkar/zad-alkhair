@@ -10,7 +10,7 @@ import { movePlayerTo, playCurrent, releaseAudioPreload, stepPlayer, syncPlaybac
 import { compactArabic, maxAyah } from "./audio-sources.mjs";
 import { playback } from "./player-state.mjs";
 import { collapsePlayer, formatAudioTime, populateReciters, timingRowAt, updatePlayer } from "./player-ui.mjs";
-import { detachQueue, favActive } from "./transport-controls.mjs";
+import { detachQueue, seqActive } from "./transport-controls.mjs";
 import { openPlaybackQueue } from "./playlist-ui.mjs";
 import { audio, loading } from "./reader-dom.mjs";
 import { reading } from "./reader-state.mjs";
@@ -20,6 +20,7 @@ import { TAYASSUR_NEXT_AT, tayassurActive, tayassurAyahAt, tayassurNext, tayassu
 import { ar, escapeHtml } from "./util.mjs";
 const LISTEN_LAST_KEY="zad:listen:last-v1";
 const LISTEN_FAVS_KEY="zad:listen:favorites-v1";
+const LISTEN_DL_ORDER_KEY="zad:listen:downloaded-order-v1";
 const LISTEN_PICKS=[18,67,36,56,55];
 const ARC_LEN=301.6;
 export const LISTEN_ICONS={
@@ -67,6 +68,50 @@ function listenToggleFavorite(s){
   if(listenTab==="f")listenRedrawLists();else listenPaint();
 }
 function listenFriday(){return new Date().getDay()===5}
+
+/* ترتيب المستخدم: المحفوظ أولًا بترتيبه، ثم ما لم يُرتَّب بعد بترتيب المصحف. */
+function listenOrdered(key,have){
+  const saved=storageJsonGet(key,[]),set=new Set(have.map(Number));
+  const head=(Array.isArray(saved)?saved.map(Number):[]).filter(s=>set.has(s));
+  return [...head,...[...set].filter(s=>!head.includes(s)).sort((a,b)=>a-b)];
+}
+/* سحب السورة من مقبضها لترتيب «المفضلة» أو «المنزّلة»؛ وبالأسهم من لوحة المفاتيح. يُحفظ الترتيب عند
+   الإفلات، ويتبعه تشغيل جارٍ من القائمة نفسها. */
+function listenSortable(row,s,kind){
+  row.classList.add("zl-sortable");
+  const h=document.createElement("button");
+  h.type="button";h.className="zl-handle";h.setAttribute("aria-label",`اسحب لترتيب سورة ${listenSurahName(s)}`);
+  h.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/></svg>';
+  row.prepend(h);
+  const save=()=>{
+    const host=row.parentElement;if(!host)return;
+    const order=[...host.querySelectorAll(".zl-row[data-surah]")].map(r=>Number(r.dataset.surah));
+    storageJsonSet(kind==="f"?LISTEN_FAVS_KEY:LISTEN_DL_ORDER_KEY,order);
+    if(playback.seqKind===kind&&Array.isArray(playback.seqList)){const keep=new Set(playback.seqList);playback.seqList=order.filter(x=>keep.has(x))}
+  };
+  /* الاستماع على المستند لا التقاط المؤشر: نقل الصف في الصفحة يُسقط الالتقاط */
+  h.addEventListener("pointerdown",e=>{
+    if(e.button!==0)return;e.preventDefault();row.classList.add("dragging");
+    const move=ev=>{
+      if(ev.pointerId!==e.pointerId)return;
+      const over=document.elementFromPoint(ev.clientX,ev.clientY)?.closest(".zl-row[data-surah]");
+      if(!over||over===row||over.parentElement!==row.parentElement)return;
+      const r=over.getBoundingClientRect(),before=ev.clientY<r.top+r.height/2,ref=before?over:over.nextSibling;
+      if(ref!==row&&ref!==row.nextSibling)over.parentElement.insertBefore(row,ref);
+    };
+    const up=ev=>{
+      if(ev.pointerId!==e.pointerId)return;
+      document.removeEventListener("pointermove",move);document.removeEventListener("pointerup",up);document.removeEventListener("pointercancel",up);
+      row.classList.remove("dragging");save();
+    };
+    document.addEventListener("pointermove",move);document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up);
+  });
+  h.addEventListener("keydown",e=>{
+    const sib=e.key==="ArrowUp"?row.previousElementSibling:e.key==="ArrowDown"?row.nextElementSibling:null;
+    if(!sib)return;e.preventDefault();
+    row.parentElement.insertBefore(row,e.key==="ArrowUp"?sib:sib.nextSibling);save();h.focus();
+  });
+}
 
 /* تقدّم السورة كلها، لا تقدّم الآية: في تلاوة الآية آيةً آية يُحسب من رقم الآية وموضعها. */
 function listenProgress(){
@@ -136,10 +181,10 @@ export function listenPaint(){
   const st=listenCardState(),card=listenPanel.querySelector(".zl-card");
   const playing=st.kind==="now"&&!audio.paused&&!!audio.dataset.playMode;
   card.dataset.kind=st.kind;card.classList.toggle("playing",playing);
-  const ty=st.kind==="now"&&tayassurActive(),fv=st.kind==="now"&&!ty&&favActive();
+  const ty=st.kind==="now"&&tayassurActive(),fv=st.kind==="now"&&!ty&&seqActive();
   card.classList.toggle("tayassur",ty);
   card.querySelector(".zl-eyebrow").innerHTML=ty||fv
-    ?`<span class="zl-tag">${ty?"ما تيسّر":"المفضلة"}</span>${playing?"":playback.playbackWanted?"جارٍ التحميل…":"متوقفة مؤقتًا"}`
+    ?`<span class="zl-tag">${ty?"ما تيسّر":playback.seqKind==="d"?"المنزّلة":"المفضلة"}</span>${playing?"":playback.playbackWanted?"جارٍ التحميل…":"متوقفة مؤقتًا"}`
     :st.kind==="now"
     ?(playing?`<span class="zl-wave on" aria-hidden="true"><i></i><i></i><i></i><i></i></span>يُتلى الآن`:playback.playbackWanted?"جارٍ تحميل التلاوة…":"متوقفة مؤقتًا")
     :st.kind==="resume"?"تابع الاستماع":st.kind==="link"?"استمع إلى السورة":(listenFriday()?"سنّة يوم الجمعة":"ابدأ الاستماع");
@@ -206,12 +251,12 @@ export function listenQuietReciter(r,{persist=true}={}){
   playback.activeSegment=null;playback.activeTimingRows=null;releaseAudioPreload();
   delete audio.dataset.source;delete audio.dataset.playMode;
 }
-async function listenPlaySurah(s,a=1,{fav=false}={}){
+async function listenPlaySurah(s,a=1,{seq=null,kind=""}={}){
   s=Math.max(1,Math.min(114,Number(s)||1));
   tayassurStop();
-  /* من «المفضلة»: تتبعها المفضلة التي بعدها، لا قائمة التشغيل ولا ترتيب المصحف */
-  playback.favList=fav?listenFavorites().map(Number):null;
-  if(fav&&playback.queueActive)detachQueue();
+  /* من «المفضلة» أو «المنزّلة»: تتبعها التي بعدها في ترتيب المستخدم، لا قائمة التشغيل ولا ترتيب المصحف */
+  playback.seqList=seq?seq.map(Number):null;playback.seqKind=seq?kind:"";
+  if(seq&&playback.queueActive)detachQueue();
   playback.listenPending=null;playback.listenSeekAfterLoad=null;
   if(playback.listenTarget)listenQuietReciter(playback.listenTarget.reciter,{persist:false});
   if(!navigator.onLine&&!await ensureOfflinePlaybackReciter(s,{chooseWhenMultiple:!playback.listenTarget,confirmDifferent:!!playback.listenTarget}))return;
@@ -435,14 +480,20 @@ function listenDrawDownloaded(host){
     if(!bySurah.has(s))bySurah.set(s,[]);bySurah.get(s).push(r);
   }
   if(!bySurah.size){host.innerHTML=`<div class="zl-empty"><b>لا توجد سور منزّلة بعد</b><span>اضغط زر التنزيل بجانب أي سورة لتسمعها دون اتصال.</span></div>`;return}
-  const frag=document.createDocumentFragment();
-  [...bySurah.keys()].sort((a,b)=>a-b).forEach(s=>{
+  const frag=document.createDocumentFragment(),order=listenOrdered(LISTEN_DL_ORDER_KEY,[...bySurah.keys()]);
+  order.forEach(s=>{
     const ch=reading.chapterMap.get(s);if(!ch)return;
     const row=listenSurahRow(ch),list=bySurah.get(s);
     row.querySelector(".zl-row-main small").textContent=list.map(r=>r.name.replace(/^فضيلة\s+الشيخ\s+/,"")).join("، ");
-    /* سورة منزّلة تُسمع بصوت من نُزّلت بصوته إن لم يكن القارئ الحالي منهم. */
-    const go=()=>{if(!list.some(r=>r.id===playback.reciter.id))listenQuietReciter(list[0]);listenPlaySurah(s,1);listenPaint()};
+    /* سورة منزّلة تُسمع بصوت من نُزّلت بصوته إن لم يكن القارئ الحالي منهم، وتتبعها المنزّلات بصوته
+       نفسه في ترتيب المستخدم، فتعمل دون اتصال. */
+    const go=()=>{
+      if(!list.some(r=>r.id===playback.reciter.id))listenQuietReciter(list[0]);
+      const rid=playback.reciter.id,seq=listenOrdered(LISTEN_DL_ORDER_KEY,[...bySurah.keys()]).filter(x=>bySurah.get(x).some(r=>r.id===rid));
+      listenPlaySurah(s,1,{seq,kind:"d"});listenPaint();
+    };
     row.querySelector(".zl-row-main").onclick=go;
+    listenSortable(row,s,"d");
     frag.appendChild(row);
   });
   host.replaceChildren(frag);
@@ -451,7 +502,7 @@ function listenDrawFavorites(host){
   const list=listenFavorites();
   if(!list.length){host.innerHTML=`<div class="zl-empty"><b>لا توجد سور مفضلة بعد</b><span>اضغط القلب في المشغّل لتضيف السورة التي تُتلى إلى المفضلة.</span></div>`;return}
   const frag=document.createDocumentFragment();
-  list.forEach(s=>{const ch=reading.chapterMap.get(s);if(!ch)return;const row=listenSurahRow(ch);row.querySelector(".zl-row-main").onclick=()=>listenPlaySurah(s,1,{fav:true});frag.appendChild(row)});
+  list.forEach(s=>{const ch=reading.chapterMap.get(s);if(!ch)return;const row=listenSurahRow(ch);row.querySelector(".zl-row-main").onclick=()=>listenPlaySurah(s,1,{seq:listenFavorites(),kind:"f"});listenSortable(row,s,"f");frag.appendChild(row)});
   host.replaceChildren(frag);
 }
 function listenRedrawLists(){

@@ -12,7 +12,7 @@ import { riwayaFilesFor, riwayaSurahMissing } from "./riwaya-player.mjs";
 import { riwayaName } from "./riwaya.mjs";
 import { STORAGE_KEYS, storageJsonSet, storageSet } from "./storage.mjs";
 import { tayassur, tayassurActive, tayassurNext, tayassurPlay, tayassurRetryPending } from "./tayassar.mjs";
-import { atSurahEnd, checkSleepTimer, detachQueue, finishCurrentAyah, nextSurahRef, favActive } from "./transport-controls.mjs";
+import { atSurahEnd, checkSleepTimer, detachQueue, finishCurrentAyah, nextSurahRef, seqActive } from "./transport-controls.mjs";
 import { pad3 } from "./util.mjs";
 function nextPlaybackRefForPriming(){
   if(playback.play.repeatAyahLeft>1)return {s:playback.play.surah,a:playback.play.current};
@@ -327,10 +327,10 @@ export async function movePlayerTo(ref){
 }
 export async function stepPlayer(direction){
   if(tayassurActive()){await tayassurPlay(tayassur.i+direction);return}
-  if(favActive()){
-    const L=playback.favList;let i=L.indexOf(Number(playback.play.surah))+direction;
+  if(seqActive()){
+    const L=playback.seqList;let i=L.indexOf(Number(playback.play.surah))+direction;
     if(playback.repeatMode==="all")i=(i+L.length)%L.length;
-    if(i<0||i>=L.length){showToast(direction>0?"هذه آخر سورة في المفضلة":"هذه أول سورة في المفضلة");return}
+    if(i<0||i>=L.length){const w=playback.seqKind==="d"?"المنزّلة":"المفضلة";showToast(direction>0?`هذه آخر سورة في ${w}`:`هذه أول سورة في ${w}`);return}
     playback.play.surah=L[i];playback.play.current=playback.play.from=playback.play.to=1;
     playback.pendingSurahBasmala=L[i]!==1&&L[i]!==9;await playCurrent(false);return;
   }
