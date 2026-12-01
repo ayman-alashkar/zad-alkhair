@@ -2922,3 +2922,9 @@ html[data-theme="dark"] .op-del{color:#F2A49E}
 .riwaya-sheet{gap:6px;padding-top:14px;max-height:calc(100dvh - 16px)}
 .rs-r{min-height:36px;border-radius:12px}
 .rs-seg button{min-height:32px}
+
+/* ترتيب «المفضلة» و«المنزّلة» بالسحب */
+.zl-row.zl-sortable{grid-template-columns:26px 36px minmax(0,1fr) 40px 40px;padding-inline-start:4px}
+.zl-handle{width:26px;height:44px;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--zl-muted,#8a8a8a);cursor:grab;touch-action:none}
+.zl-handle svg{width:20px;height:20px;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;fill:none}
+.zl-row.dragging{background:color-mix(in srgb,var(--zl-gold,#C59A4A) 14%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.12);position:relative;z-index:2}
