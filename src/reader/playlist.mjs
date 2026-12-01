@@ -28,7 +28,7 @@ export function setQueuePlayback(enabled){
 export function savePlaybackQueue(){storageJsonSet("zad:player:queue:v1",{items:playback.playbackQueue});updatePlayer()}
 export async function playQueueEntry(index){
   if(!playback.playbackQueue[index])return;
-  playback.queueActive=true;playback.queueIndex=index;playback.continuousMode=true;playback.continuousStopRef=null;
+  playback.favList=null;playback.queueActive=true;playback.queueIndex=index;playback.continuousMode=true;playback.continuousStopRef=null;
   storageSet(STORAGE_KEYS.continuous,"1");
   const s=playback.playbackQueue[index].s;
   playback.play={surah:s,from:1,to:1,current:1,repeatAyah:1,repeatAyahLeft:1,repeatGroup:1,repeatGroupLeft:1,repeatSurah:1,repeatSurahLeft:1,speed:playback.play.speed||1};

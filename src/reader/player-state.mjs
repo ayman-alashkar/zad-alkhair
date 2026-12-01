@@ -48,6 +48,8 @@ export const playback = {
   listenSeekAfterLoad: null,
   listenTarget: null,
 
+  /* سورة شُغّلت من «المفضلة»: تتبعها المفضلة التي بعدها (اقتراح أيمن) */
+  favList: null,
   /* قائمة التشغيل */
   playbackQueue: [],
   queueActive: false,

@@ -10,6 +10,8 @@ import { movePlayerTo, playCurrent, releaseAudioPreload, stepPlayer, syncPlaybac
 import { compactArabic, maxAyah } from "./audio-sources.mjs";
 import { playback } from "./player-state.mjs";
 import { collapsePlayer, formatAudioTime, populateReciters, timingRowAt, updatePlayer } from "./player-ui.mjs";
+import { detachQueue, favActive } from "./transport-controls.mjs";
+import { openPlaybackQueue } from "./playlist-ui.mjs";
 import { audio, loading } from "./reader-dom.mjs";
 import { reading } from "./reader-state.mjs";
 import { isSurahOnly, RECITERS } from "./reciters.mjs";
@@ -134,10 +136,10 @@ export function listenPaint(){
   const st=listenCardState(),card=listenPanel.querySelector(".zl-card");
   const playing=st.kind==="now"&&!audio.paused&&!!audio.dataset.playMode;
   card.dataset.kind=st.kind;card.classList.toggle("playing",playing);
-  const ty=st.kind==="now"&&tayassurActive();
+  const ty=st.kind==="now"&&tayassurActive(),fv=st.kind==="now"&&!ty&&favActive();
   card.classList.toggle("tayassur",ty);
-  card.querySelector(".zl-eyebrow").innerHTML=ty
-    ?`<span class="zl-tag">ما تيسّر</span>${playing?"":playback.playbackWanted?"جارٍ التحميل…":"متوقفة مؤقتًا"}`
+  card.querySelector(".zl-eyebrow").innerHTML=ty||fv
+    ?`<span class="zl-tag">${ty?"ما تيسّر":"المفضلة"}</span>${playing?"":playback.playbackWanted?"جارٍ التحميل…":"متوقفة مؤقتًا"}`
     :st.kind==="now"
     ?(playing?`<span class="zl-wave on" aria-hidden="true"><i></i><i></i><i></i><i></i></span>يُتلى الآن`:playback.playbackWanted?"جارٍ تحميل التلاوة…":"متوقفة مؤقتًا")
     :st.kind==="resume"?"تابع الاستماع":st.kind==="link"?"استمع إلى السورة":(listenFriday()?"سنّة يوم الجمعة":"ابدأ الاستماع");
@@ -204,9 +206,12 @@ export function listenQuietReciter(r,{persist=true}={}){
   playback.activeSegment=null;playback.activeTimingRows=null;releaseAudioPreload();
   delete audio.dataset.source;delete audio.dataset.playMode;
 }
-async function listenPlaySurah(s,a=1){
+async function listenPlaySurah(s,a=1,{fav=false}={}){
   s=Math.max(1,Math.min(114,Number(s)||1));
   tayassurStop();
+  /* من «المفضلة»: تتبعها المفضلة التي بعدها، لا قائمة التشغيل ولا ترتيب المصحف */
+  playback.favList=fav?listenFavorites().map(Number):null;
+  if(fav&&playback.queueActive)detachQueue();
   playback.listenPending=null;playback.listenSeekAfterLoad=null;
   if(playback.listenTarget)listenQuietReciter(playback.listenTarget.reciter,{persist:false});
   if(!navigator.onLine&&!await ensureOfflinePlaybackReciter(s,{chooseWhenMultiple:!playback.listenTarget,confirmDifferent:!!playback.listenTarget}))return;
@@ -331,6 +336,12 @@ function listenOpenReciters(){
     listenPaint();listenRedrawLists();
   });
 }
+function queueSummary(){
+  const n=playback.playbackQueue.length;
+  if(!n)return "رتّب السور التي تريد سماعها";
+  const count=n===1?"سورة واحدة":n===2?"سورتان":n<=10?`${ar(n)} سور`:`${ar(n)} سورة`;
+  return playback.queueActive?`مفعّلة، فيها ${count}`:`فيها ${count}، غير مفعّلة`;
+}
 function listenOpenMore(){
   const speedsRow=[.75,1,1.25,1.5,2].map(v=>`<button type="button" class="${playback.play.speed===v?"on":""}" data-speed="${v}"><bdi dir="ltr">${ar(String(v)).replace(".","٫")}×</bdi></button>`).join("");
   const timer=playback.sleepAfterSurah?"بعد نهاية السورة":playback.sleepDeadline?`بعد ${formatAudioTime(Math.ceil((playback.sleepDeadline-Date.now())/1000))}`:"غير مفعّل";
@@ -338,6 +349,7 @@ function listenOpenMore(){
     <div class="zl-more-block"><div class="zl-more-title">السرعة</div><div class="zl-speeds">${speedsRow}</div></div>
     <button type="button" class="zl-more-row" data-more="timer"><span class="zl-more-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg></span><span class="zl-more-copy"><b>مؤقت الإيقاف</b><small>${timer}</small></span>${LISTEN_ICONS.chevron}</button>
     <button type="button" class="zl-more-row" data-more="continue" role="switch" aria-checked="${playback.continuousMode}"><span class="zl-more-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 12h8M4 17h6"/><path d="m15 13 5 3.5-5 3.5Z"/></svg></span><span class="zl-more-copy"><b>متابعة التلاوة</b><small>إذا انتهت السورة تبدأ التي بعدها</small></span><span class="zl-switch" aria-hidden="true"></span></button>
+    <button type="button" class="zl-more-row" data-more="queue"><span class="zl-more-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 11h12M4 16h7"/><path d="m15 14 5 3-5 3Z"/></svg></span><span class="zl-more-copy"><b>قائمة التشغيل</b><small>${queueSummary()}</small></span>${LISTEN_ICONS.chevron}</button>
     <button type="button" class="zl-more-row" data-more="share"><span class="zl-more-ico">${HUB_SHARE_ICON}</span><span class="zl-more-copy"><b>مشاركة مشغّل التلاوة</b></span>${LISTEN_ICONS.chevron}</button>
   </div>`);
   b.classList.add("player-backdrop","zl-sheet");
@@ -346,6 +358,7 @@ function listenOpenMore(){
     b.querySelectorAll("[data-speed]").forEach(x=>x.classList.toggle("on",x===btn));
   });
   b.querySelector('[data-more="timer"]').onclick=()=>{b.remove();document.getElementById("sleepTimer").click()};
+  b.querySelector('[data-more="queue"]').onclick=()=>{b.remove();openPlaybackQueue()};
   b.querySelector('[data-more="share"]').onclick=()=>{
     b.remove();
     shareHubPayload({title:"مشغّل التلاوة | زاد الخير",url:new URL("/quran-listen/",location.origin).href});
@@ -438,7 +451,7 @@ function listenDrawFavorites(host){
   const list=listenFavorites();
   if(!list.length){host.innerHTML=`<div class="zl-empty"><b>لا توجد سور مفضلة بعد</b><span>اضغط القلب في المشغّل لتضيف السورة التي تُتلى إلى المفضلة.</span></div>`;return}
   const frag=document.createDocumentFragment();
-  list.forEach(s=>{const ch=reading.chapterMap.get(s);if(ch)frag.appendChild(listenSurahRow(ch))});
+  list.forEach(s=>{const ch=reading.chapterMap.get(s);if(!ch)return;const row=listenSurahRow(ch);row.querySelector(".zl-row-main").onclick=()=>listenPlaySurah(s,1,{fav:true});frag.appendChild(row)});
   host.replaceChildren(frag);
 }
 function listenRedrawLists(){

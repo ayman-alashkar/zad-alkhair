@@ -677,13 +677,6 @@ function cancelZadReturnHold(){clearTimeout(zadReturnHoldTimer);zadReturnHoldTim
 
 /* ربط الأزرار والأحداث، يستدعيه app.js في موضع هذا القسم القديم فلا يتغيّر ترتيب الإقلاع. */
 export function initReadingTools(){
-  /* لوحة المفاتيح في الهاتف تغطي أسفل الصفحة ولا تصغّرها، فتختفي تحتها النوافذ السفلية.
-     ارتفاعها (الفرق بين الشاشة والجزء الظاهر منها) يُحفظ في --kb، فترتفع النوافذ فوقها وتقصر. */
-  const vv=window.visualViewport;
-  if(vv){
-    const kb=()=>{const h=Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop));document.documentElement.style.setProperty("--kb",(h>60?h:0)+"px")};
-    vv.addEventListener("resize",kb,{passive:true});vv.addEventListener("scroll",kb,{passive:true});
-  }
   /* ضغطة قصيرة: تحدد الآية أو تلغي تحديدها؛ وعلى كلمة لها تعليق تفتح التعليق مباشرة.
      ضغطة مطوّلة: القائمة العائمة، وفيها سطر للآية (استماع، تفسير، مشاركة) وسطر للكلمة التي تحت
      الإصبع (القراءات، المعنى، تظليل، تعليق، والمتشابهات إن وُجدت). كل زر يفتح نافذة لموضوعه،

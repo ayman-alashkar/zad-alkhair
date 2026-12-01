@@ -12,8 +12,15 @@ import { defaultReciter, isSurahOnly, RECITERS, SURAH_ONLY_HINT } from "./recite
 import { STORAGE_KEYS, storageJsonSet, storageSet } from "./storage.mjs";
 import { tayassur, tayassurActive, tayassurAtBoundary, tayassurPlay } from "./tayassar.mjs";
 import { ar, escapeHtml } from "./util.mjs";
+/* تشغيل من «المفضلة» ما دامت السورة الجارية منها */
+export function favActive(){return !playback.queueActive&&Array.isArray(playback.favList)&&playback.favList.includes(Number(playback.play.surah))}
 export function nextSurahRef(){
   if(playback.repeatMode==="one")return {s:playback.play.surah,a:1};
+  if(favActive()){
+    const L=playback.favList,i=L.indexOf(Number(playback.play.surah));
+    if(i+1<L.length)return {s:L[i+1],a:1};
+    return playback.repeatMode==="all"?{s:L[0],a:1}:null;
+  }
   if(playback.queueActive){
     const next=playback.queueIndex+1;
     if(next<playback.playbackQueue.length)return {s:playback.playbackQueue[next].s,a:1};

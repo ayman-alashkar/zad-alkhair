@@ -20,7 +20,8 @@ export const IMAMS = [
 ];
 const NAMES = Object.fromEntries(IMAMS.flatMap(([, rs]) => rs));
 export const riwayaName = r => NAMES[r] || "حفص";
-const CAT_LEGEND = [["#D1203A", "فرش"], ["#E86A00", "همز ونقل"], ["#6D28D9", "إمالة"], ["#C026D3", "تقليل"], ["#1D63ED", "صلة"], ["#0E9F8E", "مدّ"], ["#15A34A", "إدغام"], ["#8B5E34", "سكت"]];
+/* الألوان من --c1..8 (styles.css)، فتتبع الوضع الليلي كما في الصفحة */
+const CAT_LEGEND = [["var(--c8)", "فرش"], ["var(--c5)", "همز ونقل"], ["var(--c1)", "إمالة"], ["var(--c2)", "تقليل"], ["var(--c3)", "صلة"], ["var(--c4)", "مدّ"], ["var(--c6)", "إدغام"], ["var(--c7)", "سكت"]];
 const MARK_LEGEND = [["u", "أداء"], ["wu", "عند الوقف"], ["ap", "رأس آية زائد"], ["ag", "رأس آية عند حفص وحده"]];
 
 /* «ألوان» أو «ألوان وتظليل» (الافتراضي كما في النموذج). */
@@ -79,12 +80,13 @@ function openPicker() {
   sheet.setAttribute("role", "dialog");
   sheet.setAttribute("aria-modal", "true");
   sheet.setAttribute("aria-label", "القراءات العشر");
-  sheet.innerHTML = `<div class="rs-grip"></div><div class="rs-head"><h2>القراءات العشر</h2><span>الإمام وراوياه</span></div>
+  sheet.innerHTML = `<div class="rs-head"><h2>القراءات العشر</h2><span>الإمام وراوياه</span></div>
     ${IMAMS.map(([imam, rs]) => `<div class="rs-row"><span class="rs-imam">${imam}</span>${rs.map(([k, n]) => `<button type="button" class="rs-r${k === current ? " on" : ""}${k !== "hafs" && offlineBlocked("qiraat") ? " off" : ""}" data-r="${k}">${n}</button>`).join("")}</div>`).join("")}
     <div class="rs-seg" role="group" aria-label="إظهار الخلاف">${[["0", "ألوان"], ["1", "ألوان وتظليل"]].map(([v, n]) => `<button type="button" data-shade="${v}" class="${(shade ? "1" : "0") === v ? "on" : ""}" aria-pressed="${(shade ? "1" : "0") === v}">${n}</button>`).join("")}</div>
     <div class="rs-legend">${CAT_LEGEND.map(([c, n]) => `<button type="button" data-term="${n}"><i style="background:${c}"></i>${n}</button>`).join("")}${MARK_LEGEND.map(([k, n]) => `<button type="button" data-term="${n}"><i class="${k}"></i>${n}</button>`).join("")}</div>
     <div class="rs-term" hidden></div>`;
   const close = () => { scrim.remove(); sheet.remove(); document.removeEventListener("keydown", onKey); };
+  sheet._close = close;   // زر الرجوع يغلقها (closeTopReaderSurface في mushaf.mjs)
   const onKey = e => { if (e.key === "Escape") close(); };
   scrim.addEventListener("click", close);
   sheet.addEventListener("click", e => {

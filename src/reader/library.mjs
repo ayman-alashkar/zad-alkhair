@@ -341,7 +341,7 @@ export async function openQuranSearch(){
   };
   const idle=()=>{const empty=!input.value.trim();recent.hidden=!empty||!recentSearches().length;jump.hidden=!empty;if(empty){results.replaceChildren();status.textContent=mode==="root"?"اكتب حروف الجذر، مثل: قول":"اكتب حرفين على الأقل."}};
   const setMode=m=>{mode=m;b.querySelectorAll(".qs-mode").forEach(x=>x.classList.toggle("on",x.dataset.mode===m));input.placeholder=m==="root"?"اكتب الجذر، مثل: قول أو علم":"اكتب كلمة أو عبارة…"};
-  b.querySelectorAll(".qs-mode").forEach(x=>x.onclick=()=>{setMode(x.dataset.mode);run();input.focus()});
+  b.querySelectorAll(".qs-mode").forEach(x=>x.onclick=()=>{setMode(x.dataset.mode);run()});
   const resultRow=(key,s,a,page,extra="")=>{
     const btn=document.createElement("button");btn.type="button";btn.className="quran-search-result";
     btn.innerHTML=`<b>${escapeHtml(uthmaniVerseNow(key)||"")}</b><small>سورة ${escapeHtml(reading.chapterMap.get(s)?.name_arabic||ar(s))} · الآية ${ar(a)}، الصفحة ${ar(page)}${extra}</small>`;
@@ -393,7 +393,8 @@ export async function openQuranSearch(){
   drawRecent();idle();
   let timer=0;input.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(run,180)});
   input.addEventListener("keydown",e=>{if(e.key==="Enter"&&input.value.trim()){rememberSearch(input.value.trim(),mode);drawRecent()}});
-  setTimeout(()=>input.focus(),80);
+  /* لا تُفتح لوحة المفاتيح وحدها: تظهر حين يضغط المستخدم صندوق الكتابة (اقتراح أيمن)، فتبقى النافذة
+     كاملة لمن جاء لـ«انتقل إلى». */
 }
 function openReaderJump(closeHub=()=>{}){
   const currentChapter=[...reading.chapterMap.values()].find(ch=>reading.currentPage>=Number(ch.pages?.[0]||1)&&reading.currentPage<=Number(ch.pages?.[1]||1));
