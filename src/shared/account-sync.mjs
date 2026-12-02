@@ -96,7 +96,15 @@ export const GROUPS=[
     apply(m){ put("zad:hafiz-words",Object.keys(m).length?m:null); } },
   { key:"listen.favorites",
     local(){ const out={},list=json("zad:listen:favorites-v1",[]); if(Array.isArray(list)) for(const n of list) if(n>=1&&n<=114) out[n]=1; return out; },
-    apply(m){ const list=Object.keys(m).map(Number).filter(n=>n>=1&&n<=114).sort((a,b)=>a-b); put("zad:listen:favorites-v1",list.length?list:null); } },
+    /* ترتيب المفضّلة يختاره المستخدم بالسحب (listen.mjs) ويُحفظ في القائمة نفسها: يبقى ترتيب الجهاز،
+       وما وصل من جهاز آخر يُضاف في آخرها، وما حُذف يُزال. الترتيب نفسه لا يُزامَن. */
+    apply(m){
+      const keep=new Set(Object.keys(m).map(Number).filter(n=>n>=1&&n<=114));
+      const now=json("zad:listen:favorites-v1",[]);
+      const head=(Array.isArray(now)?now.map(Number):[]).filter((n,i,a)=>keep.has(n)&&a.indexOf(n)===i);
+      const list=[...head,...[...keep].filter(n=>!head.includes(n)).sort((a,b)=>a-b)];
+      put("zad:listen:favorites-v1",list.length?list:null);
+    } },
   { key:"listen.last",
     local(){ const l=json("zad:listen:last-v1",null); return isObj(l)&&l.s?{l}:{}; },
     time:v=>Number(v.at)||0,

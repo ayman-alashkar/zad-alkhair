@@ -83,3 +83,17 @@ test("recent visits merge from both devices without removals, newest five shown"
   for (let p = 1; p <= 14; p++) many[p] = { v: { savedAt: NOW - p }, t: NOW - p };
   assert.equal(Object.keys(mergeMaps(g, many, {}, NOW)).length, 10, "the account keeps the newest ten");
 });
+
+test("syncing favourites keeps the order the user dragged them into", async () => {
+  const store = new Map([["zad:listen:favorites-v1", "[36,18,67]"]]);
+  global.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+  global.window = { dispatchEvent() {} };
+  global.StorageEvent = class {};
+  try {
+    const g = await group("listen.favorites");
+    g.apply({ 18: 1, 36: 1, 67: 1, 2: 1 });
+    assert.equal(store.get("zad:listen:favorites-v1"), "[36,18,67,2]", "new ones go last, the rest keep their order");
+    g.apply({ 18: 1, 2: 1 });
+    assert.equal(store.get("zad:listen:favorites-v1"), "[18,2]");
+  } finally { delete global.localStorage; delete global.window; delete global.StorageEvent; }
+});

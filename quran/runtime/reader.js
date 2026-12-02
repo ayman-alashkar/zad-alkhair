@@ -8502,8 +8502,13 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         }
         return out;
       },
+      /* ترتيب المفضّلة يختاره المستخدم بالسحب (listen.mjs) ويُحفظ في القائمة نفسها: يبقى ترتيب الجهاز،
+         وما وصل من جهاز آخر يُضاف في آخرها، وما حُذف يُزال. الترتيب نفسه لا يُزامَن. */
       apply(m) {
-        const list = Object.keys(m).map(Number).filter((n) => n >= 1 && n <= 114).sort((a, b) => a - b);
+        const keep = new Set(Object.keys(m).map(Number).filter((n) => n >= 1 && n <= 114));
+        const now = json("zad:listen:favorites-v1", []);
+        const head = (Array.isArray(now) ? now.map(Number) : []).filter((n, i, a) => keep.has(n) && a.indexOf(n) === i);
+        const list = [...head, ...[...keep].filter((n) => !head.includes(n)).sort((a, b) => a - b)];
         put("zad:listen:favorites-v1", list.length ? list : null);
       }
     },
