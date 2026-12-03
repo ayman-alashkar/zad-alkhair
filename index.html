@@ -1773,7 +1773,10 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-select{min-height:50px;padding:0 12px;border:1px solid var(--zt-line);border-radius:14px;background:var(--zt-bg);color:var(--zt-ink);font:inherit;font-size:15px}
 .zc-select:focus{border-color:var(--zt-gold);box-shadow:0 0 0 3px var(--zt-gold-soft);outline:none}
 :root[data-zk-theme="dark"] .zc-form input,:root[data-zk-theme="dark"] .zc-form select{color-scheme:dark}
-.zc-privacy{margin:2px 0 0;font-size:12px;line-height:1.8;color:var(--zt-muted)}
+.zc-privacy{display:flex;gap:10px;align-items:flex-start;margin-top:2px;padding:12px 14px;border-radius:14px;background:var(--zt-gold-soft)}
+.zc-privacy>svg{width:20px;height:20px;flex:none;margin-top:2px;fill:none;stroke:var(--zt-gold);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.zc-privacy strong{display:block;font-size:13px;color:var(--zt-ink)}
+.zc-privacy p{margin:2px 0 0;font-size:12px;line-height:1.8;color:var(--zt-muted)}
 </style>
 
 
@@ -7732,7 +7735,11 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       <div class="zc-field"><span>رقم الهاتف</span><div class="zc-phone">
         <select id="zc-code" aria-label="رمز الدولة">${options}</select>
         <input id="zc-phone" type="tel" inputmode="tel" autocomplete="tel-national" required value="${esc(local)}"></div></div>
-      <p class="zc-privacy">معلومات شخصية محفوظة بعناية لا يراها غيرك، تُستعمل للإحصاء العام وللتواصل معك عند الحاجة، كأن تبلّغ عن خطأ.</p>
+      <div class="zc-privacy">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2"/></svg>
+        <div><strong>بياناتك في أمان</strong>
+        <p>بياناتك الشخصية محفوظة ومشفّرة، ولا نشاركها مع أي جهة. نستخدمها فقط في الإحصاءات العامة لتحسين زاد الخير، وللتواصل معك بشأن بلاغاتك الفنية.</p></div>
+      </div>
       <button class="zt-btn" id="zc-save" type="submit">${submit}</button>
     </form>
     <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`;
