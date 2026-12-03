@@ -1,6 +1,6 @@
 /* ===================== لوح الجزء ===================== */
 import { act } from "./actions.mjs";
-import { rpc } from "./api.mjs";
+import { rpc, rpcFrom } from "./api.mjs";
 import { appState } from "./app-state.mjs";
 import { JUZ, MOTIV } from "./content.mjs";
 import { ar, esc, norm, plusDays } from "./format.mjs";
@@ -55,7 +55,7 @@ export function openSheet(i){
   document.getElementById("s-close").onclick=closeLayer;
   const asg=document.getElementById("s-assign");
   if(asg) asg.onclick=()=>assignDialog(i);
-  document.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>act(b.dataset.act,+b.dataset.i));
+  document.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>act(b.dataset.act,+b.dataset.i,b));
 }
 
 /* رمز المنظّم لأفعال الإشراف: المحفوظ في هذا المتصفح، وإلا يُطلب مرة واحدة.
@@ -97,7 +97,7 @@ function askOrganizerCode(){
       if(!oc) return toast("أدخل الرمز");
       busy=true;okBtn.disabled=true;
       try{
-        const r=await rpc("sign_in",{p_code:appState.code,p_id:appState.viewer.id,p_name:appState.viewer.name,
+        const r=await rpcFrom(okBtn,"sign_in",{p_code:appState.code,p_id:appState.viewer.id,p_name:appState.viewer.name,
           p_device:deviceId(),p_org_code:oc});
         if(r&&r.ok){ localStorage.setItem(cKey(),oc); return done(oc); }
         toast(r&&r.needCode?"الرمز غير صحيح":(r&&r.error)||"تعذّر التحقق");
@@ -150,7 +150,7 @@ export async function joinKhatmahCard(publicId){
   if(item.accessType==="public"){
     toast("جارٍ فتح الختمة…");
     let publicCode;
-    try{publicCode=await rpc("open_public_khatmah",{p_public_id:publicId});}
+    try{publicCode=await rpcFrom([...document.querySelectorAll("[data-khatmah-card]")].find(b=>b.dataset.khatmahCard===publicId),"open_public_khatmah",{p_public_id:publicId});}
     catch(e){return toast("تعذّر فتح الختمة الآن");}
     if(!publicCode) return toast("لم تعد هذه الختمة متاحة");
     zkReplaceHash(String(publicCode).toUpperCase());boot();return;
@@ -166,7 +166,7 @@ export async function joinKhatmahCard(publicId){
     const c=norm(field.value).toUpperCase();
     if(c.length!==4) return toast("الرمز أربعة محارف");
     let matches=false;
-    try{matches=await rpc("match_khatmah_code",{p_public_id:publicId,p_code:c});}
+    try{matches=await rpcFrom(document.getElementById("card-go"),"match_khatmah_code",{p_public_id:publicId,p_code:c});}
     catch(e){return toast("تعذّر التحقق من الرمز");}
     if(!matches) return toast("هذا الرمز لا يخصّ الختمة المختارة");
     closeLayer();zkReplaceHash(c);boot();

@@ -1,7 +1,8 @@
 /* ===================== الربط بالواجهة ===================== */
 import { goHome } from "./account.mjs";
 import { act, copyLink, shareText } from "./actions.mjs";
-import { edge, GROUP_SEND_TIMEOUT, requestError, rpc } from "./api.mjs";
+import { edge, GROUP_SEND_TIMEOUT, requestError, rpc, rpcFrom } from "./api.mjs";
+import { busy, withPending } from "../shared/press.mjs";
 import { appState } from "./app-state.mjs";
 import { joinKhatmahCard, loadPublicKhatmahs, openSheet, organizerCode } from "./dialogs.mjs";
 import { ar, esc, fmtG, fmtH, hourOptions, keyOf, norm, plusDays, todayISO } from "./format.mjs";
@@ -60,7 +61,7 @@ export function bind(){
     if(!oc)  return toast("اختر رمزًا للمنظّم");
     if(oc.length<6) return toast("رمز المنظّم ستة محارف فأكثر");
     try{
-      const r=await rpc("create_khatmah",{
+      const r=await rpcFrom($("btn-create"),"create_khatmah",{
         p_title:norm($("f-title").value)||"زاد الخير", p_dedication:norm($("f-ded").value),
         p_end:end, p_hour:+$("f-hour").value, p_minute:0,
         p_org_id:keyOf(org), p_org_name:org, p_org_code:oc, p_device:deviceId(),
@@ -97,8 +98,9 @@ export function bind(){
       if(id===appState.state.organizerId){ appState.gateName=name; render(); return; }
       await doSignIn(id,name,null);
     };
-    $("btn-login").onclick=go;
-    $("f-name").onkeydown=e=>{if(e.key==="Enter")go();};
+    const run=()=>withPending($("btn-login"),go);
+    $("btn-login").onclick=run;
+    $("f-name").onkeydown=e=>{if(e.key==="Enter")run();};
     $("f-name").focus();
   }
 
@@ -112,8 +114,9 @@ export function bind(){
       await doSignIn(keyOf(before),before,c);
       if(appState.gateName) toast("الرمز غير صحيح");
     };
-    $("btn-code").onclick=go;
-    $("f-code").onkeydown=e=>{if(e.key==="Enter")go();};
+    const run=()=>withPending($("btn-code"),go);
+    $("btn-code").onclick=run;
+    $("f-code").onkeydown=e=>{if(e.key==="Enter")run();};
     $("f-code").focus();
     $("btn-back").onclick=()=>{appState.gateName="";render();};
   }
@@ -123,7 +126,7 @@ export function bind(){
   document.querySelectorAll("[data-complete]").forEach(b=>b.onclick=async()=>{
     const i=+b.dataset.complete;
     if(!await appConfirm(`هل أتممت قراءة الجزء ${ar(i+1)}؟`,{title:"إتمام الجزء",ok:"نعم، أتممته"}))return;
-    act("done",i);
+    act("done",i,b);
   });
   /* الفلتر يبدّل صنفًا على الشبكة فقط، دون إعادة رسم الصفحة. */
   document.querySelectorAll("[data-jf]").forEach(b=>b.onclick=()=>{
@@ -217,7 +220,7 @@ export function settings(){
     if(!eEnd.value) return toast("اختر تاريخ الانتهاء");
     const oc=await organizerCode(); if(!oc) return;
     try{
-      const r=await rpc("update_settings",{p_code:appState.code,p_org_code:oc,
+      const r=await rpcFrom(document.getElementById("s-save"),"update_settings",{p_code:appState.code,p_org_code:oc,
         p_title:norm(document.getElementById("s-title").value),
         p_dedication:norm(document.getElementById("s-ded").value),
         p_end:eEnd.value,p_hour:+document.getElementById("s-hour").value,p_minute:0,
@@ -275,7 +278,7 @@ function datePicker(title,note,okLabel,onOk){
   document.getElementById("d-no").onclick=closeLayer;
   document.getElementById("d-go").onclick=async()=>{
     if(!e.value) return toast("اختر التاريخ");
-    try{ await onOk(e.value); }catch(err){ toast(requestError(err)); }
+    try{ await busy(document.getElementById("d-go"),onOk(e.value)); }catch(err){ toast(requestError(err)); }
   };
 }
 
@@ -286,7 +289,8 @@ async function cancelKhatmah(){
   const oc=await organizerCode(); if(!oc) return;
   try{
     const body={code: appState.code,orgCode:oc,device:deviceId()};
-    const r=await edge("cancel-khatmah",body,{key:`cancel:${appState.code}`});
+    const r=await busy(document.getElementById("s-del")||document.getElementById("btn-reset"),
+      edge("cancel-khatmah",body,{key:`cancel:${appState.code}`}));
     if(!r.ok) return toast(r.error||"الرمز غير صحيح");
     mineForget(appState.code);
     localStorage.removeItem(vKey()); localStorage.removeItem(cKey());

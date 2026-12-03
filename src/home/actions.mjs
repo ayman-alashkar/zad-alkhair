@@ -1,5 +1,5 @@
 /* ===================== الأفعال ===================== */
-import { rpc } from "./api.mjs";
+import { rpcFrom } from "./api.mjs";
 import { appState } from "./app-state.mjs";
 import { historyDialog } from "./dialogs.mjs";
 import { ar, fmtG, fmtH } from "./format.mjs";
@@ -13,7 +13,8 @@ import { linkTelegram } from "./telegram.mjs";
 import { appConfirm, appCopyFallback, closeLayer, toast } from "./ui.mjs";
 import { closeTopMenu, render, showTopMenu } from "./views.mjs";
 let actionBusy=false;
-export async function act(a,i){
+/* button: الزر الذي بدأ الفعل، يُظهر الانتظار حتى يرجع الخادم. */
+export async function act(a,i,button){
   const num=i+1;
   const j=appState.state.juz[i];
   const mine=j.ownerId===appState.viewer.id;
@@ -33,10 +34,10 @@ export async function act(a,i){
   try{
     try{
       let r;
-      if(a==="take")        r=await rpc("claim_juz",{p_code:appState.code,p_id:appState.viewer.id,p_num:num,p_device:deviceId()});
-      else if(a==="free")   r=await rpc("release_juz",{p_code:appState.code,p_id:appState.viewer.id,p_num:num,p_org_code:orgCode(),p_device:deviceId()});
-      else if(a==="done")   r=await rpc("set_done",{p_code:appState.code,p_id:appState.viewer.id,p_num:num,p_done:true,p_org_code:orgCode(),p_device:deviceId()});
-      else if(a==="undone") r=await rpc("set_done",{p_code:appState.code,p_id:appState.viewer.id,p_num:num,p_done:false,p_org_code:orgCode(),p_device:deviceId()});
+      if(a==="take")        r=await rpcFrom(button,"claim_juz",{p_code:appState.code,p_id:appState.viewer.id,p_num:num,p_device:deviceId()});
+      else if(a==="free")   r=await rpcFrom(button,"release_juz",{p_code:appState.code,p_id:appState.viewer.id,p_num:num,p_org_code:orgCode(),p_device:deviceId()});
+      else if(a==="done")   r=await rpcFrom(button,"set_done",{p_code:appState.code,p_id:appState.viewer.id,p_num:num,p_done:true,p_org_code:orgCode(),p_device:deviceId()});
+      else if(a==="undone") r=await rpcFrom(button,"set_done",{p_code:appState.code,p_id:appState.viewer.id,p_num:num,p_done:false,p_org_code:orgCode(),p_device:deviceId()});
       if(r&&!r.ok){ await refresh(); return r.handled?undefined:toast(r.error||"تعذّر التنفيذ"); }
       if(r&&r.ownerId) ownerId=r.ownerId;
     }catch(e){ return toast("تعذّر الاتصال"); }

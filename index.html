@@ -714,8 +714,8 @@ body.show-top-user .tb-user{font-family:var(--ruqaa)!important;font-weight:700!i
 }
 /* استجابة لمسية هادئة بدل وميض المتصفح الأزرق. */
 @media (hover:none),(pointer:coarse){
-  :where(button,a,summary,[role="button"]):active{opacity:.76;filter:brightness(.82) saturate(.9);transform:translateY(2px) scale(.96)}
-  .cell:active{opacity:.84;filter:brightness(.84) saturate(.9);transform:translateY(2px) scale(.94);border-color:var(--state);box-shadow:inset 0 0 0 2px var(--state)}
+  :where(button,a,summary,[role="button"]):is(:active,.zk-down){opacity:.76;filter:brightness(.82) saturate(.9);transform:translateY(2px) scale(.96)}
+  .cell:is(:active,.zk-down){opacity:.84;filter:brightness(.84) saturate(.9);transform:translateY(2px) scale(.94);border-color:var(--state);box-shadow:inset 0 0 0 2px var(--state)}
 }
 
 /* ===== بطاقات الختمات الجارية ===== */
@@ -1809,22 +1809,22 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 
 .zc-google-wrap.zc-pill-wrap{width:64px;min-height:32px;height:32px;border-radius:999px;flex:none}
 .zc-pill-wrap .zc-google-face.zc-pill{position:absolute;inset:0;border:1px solid var(--zt-gold);background:transparent;color:var(--zt-gold)}
-/* أثر الضغطة: واحد لأزرار «حسابي» كلها، فوري عند اللمس (zc-down يبقى لحظة حتى في اللمسة السريعة). */
+/* أثر الضغطة في «حسابي»: أشكال خاصة لأزرارها، والصنف zk-down من src/shared/press.mjs. */
 #zc-body :is(button,a,.zc-seg-opt span){transition:transform .18s ease,background-color .18s ease,opacity .18s ease,filter .18s ease}
-#zc-body :is(button,a,.zc-seg-opt span):active,#zc-body .zc-down{transition:none}
-.zc-tg:is(:active,.zc-down){transform:scale(.97);filter:brightness(.9)}
-.zc-google-wrap:focus-within .zc-google-face,.zc-google-face.zc-down{transform:scale(.97);background:#E8EAED;transition:none}
-.zc-row:is(:active,.zc-down){background:var(--zt-gold-soft)}
-.zc-pill:is(:active,.zc-down),.zc-pill-wrap:focus-within .zc-google-face.zc-pill,.zc-pill-wrap .zc-google-face.zc-pill.zc-down{background:var(--zt-gold-soft);transform:scale(.93)}
-.zc-unlink:is(:active,.zc-down),.zc-cancel:is(:active,.zc-down){opacity:.55;transform:scale(.95)}
-.zc-form .zt-btn:is(:active,.zc-down):not(:disabled){transform:scale(.98);filter:brightness(.92)}
-/* انتظار الخادم: الزر معطل، ونصه يخفت، ودائرة تدور مكانه. */
-#zc-body .zc-wait{position:relative;color:transparent !important;pointer-events:none}
-#zc-body .zc-wait>*{visibility:hidden}
-#zc-body .zc-wait::after{content:"";position:absolute;inset:0;margin:auto;width:16px;height:16px;border-radius:50%;
-  border:2px solid var(--zt-gold);border-inline-end-color:transparent;animation:zc-spin .7s linear infinite}
-#zc-body .zc-tg.zc-wait::after{border-color:#fff;border-inline-end-color:transparent;width:20px;height:20px}
-@keyframes zc-spin{to{transform:rotate(1turn)}}
+#zc-body :is(button,a,.zc-seg-opt span):active,#zc-body .zk-down{transition:none}
+.zc-tg:is(:active,.zk-down){transform:scale(.97);filter:brightness(.9)}
+.zc-google-wrap:focus-within .zc-google-face,.zc-google-face.zk-down{transform:scale(.97);background:#E8EAED;transition:none}
+.zc-row:is(:active,.zk-down){background:var(--zt-gold-soft)}
+.zc-pill:is(:active,.zk-down),.zc-pill-wrap:focus-within .zc-google-face.zc-pill,.zc-pill-wrap .zc-google-face.zc-pill.zk-down{background:var(--zt-gold-soft);transform:scale(.93)}
+.zc-unlink:is(:active,.zk-down),.zc-cancel:is(:active,.zk-down){opacity:.55;transform:scale(.95)}
+.zc-form .zt-btn:is(:active,.zk-down):not(:disabled){transform:scale(.98);filter:brightness(.92)}
+/* انتظار الخادم (src/shared/press.mjs): الزر معطل، ونصه يختفي، ودائرة بلونه تدور مكانه.
+   النص يُخفى بلون الحشو لا بلون النص، فيبقى currentColor لون الزر نفسه للدائرة. */
+.zk-wait{position:relative;pointer-events:none;-webkit-text-fill-color:transparent}
+.zk-wait>*{visibility:hidden}
+.zk-wait::after{content:"";position:absolute;inset:0;margin:auto;width:1.15em;height:1.15em;max-width:20px;max-height:20px;
+  border-radius:50%;border:2px solid currentColor;border-inline-end-color:transparent;animation:zk-spin .7s linear infinite}
+@keyframes zk-spin{to{transform:rotate(1turn)}}
 </style>
 
 
@@ -2173,6 +2173,47 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
   var BOT_USERNAME = "ZadAlkhair_Bot";
   var GOOGLE_CLIENT_ID = "973993282670-caavb7a6le41rtk3r3m7elnja1tjsig6.apps.googleusercontent.com";
 
+  // src/shared/press.mjs
+  var PRESS_TARGET = 'button,a,summary,[role="button"],.cell';
+  var PRESS_MS = 220;
+  function pressFx(el) {
+    el.classList.add("zk-down");
+    clearTimeout(el._zkDown);
+    el._zkDown = setTimeout(() => el.classList.remove("zk-down"), PRESS_MS);
+  }
+  function installPress(root = document) {
+    if (!root || root._zkPress) return;
+    root._zkPress = true;
+    root.addEventListener("pointerdown", (e) => {
+      const el = e.target && e.target.closest && e.target.closest(PRESS_TARGET);
+      if (el && !el.disabled && el.getAttribute("aria-disabled") !== "true") pressFx(el);
+    }, { capture: true, passive: true });
+  }
+  function holdBusy(button) {
+    if (!button || !button.isConnected || button.classList.contains("zk-wait")) return () => {
+    };
+    const wasDisabled = button.disabled;
+    button.classList.add("zk-wait");
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    return () => {
+      button.classList.remove("zk-wait");
+      button.disabled = wasDisabled;
+      button.removeAttribute("aria-busy");
+    };
+  }
+  async function busy(button, promise) {
+    const release = holdBusy(button);
+    try {
+      return await promise;
+    } finally {
+      release();
+    }
+  }
+  function withPending(button, fn) {
+    return busy(button, Promise.resolve().then(fn));
+  }
+
   // src/home/identity.mjs
   function deviceId() {
     let d = localStorage.getItem("zad:device");
@@ -2285,6 +2326,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
     }
     return r;
   }
+  var rpcFrom = (button, fn, args) => busy(button, rpc(fn, args));
   var edge = (fn, body, options = {}) => postJSON(
     `${SUPABASE_URL}/functions/v1/${fn}`,
     body,
@@ -3876,7 +3918,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
       if (!oc) return toast("اختر رمزًا للمنظّم");
       if (oc.length < 6) return toast("رمز المنظّم ستة محارف فأكثر");
       try {
-        const r = await rpc("create_khatmah", {
+        const r = await rpcFrom($("btn-create"), "create_khatmah", {
           p_title: norm($("f-title").value) || "زاد الخير",
           p_dedication: norm($("f-ded").value),
           p_end: end,
@@ -3923,9 +3965,10 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
         }
         await doSignIn(id, name, null);
       };
-      $("btn-login").onclick = go;
+      const run = () => withPending($("btn-login"), go);
+      $("btn-login").onclick = run;
       $("f-name").onkeydown = (e) => {
-        if (e.key === "Enter") go();
+        if (e.key === "Enter") run();
       };
       $("f-name").focus();
     }
@@ -3938,9 +3981,10 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
         await doSignIn(keyOf(before), before, c);
         if (appState.gateName) toast("الرمز غير صحيح");
       };
-      $("btn-code").onclick = go;
+      const run = () => withPending($("btn-code"), go);
+      $("btn-code").onclick = run;
       $("f-code").onkeydown = (e) => {
-        if (e.key === "Enter") go();
+        if (e.key === "Enter") run();
       };
       $("f-code").focus();
       $("btn-back").onclick = () => {
@@ -3953,7 +3997,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
     document.querySelectorAll("[data-complete]").forEach((b) => b.onclick = async () => {
       const i = +b.dataset.complete;
       if (!await appConfirm(`هل أتممت قراءة الجزء ${ar(i + 1)}؟`, { title: "إتمام الجزء", ok: "نعم، أتممته" })) return;
-      act("done", i);
+      act("done", i, b);
     });
     document.querySelectorAll("[data-jf]").forEach((b) => b.onclick = () => {
       appState.juzFilter = b.dataset.jf;
@@ -4056,7 +4100,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
       const oc = await organizerCode();
       if (!oc) return;
       try {
-        const r = await rpc("update_settings", {
+        const r = await rpcFrom(document.getElementById("s-save"), "update_settings", {
           p_code: appState.code,
           p_org_code: oc,
           p_title: norm(document.getElementById("s-title").value),
@@ -4126,7 +4170,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
     document.getElementById("d-go").onclick = async () => {
       if (!e.value) return toast("اختر التاريخ");
       try {
-        await onOk(e.value);
+        await busy(document.getElementById("d-go"), onOk(e.value));
       } catch (err) {
         toast(requestError(err));
       }
@@ -4140,7 +4184,10 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
     if (!oc) return;
     try {
       const body = { code: appState.code, orgCode: oc, device: deviceId() };
-      const r = await edge("cancel-khatmah", body, { key: `cancel:${appState.code}` });
+      const r = await busy(
+        document.getElementById("s-del") || document.getElementById("btn-reset"),
+        edge("cancel-khatmah", body, { key: `cancel:${appState.code}` })
+      );
       if (!r.ok) return toast(r.error || "الرمز غير صحيح");
       mineForget(appState.code);
       localStorage.removeItem(vKey());
@@ -5132,7 +5179,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
     document.querySelectorAll("[data-to]").forEach((b) => b.onclick = async () => {
       const m = memberOf(b.dataset.to);
       if (!await appConfirm(`سيُسنَد الجزء ${ar(num)} إلى ${m ? m.name : ""}.`, { title: "إسناد الجزء", ok: "نعم، أسنده" })) return;
-      await doAssign(num, b.dataset.to);
+      await doAssign(num, b.dataset.to, b);
     });
     document.getElementById("asg-add").onclick = async () => {
       const nm = norm(document.getElementById("asg-new").value);
@@ -5144,19 +5191,19 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
       const oc = await organizerCode();
       if (!oc) return;
       try {
-        const r = await rpc("add_member", { p_code: appState.code, p_org_code: oc, p_id: id, p_name: nm, p_device: deviceId() });
+        const r = await rpcFrom(document.getElementById("asg-add"), "add_member", { p_code: appState.code, p_org_code: oc, p_id: id, p_name: nm, p_device: deviceId() });
         if (!r.ok) return toast(r.error || "تعذّر الإضافة");
-        await doAssign(num, id);
+        await doAssign(num, id, document.getElementById("asg-add"));
       } catch (e) {
         toast("تعذّر الاتصال");
       }
     };
   }
-  async function doAssign(num, to) {
+  async function doAssign(num, to, button) {
     const oc = await organizerCode();
     if (!oc) return;
     try {
-      const r = await rpc("assign_juz", { p_code: appState.code, p_org_code: oc, p_num: num, p_to: to, p_device: deviceId() });
+      const r = await rpcFrom(button, "assign_juz", { p_code: appState.code, p_org_code: oc, p_num: num, p_to: to, p_device: deviceId() });
       if (!r.ok) return toast(r.error || "تعذّر الإسناد");
       closeLayer();
       await refresh();
@@ -5185,7 +5232,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
       const oc = await organizerCode();
       if (!oc) return;
       try {
-        const r = await rpc("merge_members", { p_code: appState.code, p_org_code: oc, p_from: fromId, p_to: to, p_device: deviceId() });
+        const r = await rpcFrom(document.getElementById("mg-go"), "merge_members", { p_code: appState.code, p_org_code: oc, p_from: fromId, p_to: to, p_device: deviceId() });
         if (!r.ok) return toast(r.error || "تعذّر الدمج");
         closeLayer();
         await refresh();
@@ -5343,7 +5390,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
       const oc = await organizerCode();
       if (!oc) return;
       try {
-        const r = await rpc("set_name_access", { p_code: appState.code, p_org_code: oc, p_id: id, p_device: deviceId(), p_mode: mode });
+        const r = await rpcFrom(document.getElementById(`access-${mode}`), "set_name_access", { p_code: appState.code, p_org_code: oc, p_id: id, p_device: deviceId(), p_mode: mode });
         if (!r?.ok) return toast(r?.error || "تعذّر التنفيذ");
         closeLayer();
         await refresh();
@@ -5398,7 +5445,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
       const oc = await organizerCode();
       if (!oc) return;
       try {
-        const r = await rpc("set_exempt", { p_code: appState.code, p_org_code: oc, p_id: id, p_on: on2, p_device: deviceId() });
+        const r = await rpcFrom(ex, "set_exempt", { p_code: appState.code, p_org_code: oc, p_id: id, p_on: on2, p_device: deviceId() });
         if (!r.ok) return toast(r.error || "تعذّر التنفيذ");
         closeLayer();
         await refresh();
@@ -5425,7 +5472,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
     document.getElementById("rm-yes").onclick = askReminderHour;
     document.getElementById("rm-no").onclick = async () => {
       try {
-        const r = await rpc("set_my_reminder", {
+        const r = await rpcFrom(document.getElementById("rm-no"), "set_my_reminder", {
           p_code: appState.code,
           p_id: appState.viewer.id,
           p_device: deviceId(),
@@ -5456,7 +5503,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
     document.getElementById("rm-go").onclick = async () => {
       const hh = +document.getElementById("rm-hour").value;
       try {
-        const r = await rpc("set_my_reminder", {
+        const r = await rpcFrom(document.getElementById("rm-go"), "set_my_reminder", {
           p_code: appState.code,
           p_id: appState.viewer.id,
           p_device: deviceId(),
@@ -5488,7 +5535,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
     document.getElementById("lv-no").onclick = closeLayer;
     document.getElementById("lv-go").onclick = async () => {
       try {
-        const r = await rpc("leave_khatmah", { p_code: appState.code, p_id: appState.viewer.id, p_device: deviceId() });
+        const r = await rpcFrom(document.getElementById("lv-go"), "leave_khatmah", { p_code: appState.code, p_id: appState.viewer.id, p_device: deviceId() });
         if (!r || !r.ok) return toast(r && r.error || "تعذّر التنفيذ");
         mineForget(appState.code);
         localStorage.removeItem(vKey());
@@ -5528,7 +5575,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
       const oc = await organizerCode();
       if (!oc) return;
       try {
-        const r = await rpc("transfer_organizer", {
+        const r = await rpcFrom(document.getElementById("tr-go"), "transfer_organizer", {
           p_code: appState.code,
           p_org_code: oc,
           p_device: deviceId(),
@@ -5560,7 +5607,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
       const oc = await organizerCode();
       if (!oc) return;
       try {
-        const r = await rpc("change_organizer_code", {
+        const r = await rpcFrom(document.getElementById("oc-go"), "change_organizer_code", {
           p_code: appState.code,
           p_org_code: oc,
           p_device: deviceId(),
@@ -5598,11 +5645,11 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
       toast("جارٍ الإرسال…");
       try {
         const body = { code: appState.code, orgCode: oc, device: deviceId(), to: id || null, text: t };
-        const r = await edge(
+        const r = await busy(document.getElementById("msg-go"), edge(
           "send-message",
           body,
           { key: `message:${appState.code}:${id || "all"}:${t}`, timeout: GROUP_SEND_TIMEOUT }
-        );
+        ));
         if (!r.ok) return toast(r.error || "تعذّر الإرسال");
         closeLayer();
         toast(r.sent ? `وصلت ${ar(r.sent)} ${r.sent === 1 ? "رسالة" : "رسائل"}` : "لم تصل أي رسالة");
@@ -5633,7 +5680,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
       const oc = await organizerCode();
       if (!oc) return;
       try {
-        const r = await rpc("remove_member", { p_code: appState.code, p_org_code: oc, p_id: id, p_device: deviceId() });
+        const r = await rpcFrom(document.getElementById("rm-go"), "remove_member", { p_code: appState.code, p_org_code: oc, p_id: id, p_device: deviceId() });
         if (!r.ok) return toast(r.error || "تعذّر الحذف");
         closeLayer();
         await refresh();
@@ -5646,7 +5693,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 
   // src/home/actions.mjs
   var actionBusy = false;
-  async function act(a, i) {
+  async function act(a, i, button) {
     const num = i + 1;
     const j = appState.state.juz[i];
     const mine = j.ownerId === appState.viewer.id;
@@ -5664,10 +5711,10 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
     try {
       try {
         let r;
-        if (a === "take") r = await rpc("claim_juz", { p_code: appState.code, p_id: appState.viewer.id, p_num: num, p_device: deviceId() });
-        else if (a === "free") r = await rpc("release_juz", { p_code: appState.code, p_id: appState.viewer.id, p_num: num, p_org_code: orgCode(), p_device: deviceId() });
-        else if (a === "done") r = await rpc("set_done", { p_code: appState.code, p_id: appState.viewer.id, p_num: num, p_done: true, p_org_code: orgCode(), p_device: deviceId() });
-        else if (a === "undone") r = await rpc("set_done", { p_code: appState.code, p_id: appState.viewer.id, p_num: num, p_done: false, p_org_code: orgCode(), p_device: deviceId() });
+        if (a === "take") r = await rpcFrom(button, "claim_juz", { p_code: appState.code, p_id: appState.viewer.id, p_num: num, p_device: deviceId() });
+        else if (a === "free") r = await rpcFrom(button, "release_juz", { p_code: appState.code, p_id: appState.viewer.id, p_num: num, p_org_code: orgCode(), p_device: deviceId() });
+        else if (a === "done") r = await rpcFrom(button, "set_done", { p_code: appState.code, p_id: appState.viewer.id, p_num: num, p_done: true, p_org_code: orgCode(), p_device: deviceId() });
+        else if (a === "undone") r = await rpcFrom(button, "set_done", { p_code: appState.code, p_id: appState.viewer.id, p_num: num, p_done: false, p_org_code: orgCode(), p_device: deviceId() });
         if (r && !r.ok) {
           await refresh();
           return r.handled ? void 0 : toast(r.error || "تعذّر التنفيذ");
@@ -5798,7 +5845,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     document.getElementById("s-close").onclick = closeLayer;
     const asg = document.getElementById("s-assign");
     if (asg) asg.onclick = () => assignDialog(i);
-    document.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => act(b.dataset.act, +b.dataset.i));
+    document.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => act(b.dataset.act, +b.dataset.i, b));
   }
   async function organizerCode() {
     return orgCode() || await askOrganizerCode();
@@ -5835,7 +5882,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
         busy2 = true;
         okBtn.disabled = true;
         try {
-          const r = await rpc("sign_in", {
+          const r = await rpcFrom(okBtn, "sign_in", {
             p_code: appState.code,
             p_id: appState.viewer.id,
             p_name: appState.viewer.name,
@@ -5909,7 +5956,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       toast("جارٍ فتح الختمة…");
       let publicCode;
       try {
-        publicCode = await rpc("open_public_khatmah", { p_public_id: publicId });
+        publicCode = await rpcFrom([...document.querySelectorAll("[data-khatmah-card]")].find((b) => b.dataset.khatmahCard === publicId), "open_public_khatmah", { p_public_id: publicId });
       } catch (e) {
         return toast("تعذّر فتح الختمة الآن");
       }
@@ -5930,7 +5977,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       if (c.length !== 4) return toast("الرمز أربعة محارف");
       let matches = false;
       try {
-        matches = await rpc("match_khatmah_code", { p_public_id: publicId, p_code: c });
+        matches = await rpcFrom(document.getElementById("card-go"), "match_khatmah_code", { p_public_id: publicId, p_code: c });
       } catch (e) {
         return toast("تعذّر التحقق من الرمز");
       }
@@ -7652,32 +7699,6 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       zkArmRootGuard();
     }
   }
-  function pressFx(el) {
-    el.classList.add("zc-down");
-    clearTimeout(el._zcDown);
-    el._zcDown = setTimeout(() => el.classList.remove("zc-down"), 220);
-  }
-  function busy(button) {
-    if (!button || !document.body.contains(button)) return () => {
-    };
-    button.classList.add("zc-wait");
-    button.disabled = true;
-    button.setAttribute("aria-busy", "true");
-    return () => {
-      button.classList.remove("zc-wait");
-      button.disabled = false;
-      button.removeAttribute("aria-busy");
-    };
-  }
-  function bindPress() {
-    const body = document.getElementById("zc-body");
-    if (!body || body._zcPress) return;
-    body._zcPress = true;
-    body.addEventListener("pointerdown", (e) => {
-      const el = e.target.closest && e.target.closest("button,a,.zc-seg-opt span");
-      if (el && body.contains(el) && !el.disabled) pressFx(el);
-    });
-  }
   function zcClose() {
     const s = screen();
     if (!s || s.hidden) return false;
@@ -7836,7 +7857,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   async function startTelegram(link = false, button = null) {
     const w = window.open("about:blank", "_blank");
     if (w) w.opener = null;
-    const done = busy(button);
+    const done = holdBusy(button);
     let nonce = null;
     try {
       nonce = await rpc("account_tg_start", { p_device: deviceId() });
@@ -8107,7 +8128,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     const note = provider === "google" ? "ستدخل حسابك بعدها بـTelegram وحده." : "ستدخل حسابك بعدها بـGoogle وحده، ولن تصلك تذكيرات الختمات عبر الحساب.";
     if (!it) return toast("تعذّر الآن، حاول بعد قليل");
     if (!await appConfirm(note, { title: `فك ربط ${name}`, ok: "فك الربط" })) return;
-    const done = busy(button);
+    const done = holdBusy(button);
     const ok = await accountUnlink(it.identity_id);
     done();
     if (!ok) return toast("تعذّر فك الربط الآن");
@@ -8185,7 +8206,6 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   function initMyAccount() {
     syncMenu();
     watchGoogle();
-    bindPress();
     document.getElementById("zt-account")?.addEventListener("click", () => {
       document.getElementById("zt-menu").hidden = true;
       document.getElementById("zt-menu-btn")?.setAttribute("aria-expanded", "false");
@@ -8675,6 +8695,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     zkShowLaunch2();
     if (zkSection === "prayer") ztSetView("prayer");
   }
+  installPress();
   initMyAccount();
   initAccountSync();
   zkArmRootGuard2();
