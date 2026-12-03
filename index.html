@@ -1734,7 +1734,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
   box-shadow:0 15px 30px -18px rgba(28,122,167,.75);transition:transform .15s ease}
 .zc-tg:active{transform:scale(.98)}
 .zc-tg .tgicon{width:20px;height:20px}
-.zc-note{margin:0;text-align:center;font-size:12px;line-height:1.8;color:var(--zt-muted)}
+.zc-note{margin:4px 8px 0;text-align:center;font-size:12.5px;line-height:1.9;color:var(--zt-muted);opacity:.85}
 .zc-list{display:flex;flex-direction:column;border:1px solid var(--zt-line);border-radius:22px;background:var(--zt-surface);overflow:hidden}
 .zc-row{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 16px;border:0;background:transparent;color:var(--zt-ink);
   font:inherit;font-size:14.5px;text-align:start;cursor:pointer}
@@ -7620,11 +7620,24 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       <span class="zc-google-face" aria-hidden="true">${GOOGLE_G}<span>ادخل بحساب Google</span></span>
       <div class="zc-google" id="zc-google" aria-label="ادخل بحساب Google"></div>
     </div>
-    <p class="zc-note">التطبيق كله يعمل دون حساب</p>`);
+    <p class="zc-note">كل ميزات زاد الخير تعمل دون حساب، مجانًا ودون إعلانات.<br>والحساب يحفظ علاماتك وتظليلاتك وتعليقاتك وإعدادات المواقيت، فتجدها على كل أجهزتك ولا تضيع إن غيّرت جهازك.</p>`);
     on("zc-tg", startTelegram);
     mountGoogle();
   }
   var gisLoading = null;
+  var googleAt = 0;
+  var zcBusy = () => Date.now() - googleAt < 8e3;
+  function watchGoogle() {
+    const mark = () => {
+      if (document.getElementById("zc-google")) googleAt = Date.now();
+    };
+    window.addEventListener("blur", () => {
+      if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#zc-google")) googleAt = Date.now();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden" && zcIsOpen()) mark();
+    });
+  }
   function loadGis() {
     if (window.google && window.google.accounts && window.google.accounts.id) return Promise.resolve();
     if (!gisLoading) gisLoading = new Promise((resolve, reject) => {
@@ -7687,6 +7700,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   }));
   var nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   async function finishGoogle(credential, nonce) {
+    googleAt = Date.now();
     let tokens;
     try {
       tokens = await accountSignInWithGoogle(credential, nonce);
@@ -7696,6 +7710,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     const s = await signedIn(tokens);
     await whenVisible();
     await nextFrame();
+    googleAt = Date.now();
     const screenEl = document.getElementById("zc-screen");
     if (screenEl) screenEl.scrollTop = 0;
     if (!s.complete) {
@@ -7963,6 +7978,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   }
   function initMyAccount() {
     syncMenu();
+    watchGoogle();
     document.getElementById("zt-account")?.addEventListener("click", () => {
       document.getElementById("zt-menu").hidden = true;
       document.getElementById("zt-menu-btn")?.setAttribute("aria-expanded", "false");
@@ -8330,6 +8346,10 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     }, 2200);
   }
   function zkRootBack() {
+    if (zcIsOpen() && zcBusy()) {
+      zkArmRootGuard2();
+      return;
+    }
     if (typeof zwIsOpen === "function" && zwIsOpen()) {
       zwClose();
       zkArmRootGuard2();

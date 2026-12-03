@@ -104,7 +104,7 @@ function showSignedOut(){
       <span class="zc-google-face" aria-hidden="true">${GOOGLE_G}<span>ادخل بحساب Google</span></span>
       <div class="zc-google" id="zc-google" aria-label="ادخل بحساب Google"></div>
     </div>
-    <p class="zc-note">التطبيق كله يعمل دون حساب</p>`);
+    <p class="zc-note">كل ميزات زاد الخير تعمل دون حساب، مجانًا ودون إعلانات.<br>والحساب يحفظ علاماتك وتظليلاتك وتعليقاتك وإعدادات المواقيت، فتجدها على كل أجهزتك ولا تضيع إن غيّرت جهازك.</p>`);
   on("zc-tg",startTelegram);
   mountGoogle();
 }
@@ -112,6 +112,15 @@ function showSignedOut(){
 /* ── Google: زر Google الرسمي (Google Identity Services) يعطي رمز هوية في نافذة فوق الصفحة،
    فيعطيه المتصفح Supabase Auth. nonce عشوائي: بصمته لـGoogle، وأصله لـSupabase. ── */
 let gisLoading=null;
+/* وقت آخر نشاط لنافذة Google (الضغط على زرها، أو مغادرة الصفحة إليها، أو العودة بالنتيجة). */
+let googleAt=0;
+export const zcBusy=()=>Date.now()-googleAt<8000;
+function watchGoogle(){
+  const mark=()=>{ if(document.getElementById("zc-google")) googleAt=Date.now(); };
+  /* الضغط داخل إطار زر Google ينقل التركيز إليه، فتفقد النافذة التركيز. */
+  window.addEventListener("blur",()=>{ if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#zc-google")) googleAt=Date.now(); });
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden"&&zcIsOpen()) mark(); });
+}
 function loadGis(){
   if(window.google&&window.google.accounts&&window.google.accounts.id) return Promise.resolve();
   if(!gisLoading) gisLoading=new Promise((resolve,reject)=>{
@@ -151,11 +160,13 @@ const whenVisible=()=>document.visibilityState==="visible"?Promise.resolve():
   new Promise(resolve=>document.addEventListener("visibilitychange",function on(){ if(document.visibilityState==="visible"){ document.removeEventListener("visibilitychange",on); resolve(); } }));
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 async function finishGoogle(credential,nonce){
+  googleAt=Date.now();
   let tokens;
   try{ tokens=await accountSignInWithGoogle(credential,nonce); }
   catch(_){ return toast("تعذّر الدخول الآن، حاول بعد قليل"); }
   const s=await signedIn(tokens);
   await whenVisible(); await nextFrame();
+  googleAt=Date.now();
   const screenEl=document.getElementById("zc-screen");
   if(screenEl) screenEl.scrollTop=0;
   if(!s.complete){
@@ -380,6 +391,7 @@ function syncMenu(){
 
 export function initMyAccount(){
   syncMenu();
+  watchGoogle();
   document.getElementById("zt-account")?.addEventListener("click",()=>{
     document.getElementById("zt-menu").hidden=true;
     document.getElementById("zt-menu-btn")?.setAttribute("aria-expanded","false");

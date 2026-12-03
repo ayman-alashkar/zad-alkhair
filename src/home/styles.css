@@ -1689,7 +1689,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
   box-shadow:0 15px 30px -18px rgba(28,122,167,.75);transition:transform .15s ease}
 .zc-tg:active{transform:scale(.98)}
 .zc-tg .tgicon{width:20px;height:20px}
-.zc-note{margin:0;text-align:center;font-size:12px;line-height:1.8;color:var(--zt-muted)}
+.zc-note{margin:4px 8px 0;text-align:center;font-size:12.5px;line-height:1.9;color:var(--zt-muted);opacity:.85}
 .zc-list{display:flex;flex-direction:column;border:1px solid var(--zt-line);border-radius:22px;background:var(--zt-surface);overflow:hidden}
 .zc-row{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 16px;border:0;background:transparent;color:var(--zt-ink);
   font:inherit;font-size:14.5px;text-align:start;cursor:pointer}
