@@ -9,10 +9,8 @@
    بند null يحذفه من الأجهزة الأخرى ولا يعود. وعند التعارض يغلب الأحدث في كل بند وحده،
    إلا تقدّم الأجزاء فيغلب الأبعد.
    ما يكتبه الدمج على الجهاز يُعلَن بحدث storage، فتتحدّث الواجهات التي تستمع له. */
-import { accountClear, accountSession } from "./account-session.mjs";
+import { accountRpc, accountSession } from "./account-session.mjs";
 
-const RPC="https://webqpbcijjbawatykoxe.supabase.co/rest/v1/rpc/";
-const API_KEY="sb_publishable_51JPJ2XgwWW5l66bwqHN3Q_CJrEtyZv";
 const STATE_KEY="zad:account-sync";
 const EVERY_MS=30000;
 const TOMBSTONE_MS=120*24*3600*1000;
@@ -145,18 +143,13 @@ const values=map=>{ const out={}; for(const [id,e] of Object.entries(map)) if(e.
 /* ── الحالة: الأساس لكل مجموعة، ووقت آخر سحب، والحساب الذي تخصّه ── */
 function stateFor(session){
   const s=json(STATE_KEY,null);
-  const owner=session.token.slice(0,16);
+  const owner=session.user_id;
   return s&&s.owner===owner&&isObj(s.groups)?s:{owner,since:null,groups:{}};
 }
 const saveState=s=>{ try{ localStorage.setItem(STATE_KEY,JSON.stringify(s)); }catch(_){ } };
 export function accountSyncReset(){ try{ localStorage.removeItem(STATE_KEY); }catch(_){ } }
 
-async function call(fn,body,keepalive=false){
-  const r=await fetch(RPC+fn,{method:"POST",keepalive,
-    headers:{"Content-Type":"application/json",apikey:API_KEY,Authorization:"Bearer "+API_KEY},body:JSON.stringify(body)});
-  if(!r.ok) throw new Error("HTTP "+r.status);
-  return r.json();
-}
+const call=(fn,body,keepalive=false)=>accountRpc(fn,body,{keepalive});
 
 /* ── دورة المزامنة ── */
 let running=null,lastRun=0;
@@ -169,13 +162,9 @@ async function syncOnce({keepalive=false}={}){
   const session=accountSession();
   if(!session||document.prerendering) return false;
   const state=stateFor(session),now=Date.now();
-  const pulled=await call("account_pull",{p_token:session.token,p_since:state.since},keepalive);
-  if(pulled===null){
-    /* الجلسة أُلغيت (خروج من كل الأجهزة أو حذف الحساب): ينسى الجهاز الحساب، وتبقى بياناته عليه. */
-    accountClear(); accountSyncReset();
-    try{ window.dispatchEvent(new StorageEvent("storage",{key:"zad:account",storageArea:localStorage})); }catch(_){ }
-    return false;
-  }
+  /* بلا جلسة صالحة (خروج من كل الأجهزة، أو حذف الحساب) يرمي accountRpc، فلا مزامنة. */
+  const pulled=await call("account_pull",{p_since:state.since},keepalive);
+  if(!pulled) return false;
   const remoteOf={};
   for(const it of pulled.items||[]) if(isObj(it.value)) remoteOf[it.key]={map:it.value,at:it.updated_at};
   const plan=[];
@@ -198,12 +187,12 @@ async function syncOnce({keepalive=false}={}){
 async function pushPlan(session,state,plan,now,keepalive){
   for(let round=0;plan.length&&round<3;round++){
     const items=plan.map(({g,remote})=>({key:g.key,value:state.groups[g.key].map,base:remote.at}));
-    let res=await call("account_push",{p_token:session.token,p_items:items},keepalive);
+    let res=await call("account_push",{p_items:items},keepalive);
     if(res&&res.ok===false){
       /* مجموعة لا يقبلها الخادم (أكبر من الحد) لا تمنع البقية: تُدفع كل واحدة وحدها. */
       res={ok:true,items:[]};
       for(const item of items){
-        const one=await call("account_push",{p_token:session.token,p_items:[item]},keepalive).catch(()=>null);
+        const one=await call("account_push",{p_items:[item]},keepalive).catch(()=>null);
         if(one&&one.ok) res.items.push(...one.items);
       }
     }

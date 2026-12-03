@@ -13,7 +13,7 @@ import { ztReadingRender } from "./today.mjs";
 import { esc } from "./format.mjs";
 import { zkArmRootGuard } from "./bootstrap-hooks.mjs";
 import { PHONE_CODES, guessCountry, joinPhone, splitPhone } from "./phone-codes.mjs";
-import { accountClear, accountSave, accountSession } from "../shared/account-session.mjs";
+import { SB_URL, accountDelete, accountRpc, accountSave, accountSession, accountSignInWithTelegram, accountSignOut } from "../shared/account-session.mjs";
 import { accountSyncNow, accountSyncReset } from "../shared/account-sync.mjs";
 
 const PENDING_KEY="zad:account-tg";
@@ -70,19 +70,17 @@ export function zcClose(){
 }
 const on=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
 
-/* حفظ الجلسة بعد الدخول، مع الاسم من القاعدة. */
-async function signedIn(token){
+/* بعد الدخول: الجلسة، ثم الملف من القاعدة، ثم أول مزامنة على هذا الجهاز (ما عليه يُدمج مع
+   ما في الحساب). */
+async function signedIn(tokens){
+  accountSave(tokens,null);
   let me=null;
-  try{ me=await rpc("account_me",{p_token:token}); }catch(_){ }
-  accountSave(token,me);
+  try{ me=await accountRpc("account_me"); }catch(_){ }
+  const s=accountSave(null,me);
   syncMenu();
-  /* أول مزامنة على هذا الجهاز: ما عليه يُدمج مع ما في الحساب. */
   accountSyncReset();
   accountSyncNow();
-}
-/* دخول الختمات بتيليغرام يعيد رمز حساب إن كان لصاحبه حساب (finish_tg_login). */
-export function adoptAccountToken(token){
-  if(typeof token==="string"&&/^[0-9a-f]{64}$/.test(token)&&!accountSession()) signedIn(token);
+  return s;
 }
 
 export function openMyAccount(){
@@ -136,15 +134,18 @@ function waitForTelegram(p){
     checking=true;
     try{
       let r=null;
-      try{ r=await rpc("account_tg_finish",{p_nonce:p.nonce,p_device:deviceId()}); }catch(_){ return; }
+      try{
+        const res=await fetch(SB_URL+"/functions/v1/telegram-idp/claim",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({nonce:p.nonce,device:deviceId()})});
+        r=await res.json();
+      }catch(_){ return; }
       if(r&&r.pending){
         if(Date.now()-p.at>PENDING_MS){ stopPolling(); pendingClear(); showSignedOut(); toast("انتهت مدة الطلب، حاول من جديد"); }
         return;
       }
       stopPolling();
-      if(r&&r.need_profile) return askName(p,r);
       pendingClear();
-      if(!r||!r.ok){ showSignedOut(); return toast("انتهت مدة الطلب، حاول من جديد"); }
+      if(!r||!r.ok||!r.id_token){ showSignedOut(); return toast("انتهت مدة الطلب، حاول من جديد"); }
       await finish(r);
     }finally{ checking=false; }
   };
@@ -173,11 +174,16 @@ async function adoptMemberships(list){
   try{ ztReadingRender(); }catch(_){ }
 }
 
+/* رمز تيليغرام ← جلسة Supabase ← الملف. حساب جديد (لا ملف) يُسأل بياناته، والاسم مقترح من تيليغرام. */
 async function finish(r){
+  let tokens;
+  try{ tokens=await accountSignInWithTelegram(r.id_token); }
+  catch(_){ showSignedOut(); return toast("تعذّر الدخول الآن، حاول بعد قليل"); }
   adoptMemberships(r.memberships);
-  await signedIn(r.token);
-  showAccount(accountSession());
-  toast(r.new?"أُنشئ حسابك":"أهلًا بك");
+  const s=await signedIn(tokens);
+  if(!s.complete) return editProfile({...s,first:s.first||r.first||"",family:s.family||r.last||""},true);
+  showAccount(s);
+  toast("أهلًا بك");
 }
 
 /* بيانات الحساب: الاسم والكنية والميلاد والجنس والجنسية والهاتف، كلها إلزامية، والزر لا يعمل حتى تُملأ. */
@@ -199,6 +205,7 @@ function profileForm(v,submit){
       <div class="zc-field"><span>رقم الهاتف</span><div class="zc-phone">
         <select id="zc-code" aria-label="رمز الدولة">${options}</select>
         <input id="zc-phone" type="tel" inputmode="tel" autocomplete="tel-national" required value="${esc(local)}"></div></div>
+      <p class="zc-privacy">معلومات شخصية محفوظة بعناية لا يراها غيرك، تُستعمل للإحصاء العام وللتواصل معك عند الحاجة، كأن تبلّغ عن خطأ.</p>
       <button class="zt-btn" id="zc-save" type="submit">${submit}</button>
     </form>
     <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`;
@@ -226,25 +233,10 @@ function bindProfileForm(onSubmit){
   };
   (el("zc-first").value?el("zc-family"):el("zc-first")).focus({preventScroll:true});
 }
-function askName(p,r){
-  show("حساب جديد",profileForm({first:r.first,family:r.family},"أنشئ الحساب"));
-  on("zc-cancel",()=>{ pendingClear(); showSignedOut(); });
-  bindProfileForm(async v=>{
-    let res=null;
-    try{ res=await rpc("account_tg_finish",{p_nonce:p.nonce,p_device:deviceId(),p_first:v.first,p_family:v.family,
-      p_birth:v.birth,p_gender:v.gender,p_nationality:v.nationality,p_phone:v.phone}); }
-    catch(_){ return toast("تعذّر الآن، حاول بعد قليل"); }
-    if(res&&res.need_profile) return toast("تحقّق من البيانات");
-    pendingClear();
-    if(!res||!res.ok){ showSignedOut(); return toast("انتهت مدة الطلب، حاول من جديد"); }
-    await finish(res);
-  });
-}
-
-const PROVIDER_NAMES={telegram:"تيليغرام",google:"Google"};
+const PROVIDER_NAMES={"custom:zad-telegram":"تيليغرام",google:"Google",email:"البريد"};
 function showAccount(s){
   if(!s.complete) return editProfile(s,true);
-  const chips=(s.providers||[]).map(p=>`<span class="zc-chip">${p==="telegram"?TG_ICON:""}${esc(PROVIDER_NAMES[p]||p)}</span>`).join("");
+  const chips=(s.providers||[]).map(p=>`<span class="zc-chip">${p==="custom:zad-telegram"?TG_ICON:""}${esc(PROVIDER_NAMES[p]||p)}</span>`).join("");
   show("حسابي",`<div class="zc-hero">
       <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
       <h3 class="zc-name" id="zc-name">${esc(s.first)} ${esc(s.family)}</h3>
@@ -265,12 +257,17 @@ function showAccount(s){
 /* الاسم قد يُعدَّل من جهاز آخر، والجلسة قد تُلغى منه: يُسأل الخادم عند كل فتح. */
 async function refreshAccount(s){
   let me;
-  try{ me=await rpc("account_me",{p_token:s.token}); }catch(_){ return; }
-  const here=!!document.getElementById("zc-out")||document.getElementById("zc-title")?.textContent==="أكمل بياناتك";
-  if(me===null){ accountClear(); accountSyncReset(); syncMenu(); if(here){ showSignedOut(); toast("خرجت من حسابك على هذا الجهاز"); } return; }
+  try{ me=await accountRpc("account_me"); }
+  catch(e){
+    /* الجلسة أُلغيت من جهاز آخر أو حُذف الحساب: accountRpc نسي الجلسة. */
+    if(!accountSession()){ accountSyncReset(); syncMenu(); if(document.getElementById("zc-out")){ showSignedOut(); toast("خرجت من حسابك على هذا الجهاز"); } }
+    return;
+  }
+  if(!me) return;
+  const here=!!document.getElementById("zc-out");
   if(me.first_name!==s.first||me.family_name!==s.family||String(me.providers)!==String(s.providers)
-     ||(me.birth_date||"")!==s.birth||(me.gender||"")!==s.gender||(me.nationality||"")!==s.nationality||(me.phone||"")!==s.phone||(me.complete!==false)!==s.complete){
-    const next=accountSave(s.token,me);
+     ||(me.birth_date||"")!==s.birth||(me.gender||"")!==s.gender||(me.nationality||"")!==s.nationality||(me.phone||"")!==s.phone||me.complete!==s.complete){
+    const next=accountSave(null,me);
     if(here) showAccount(next);
   }
 }
@@ -281,27 +278,27 @@ function editProfile(s,first=false){
   on("zc-cancel",()=>first?zcClose():showAccount(s));
   bindProfileForm(async v=>{
     let ok=false;
-    try{ ok=await rpc("account_set_profile",{p_token:s.token,p_first:v.first,p_family:v.family,p_birth:v.birth,p_gender:v.gender,p_nationality:v.nationality,p_phone:v.phone}); }catch(_){ }
+    try{ ok=await accountRpc("account_set_profile",{p_first:v.first,p_family:v.family,p_birth:v.birth,p_gender:v.gender,p_nationality:v.nationality,p_phone:v.phone}); }catch(_){ }
     if(!ok) return toast("تعذّر الحفظ الآن");
-    showAccount(accountSave(s.token,{first_name:v.first,family_name:v.family,birth_date:v.birth,gender:v.gender,nationality:v.nationality,phone:v.phone,complete:true,providers:s.providers}));
+    showAccount(accountSave(null,{first_name:v.first,family_name:v.family,birth_date:v.birth,gender:v.gender,nationality:v.nationality,phone:v.phone,complete:true,providers:s.providers}));
     toast("حُفظ");
   });
 }
 
 async function signOut(s,everywhere){
   if(everywhere&&!await appConfirm("ستخرج من حسابك على كل أجهزتك.",{title:"الخروج من كل الأجهزة",ok:"خروج"})) return;
-  try{ await rpc("account_sign_out",{p_token:s.token,p_everywhere:everywhere}); }catch(_){ }
-  /* يخرج هذا الجهاز ولو تعذّر الاتصال: الرمز يُنسى هنا. */
-  accountClear(); accountSyncReset(); syncMenu(); showSignedOut();
+  /* يخرج هذا الجهاز ولو تعذّر الاتصال: الجلسة تُنسى هنا. */
+  await accountSignOut(everywhere);
+  accountSyncReset(); syncMenu(); showSignedOut();
   toast("خرجت من حسابك");
 }
 
 async function deleteAccount(s){
   if(!await appConfirm("يُحذف حسابك وما حُفظ فيه نهائيًا. ختماتك لا تتأثر.",{title:"حذف الحساب",ok:"حذف",danger:true})) return;
   let ok=false;
-  try{ ok=await rpc("account_delete",{p_token:s.token}); }catch(_){ return toast("تعذّر الحذف الآن"); }
+  try{ ok=await accountDelete(); }catch(_){ return toast("تعذّر الحذف الآن"); }
   if(!ok) return toast("تعذّر الحذف الآن");
-  accountClear(); accountSyncReset(); syncMenu(); showSignedOut();
+  await accountSignOut(false); accountSyncReset(); syncMenu(); showSignedOut();
   toast("حُذف الحساب");
 }
 

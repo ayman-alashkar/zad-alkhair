@@ -1773,6 +1773,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-select{min-height:50px;padding:0 12px;border:1px solid var(--zt-line);border-radius:14px;background:var(--zt-bg);color:var(--zt-ink);font:inherit;font-size:15px}
 .zc-select:focus{border-color:var(--zt-gold);box-shadow:0 0 0 3px var(--zt-gold-soft);outline:none}
 :root[data-zk-theme="dark"] .zc-form input,:root[data-zk-theme="dark"] .zc-form select{color-scheme:dark}
+.zc-privacy{margin:2px 0 0;font-size:12px;line-height:1.8;color:var(--zt-muted)}
 </style>
 
 
@@ -3761,554 +3762,6 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
   var zkShowLaunch = (...args) => bootstrap.zkShowLaunch(...args);
   var zkSyncSection = (...args) => bootstrap.zkSyncSection(...args);
 
-  // src/home/friday-wird.mjs
-  var ZF_KAHF_PAGES = [293, 304];
-  var ZF_KAHF_KEY = "zad:kahf-pages-v1";
-  function zfWeekday(at, tz) {
-    try {
-      return new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: tz || void 0 }).format(new Date(at));
-    } catch (_) {
-      return "";
-    }
-  }
-  function zfFriday(now = Date.now()) {
-    const cfg = typeof ptGet === "function" && typeof ptReady === "function" && ptReady() ? ptGet() : null;
-    if (cfg) {
-      try {
-        const day = zfWeekday(now, cfg.tz), today2 = ptTimes(cfg, new Date(now)), DAY = 864e5;
-        if (day === "Fri" && now < today2.maghrib.getTime())
-          return { active: true, start: ptTimes(cfg, new Date(now - DAY)).maghrib.getTime(), end: today2.maghrib.getTime() };
-        if (day === "Thu" && now >= today2.maghrib.getTime())
-          return { active: true, start: today2.maghrib.getTime(), end: ptTimes(cfg, new Date(now + DAY)).maghrib.getTime() };
-        return { active: false };
-      } catch (_) {
-      }
-    }
-    const d = new Date(now);
-    if (d.getDay() !== 5) return { active: false };
-    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-    return { active: true, start, end: start + 864e5 };
-  }
-  function zfKahfState(win) {
-    let visits = {};
-    try {
-      visits = JSON.parse(localStorage.getItem(ZF_KAHF_KEY) || "{}") || {};
-    } catch (_) {
-    }
-    const [first, last] = ZF_KAHF_PAGES, total = last - first + 1;
-    let seen = 0, reached = 0;
-    for (let p = first; p <= last; p++) {
-      const at = Number(visits[p]);
-      if (at >= win.start && at < win.end) {
-        seen++;
-        reached = p;
-      }
-    }
-    const done = seen >= total;
-    return { read: done ? total : reached ? reached - first : 0, total, next: reached || first, started: reached > 0, done };
-  }
-  function zfKahfRender() {
-    const host = document.getElementById("zt-kahf");
-    if (!host) return;
-    const win = zfFriday();
-    let html = "";
-    if (win.active) {
-      const { read, total, next, started, done } = zfKahfState(win);
-      const book = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v15M3 4c4-1 6 0 9 2 3-2 5-3 9-2v15c-4-1-6 0-9 2-3-2-5-3-9-2Z"/></svg>`;
-      if (done) {
-        html = `<div class="zf-kahf done" role="status">
-        <span class="zf-kahf-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
-        <span class="zt-card-text"><span class="zt-eyebrow">سورة الكهف</span><span class="zf-kahf-title">قرأتها اليوم، تقبّل الله منك</span></span></div>`;
-      } else if (!started) {
-        html = `<section class="zf-kahf" aria-label="سورة الكهف">
-        <blockquote class="zf-kahf-hadith">«من قرأ سورة الكهف يوم الجمعة، أضاء له من النور ما بين الجمعتين»</blockquote>
-        <div class="zf-kahf-row"><a class="zt-btn" href="/quran-read/18/?from=zad">${book}<span>اقرأ سورة الكهف</span></a>
-          <span class="zt-sub">${ar(total)} صفحة</span></div></section>`;
-      } else {
-        const left = total - read;
-        html = `<section class="zf-kahf" aria-label="سورة الكهف">
-        <div class="zt-progress">
-          <div class="zf-kahf-head"><span class="zf-kahf-title">سورة الكهف</span><span class="zt-sub">الصفحة ${ar(next)}</span></div>
-          <span class="zf-kahf-count">قرأت ${ar(read)} من ${ar(total)} صفحة</span>
-          <span class="zt-bar"><i style="width:${(read / total * 100).toFixed(1)}%"></i></span></div>
-        <a class="zt-btn" href="/quran-read/?page=${next}&amp;from=zad">${book}<span>تابع القراءة</span></a></section>`;
-      }
-    }
-    if (host.dataset.zfHtml === html) return;
-    host.dataset.zfHtml = html;
-    host.innerHTML = html;
-    host.hidden = !html;
-  }
-  var ZW_KEY = "zad:wird-v1";
-  var ZW_GOAL = 100;
-  var ZW_ITEMS = [
-    { text: "أستغفر الله", tab: "أستغفر الله" },
-    { text: "لا إله إلا الله", tab: "لا إله إلا الله" },
-    { text: "اللهم صلّ على سيدنا محمد", tab: "الصلاة على النبي ﷺ" }
-  ];
-  var ZW_BIG = 691.15;
-  var zwActive = 0;
-  function zwDayKey(now = Date.now()) {
-    const cfg = typeof ptGet === "function" && typeof ptReady === "function" && ptReady() ? ptGet() : null;
-    if (cfg) {
-      try {
-        const fajr = ptTimes(cfg, new Date(now)).fajr.getTime();
-        return dateISOInZone(new Date(now < fajr ? now - 864e5 : now), cfg.tz);
-      } catch (_) {
-      }
-    }
-    const d = new Date(now);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  }
-  function zwLoad() {
-    const day = zwDayKey();
-    try {
-      const saved = JSON.parse(localStorage.getItem(ZW_KEY) || "null");
-      if (saved && saved.day === day && Array.isArray(saved.counts) && saved.counts.length === ZW_ITEMS.length)
-        return { day, counts: saved.counts.map((n) => Math.max(0, Math.min(ZW_GOAL, Number(n) || 0))) };
-    } catch (_) {
-    }
-    return { day, counts: ZW_ITEMS.map(() => 0) };
-  }
-  function zwSave(wird) {
-    try {
-      localStorage.setItem(ZW_KEY, JSON.stringify(wird));
-    } catch (_) {
-    }
-  }
-  function zwOpen(i) {
-    zwActive = Math.max(0, Math.min(ZW_ITEMS.length - 1, Number(i) || 0));
-    const screen2 = document.getElementById("zw-screen");
-    if (!screen2) return;
-    screen2.hidden = false;
-    document.body.classList.add("zw-open");
-    zwPaint();
-    zkArmRootGuard();
-    document.getElementById("zw-tap")?.focus({ preventScroll: true });
-  }
-  function zwClose() {
-    const screen2 = document.getElementById("zw-screen");
-    if (!screen2 || screen2.hidden) return false;
-    screen2.hidden = true;
-    document.body.classList.remove("zw-open");
-    zaOnWirdClose();
-    return true;
-  }
-  function zwIsOpen() {
-    return !!document.getElementById("zw-screen") && !document.getElementById("zw-screen").hidden;
-  }
-  function zwPaint() {
-    const { counts } = zwLoad(), n = counts[zwActive], done = n >= ZW_GOAL;
-    const tabs = document.getElementById("zw-tabs");
-    if (tabs) tabs.innerHTML = ZW_ITEMS.map((it, i) => `<button type="button" role="tab" class="zw-tab" aria-selected="${i === zwActive}" data-zw-tab="${i}">
-      <span>${it.tab}</span><small>${counts[i] >= ZW_GOAL ? "اكتمل" : ar(counts[i]) + " / " + ar(ZW_GOAL)}</small></button>`).join("");
-    tabs?.querySelectorAll("[data-zw-tab]").forEach((b) => b.onclick = () => {
-      zwActive = Number(b.dataset.zwTab);
-      zwPaint();
-    });
-    document.getElementById("zw-text").textContent = ZW_ITEMS[zwActive].text;
-    const tap = document.getElementById("zw-tap");
-    tap.classList.toggle("done", done);
-    tap.setAttribute("aria-label", done ? "اكتمل الذكر مئة مرة" : `اضغط للعدّ، ${ar(n)} من ${ar(ZW_GOAL)}`);
-    document.getElementById("zw-arc").style.strokeDashoffset = (ZW_BIG * (1 - n / ZW_GOAL)).toFixed(1);
-    document.getElementById("zw-count").textContent = ar(n);
-    document.getElementById("zw-hint").textContent = done ? "تقبّل الله منك" : "اضغط في أي مكان من الدائرة";
-    const complete = document.getElementById("zw-complete");
-    if (complete) complete.hidden = done;
-  }
-  function zwTap() {
-    const wird = zwLoad(), n = wird.counts[zwActive];
-    if (n >= ZW_GOAL) return;
-    wird.counts[zwActive] = n + 1;
-    zwSave(wird);
-    try {
-      navigator.vibrate?.(n + 1 >= ZW_GOAL ? [40, 60, 40] : 8);
-    } catch (_) {
-    }
-    zwPaint();
-  }
-  function zwComplete() {
-    const wird = zwLoad();
-    if (wird.counts[zwActive] >= ZW_GOAL) return;
-    wird.counts[zwActive] = ZW_GOAL;
-    zwSave(wird);
-    try {
-      navigator.vibrate?.([40, 60, 40]);
-    } catch (_) {
-    }
-    zwPaint();
-  }
-  function zwReset() {
-    const wird = zwLoad();
-    wird.counts[zwActive] = 0;
-    zwSave(wird);
-    zwPaint();
-  }
-  (function zwInit() {
-    document.getElementById("zw-tap")?.addEventListener("click", zwTap);
-    document.getElementById("zw-reset")?.addEventListener("click", zwReset);
-    document.getElementById("zw-complete")?.addEventListener("click", zwComplete);
-    document.getElementById("zw-back")?.addEventListener("click", () => {
-      if (zwClose()) zkArmRootGuard();
-    });
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && zwIsOpen()) zwClose();
-    });
-  })();
-
-  // src/home/adhkar.mjs
-  var ZA_KEY = "zad:adhkar-v1";
-  var ZA_INDEX = ["morning", "evening", "prayer", "sleep", "waking"];
-  var ZA_NAMES = { morning: "أذكار الصباح", evening: "أذكار المساء", prayer: "أذكار بعد الصلاة", sleep: "أذكار النوم", waking: "أذكار الاستيقاظ" };
-  var ZA_SHORT = { morning: "الصباح", evening: "المساء", prayer: "بعد الصلاة", sleep: "النوم", waking: "الاستيقاظ" };
-  var ZA_ICON_PATHS = {
-    morning: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
-    evening: '<path d="M3 18h18M6 18a6 6 0 0 1 12 0M12 6V3M5.6 10.6 4 9M18.4 10.6 20 9"/>',
-    prayer: '<path d="M9.15 9C5.68 5.5 11.01 3.75 12.5 2c1.49 1.75 6.82 3.5 3.35 7Z"/><path d="M18.5 12v-1c0-1.5-.5-2-2-2h-8c-1.5 0-2 .5-2 2v1"/><path d="M17.5 12h-10c-2.5 0-3 .5-3 3v4c0 2.5.5 3 3 3h10c2.5 0 3-.5 3-3v-4c0-2.5-.5-3-3-3Z"/>',
-    sleep: '<path d="M20.2 15.4A8.6 8.6 0 0 1 8.6 3.8a8.8 8.8 0 1 0 11.6 11.6Z"/>',
-    waking: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 9V4M9.5 6.5 12 4l2.5 2.5"/>',
-    wird: '<circle cx="12" cy="5" r="2"/><circle cx="6" cy="9" r="2"/><circle cx="18" cy="9" r="2"/><circle cx="7.5" cy="16" r="2"/><circle cx="16.5" cy="16" r="2"/><path d="M12 18v4"/>'
-  };
-  var zaIcon = (name, cls = "") => `<svg${cls ? ` class="${cls}"` : ""} viewBox="0 0 24 24" aria-hidden="true">${ZA_ICON_PATHS[name]}</svg>`;
-  var ZA_CHEVRON = '<svg class="za-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
-  var ZA_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-  function zaCfg() {
-    return typeof ptGet === "function" && typeof ptReady === "function" && ptReady() ? ptGet() : null;
-  }
-  function zaCurrentPrayer() {
-    const cfg = zaCfg();
-    if (!cfg) return null;
-    try {
-      return ptCurrent(cfg);
-    } catch (_) {
-      return null;
-    }
-  }
-  function zaPrayerName(prayer) {
-    const cfg = zaCfg();
-    try {
-      if (cfg) return ptName(prayer, ptTimes(cfg)[prayer], cfg.tz);
-    } catch (_) {
-    }
-    return PT_NAMES[prayer] || "";
-  }
-  function zaPeriod(now = Date.now()) {
-    const cfg = zaCfg();
-    if (cfg) {
-      try {
-        const t = ptTimes(cfg, new Date(now));
-        if (now < t.fajr.getTime()) return "sleep";
-        if (now < t.dhuhr.getTime()) return "morning";
-        if (now < t.asr.getTime()) return null;
-        if (now < t.isha.getTime()) return "evening";
-        return "sleep";
-      } catch (_) {
-      }
-    }
-    const h = new Date(now).getHours();
-    return h < 4 ? "sleep" : h < 12 ? "morning" : h < 15 ? null : h < 20 ? "evening" : "sleep";
-  }
-  function zaItems(section, prayer) {
-    const fm = prayer === "fajr" || prayer === "maghrib";
-    return ZA_LISTS[section].filter(([, , ex]) => !ex || !ex.only || (ex.only === "f" ? prayer === "fajr" : fm)).map(([i, n, ex]) => ({ text: ZA_TEXT[i], count: ex && ex.fm && fm ? ex.fm : n, note: ex && ex.note || "", surahs: ex && ex.surahs || [] }));
-  }
-  function zaTitle(section, prayer) {
-    return section === "prayer" && prayer ? `أذكار بعد صلاة ${zaPrayerName(prayer)}` : ZA_NAMES[section];
-  }
-  function zaKey(section, prayer) {
-    return zwDayKey() + (section === "prayer" ? ":" + (prayer || "any") : "");
-  }
-  function zaAll() {
-    try {
-      return JSON.parse(localStorage.getItem(ZA_KEY) || "{}") || {};
-    } catch (_) {
-      return {};
-    }
-  }
-  function zaLoad(section, prayer) {
-    const key = zaKey(section, prayer), items = zaItems(section, prayer), saved = zaAll()[section];
-    const counts = saved && saved.key === key && Array.isArray(saved.counts) && saved.counts.length === items.length ? saved.counts.map((n, i) => Math.max(0, Math.min(items[i].count, Number(n) || 0))) : items.map(() => 0);
-    return { key, items, counts };
-  }
-  function zaSave(section, st) {
-    const all = zaAll();
-    all[section] = { key: st.key, counts: st.counts };
-    try {
-      localStorage.setItem(ZA_KEY, JSON.stringify(all));
-    } catch (_) {
-    }
-  }
-  var zaDoneCount = (st) => st.items.filter((it, i) => st.counts[i] >= it.count).length;
-  var zaFirstOpen = (st) => {
-    const i = st.items.findIndex((it, k) => st.counts[k] < it.count);
-    return i < 0 ? 0 : i;
-  };
-  var zaCountWord = (n) => n <= 10 ? `${ar(n)} أذكار` : `${ar(n)} ذكرًا`;
-  var zaProgressText = (done, total) => done ? `أتممت ${ar(done)} من ${ar(total)}` : zaCountWord(total);
-  function zaCardRender() {
-    const host = document.getElementById("zt-adhkar");
-    if (!host) return;
-    const period = zaPeriod();
-    let html;
-    if (!period) {
-      html = `<button class="zw-done za-line" type="button" data-za-index><span class="zt-card-text"><span class="zw-done-title">الأذكار</span></span>${ZA_CHEVRON}</button>`;
-    } else {
-      const st = zaLoad(period), done = zaDoneCount(st), total = st.items.length;
-      html = done >= total ? `<button class="zw-done" type="button" data-za-index>
-        <span class="zw-done-badge" aria-hidden="true">${ZA_CHECK}</span>
-        <span class="zt-card-text"><span class="zt-eyebrow">${ZA_NAMES[period]}</span><span class="zw-done-title">أتممتها، تقبّل الله منك</span></span>
-        <span class="zt-sub">كل الأذكار</span></button>` : `<section class="za-card" aria-label="${ZA_NAMES[period]}">
-        <button class="za-card-main" type="button" data-za-open="${period}">
-          <span class="zt-card-text"><span class="zt-eyebrow">وقتها الآن</span><span class="zt-title">${ZA_NAMES[period]}</span>
-          <span class="zt-sub">${zaProgressText(done, total)}</span></span>
-          <span class="zt-badge">${zaIcon(period)}</span></button>
-        ${done ? `<span class="zt-bar za-bar" aria-hidden="true"><i style="width:${(done / total * 100).toFixed(1)}%"></i></span>` : ""}
-        <button class="za-card-all" type="button" data-za-index><span>كل الأذكار</span>${ZA_CHEVRON}</button></section>`;
-    }
-    if (host.dataset.zaHtml !== html) {
-      host.dataset.zaHtml = html;
-      host.innerHTML = html;
-    }
-    host.querySelectorAll("[data-za-open]").forEach((b) => b.onclick = () => zaOpen(b.dataset.zaOpen, { direct: true }));
-    host.querySelectorAll("[data-za-index]").forEach((b) => b.onclick = zaOpenIndex);
-  }
-  var zaView = null;
-  var zaFromIndex = false;
-  var zaSection = null;
-  var zaPrayer = null;
-  var zaPos = 0;
-  var zaAdvance = 0;
-  function zaIsOpen() {
-    return !!document.getElementById("za-screen") && !document.getElementById("za-screen").hidden;
-  }
-  function zaShow() {
-    const screen2 = document.getElementById("za-screen");
-    if (!screen2) return false;
-    if (screen2.hidden) {
-      screen2.hidden = false;
-      document.body.classList.add("za-open");
-      zkArmRootGuard();
-      zkCountSurface();
-    }
-    return true;
-  }
-  function zaClose() {
-    const screen2 = document.getElementById("za-screen");
-    if (!screen2 || screen2.hidden) return false;
-    clearTimeout(zaAdvance);
-    screen2.hidden = true;
-    zaView = null;
-    document.body.classList.remove("za-open");
-    zaCardRender();
-    zkCountSurface();
-    return true;
-  }
-  function zaBack() {
-    if (!zaIsOpen()) return false;
-    if (zaView === "reader" && zaFromIndex) {
-      zaOpenIndex();
-      return true;
-    }
-    zaClose();
-    return true;
-  }
-  function zaOpenIndex() {
-    if (!zaShow()) return;
-    clearTimeout(zaAdvance);
-    zaView = "index";
-    zaFromIndex = false;
-    document.getElementById("za-title").textContent = "الأذكار";
-    const period = zaPeriod(), current = zaCurrentPrayer();
-    const tileState = (section, prayer) => {
-      const st = zaLoad(section, prayer), done = zaDoneCount(st), total = st.items.length;
-      return { done: done >= total, text: done && done < total ? `أتممت ${ar(done)} من ${ar(total)}` : "" };
-    };
-    let hero = "";
-    if (period) {
-      const st = zaLoad(period), done = zaDoneCount(st), total = st.items.length;
-      if (done < total) hero = `<button class="za-hero" type="button" data-za-open="${period}">
-      <span class="zt-card-text"><span class="zt-eyebrow">وقتها الآن</span><span class="zt-title">${ZA_NAMES[period]}</span>
-      <span class="zt-sub">${zaProgressText(done, total)}</span>
-      ${done ? `<span class="zt-bar" aria-hidden="true"><i style="width:${(done / total * 100).toFixed(1)}%"></i></span>` : ""}</span>
-      <span class="zt-badge">${zaIcon(period)}</span></button>`;
-    }
-    const tiles = ZA_INDEX.map((section) => {
-      const prayer = section === "prayer" ? current : null, s = tileState(section, prayer);
-      return `<button class="za-tile" type="button" data-za-open="${section}"${prayer ? ` data-za-prayer="${prayer}"` : ""}>
-      ${zaIcon(section, "za-tile-icon")}<span class="za-tile-name">${ZA_SHORT[section]}</span>
-      ${s.text ? `<span class="za-tile-state">${s.text}</span>` : ""}${s.done ? `<span class="za-tile-check" aria-label="أتممتها">${ZA_CHECK}</span>` : ""}</button>`;
-    });
-    const wirdDone = zwLoad().counts.every((n) => n >= ZW_GOAL);
-    tiles.push(`<button class="za-tile" type="button" data-za-wird>${zaIcon("wird", "za-tile-icon")}<span class="za-tile-name">وردك اليوم</span>
-    ${wirdDone ? `<span class="za-tile-check" aria-label="أتممته">${ZA_CHECK}</span>` : ""}</button>`);
-    const body = document.getElementById("za-body");
-    body.innerHTML = `<div class="za-index">${hero}<div class="za-tiles">${tiles.join("")}</div>
-    <p class="za-credit">من كتاب «حصن المسلم» للشيخ سعيد بن علي بن وهف القحطاني</p></div>`;
-    body.scrollTop = 0;
-    body.querySelectorAll("[data-za-open]").forEach((b) => b.onclick = () => zaOpen(b.dataset.zaOpen, { prayer: b.dataset.zaPrayer || null }));
-    body.querySelector("[data-za-wird]").onclick = () => zwOpen(0);
-  }
-  function zaOpen(section, { direct = false, prayer = null } = {}) {
-    if (!ZA_LISTS[section] || !zaShow()) return;
-    zaFromIndex = !direct && zaView === "index";
-    zaView = "reader";
-    zaSection = section;
-    zaPrayer = section === "prayer" ? prayer : null;
-    const st = zaLoad(zaSection, zaPrayer);
-    zaPos = zaDoneCount(st) >= st.items.length ? st.items.length : zaFirstOpen(st);
-    document.getElementById("za-title").textContent = zaTitle(zaSection, zaPrayer);
-    zaRenderReader();
-  }
-  function zaRenderReader() {
-    clearTimeout(zaAdvance);
-    const st = zaLoad(zaSection, zaPrayer), total = st.items.length, done = zaDoneCount(st);
-    const body = document.getElementById("za-body");
-    if (done >= total && zaPos >= total) {
-      body.innerHTML = `<div class="za-done">
-      <span class="za-done-badge" aria-hidden="true">${ZA_CHECK}</span>
-      <span class="za-done-title">أتممت ${zaTitle(zaSection, zaPrayer)}</span>
-      <span class="za-done-sub">تقبّل الله منك</span>
-      <button class="zw-reset" type="button" id="za-restart">إعادة من البداية</button></div>`;
-      document.getElementById("za-restart").onclick = () => {
-        st.counts = st.items.map(() => 0);
-        zaSave(zaSection, st);
-        zaPos = 0;
-        zaRenderReader();
-      };
-      return;
-    }
-    zaPos = Math.max(0, Math.min(total - 1, zaPos));
-    const it = st.items[zaPos];
-    body.innerHTML = `<div class="za-reader">
-    <div class="za-progress">
-      <div class="za-progress-row"><span>الذكر ${ar(zaPos + 1)} من ${ar(total)}</span><span id="za-done-count">${done ? `أتممت ${ar(done)}` : ""}</span></div>
-      <span class="zt-bar" aria-hidden="true"><i id="za-bar" style="width:${(done / total * 100).toFixed(1)}%"></i></span></div>
-    <div class="za-text-card"><div class="za-inner">
-      ${it.note ? `<p class="za-note">${esc(it.note)}</p>` : ""}
-      <p class="za-text${it.text.length < 40 ? " short" : ""}">${esc(it.text)}</p>
-      ${it.surahs.length ? `<div class="za-surahs">${it.surahs.map(([n, name]) => `<p>سورة ${name}: <a href="/quran-read/${n}/?from=zad">قراءة</a> | <a href="/quran-listen/${n}/">استماع</a></p>`).join("")}</div>` : ""}</div></div>
-    <button class="zw-tap za-tap" id="za-tap" type="button" data-rapid>
-      <span class="zw-ring">
-        <svg viewBox="0 0 260 260" aria-hidden="true"><circle class="disc" cx="130" cy="130" r="110"/><circle class="bg" cx="130" cy="130" r="110"/><circle class="arc" id="za-arc" cx="130" cy="130" r="110"/></svg>
-        <span class="zw-ring-mid">
-          <span class="zw-live"><b id="za-count"></b><small>من ${ar(it.count)}</small></span>
-          <span class="zw-full">${ZA_CHECK}</span>
-        </span>
-      </span>
-      <span class="zw-hint" id="za-hint"></span>
-    </button>
-    <div class="za-nav">
-      <button type="button" id="za-prev"${zaPos === 0 ? " disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><span>السابق</span></button>
-      <button type="button" id="za-next"><span>التالي</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-    </div></div>`;
-    document.getElementById("za-tap").onclick = zaTap;
-    document.getElementById("za-prev").onclick = () => {
-      if (zaPos > 0) {
-        zaPos--;
-        zaRenderReader();
-      }
-    };
-    document.getElementById("za-next").onclick = zaNext;
-    zaPaintCount(st);
-  }
-  function zaPaintCount(st) {
-    const it = st.items[zaPos], n = st.counts[zaPos], full = n >= it.count, done = zaDoneCount(st), total = st.items.length;
-    const tap = document.getElementById("za-tap");
-    if (!tap) return;
-    tap.classList.toggle("done", full);
-    tap.setAttribute("aria-label", full ? "اكتمل هذا الذكر" : `اضغط للعدّ، ${ar(n)} من ${ar(it.count)}`);
-    document.getElementById("za-arc").style.strokeDashoffset = (ZW_BIG * (1 - n / it.count)).toFixed(1);
-    document.getElementById("za-count").textContent = ar(n);
-    document.getElementById("za-hint").textContent = full ? done >= total ? "أتممتها كلها" : "اكتمل، اضغط «التالي»" : "اضغط على الدائرة للعدّ";
-    document.getElementById("za-done-count").textContent = done ? `أتممت ${ar(done)}` : "";
-    document.getElementById("za-bar").style.width = (done / total * 100).toFixed(1) + "%";
-  }
-  function zaTap() {
-    const st = zaLoad(zaSection, zaPrayer), it = st.items[zaPos], n = st.counts[zaPos];
-    if (!it || n >= it.count) return;
-    st.counts[zaPos] = n + 1;
-    zaSave(zaSection, st);
-    const full = n + 1 >= it.count;
-    try {
-      navigator.vibrate?.(full ? [40, 60, 40] : 8);
-    } catch (_) {
-    }
-    zaPaintCount(st);
-    if (full) {
-      clearTimeout(zaAdvance);
-      zaAdvance = setTimeout(() => {
-        if (zaView === "reader") zaNext();
-      }, 450);
-    }
-  }
-  function zaNext() {
-    const st = zaLoad(zaSection, zaPrayer), total = st.items.length;
-    if (zaPos < total - 1) {
-      zaPos++;
-      zaRenderReader();
-      return;
-    }
-    zaPos = zaDoneCount(st) >= total ? total : zaFirstOpen(st);
-    zaRenderReader();
-  }
-  var ZA_SLUGS = { morning: "morning", evening: "evening", prayer: "after-prayer", sleep: "sleep", waking: "wake-up" };
-  function zaSharePath() {
-    if (zwIsOpen()) return "/adhkar/wird/";
-    return zaView === "reader" && ZA_SLUGS[zaSection] ? `/adhkar/${ZA_SLUGS[zaSection]}/` : "/adhkar/";
-  }
-  async function zaShare() {
-    const url = new URL(zaSharePath(), location.origin).href;
-    const title = zwIsOpen() ? "وردك اليوم" : zaView === "reader" ? ZA_NAMES[zaSection] : "الأذكار";
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: `${title} — زاد الخير`, url });
-        return;
-      } catch (error) {
-        if (error && error.name === "AbortError") return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      toast("نُسخ الرابط");
-    } catch (_) {
-      appCopyFallback("نسخ الرابط", url);
-    }
-  }
-  var zaLinkSlug = (() => {
-    let slug = null;
-    try {
-      slug = new URLSearchParams(location.search).get("adhkar");
-    } catch (_) {
-    }
-    if (slug !== null) try {
-      history.replaceState(history.state, "", location.pathname + location.hash);
-    } catch (_) {
-    }
-    return slug;
-  })();
-  function zaOpenFromLink() {
-    const slug = zaLinkSlug;
-    if (slug === null) return;
-    zaOpenIndex();
-    const section = Object.keys(ZA_SLUGS).find((key) => ZA_SLUGS[key] === slug);
-    if (section) zaOpen(section, { prayer: section === "prayer" ? zaCurrentPrayer() : null });
-    else if (slug === "wird") zwOpen(0);
-  }
-  function zaOnWirdClose() {
-    if (zaIsOpen() && zaView === "index") zaOpenIndex();
-  }
-  (function zaInit() {
-    document.getElementById("za-back")?.addEventListener("click", () => {
-      if (zaBack()) zkArmRootGuard();
-    });
-    document.getElementById("za-share")?.addEventListener("click", zaShare);
-    document.getElementById("zw-share")?.addEventListener("click", zaShare);
-    setTimeout(zaOpenFromLink, 0);
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && zaIsOpen() && !zwIsOpen()) zaBack();
-    }, true);
-  })();
-
   // src/home/reading-progress.mjs
   var ZT_JUZ_PROGRESS = "zad:juz-progress-v1";
   function ztReadJson(key) {
@@ -4322,1296 +3775,6 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
   function ztJuzOrder(k, n) {
     const count = n === 2 ? "جزأين" : n <= 10 ? `${ar(n)} أجزاء` : `${ar(n)} جزءًا`;
     return k <= 10 ? `جزؤك ${ZT_ORDINALS[k - 1]} من ${count}` : `جزؤك رقم ${ar(k)} من ${count}`;
-  }
-
-  // src/home/today.mjs
-  var ZT_THEME_KEY = "zad:qcf4:theme";
-  var ZT_KHATMAH_CACHE = "zad:today-khatmah-v1";
-  var ZT_LAST_POSITION = "zad:qcf4:last-position";
-  var ztEl = (id) => document.getElementById(id);
-  var ztArabic = (value) => String(value).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
-  function ztTheme() {
-    try {
-      return localStorage.getItem(ZT_THEME_KEY) === "dark" ? "dark" : "light";
-    } catch (_) {
-      return "light";
-    }
-  }
-  function ztApplyTheme() {
-    const dark = ztTheme() === "dark";
-    document.documentElement.dataset.zkTheme = dark ? "dark" : "light";
-    const button = ztEl("zt-theme");
-    if (button) button.setAttribute("aria-label", dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي");
-  }
-  function ztPaintDates() {
-    const now = /* @__PURE__ */ new Date();
-    try {
-      ztEl("zt-hijri").textContent = zpHijriLong(zpTodayNoon()) + " هـ";
-    } catch (_) {
-    }
-    try {
-      ztEl("zt-greg").textContent = new Intl.DateTimeFormat("ar-EG", { weekday: "long", day: "numeric", month: "long" }).format(now);
-    } catch (_) {
-    }
-    const greet = ztEl("zt-greet-title");
-    if (greet) greet.textContent = zfFriday().active ? "جمعتكم مباركة" : "السلام عليكم";
-  }
-  var ZT_PRAYERS = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
-  var ztPrayerTimes = null;
-  function ztPrayerRender() {
-    const host = ztEl("zt-prayer");
-    if (!host) return;
-    if (typeof ptReady !== "function" || !ptReady()) {
-      host.hidden = true;
-      ztPrayerTimes = null;
-      return;
-    }
-    host.hidden = false;
-    const cfg = ptGet();
-    if (!cfg) {
-      ztPrayerTimes = null;
-      host.innerHTML = `<div class="zt-prayer-empty">
-      <h3>اختر مدينتك لعرض المواقيت</h3>
-      <button class="zt-btn-gold" type="button" id="zt-pick-city">اختر مدينتك</button></div>`;
-      ztEl("zt-pick-city").onclick = () => {
-        document.body.classList.add("zk-launch-prayer");
-        ptSetupDialog();
-      };
-      return;
-    }
-    let today2, next, prevAt;
-    try {
-      today2 = ptTimes(cfg);
-      next = ptNext(cfg);
-      const now = Date.now();
-      const passed = ZT_PRAYERS.filter((k) => today2[k].getTime() <= now);
-      prevAt = passed.length ? today2[passed[passed.length - 1]].getTime() : ptTimes(cfg, new Date(now - 864e5)).isha.getTime();
-    } catch (_) {
-      host.hidden = true;
-      ztPrayerTimes = null;
-      return;
-    }
-    ztPrayerTimes = { prevAt, tz: cfg.tz, next: { key: next.key, at: next.at.getTime() } };
-    let current = null;
-    try {
-      current = ptCurrent(cfg);
-    } catch (_) {
-    }
-    const items = ZT_PRAYERS.map((k) => {
-      const cls = k === next.key ? "is-next" : k === current ? "is-now" : "";
-      return `<li class="${cls}">${k === current ? '<span class="zt-now">الآن</span>' : ""}<span>${ptName(k, today2[k], cfg.tz)}</span><span class="t"><bdi>${ptFmt(today2[k], cfg.tz, false)}</bdi></span></li>`;
-    }).join("");
-    const adhkarLink = current ? `<button class="zt-adhkar-link" type="button" data-za-prayer="${current}"><span>أذكار بعد صلاة ${ptName(current, today2[current], cfg.tz)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>` : "";
-    host.innerHTML = `<div class="zt-prayer-top"><span>الصلاة القادمة في ${esc(cfg.city)}</span><span class="zt-clock" id="zt-clock"></span></div>
-    <div class="zt-arc">
-      <svg viewBox="-8 -2 236 124" aria-hidden="true">
-        <path class="zt-arc-track" d="M 206 110 A 96 96 0 0 0 14 110"/>
-        <path class="zt-arc-fill" id="zt-arc-fill" d="M 206 110 A 96 96 0 0 0 14 110"/>
-        <g class="zt-sun-dot" id="zt-sun-dot"><circle r="9" fill="#E4C980" opacity=".25"/><circle r="5" fill="#FFF4CD"/></g>
-      </svg>
-      <div class="zt-arc-label">
-        <div class="zt-next-name">${ptName(next.key, next.at, cfg.tz)}</div>
-        <div class="zt-countdown" id="zt-countdown"></div>
-      </div>
-    </div>
-    <ol class="zt-prayers${current ? " has-now" : ""}">${items}</ol>${adhkarLink}`;
-    host.onclick = null;
-    host.querySelector("[data-za-prayer]")?.addEventListener("click", (event) => zaOpen("prayer", { direct: true, prayer: event.currentTarget.dataset.zaPrayer }));
-    ztPrayerTick();
-  }
-  function ztPrayerTick() {
-    if (!ztPrayerTimes) return;
-    const now = Date.now(), { prevAt, next } = ztPrayerTimes;
-    const left = next.at - now;
-    if (left <= 0) {
-      ztRefresh();
-      return;
-    }
-    const s = Math.floor(left / 1e3), two = (n) => String(n).padStart(2, "0");
-    const countdown = ztEl("zt-countdown");
-    if (countdown) countdown.innerHTML = 'بعد <bdi dir="ltr">' + ztArabic(Math.floor(s / 3600) + ":" + two(Math.floor(s / 60) % 60) + ":" + two(s % 60)) + "</bdi>";
-    const clock = ztEl("zt-clock");
-    if (clock && ztPrayerTimes.tz) clock.textContent = "الآن " + ptFmt(/* @__PURE__ */ new Date(), ztPrayerTimes.tz);
-    const elapsed = Math.min(1, Math.max(0, (now - prevAt) / Math.max(1, next.at - prevAt)));
-    const fill = ztEl("zt-arc-fill");
-    if (fill) fill.style.strokeDashoffset = (301.6 * (1 - elapsed)).toFixed(1);
-    const sun = ztEl("zt-sun-dot");
-    if (sun) {
-      const a = Math.PI * elapsed;
-      sun.style.transform = `translate(${(110 + 96 * Math.cos(a)).toFixed(1)}px,${(110 - 96 * Math.sin(a)).toFixed(1)}px)`;
-    }
-  }
-  function ztKhatmahSummary(khatmahCode, me, remote) {
-    const juz = Array.isArray(remote && remote.juz) ? remote.juz : [];
-    return {
-      code: khatmahCode,
-      title: String(remote.title || ""),
-      groupDone: juz.filter((j) => j.status === "done").length,
-      mine: juz.map((j, i) => ({ n: i + 1, owner: j.ownerId, done: j.status === "done" })).filter((j) => j.owner === me.id).map(({ n, done }) => ({ n, done })),
-      at: Date.now()
-    };
-  }
-  function ztReadingCard(summary) {
-    const host = ztEl("zt-reading");
-    if (!host) return;
-    let html = "";
-    if (summary) {
-      const pending = summary.mine.filter((j) => !j.done);
-      const ring = `<div class="zt-ring" role="img" aria-label="أُتمّ ${ztArabic(summary.groupDone)} من ${ztArabic(30)} جزءًا في الختمة"><svg viewBox="0 0 84 84" aria-hidden="true"><circle class="bg" cx="42" cy="42" r="30"/><circle class="fg" cx="42" cy="42" r="30" style="stroke-dashoffset:${(188.5 * (1 - summary.groupDone / 30)).toFixed(1)}"/></svg>
-      <div class="zt-ring-label"><b>${ztArabic(summary.groupDone)}</b><small>من ${ztArabic(30)}</small></div><span class="zt-ring-cap">أُتمّ</span></div>`;
-      const where = summary.title ? `«${esc(summary.title)}»` : "ختمتك";
-      if (pending.length) {
-        const j = pending[0].n, more = summary.mine.length > 1 ? `<span class="zt-sub zt-order">${ztJuzOrder(summary.mine.filter((x) => x.done).length + 1, summary.mine.length)}</span>` : "";
-        const [first, last2] = JUZ_PAGES[j - 1], total = last2 - first + 1;
-        const reached = Number((ztReadJson(ZT_JUZ_PROGRESS) || {})[summary.code]?.[j]);
-        const started = reached >= first && reached <= last2;
-        const read = started ? reached - first : 0, atEnd = started && reached === last2;
-        const progress = started ? `<div class="zt-progress">
-          <div class="zt-progress-row"><span>${atEnd ? "وصلت إلى آخر صفحة في جزئك" : `قرأت ${ztArabic(read)} من ${ztArabic(total)} صفحة`}</span><span>${started ? `الصفحة ${ztArabic(reached)}` : ""}</span></div>
-          <span class="zt-bar"><i style="width:${(atEnd ? 100 : read / total * 100).toFixed(1)}%"></i></span></div>` : "";
-        const readHref = readerLink(j, summary.code, started ? reached : null);
-        const readLabel = !started ? "اقرأ جزءك" : atEnd ? "راجع جزءك" : "تابع القراءة";
-        html = `<section class="zt-card" aria-label="جزؤك في الختمة">
-        <div class="zt-card-row"><div class="zt-card-text">
-          <span class="zt-eyebrow">جزؤك في ${summary.title && !/^\s*(ال)?ختم/.test(summary.title) ? "ختمة " : ""}${where}</span>
-          <span class="zt-title">الجزء ${ztArabic(j)}</span>
-          <span class="zt-sub">${esc(JUZ[j - 1] || "")}</span>${more}
-        </div>${ring}</div>
-        ${progress}
-        <div class="zt-actions">
-          <a class="zt-btn${atEnd ? " quiet" : ""}" href="${readHref}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v15M3 4c4-1 6 0 9 2 3-2 5-3 9-2v15c-4-1-6 0-9 2-3-2-5-3-9-2Z"/></svg><span>${readLabel}</span></a>
-          <button class="zt-btn${atEnd ? " gold" : " quiet"}" type="button" data-zt-complete="${j}">أتممت الجزء</button>
-        </div></section>`;
-      } else if (summary.mine.length) {
-        html = `<section class="zt-card" aria-label="ختمتك"><div class="zt-card-row"><div class="zt-card-text">
-          <span class="zt-eyebrow">${where}</span><span class="zt-title">أتممت أجزاءك، تقبّل الله منك</span></div>${ring}</div></section>`;
-      } else {
-        html = `<section class="zt-card" aria-label="ختمتك"><div class="zt-card-row"><div class="zt-card-text">
-          <span class="zt-eyebrow">${where}</span><span class="zt-title">لم تحجز جزءًا بعد</span></div>${ring}</div>
-        <div class="zt-actions"><button class="zt-btn" type="button" data-zt-open-khatmah>احجز جزءًا</button></div></section>`;
-      }
-      if (!ztPaintReading(host, html)) return;
-      host.querySelectorAll("[data-zt-open-khatmah]").forEach((b) => b.onclick = () => {
-        zkHideLaunch();
-        boot();
-      });
-      host.querySelectorAll("[data-zt-complete]").forEach((b) => b.onclick = () => ztCompleteJuz(summary.code, Number(b.dataset.ztComplete)));
-      return;
-    }
-    const last = ztReadJson(ZT_LAST_POSITION), page = Number(last && last.page);
-    if (page >= 1 && page <= 604) {
-      const s = surahForPage(page);
-      html = `<a class="zt-continue" href="/quran-read/?page=${page}&amp;from=zad">
-      <span class="zt-card-text"><span class="zt-eyebrow">تابع القراءة</span><span class="zt-title">سورة ${esc(s.name)}</span>
-      <span class="zt-sub">من حيث توقفت · الصفحة ${ztArabic(page)}</span></span>
-      <span class="zt-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6v15M3 4c4-1 6 0 9 2 3-2 5-3 9-2v15c-4-1-6 0-9 2-3-2-5-3-9-2Z"/></svg></span></a>`;
-    } else {
-      html = `<a class="zt-continue" href="/quran-read/?from=zad">
-      <span class="zt-card-text"><span class="zt-eyebrow">القرآن العظيم</span><span class="zt-title">ابدأ القراءة</span>
-      <span class="zt-sub">المصحف الشريف مع التفسير الوجيز</span></span>
-      <span class="zt-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6v15M3 4c4-1 6 0 9 2 3-2 5-3 9-2v15c-4-1-6 0-9 2-3-2-5-3-9-2Z"/></svg></span></a>`;
-    }
-    ztPaintReading(host, html);
-  }
-  function ztPaintReading(host, html) {
-    if (host.dataset.ztHtml === html) return false;
-    const shown = host.dataset.ztHtml !== void 0;
-    const oldRing = host.querySelector(".zt-ring .fg")?.style.strokeDashoffset;
-    const oldBar = host.querySelector(".zt-bar i")?.style.width;
-    host.innerHTML = html;
-    host.dataset.ztHtml = html;
-    host.classList.toggle("zt-no-intro", shown);
-    if (!shown) return true;
-    const ring = host.querySelector(".zt-ring .fg"), bar = host.querySelector(".zt-bar i");
-    const slide = (el, prop, from) => {
-      if (!el || !from) return;
-      const to = el.style[prop];
-      if (to === from) return;
-      el.style[prop] = from;
-      el.getBoundingClientRect();
-      el.style[prop] = to;
-    };
-    slide(ring, "strokeDashoffset", oldRing);
-    slide(bar, "width", oldBar);
-    return true;
-  }
-  async function ztCompleteJuz(khatmahCode, n) {
-    if (activeKhatmahGet() !== khatmahCode) return;
-    zkHideLaunch();
-    await boot();
-    if (!appState.state || !appState.viewer || appState.code !== khatmahCode) return;
-    const j = appState.state.juz[n - 1];
-    if (!j || j.ownerId !== appState.viewer.id || j.status === "done") return;
-    if (!await appConfirm(`هل أتممت قراءة الجزء ${ar(n)}؟`, { title: "إتمام الجزء", ok: "نعم، أتممته" })) return;
-    await act("done", n - 1);
-  }
-  var ztReadingSeq = 0;
-  async function ztReadingRender() {
-    const seq = ++ztReadingSeq;
-    const khatmahCode = activeKhatmahGet();
-    const me = khatmahCode ? ztReadJson("zad:viewer:" + khatmahCode) : null;
-    if (!khatmahCode || !me || !me.id) {
-      ztReadingCard(null);
-      return;
-    }
-    const cached = ztReadJson(ZT_KHATMAH_CACHE);
-    const fresh = cached && cached.code === khatmahCode ? cached : null;
-    if (fresh) ztReadingCard(fresh);
-    else if (!ztEl("zt-reading").firstChild) ztEl("zt-reading").innerHTML = '<div class="zt-skeleton" aria-hidden="true"></div>';
-    if (!navigator.onLine) {
-      if (!fresh) ztReadingCard(null);
-      return;
-    }
-    try {
-      const remote = await rpc("get_state", { p_code: khatmahCode });
-      if (seq !== ztReadingSeq) return;
-      if (!remote) {
-        try {
-          localStorage.removeItem(ZT_KHATMAH_CACHE);
-        } catch (_) {
-        }
-        ztReadingCard(null);
-        return;
-      }
-      const summary = ztKhatmahSummary(khatmahCode, me, remote);
-      try {
-        localStorage.setItem(ZT_KHATMAH_CACHE, JSON.stringify(summary));
-      } catch (_) {
-      }
-      ztReadingCard(summary);
-    } catch (_) {
-      if (seq === ztReadingSeq && !fresh) ztReadingCard(null);
-    }
-  }
-  function ztPaintTabs() {
-    const tabs = ztEl("zk-tabs");
-    if (!tabs) return;
-    const onHome = document.body.classList.contains("zk-launch-open");
-    const current = !onHome ? "zk-launch-zad" : ztView === "prayer" ? "zk-launch-prayer" : "zk-tab-home";
-    ZT_TAB_IDS.forEach((id, i) => {
-      const el = ztEl(id);
-      if (!el) return;
-      if (id === current) {
-        el.setAttribute("aria-current", "page");
-        tabs.style.setProperty("--zk-tab", String(i));
-      } else el.removeAttribute("aria-current");
-    });
-  }
-  var ZT_TAB_IDS = ["zk-tab-home", "zk-launch-quran", "zk-launch-listen", "zk-launch-zad", "zk-launch-prayer"];
-  function ztMarkTab(id) {
-    const tabs = ztEl("zk-tabs");
-    if (!tabs) return;
-    ZT_TAB_IDS.forEach((tab, i) => {
-      const el = ztEl(tab);
-      if (!el) return;
-      if (tab === id) {
-        el.setAttribute("aria-current", "page");
-        tabs.style.setProperty("--zk-tab", String(i));
-      } else el.removeAttribute("aria-current");
-    });
-  }
-  function ztNavigateAfterTab(id, url) {
-    ztMarkTab(id);
-    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    setTimeout(() => {
-      location.href = url;
-    }, still ? 0 : 280);
-  }
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) ztPaintTabs();
-  });
-  function ztOnLaunchChange() {
-    ztPaintTabs();
-    ztMenu(false);
-    if (document.body.classList.contains("zk-launch-open")) ztRefresh();
-  }
-  onDatesChange(() => ztRefresh());
-  function ztRefresh() {
-    ztPaintDates();
-    if (ztView === "prayer") zpRender();
-    else {
-      ztPrayerRender();
-      zfKahfRender();
-      zaCardRender();
-      ztReadingRender();
-    }
-  }
-  var ztView = "today";
-  function ztSetView(view) {
-    ztView = view === "prayer" ? "prayer" : "today";
-    const today2 = ztEl("zt-today-page"), prayer = ztEl("zt-prayer-page");
-    if (today2) today2.hidden = ztView !== "today";
-    if (prayer) prayer.hidden = ztView !== "prayer";
-    const scroll = document.querySelector("#zk-launch .zt-scroll");
-    if (scroll) scroll.scrollTop = 0;
-    if (ztView === "prayer") zpReset();
-    ztPaintTabs();
-    ztMenu(false);
-    if (typeof zkSyncSection === "function") zkSyncSection();
-    if (document.body.classList.contains("zk-launch-open")) ztRefresh();
-  }
-  async function ztShareApp() {
-    const url = new URL("/install/", location.origin).href;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "زاد الخير", url });
-        return;
-      } catch (error) {
-        if (error && error.name === "AbortError") return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      toast("نُسخ الرابط");
-    } catch (_) {
-      appCopyFallback("نسخ الرابط", url);
-    }
-  }
-  function ztMenu(open) {
-    const menu = ztEl("zt-menu"), button = ztEl("zt-menu-btn");
-    if (!menu || !button) return;
-    menu.hidden = !open;
-    button.setAttribute("aria-expanded", String(!!open));
-  }
-  (function ztInit() {
-    ztApplyTheme();
-    ztEl("zt-theme")?.addEventListener("click", () => {
-      try {
-        localStorage.setItem(ZT_THEME_KEY, ztTheme() === "dark" ? "light" : "dark");
-      } catch (_) {
-      }
-      ztApplyTheme();
-    });
-    window.addEventListener("storage", (event) => {
-      if (event.key === ZT_THEME_KEY) ztApplyTheme();
-    });
-    ztEl("zt-menu-btn")?.addEventListener("click", (event) => {
-      event.stopPropagation();
-      ztMenu(ztEl("zt-menu").hidden);
-    });
-    document.addEventListener("click", (event) => {
-      if (!event.target.closest(".zt-menu-wrap")) ztMenu(false);
-    });
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") ztMenu(false);
-    });
-    ztEl("zt-help")?.addEventListener("click", () => {
-      ztMenu(false);
-      document.body.classList.add("zk-launch-prayer");
-      helpDialog();
-    });
-    ztEl("zt-share-app")?.addEventListener("click", () => {
-      ztMenu(false);
-      ztShareApp();
-    });
-    ztEl("zt-menu")?.addEventListener("click", (event) => {
-      if (event.target.closest('a[href^="mailto:"]')) ztMenu(false);
-    });
-    ztEl("zk-tab-home")?.addEventListener("click", () => {
-      zkShowLaunch();
-      ztSetView("today");
-      zkArmRootGuard();
-    });
-    requestAnimationFrame(() => requestAnimationFrame(() => ztEl("zk-tabs")?.classList.add("zk-tabs-ready")));
-    const layer = ztEl("layer");
-    if (layer && "MutationObserver" in window) {
-      new MutationObserver(() => {
-        if (!layer.firstChild && document.body.classList.contains("zk-launch-open")) ztRefresh();
-      }).observe(layer, { childList: true });
-    }
-    setInterval(() => {
-      if (document.hidden || !document.body.classList.contains("zk-launch-open")) return;
-      ztView === "prayer" ? zpTick() : ztPrayerTick();
-    }, 1e3);
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && document.body.classList.contains("zk-launch-open")) ztRefresh();
-    });
-    window.addEventListener("online", () => {
-      if (document.body.classList.contains("zk-launch-open") && ztView === "today") ztReadingRender();
-    });
-  })();
-
-  // src/home/phone-codes.mjs
-  var PHONE_CODES = [
-    ["SY", "سوريا", "963"],
-    ["SA", "السعودية", "966"],
-    ["EG", "مصر", "20"],
-    ["JO", "الأردن", "962"],
-    ["LB", "لبنان", "961"],
-    ["PS", "فلسطين", "970"],
-    ["IQ", "العراق", "964"],
-    ["AE", "الإمارات", "971"],
-    ["KW", "الكويت", "965"],
-    ["QA", "قطر", "974"],
-    ["BH", "البحرين", "973"],
-    ["OM", "عُمان", "968"],
-    ["YE", "اليمن", "967"],
-    ["LY", "ليبيا", "218"],
-    ["TN", "تونس", "216"],
-    ["DZ", "الجزائر", "213"],
-    ["MA", "المغرب", "212"],
-    ["SD", "السودان", "249"],
-    ["MR", "موريتانيا", "222"],
-    ["SO", "الصومال", "252"],
-    ["DJ", "جيبوتي", "253"],
-    ["KM", "جزر القمر", "269"],
-    ["TR", "تركيا", "90"],
-    ["DE", "ألمانيا", "49"],
-    ["SE", "السويد", "46"],
-    ["NL", "هولندا", "31"],
-    ["FR", "فرنسا", "33"],
-    ["GB", "المملكة المتحدة", "44"],
-    ["US", "الولايات المتحدة", "1"],
-    ["CA", "كندا", "1"],
-    ["JP", "اليابان", "81"],
-    ["MY", "ماليزيا", "60"],
-    ["ID", "إندونيسيا", "62"],
-    ["PK", "باكستان", "92"],
-    ["IN", "الهند", "91"],
-    ["BD", "بنغلاديش", "880"],
-    ["AT", "النمسا", "43"],
-    ["BE", "بلجيكا", "32"],
-    ["CH", "سويسرا", "41"],
-    ["DK", "الدنمارك", "45"],
-    ["NO", "النرويج", "47"],
-    ["FI", "فنلندا", "358"],
-    ["IT", "إيطاليا", "39"],
-    ["ES", "إسبانيا", "34"],
-    ["GR", "اليونان", "30"],
-    ["CY", "قبرص", "357"],
-    ["IE", "أيرلندا", "353"],
-    ["AU", "أستراليا", "61"],
-    ["NZ", "نيوزيلندا", "64"],
-    ["BR", "البرازيل", "55"],
-    ["AR", "الأرجنتين", "54"],
-    ["CN", "الصين", "86"],
-    ["KR", "كوريا الجنوبية", "82"],
-    ["SG", "سنغافورة", "65"],
-    ["IR", "إيران", "98"],
-    ["AF", "أفغانستان", "93"],
-    ["AZ", "أذربيجان", "994"],
-    ["KZ", "كازاخستان", "7"],
-    ["RU", "روسيا", "7"],
-    ["UA", "أوكرانيا", "380"],
-    ["NG", "نيجيريا", "234"],
-    ["SN", "السنغال", "221"],
-    ["TD", "تشاد", "235"],
-    ["ER", "إريتريا", "291"],
-    ["ET", "إثيوبيا", "251"],
-    ["KE", "كينيا", "254"],
-    ["ZA", "جنوب أفريقيا", "27"]
-  ];
-  var ZONE_COUNTRY = {
-    "Asia/Damascus": "SY",
-    "Asia/Riyadh": "SA",
-    "Africa/Cairo": "EG",
-    "Asia/Amman": "JO",
-    "Asia/Beirut": "LB",
-    "Asia/Gaza": "PS",
-    "Asia/Hebron": "PS",
-    "Asia/Baghdad": "IQ",
-    "Asia/Dubai": "AE",
-    "Asia/Kuwait": "KW",
-    "Asia/Qatar": "QA",
-    "Asia/Bahrain": "BH",
-    "Asia/Muscat": "OM",
-    "Asia/Aden": "YE",
-    "Africa/Tripoli": "LY",
-    "Africa/Tunis": "TN",
-    "Africa/Algiers": "DZ",
-    "Africa/Casablanca": "MA",
-    "Africa/Khartoum": "SD",
-    "Africa/Nouakchott": "MR",
-    "Europe/Istanbul": "TR",
-    "Europe/Berlin": "DE",
-    "Europe/Stockholm": "SE",
-    "Europe/Amsterdam": "NL",
-    "Europe/Paris": "FR",
-    "Europe/London": "GB",
-    "Asia/Tokyo": "JP",
-    "Asia/Kuala_Lumpur": "MY",
-    "Asia/Jakarta": "ID",
-    "Asia/Karachi": "PK",
-    "Asia/Kolkata": "IN",
-    "Asia/Dhaka": "BD",
-    "Europe/Vienna": "AT",
-    "Europe/Brussels": "BE",
-    "Europe/Zurich": "CH",
-    "Europe/Copenhagen": "DK",
-    "Europe/Oslo": "NO",
-    "Europe/Rome": "IT",
-    "Europe/Madrid": "ES",
-    "Australia/Sydney": "AU",
-    "America/Toronto": "CA",
-    "America/New_York": "US"
-  };
-  function guessCountry() {
-    try {
-      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-      if (ZONE_COUNTRY[zone]) return ZONE_COUNTRY[zone];
-      if (zone.startsWith("America/")) return "US";
-    } catch (_) {
-    }
-    return "SY";
-  }
-  function splitPhone(phone, preferred) {
-    const digits = String(phone || "").replace(/^\+/, "");
-    let best = null;
-    for (const [iso, , code] of PHONE_CODES) {
-      if (!digits.startsWith(code)) continue;
-      if (!best || code.length > best[2].length || code.length === best[2].length && iso === preferred) best = [iso, , code];
-    }
-    return best ? [best[0], digits.slice(best[2].length)] : [preferred || guessCountry(), ""];
-  }
-  function joinPhone(iso, local) {
-    const entry = PHONE_CODES.find((c) => c[0] === iso);
-    if (!entry) return "";
-    const digits = String(local || "").replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776)).replace(/\D/g, "").replace(/^0+/, "");
-    const full = entry[2] + digits;
-    return digits.length >= 6 && full.length <= 15 ? "+" + full : "";
-  }
-
-  // src/shared/account-session.mjs
-  var ACCOUNT_KEY = "zad:account";
-  function accountSession() {
-    try {
-      const s = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || "null");
-      return s && typeof s.token === "string" && /^[0-9a-f]{64}$/.test(s.token) ? s : null;
-    } catch (_) {
-      return null;
-    }
-  }
-  function accountSave(token, me) {
-    const s = {
-      token,
-      first: me && me.first_name || "",
-      family: me && me.family_name || "",
-      providers: me && me.providers || [],
-      birth: me && me.birth_date || "",
-      gender: me && me.gender || "",
-      nationality: me && me.nationality || "",
-      phone: me && me.phone || "",
-      complete: !me || me.complete !== false
-    };
-    try {
-      localStorage.setItem(ACCOUNT_KEY, JSON.stringify(s));
-    } catch (_) {
-    }
-    return s;
-  }
-  function accountClear() {
-    try {
-      localStorage.removeItem(ACCOUNT_KEY);
-    } catch (_) {
-    }
-  }
-
-  // src/shared/account-sync.mjs
-  var RPC = "https://webqpbcijjbawatykoxe.supabase.co/rest/v1/rpc/";
-  var API_KEY = "sb_publishable_51JPJ2XgwWW5l66bwqHN3Q_CJrEtyZv";
-  var STATE_KEY = "zad:account-sync";
-  var EVERY_MS = 3e4;
-  var TOMBSTONE_MS = 120 * 24 * 3600 * 1e3;
-  var raw = (k) => {
-    try {
-      return localStorage.getItem(k);
-    } catch (_) {
-      return null;
-    }
-  };
-  var json = (k, fallback) => {
-    try {
-      const v = JSON.parse(raw(k));
-      return v ?? fallback;
-    } catch (_) {
-      return fallback;
-    }
-  };
-  function put(k, value) {
-    const before = raw(k);
-    const after = value == null ? null : typeof value === "string" ? value : JSON.stringify(value);
-    if (before === after) return false;
-    try {
-      after == null ? localStorage.removeItem(k) : localStorage.setItem(k, after);
-    } catch (_) {
-      return false;
-    }
-    try {
-      window.dispatchEvent(new StorageEvent("storage", { key: k, oldValue: before, newValue: after, storageArea: localStorage }));
-    } catch (_) {
-    }
-    return true;
-  }
-  var isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
-  var rawGroup = (key, keys) => ({
-    key,
-    local() {
-      const m = {};
-      for (const k of keys) {
-        const v = raw(k);
-        if (v !== null) m[k] = v;
-      }
-      return m;
-    },
-    apply(m) {
-      for (const k of keys) put(k, typeof m[k] === "string" ? m[k] : null);
-    }
-  });
-  var PAGE_KINDS = ["read", "hifz", "review"];
-  var GROUPS = [
-    {
-      key: "reading.position",
-      local() {
-        const p = json("zad:qcf4:last-position", null);
-        return p && Number(p.page) > 0 ? { p } : {};
-      },
-      time: (v) => Number(v.savedAt) || 0,
-      apply(m) {
-        if (isObj(m.p)) put("zad:qcf4:last-position", m.p);
-      }
-    },
-    {
-      key: "reading.juz-progress",
-      local() {
-        const out = {}, all = json("zad:juz-progress-v1", {});
-        if (isObj(all)) {
-          for (const [code, byJuz] of Object.entries(all))
-            if (isObj(byJuz)) {
-              for (const [n, page] of Object.entries(byJuz)) if (Number(page) > 0) out[code + ":" + n] = Number(page);
-            }
-        }
-        return out;
-      },
-      pick: (a, b) => Math.max(Number(a) || 0, Number(b) || 0) || null,
-      apply(m) {
-        const all = {};
-        for (const [id, page] of Object.entries(m)) {
-          const i = id.lastIndexOf(":");
-          (all[id.slice(0, i)] || (all[id.slice(0, i)] = {}))[id.slice(i + 1)] = page;
-        }
-        put("zad:juz-progress-v1", Object.keys(all).length ? all : null);
-      }
-    },
-    /* آخر الزيارات: بند لكل صفحة بوقت زيارتها، ولا حذف فيها: ما يخرج من الخمس على جهاز لأن
-       زيارة أحدث دفعته لا يُحذف من غيره. يُبقى في الحساب أحدث عشر، ويُعرض أحدث خمس. */
-    {
-      key: "reading.recent",
-      local() {
-        const out = {}, list = json("zad:qcf4:recent-visits", []);
-        if (Array.isArray(list)) for (const v of list) {
-          const p = Number(v && v.page);
-          if (p > 0 && (!out[p] || (v.savedAt || 0) > out[p].savedAt)) out[p] = { savedAt: Number(v.savedAt) || 0 };
-        }
-        return out;
-      },
-      time: (v) => Number(v.savedAt) || 0,
-      noDeletes: true,
-      keep: 10,
-      apply(m) {
-        const list = Object.entries(m).map(([page, v]) => ({ page: Number(page), savedAt: v.savedAt })).sort((a, b) => b.savedAt - a.savedAt).slice(0, 5);
-        const now = json("zad:qcf4:recent-visits", []);
-        if (JSON.stringify(Array.isArray(now) ? now.map((v) => [Number(v.page), Number(v.savedAt) || 0]) : []) !== JSON.stringify(list.map((v) => [v.page, v.savedAt])))
-          put("zad:qcf4:recent-visits", list.length ? list : null);
-      }
-    },
-    {
-      key: "bookmarks.pages",
-      local() {
-        const out = {}, list = json("zad:qcf4:page-bookmarks", []);
-        if (Array.isArray(list)) for (const b of list) {
-          const kind = PAGE_KINDS.includes(b && b.kind) ? b.kind : "read";
-          if (Number(b && b.page) > 0 && (!out[kind] || (b.savedAt || 0) > (out[kind].savedAt || 0))) out[kind] = { page: Number(b.page), savedAt: Number(b.savedAt) || 0 };
-        }
-        return out;
-      },
-      time: (v) => Number(v.savedAt) || 0,
-      apply(m) {
-        const list = PAGE_KINDS.filter((k) => isObj(m[k])).map((k) => ({ page: m[k].page, savedAt: m[k].savedAt, kind: k }));
-        const now = this.local();
-        if (JSON.stringify(now) !== JSON.stringify(Object.fromEntries(list.map((b) => [b.kind, { page: b.page, savedAt: b.savedAt }]))))
-          put("zad:qcf4:page-bookmarks", list.length ? list : null);
-      }
-    },
-    {
-      key: "hafiz.words",
-      local() {
-        const m = json("zad:hafiz-words", {});
-        return isObj(m) ? m : {};
-      },
-      time: (v) => Number(v.t) || 0,
-      apply(m) {
-        put("zad:hafiz-words", Object.keys(m).length ? m : null);
-      }
-    },
-    {
-      key: "listen.favorites",
-      local() {
-        const out = {}, list = json("zad:listen:favorites-v1", []);
-        if (Array.isArray(list)) {
-          for (const n of list) if (n >= 1 && n <= 114) out[n] = 1;
-        }
-        return out;
-      },
-      /* ترتيب المفضّلة يختاره المستخدم بالسحب (listen.mjs) ويُحفظ في القائمة نفسها: يبقى ترتيب الجهاز،
-         وما وصل من جهاز آخر يُضاف في آخرها، وما حُذف يُزال. الترتيب نفسه لا يُزامَن. */
-      apply(m) {
-        const keep = new Set(Object.keys(m).map(Number).filter((n) => n >= 1 && n <= 114));
-        const now = json("zad:listen:favorites-v1", []);
-        const head = (Array.isArray(now) ? now.map(Number) : []).filter((n, i, a) => keep.has(n) && a.indexOf(n) === i);
-        const list = [...head, ...[...keep].filter((n) => !head.includes(n)).sort((a, b) => a - b)];
-        put("zad:listen:favorites-v1", list.length ? list : null);
-      }
-    },
-    {
-      key: "listen.last",
-      local() {
-        const l = json("zad:listen:last-v1", null);
-        return isObj(l) && l.s ? { l } : {};
-      },
-      time: (v) => Number(v.at) || 0,
-      apply(m) {
-        if (isObj(m.l)) put("zad:listen:last-v1", m.l);
-      }
-    },
-    rawGroup("prefs.reader", [
-      "zad:qcf4:theme",
-      "zad:qcf4:qari",
-      "zad:qcf4:continuous",
-      "zad:mushaf-tajweed",
-      "zad:riwaya",
-      "zad:qiraat-shade",
-      "zad:tafsir-book",
-      "zad:listen:tayassur-v1"
-    ]),
-    rawGroup("prefs.prayer", ["zad:prayer", "zad:hijri-adjust"])
-  ];
-  var same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-  function localChanges(group, local, base, first, now) {
-    const changes = {};
-    for (const id of /* @__PURE__ */ new Set([...Object.keys(local), ...Object.keys(base)])) {
-      const lv = id in local ? local[id] : null, bv = base[id] ? base[id].v : null;
-      if (same(lv, bv) || lv == null && group.noDeletes) continue;
-      const t = lv != null && group.time ? group.time(lv) || now : first ? 0 : now;
-      changes[id] = { v: lv, t };
-    }
-    return changes;
-  }
-  function mergeMaps(group, remote, changes, now) {
-    const merged = { ...remote };
-    for (const [id, c] of Object.entries(changes)) {
-      const r = merged[id];
-      if (!r) merged[id] = c;
-      else if (group.pick) merged[id] = { v: group.pick(r.v, c.v), t: Math.max(r.t || 0, c.t || 0) };
-      else if ((c.t || 0) > (r.t || 0)) merged[id] = c;
-    }
-    for (const [id, e] of Object.entries(merged)) if (!isObj(e) || e.v == null && now - (e.t || 0) > TOMBSTONE_MS) delete merged[id];
-    if (group.keep) Object.entries(merged).sort((a, b) => (b[1].t || 0) - (a[1].t || 0)).slice(group.keep).forEach(([id]) => delete merged[id]);
-    return merged;
-  }
-  var values = (map) => {
-    const out = {};
-    for (const [id, e] of Object.entries(map)) if (e.v != null) out[id] = e.v;
-    return out;
-  };
-  function stateFor(session) {
-    const s = json(STATE_KEY, null);
-    const owner = session.token.slice(0, 16);
-    return s && s.owner === owner && isObj(s.groups) ? s : { owner, since: null, groups: {} };
-  }
-  var saveState = (s) => {
-    try {
-      localStorage.setItem(STATE_KEY, JSON.stringify(s));
-    } catch (_) {
-    }
-  };
-  function accountSyncReset() {
-    try {
-      localStorage.removeItem(STATE_KEY);
-    } catch (_) {
-    }
-  }
-  async function call(fn, body, keepalive = false) {
-    const r = await fetch(RPC + fn, {
-      method: "POST",
-      keepalive,
-      headers: { "Content-Type": "application/json", apikey: API_KEY, Authorization: "Bearer " + API_KEY },
-      body: JSON.stringify(body)
-    });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    return r.json();
-  }
-  var running = null;
-  var lastRun = 0;
-  function accountSyncNow(opts = {}) {
-    if (running) return running;
-    running = syncOnce(opts).catch(() => false).finally(() => {
-      running = null;
-      lastRun = Date.now();
-    });
-    return running;
-  }
-  async function syncOnce({ keepalive = false } = {}) {
-    const session = accountSession();
-    if (!session || document.prerendering) return false;
-    const state = stateFor(session), now = Date.now();
-    const pulled = await call("account_pull", { p_token: session.token, p_since: state.since }, keepalive);
-    if (pulled === null) {
-      accountClear();
-      accountSyncReset();
-      try {
-        window.dispatchEvent(new StorageEvent("storage", { key: "zad:account", storageArea: localStorage }));
-      } catch (_) {
-      }
-      return false;
-    }
-    const remoteOf = {};
-    for (const it of pulled.items || []) if (isObj(it.value)) remoteOf[it.key] = { map: it.value, at: it.updated_at };
-    const plan = [];
-    for (const g of GROUPS) {
-      const base = state.groups[g.key] || null;
-      const remote = remoteOf[g.key] || base || { map: {}, at: null };
-      const changes = localChanges(g, g.local(), base ? base.map : {}, !base, now);
-      const merged = mergeMaps(g, remote.map, changes, now);
-      g.apply(values(merged));
-      state.groups[g.key] = { map: merged, at: remote.at };
-      if (!same(merged, remote.map)) plan.push({ g, changes, remote });
-    }
-    state.since = pulled.now;
-    saveState(state);
-    await pushPlan(session, state, plan, now, keepalive);
-    return true;
-  }
-  async function pushPlan(session, state, plan, now, keepalive) {
-    for (let round = 0; plan.length && round < 3; round++) {
-      const items = plan.map(({ g, remote }) => ({ key: g.key, value: state.groups[g.key].map, base: remote.at }));
-      let res = await call("account_push", { p_token: session.token, p_items: items }, keepalive);
-      if (res && res.ok === false) {
-        res = { ok: true, items: [] };
-        for (const item of items) {
-          const one = await call("account_push", { p_token: session.token, p_items: [item] }, keepalive).catch(() => null);
-          if (one && one.ok) res.items.push(...one.items);
-        }
-      }
-      if (!res || !res.ok) return;
-      const again = [];
-      for (const it of res.items || []) {
-        const step = plan.find((p) => p.g.key === it.key);
-        if (!step) continue;
-        if (!it.conflict) {
-          state.groups[it.key].at = it.updated_at;
-          continue;
-        }
-        const remote = { map: isObj(it.value) ? it.value : {}, at: it.updated_at };
-        const merged = mergeMaps(step.g, remote.map, step.changes, now);
-        step.g.apply(values(merged));
-        state.groups[it.key] = { map: merged, at: remote.at };
-        if (!same(merged, remote.map)) again.push({ ...step, remote });
-      }
-      saveState(state);
-      plan = again;
-    }
-  }
-  function initAccountSync() {
-    const start = () => {
-      setTimeout(() => accountSyncNow(), 1200);
-      setInterval(() => {
-        if (document.visibilityState === "visible" && Date.now() - lastRun > EVERY_MS - 1e3) accountSyncNow();
-      }, EVERY_MS);
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "hidden") accountSyncNow({ keepalive: true });
-        else if (Date.now() - lastRun > 5e3) accountSyncNow();
-      });
-      window.addEventListener("online", () => accountSyncNow());
-      window.addEventListener("storage", (e) => {
-        if (e.key === "zad:account" && e.newValue) accountSyncNow();
-      });
-    };
-    if (document.prerendering) document.addEventListener("prerenderingchange", start, { once: true });
-    else start();
-  }
-
-  // src/home/my-account.mjs
-  var PENDING_KEY = "zad:account-tg";
-  var PENDING_MS = 15 * 60 * 1e3;
-  var pollTimer = null;
-  var wake = null;
-  var ICONS = {
-    edit: `<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>`,
-    out: `<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/>`,
-    outAll: `<rect x="3" y="4" width="13" height="10" rx="2"/><path d="M8 18h3M17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V9"/>`,
-    trash: `<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>`
-  };
-  var CHEV = `<svg class="zc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>`;
-  var row = (id, icon, label, cls = "") => `<button class="zc-row${cls ? " " + cls : ""}" id="${id}" type="button">
-  <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg><span>${label}</span>${cls ? "" : CHEV}</button>`;
-  var tgUrl = (nonce) => `https://t.me/${BOT_USERNAME}?start=acct_${nonce}`;
-  function pendingGet() {
-    try {
-      const p = JSON.parse(localStorage.getItem(PENDING_KEY) || "null");
-      if (p && /^[0-9a-f]{32}$/.test(p.nonce) && Date.now() - p.at < PENDING_MS) return p;
-    } catch (_) {
-    }
-    pendingClear();
-    return null;
-  }
-  function pendingClear() {
-    try {
-      localStorage.removeItem(PENDING_KEY);
-    } catch (_) {
-    }
-  }
-  function stopPolling() {
-    clearInterval(pollTimer);
-    pollTimer = null;
-    if (wake) {
-      document.removeEventListener("visibilitychange", wake);
-      window.removeEventListener("pageshow", wake);
-      window.removeEventListener("focus", wake);
-      wake = null;
-    }
-  }
-  var screen = () => document.getElementById("zc-screen");
-  function zcIsOpen() {
-    const s = screen();
-    return !!(s && !s.hidden);
-  }
-  function show(title, html) {
-    const s = screen();
-    if (!s) return;
-    document.getElementById("zc-title").textContent = title;
-    document.getElementById("zc-body").innerHTML = html;
-    if (s.hidden) {
-      s.hidden = false;
-      document.body.classList.add("zc-open");
-      zkArmRootGuard();
-    }
-  }
-  function zcClose() {
-    const s = screen();
-    if (!s || s.hidden) return false;
-    stopPolling();
-    s.hidden = true;
-    document.body.classList.remove("zc-open");
-    return true;
-  }
-  var on = (id, fn) => {
-    const el = document.getElementById(id);
-    if (el) el.onclick = fn;
-  };
-  async function signedIn(token) {
-    let me = null;
-    try {
-      me = await rpc("account_me", { p_token: token });
-    } catch (_) {
-    }
-    accountSave(token, me);
-    syncMenu();
-    accountSyncReset();
-    accountSyncNow();
-  }
-  function adoptAccountToken(token) {
-    if (typeof token === "string" && /^[0-9a-f]{64}$/.test(token) && !accountSession()) signedIn(token);
-  }
-  function openMyAccount() {
-    const s = accountSession();
-    if (s) return showAccount(s);
-    const p = pendingGet();
-    if (p) return waitForTelegram(p);
-    showSignedOut();
-  }
-  function showSignedOut() {
-    show("حسابي", `<div class="zc-hero">
-      <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
-      <h3 class="zc-name">حسابك في زاد الخير</h3>
-      <p class="zc-sub">قراءتك وعلاماتك وتفضيلاتك معك على كل أجهزتك</p>
-    </div>
-    <button class="zc-tg" id="zc-tg" type="button">${TG_ICON}<span>ادخل عبر تيليغرام</span></button>
-    <p class="zc-note">التطبيق كله يعمل دون حساب</p>`);
-    on("zc-tg", startTelegram);
-  }
-  async function startTelegram() {
-    const w = window.open("about:blank", "_blank");
-    if (w) w.opener = null;
-    let nonce = null;
-    try {
-      nonce = await rpc("account_tg_start", { p_device: deviceId() });
-    } catch (_) {
-    }
-    if (typeof nonce !== "string" || !/^[0-9a-f]{32}$/.test(nonce)) {
-      if (w) w.close();
-      return toast("تعذّر الآن، حاول بعد قليل");
-    }
-    const p = { nonce, at: Date.now() };
-    try {
-      localStorage.setItem(PENDING_KEY, JSON.stringify(p));
-    } catch (_) {
-    }
-    if (w) w.location.replace(tgUrl(nonce));
-    waitForTelegram(p);
-  }
-  function waitForTelegram(p) {
-    stopPolling();
-    show("حسابي", `<div class="zc-hero">
-      <span class="zc-icon">${TG_ICON}</span>
-      <h3 class="zc-name">أكمل في تيليغرام</h3>
-      <p class="zc-sub">اضغط «ابدأ» ثم «نعم، أدخلني»، وارجع إلى هنا</p>
-    </div>
-    <a class="zc-tg" id="zc-open" href="${tgUrl(p.nonce)}" target="_blank" rel="noopener">${TG_ICON}<span>افتح تيليغرام</span></a>
-    <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`);
-    on("zc-cancel", () => {
-      stopPolling();
-      pendingClear();
-      showSignedOut();
-    });
-    let checking = false;
-    const check = async () => {
-      if (checking) return;
-      checking = true;
-      try {
-        let r = null;
-        try {
-          r = await rpc("account_tg_finish", { p_nonce: p.nonce, p_device: deviceId() });
-        } catch (_) {
-          return;
-        }
-        if (r && r.pending) {
-          if (Date.now() - p.at > PENDING_MS) {
-            stopPolling();
-            pendingClear();
-            showSignedOut();
-            toast("انتهت مدة الطلب، حاول من جديد");
-          }
-          return;
-        }
-        stopPolling();
-        if (r && r.need_profile) return askName(p, r);
-        pendingClear();
-        if (!r || !r.ok) {
-          showSignedOut();
-          return toast("انتهت مدة الطلب، حاول من جديد");
-        }
-        await finish(r);
-      } finally {
-        checking = false;
-      }
-    };
-    wake = () => {
-      if (document.visibilityState === "visible") check();
-    };
-    document.addEventListener("visibilitychange", wake);
-    window.addEventListener("pageshow", wake);
-    window.addEventListener("focus", wake);
-    pollTimer = setInterval(check, 2500);
-    check();
-  }
-  async function adoptMemberships(list) {
-    if (!Array.isArray(list) || !list.length) return;
-    storeMemberships(list);
-    const active = activeKhatmahGet();
-    const hasActive = !!(active && localStorage.getItem("zad:viewer:" + active));
-    if (!hasActive) activeKhatmahSet(list[0].code, true);
-    await Promise.all(list.map(async (m) => {
-      let st = null;
-      try {
-        st = await rpc("get_state", { p_code: m.code });
-      } catch (_) {
-      }
-      mineAdd({ code: m.code, name: m.name, title: st && st.title || "", publicId: st && st.publicId || null });
-    }));
-    try {
-      ztReadingRender();
-    } catch (_) {
-    }
-  }
-  async function finish(r) {
-    adoptMemberships(r.memberships);
-    await signedIn(r.token);
-    showAccount(accountSession());
-    toast(r.new ? "أُنشئ حسابك" : "أهلًا بك");
-  }
-  var today = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-  function profileForm(v, submit) {
-    const [iso, local] = splitPhone(v.phone, guessCountry());
-    const options = PHONE_CODES.map(([c, name, code]) => `<option value="${c}"${c === iso ? " selected" : ""}>${name} ‎+${code}</option>`).join("");
-    const nat = v.nationality || "";
-    const nations = [...PHONE_CODES].filter((c, i, a) => a.findIndex((x) => x[0] === c[0]) === i).map(([c, name]) => `<option value="${c}"${c === nat ? " selected" : ""}>${name}</option>`).join("");
-    const sex = (val, label) => `<label class="zc-seg-opt"><input type="radio" name="zc-gender" value="${val}"${v.gender === val ? " checked" : ""}><span>${label}</span></label>`;
-    return `<form class="zc-form" id="zc-form" novalidate>
-      <label>الاسم<input id="zc-first" maxlength="40" autocomplete="given-name" required value="${esc(v.first || "")}"></label>
-      <label>الكنية<input id="zc-family" maxlength="40" autocomplete="family-name" required value="${esc(v.family || "")}"></label>
-      <label>تاريخ الميلاد<input id="zc-birth" type="date" min="1900-01-01" max="${today()}" autocomplete="bday" required value="${esc(v.birth || "")}"></label>
-      <div class="zc-field"><span>الجنس</span><div class="zc-seg">${sex("m", "ذكر")}${sex("f", "أنثى")}</div></div>
-      <label>الجنسية<select id="zc-nation" class="zc-select" required><option value=""${nat ? "" : " selected"} disabled>اختر</option>${nations}</select></label>
-      <div class="zc-field"><span>رقم الهاتف</span><div class="zc-phone">
-        <select id="zc-code" aria-label="رمز الدولة">${options}</select>
-        <input id="zc-phone" type="tel" inputmode="tel" autocomplete="tel-national" required value="${esc(local)}"></div></div>
-      <button class="zt-btn" id="zc-save" type="submit">${submit}</button>
-    </form>
-    <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`;
-  }
-  function bindProfileForm(onSubmit) {
-    const form = document.getElementById("zc-form"), button = document.getElementById("zc-save");
-    const el = (id) => document.getElementById(id);
-    const value = () => {
-      const birth = el("zc-birth").value;
-      return {
-        first: el("zc-first").value.trim(),
-        family: el("zc-family").value.trim(),
-        birth: birth && birth >= "1900-01-01" && birth <= today() ? birth : "",
-        gender: (form.querySelector('input[name="zc-gender"]:checked') || {}).value || "",
-        nationality: el("zc-nation").value,
-        phone: joinPhone(el("zc-code").value, el("zc-phone").value)
-      };
-    };
-    const ready = (v) => !!(v.first && v.family && v.birth && v.gender && v.nationality && v.phone);
-    const sync = () => {
-      button.disabled = !ready(value());
-    };
-    form.oninput = sync;
-    form.onchange = sync;
-    sync();
-    form.onsubmit = async (e) => {
-      e.preventDefault();
-      const v = value();
-      if (!ready(v)) return;
-      button.disabled = true;
-      try {
-        await onSubmit(v);
-      } finally {
-        if (document.body.contains(button)) sync();
-      }
-    };
-    (el("zc-first").value ? el("zc-family") : el("zc-first")).focus({ preventScroll: true });
-  }
-  function askName(p, r) {
-    show("حساب جديد", profileForm({ first: r.first, family: r.family }, "أنشئ الحساب"));
-    on("zc-cancel", () => {
-      pendingClear();
-      showSignedOut();
-    });
-    bindProfileForm(async (v) => {
-      let res = null;
-      try {
-        res = await rpc("account_tg_finish", {
-          p_nonce: p.nonce,
-          p_device: deviceId(),
-          p_first: v.first,
-          p_family: v.family,
-          p_birth: v.birth,
-          p_gender: v.gender,
-          p_nationality: v.nationality,
-          p_phone: v.phone
-        });
-      } catch (_) {
-        return toast("تعذّر الآن، حاول بعد قليل");
-      }
-      if (res && res.need_profile) return toast("تحقّق من البيانات");
-      pendingClear();
-      if (!res || !res.ok) {
-        showSignedOut();
-        return toast("انتهت مدة الطلب، حاول من جديد");
-      }
-      await finish(res);
-    });
-  }
-  var PROVIDER_NAMES = { telegram: "تيليغرام", google: "Google" };
-  function showAccount(s) {
-    if (!s.complete) return editProfile(s, true);
-    const chips = (s.providers || []).map((p) => `<span class="zc-chip">${p === "telegram" ? TG_ICON : ""}${esc(PROVIDER_NAMES[p] || p)}</span>`).join("");
-    show("حسابي", `<div class="zc-hero">
-      <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
-      <h3 class="zc-name" id="zc-name">${esc(s.first)} ${esc(s.family)}</h3>
-      ${chips}
-    </div>
-    <div class="zc-list">
-      ${row("zc-rename", "edit", "تعديل البيانات")}
-      ${row("zc-out", "out", "الخروج من هذا الجهاز")}
-      ${row("zc-out-all", "outAll", "الخروج من كل الأجهزة")}
-    </div>
-    <div class="zc-list">${row("zc-delete", "trash", "حذف الحساب", "danger")}</div>`);
-    on("zc-rename", () => editProfile(s));
-    on("zc-out", () => signOut(s, false));
-    on("zc-out-all", () => signOut(s, true));
-    on("zc-delete", () => deleteAccount(s));
-    refreshAccount(s);
-  }
-  async function refreshAccount(s) {
-    let me;
-    try {
-      me = await rpc("account_me", { p_token: s.token });
-    } catch (_) {
-      return;
-    }
-    const here = !!document.getElementById("zc-out") || document.getElementById("zc-title")?.textContent === "أكمل بياناتك";
-    if (me === null) {
-      accountClear();
-      accountSyncReset();
-      syncMenu();
-      if (here) {
-        showSignedOut();
-        toast("خرجت من حسابك على هذا الجهاز");
-      }
-      return;
-    }
-    if (me.first_name !== s.first || me.family_name !== s.family || String(me.providers) !== String(s.providers) || (me.birth_date || "") !== s.birth || (me.gender || "") !== s.gender || (me.nationality || "") !== s.nationality || (me.phone || "") !== s.phone || me.complete !== false !== s.complete) {
-      const next = accountSave(s.token, me);
-      if (here) showAccount(next);
-    }
-  }
-  function editProfile(s, first = false) {
-    show(first ? "أكمل بياناتك" : "تعديل البيانات", profileForm(s, "حفظ"));
-    on("zc-cancel", () => first ? zcClose() : showAccount(s));
-    bindProfileForm(async (v) => {
-      let ok = false;
-      try {
-        ok = await rpc("account_set_profile", { p_token: s.token, p_first: v.first, p_family: v.family, p_birth: v.birth, p_gender: v.gender, p_nationality: v.nationality, p_phone: v.phone });
-      } catch (_) {
-      }
-      if (!ok) return toast("تعذّر الحفظ الآن");
-      showAccount(accountSave(s.token, { first_name: v.first, family_name: v.family, birth_date: v.birth, gender: v.gender, nationality: v.nationality, phone: v.phone, complete: true, providers: s.providers }));
-      toast("حُفظ");
-    });
-  }
-  async function signOut(s, everywhere) {
-    if (everywhere && !await appConfirm("ستخرج من حسابك على كل أجهزتك.", { title: "الخروج من كل الأجهزة", ok: "خروج" })) return;
-    try {
-      await rpc("account_sign_out", { p_token: s.token, p_everywhere: everywhere });
-    } catch (_) {
-    }
-    accountClear();
-    accountSyncReset();
-    syncMenu();
-    showSignedOut();
-    toast("خرجت من حسابك");
-  }
-  async function deleteAccount(s) {
-    if (!await appConfirm("يُحذف حسابك وما حُفظ فيه نهائيًا. ختماتك لا تتأثر.", { title: "حذف الحساب", ok: "حذف", danger: true })) return;
-    let ok = false;
-    try {
-      ok = await rpc("account_delete", { p_token: s.token });
-    } catch (_) {
-      return toast("تعذّر الحذف الآن");
-    }
-    if (!ok) return toast("تعذّر الحذف الآن");
-    accountClear();
-    accountSyncReset();
-    syncMenu();
-    showSignedOut();
-    toast("حُذف الحساب");
-  }
-  function syncMenu() {
-    const item = document.getElementById("zt-account");
-    if (item) item.hidden = false;
-  }
-  function initMyAccount() {
-    syncMenu();
-    document.getElementById("zt-account")?.addEventListener("click", () => {
-      document.getElementById("zt-menu").hidden = true;
-      document.getElementById("zt-menu-btn")?.setAttribute("aria-expanded", "false");
-      openMyAccount();
-    });
-    document.getElementById("zc-back")?.addEventListener("click", zcClose);
-    if (pendingGet() && !accountSession()) openMyAccount();
   }
 
   // src/home/ui-bindings.mjs
@@ -6663,7 +4826,6 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
         closeLayer();
         if (!r || !r.ok) return toast("انتهت مدة الطلب، حاول من جديد");
         storeMemberships(r.memberships);
-        adoptAccountToken(r.account);
         if (!appState.code) {
           toast("أهلًا بك");
           return;
@@ -7833,6 +5995,1875 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     appState.screen = "home";
     render();
     loadPublicKhatmahs(true);
+  }
+
+  // src/home/friday-wird.mjs
+  var ZF_KAHF_PAGES = [293, 304];
+  var ZF_KAHF_KEY = "zad:kahf-pages-v1";
+  function zfWeekday(at, tz) {
+    try {
+      return new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: tz || void 0 }).format(new Date(at));
+    } catch (_) {
+      return "";
+    }
+  }
+  function zfFriday(now = Date.now()) {
+    const cfg = typeof ptGet === "function" && typeof ptReady === "function" && ptReady() ? ptGet() : null;
+    if (cfg) {
+      try {
+        const day = zfWeekday(now, cfg.tz), today2 = ptTimes(cfg, new Date(now)), DAY = 864e5;
+        if (day === "Fri" && now < today2.maghrib.getTime())
+          return { active: true, start: ptTimes(cfg, new Date(now - DAY)).maghrib.getTime(), end: today2.maghrib.getTime() };
+        if (day === "Thu" && now >= today2.maghrib.getTime())
+          return { active: true, start: today2.maghrib.getTime(), end: ptTimes(cfg, new Date(now + DAY)).maghrib.getTime() };
+        return { active: false };
+      } catch (_) {
+      }
+    }
+    const d = new Date(now);
+    if (d.getDay() !== 5) return { active: false };
+    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    return { active: true, start, end: start + 864e5 };
+  }
+  function zfKahfState(win) {
+    let visits = {};
+    try {
+      visits = JSON.parse(localStorage.getItem(ZF_KAHF_KEY) || "{}") || {};
+    } catch (_) {
+    }
+    const [first, last] = ZF_KAHF_PAGES, total = last - first + 1;
+    let seen = 0, reached = 0;
+    for (let p = first; p <= last; p++) {
+      const at = Number(visits[p]);
+      if (at >= win.start && at < win.end) {
+        seen++;
+        reached = p;
+      }
+    }
+    const done = seen >= total;
+    return { read: done ? total : reached ? reached - first : 0, total, next: reached || first, started: reached > 0, done };
+  }
+  function zfKahfRender() {
+    const host = document.getElementById("zt-kahf");
+    if (!host) return;
+    const win = zfFriday();
+    let html = "";
+    if (win.active) {
+      const { read, total, next, started, done } = zfKahfState(win);
+      const book = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v15M3 4c4-1 6 0 9 2 3-2 5-3 9-2v15c-4-1-6 0-9 2-3-2-5-3-9-2Z"/></svg>`;
+      if (done) {
+        html = `<div class="zf-kahf done" role="status">
+        <span class="zf-kahf-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <span class="zt-card-text"><span class="zt-eyebrow">سورة الكهف</span><span class="zf-kahf-title">قرأتها اليوم، تقبّل الله منك</span></span></div>`;
+      } else if (!started) {
+        html = `<section class="zf-kahf" aria-label="سورة الكهف">
+        <blockquote class="zf-kahf-hadith">«من قرأ سورة الكهف يوم الجمعة، أضاء له من النور ما بين الجمعتين»</blockquote>
+        <div class="zf-kahf-row"><a class="zt-btn" href="/quran-read/18/?from=zad">${book}<span>اقرأ سورة الكهف</span></a>
+          <span class="zt-sub">${ar(total)} صفحة</span></div></section>`;
+      } else {
+        const left = total - read;
+        html = `<section class="zf-kahf" aria-label="سورة الكهف">
+        <div class="zt-progress">
+          <div class="zf-kahf-head"><span class="zf-kahf-title">سورة الكهف</span><span class="zt-sub">الصفحة ${ar(next)}</span></div>
+          <span class="zf-kahf-count">قرأت ${ar(read)} من ${ar(total)} صفحة</span>
+          <span class="zt-bar"><i style="width:${(read / total * 100).toFixed(1)}%"></i></span></div>
+        <a class="zt-btn" href="/quran-read/?page=${next}&amp;from=zad">${book}<span>تابع القراءة</span></a></section>`;
+      }
+    }
+    if (host.dataset.zfHtml === html) return;
+    host.dataset.zfHtml = html;
+    host.innerHTML = html;
+    host.hidden = !html;
+  }
+  var ZW_KEY = "zad:wird-v1";
+  var ZW_GOAL = 100;
+  var ZW_ITEMS = [
+    { text: "أستغفر الله", tab: "أستغفر الله" },
+    { text: "لا إله إلا الله", tab: "لا إله إلا الله" },
+    { text: "اللهم صلّ على سيدنا محمد", tab: "الصلاة على النبي ﷺ" }
+  ];
+  var ZW_BIG = 691.15;
+  var zwActive = 0;
+  function zwDayKey(now = Date.now()) {
+    const cfg = typeof ptGet === "function" && typeof ptReady === "function" && ptReady() ? ptGet() : null;
+    if (cfg) {
+      try {
+        const fajr = ptTimes(cfg, new Date(now)).fajr.getTime();
+        return dateISOInZone(new Date(now < fajr ? now - 864e5 : now), cfg.tz);
+      } catch (_) {
+      }
+    }
+    const d = new Date(now);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  function zwLoad() {
+    const day = zwDayKey();
+    try {
+      const saved = JSON.parse(localStorage.getItem(ZW_KEY) || "null");
+      if (saved && saved.day === day && Array.isArray(saved.counts) && saved.counts.length === ZW_ITEMS.length)
+        return { day, counts: saved.counts.map((n) => Math.max(0, Math.min(ZW_GOAL, Number(n) || 0))) };
+    } catch (_) {
+    }
+    return { day, counts: ZW_ITEMS.map(() => 0) };
+  }
+  function zwSave(wird) {
+    try {
+      localStorage.setItem(ZW_KEY, JSON.stringify(wird));
+    } catch (_) {
+    }
+  }
+  function zwOpen(i) {
+    zwActive = Math.max(0, Math.min(ZW_ITEMS.length - 1, Number(i) || 0));
+    const screen2 = document.getElementById("zw-screen");
+    if (!screen2) return;
+    screen2.hidden = false;
+    document.body.classList.add("zw-open");
+    zwPaint();
+    zkArmRootGuard();
+    document.getElementById("zw-tap")?.focus({ preventScroll: true });
+  }
+  function zwClose() {
+    const screen2 = document.getElementById("zw-screen");
+    if (!screen2 || screen2.hidden) return false;
+    screen2.hidden = true;
+    document.body.classList.remove("zw-open");
+    zaOnWirdClose();
+    return true;
+  }
+  function zwIsOpen() {
+    return !!document.getElementById("zw-screen") && !document.getElementById("zw-screen").hidden;
+  }
+  function zwPaint() {
+    const { counts } = zwLoad(), n = counts[zwActive], done = n >= ZW_GOAL;
+    const tabs = document.getElementById("zw-tabs");
+    if (tabs) tabs.innerHTML = ZW_ITEMS.map((it, i) => `<button type="button" role="tab" class="zw-tab" aria-selected="${i === zwActive}" data-zw-tab="${i}">
+      <span>${it.tab}</span><small>${counts[i] >= ZW_GOAL ? "اكتمل" : ar(counts[i]) + " / " + ar(ZW_GOAL)}</small></button>`).join("");
+    tabs?.querySelectorAll("[data-zw-tab]").forEach((b) => b.onclick = () => {
+      zwActive = Number(b.dataset.zwTab);
+      zwPaint();
+    });
+    document.getElementById("zw-text").textContent = ZW_ITEMS[zwActive].text;
+    const tap = document.getElementById("zw-tap");
+    tap.classList.toggle("done", done);
+    tap.setAttribute("aria-label", done ? "اكتمل الذكر مئة مرة" : `اضغط للعدّ، ${ar(n)} من ${ar(ZW_GOAL)}`);
+    document.getElementById("zw-arc").style.strokeDashoffset = (ZW_BIG * (1 - n / ZW_GOAL)).toFixed(1);
+    document.getElementById("zw-count").textContent = ar(n);
+    document.getElementById("zw-hint").textContent = done ? "تقبّل الله منك" : "اضغط في أي مكان من الدائرة";
+    const complete = document.getElementById("zw-complete");
+    if (complete) complete.hidden = done;
+  }
+  function zwTap() {
+    const wird = zwLoad(), n = wird.counts[zwActive];
+    if (n >= ZW_GOAL) return;
+    wird.counts[zwActive] = n + 1;
+    zwSave(wird);
+    try {
+      navigator.vibrate?.(n + 1 >= ZW_GOAL ? [40, 60, 40] : 8);
+    } catch (_) {
+    }
+    zwPaint();
+  }
+  function zwComplete() {
+    const wird = zwLoad();
+    if (wird.counts[zwActive] >= ZW_GOAL) return;
+    wird.counts[zwActive] = ZW_GOAL;
+    zwSave(wird);
+    try {
+      navigator.vibrate?.([40, 60, 40]);
+    } catch (_) {
+    }
+    zwPaint();
+  }
+  function zwReset() {
+    const wird = zwLoad();
+    wird.counts[zwActive] = 0;
+    zwSave(wird);
+    zwPaint();
+  }
+  (function zwInit() {
+    document.getElementById("zw-tap")?.addEventListener("click", zwTap);
+    document.getElementById("zw-reset")?.addEventListener("click", zwReset);
+    document.getElementById("zw-complete")?.addEventListener("click", zwComplete);
+    document.getElementById("zw-back")?.addEventListener("click", () => {
+      if (zwClose()) zkArmRootGuard();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && zwIsOpen()) zwClose();
+    });
+  })();
+
+  // src/home/adhkar.mjs
+  var ZA_KEY = "zad:adhkar-v1";
+  var ZA_INDEX = ["morning", "evening", "prayer", "sleep", "waking"];
+  var ZA_NAMES = { morning: "أذكار الصباح", evening: "أذكار المساء", prayer: "أذكار بعد الصلاة", sleep: "أذكار النوم", waking: "أذكار الاستيقاظ" };
+  var ZA_SHORT = { morning: "الصباح", evening: "المساء", prayer: "بعد الصلاة", sleep: "النوم", waking: "الاستيقاظ" };
+  var ZA_ICON_PATHS = {
+    morning: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    evening: '<path d="M3 18h18M6 18a6 6 0 0 1 12 0M12 6V3M5.6 10.6 4 9M18.4 10.6 20 9"/>',
+    prayer: '<path d="M9.15 9C5.68 5.5 11.01 3.75 12.5 2c1.49 1.75 6.82 3.5 3.35 7Z"/><path d="M18.5 12v-1c0-1.5-.5-2-2-2h-8c-1.5 0-2 .5-2 2v1"/><path d="M17.5 12h-10c-2.5 0-3 .5-3 3v4c0 2.5.5 3 3 3h10c2.5 0 3-.5 3-3v-4c0-2.5-.5-3-3-3Z"/>',
+    sleep: '<path d="M20.2 15.4A8.6 8.6 0 0 1 8.6 3.8a8.8 8.8 0 1 0 11.6 11.6Z"/>',
+    waking: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 9V4M9.5 6.5 12 4l2.5 2.5"/>',
+    wird: '<circle cx="12" cy="5" r="2"/><circle cx="6" cy="9" r="2"/><circle cx="18" cy="9" r="2"/><circle cx="7.5" cy="16" r="2"/><circle cx="16.5" cy="16" r="2"/><path d="M12 18v4"/>'
+  };
+  var zaIcon = (name, cls = "") => `<svg${cls ? ` class="${cls}"` : ""} viewBox="0 0 24 24" aria-hidden="true">${ZA_ICON_PATHS[name]}</svg>`;
+  var ZA_CHEVRON = '<svg class="za-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
+  var ZA_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function zaCfg() {
+    return typeof ptGet === "function" && typeof ptReady === "function" && ptReady() ? ptGet() : null;
+  }
+  function zaCurrentPrayer() {
+    const cfg = zaCfg();
+    if (!cfg) return null;
+    try {
+      return ptCurrent(cfg);
+    } catch (_) {
+      return null;
+    }
+  }
+  function zaPrayerName(prayer) {
+    const cfg = zaCfg();
+    try {
+      if (cfg) return ptName(prayer, ptTimes(cfg)[prayer], cfg.tz);
+    } catch (_) {
+    }
+    return PT_NAMES[prayer] || "";
+  }
+  function zaPeriod(now = Date.now()) {
+    const cfg = zaCfg();
+    if (cfg) {
+      try {
+        const t = ptTimes(cfg, new Date(now));
+        if (now < t.fajr.getTime()) return "sleep";
+        if (now < t.dhuhr.getTime()) return "morning";
+        if (now < t.asr.getTime()) return null;
+        if (now < t.isha.getTime()) return "evening";
+        return "sleep";
+      } catch (_) {
+      }
+    }
+    const h = new Date(now).getHours();
+    return h < 4 ? "sleep" : h < 12 ? "morning" : h < 15 ? null : h < 20 ? "evening" : "sleep";
+  }
+  function zaItems(section, prayer) {
+    const fm = prayer === "fajr" || prayer === "maghrib";
+    return ZA_LISTS[section].filter(([, , ex]) => !ex || !ex.only || (ex.only === "f" ? prayer === "fajr" : fm)).map(([i, n, ex]) => ({ text: ZA_TEXT[i], count: ex && ex.fm && fm ? ex.fm : n, note: ex && ex.note || "", surahs: ex && ex.surahs || [] }));
+  }
+  function zaTitle(section, prayer) {
+    return section === "prayer" && prayer ? `أذكار بعد صلاة ${zaPrayerName(prayer)}` : ZA_NAMES[section];
+  }
+  function zaKey(section, prayer) {
+    return zwDayKey() + (section === "prayer" ? ":" + (prayer || "any") : "");
+  }
+  function zaAll() {
+    try {
+      return JSON.parse(localStorage.getItem(ZA_KEY) || "{}") || {};
+    } catch (_) {
+      return {};
+    }
+  }
+  function zaLoad(section, prayer) {
+    const key = zaKey(section, prayer), items = zaItems(section, prayer), saved = zaAll()[section];
+    const counts = saved && saved.key === key && Array.isArray(saved.counts) && saved.counts.length === items.length ? saved.counts.map((n, i) => Math.max(0, Math.min(items[i].count, Number(n) || 0))) : items.map(() => 0);
+    return { key, items, counts };
+  }
+  function zaSave(section, st) {
+    const all = zaAll();
+    all[section] = { key: st.key, counts: st.counts };
+    try {
+      localStorage.setItem(ZA_KEY, JSON.stringify(all));
+    } catch (_) {
+    }
+  }
+  var zaDoneCount = (st) => st.items.filter((it, i) => st.counts[i] >= it.count).length;
+  var zaFirstOpen = (st) => {
+    const i = st.items.findIndex((it, k) => st.counts[k] < it.count);
+    return i < 0 ? 0 : i;
+  };
+  var zaCountWord = (n) => n <= 10 ? `${ar(n)} أذكار` : `${ar(n)} ذكرًا`;
+  var zaProgressText = (done, total) => done ? `أتممت ${ar(done)} من ${ar(total)}` : zaCountWord(total);
+  function zaCardRender() {
+    const host = document.getElementById("zt-adhkar");
+    if (!host) return;
+    const period = zaPeriod();
+    let html;
+    if (!period) {
+      html = `<button class="zw-done za-line" type="button" data-za-index><span class="zt-card-text"><span class="zw-done-title">الأذكار</span></span>${ZA_CHEVRON}</button>`;
+    } else {
+      const st = zaLoad(period), done = zaDoneCount(st), total = st.items.length;
+      html = done >= total ? `<button class="zw-done" type="button" data-za-index>
+        <span class="zw-done-badge" aria-hidden="true">${ZA_CHECK}</span>
+        <span class="zt-card-text"><span class="zt-eyebrow">${ZA_NAMES[period]}</span><span class="zw-done-title">أتممتها، تقبّل الله منك</span></span>
+        <span class="zt-sub">كل الأذكار</span></button>` : `<section class="za-card" aria-label="${ZA_NAMES[period]}">
+        <button class="za-card-main" type="button" data-za-open="${period}">
+          <span class="zt-card-text"><span class="zt-eyebrow">وقتها الآن</span><span class="zt-title">${ZA_NAMES[period]}</span>
+          <span class="zt-sub">${zaProgressText(done, total)}</span></span>
+          <span class="zt-badge">${zaIcon(period)}</span></button>
+        ${done ? `<span class="zt-bar za-bar" aria-hidden="true"><i style="width:${(done / total * 100).toFixed(1)}%"></i></span>` : ""}
+        <button class="za-card-all" type="button" data-za-index><span>كل الأذكار</span>${ZA_CHEVRON}</button></section>`;
+    }
+    if (host.dataset.zaHtml !== html) {
+      host.dataset.zaHtml = html;
+      host.innerHTML = html;
+    }
+    host.querySelectorAll("[data-za-open]").forEach((b) => b.onclick = () => zaOpen(b.dataset.zaOpen, { direct: true }));
+    host.querySelectorAll("[data-za-index]").forEach((b) => b.onclick = zaOpenIndex);
+  }
+  var zaView = null;
+  var zaFromIndex = false;
+  var zaSection = null;
+  var zaPrayer = null;
+  var zaPos = 0;
+  var zaAdvance = 0;
+  function zaIsOpen() {
+    return !!document.getElementById("za-screen") && !document.getElementById("za-screen").hidden;
+  }
+  function zaShow() {
+    const screen2 = document.getElementById("za-screen");
+    if (!screen2) return false;
+    if (screen2.hidden) {
+      screen2.hidden = false;
+      document.body.classList.add("za-open");
+      zkArmRootGuard();
+      zkCountSurface();
+    }
+    return true;
+  }
+  function zaClose() {
+    const screen2 = document.getElementById("za-screen");
+    if (!screen2 || screen2.hidden) return false;
+    clearTimeout(zaAdvance);
+    screen2.hidden = true;
+    zaView = null;
+    document.body.classList.remove("za-open");
+    zaCardRender();
+    zkCountSurface();
+    return true;
+  }
+  function zaBack() {
+    if (!zaIsOpen()) return false;
+    if (zaView === "reader" && zaFromIndex) {
+      zaOpenIndex();
+      return true;
+    }
+    zaClose();
+    return true;
+  }
+  function zaOpenIndex() {
+    if (!zaShow()) return;
+    clearTimeout(zaAdvance);
+    zaView = "index";
+    zaFromIndex = false;
+    document.getElementById("za-title").textContent = "الأذكار";
+    const period = zaPeriod(), current = zaCurrentPrayer();
+    const tileState = (section, prayer) => {
+      const st = zaLoad(section, prayer), done = zaDoneCount(st), total = st.items.length;
+      return { done: done >= total, text: done && done < total ? `أتممت ${ar(done)} من ${ar(total)}` : "" };
+    };
+    let hero = "";
+    if (period) {
+      const st = zaLoad(period), done = zaDoneCount(st), total = st.items.length;
+      if (done < total) hero = `<button class="za-hero" type="button" data-za-open="${period}">
+      <span class="zt-card-text"><span class="zt-eyebrow">وقتها الآن</span><span class="zt-title">${ZA_NAMES[period]}</span>
+      <span class="zt-sub">${zaProgressText(done, total)}</span>
+      ${done ? `<span class="zt-bar" aria-hidden="true"><i style="width:${(done / total * 100).toFixed(1)}%"></i></span>` : ""}</span>
+      <span class="zt-badge">${zaIcon(period)}</span></button>`;
+    }
+    const tiles = ZA_INDEX.map((section) => {
+      const prayer = section === "prayer" ? current : null, s = tileState(section, prayer);
+      return `<button class="za-tile" type="button" data-za-open="${section}"${prayer ? ` data-za-prayer="${prayer}"` : ""}>
+      ${zaIcon(section, "za-tile-icon")}<span class="za-tile-name">${ZA_SHORT[section]}</span>
+      ${s.text ? `<span class="za-tile-state">${s.text}</span>` : ""}${s.done ? `<span class="za-tile-check" aria-label="أتممتها">${ZA_CHECK}</span>` : ""}</button>`;
+    });
+    const wirdDone = zwLoad().counts.every((n) => n >= ZW_GOAL);
+    tiles.push(`<button class="za-tile" type="button" data-za-wird>${zaIcon("wird", "za-tile-icon")}<span class="za-tile-name">وردك اليوم</span>
+    ${wirdDone ? `<span class="za-tile-check" aria-label="أتممته">${ZA_CHECK}</span>` : ""}</button>`);
+    const body = document.getElementById("za-body");
+    body.innerHTML = `<div class="za-index">${hero}<div class="za-tiles">${tiles.join("")}</div>
+    <p class="za-credit">من كتاب «حصن المسلم» للشيخ سعيد بن علي بن وهف القحطاني</p></div>`;
+    body.scrollTop = 0;
+    body.querySelectorAll("[data-za-open]").forEach((b) => b.onclick = () => zaOpen(b.dataset.zaOpen, { prayer: b.dataset.zaPrayer || null }));
+    body.querySelector("[data-za-wird]").onclick = () => zwOpen(0);
+  }
+  function zaOpen(section, { direct = false, prayer = null } = {}) {
+    if (!ZA_LISTS[section] || !zaShow()) return;
+    zaFromIndex = !direct && zaView === "index";
+    zaView = "reader";
+    zaSection = section;
+    zaPrayer = section === "prayer" ? prayer : null;
+    const st = zaLoad(zaSection, zaPrayer);
+    zaPos = zaDoneCount(st) >= st.items.length ? st.items.length : zaFirstOpen(st);
+    document.getElementById("za-title").textContent = zaTitle(zaSection, zaPrayer);
+    zaRenderReader();
+  }
+  function zaRenderReader() {
+    clearTimeout(zaAdvance);
+    const st = zaLoad(zaSection, zaPrayer), total = st.items.length, done = zaDoneCount(st);
+    const body = document.getElementById("za-body");
+    if (done >= total && zaPos >= total) {
+      body.innerHTML = `<div class="za-done">
+      <span class="za-done-badge" aria-hidden="true">${ZA_CHECK}</span>
+      <span class="za-done-title">أتممت ${zaTitle(zaSection, zaPrayer)}</span>
+      <span class="za-done-sub">تقبّل الله منك</span>
+      <button class="zw-reset" type="button" id="za-restart">إعادة من البداية</button></div>`;
+      document.getElementById("za-restart").onclick = () => {
+        st.counts = st.items.map(() => 0);
+        zaSave(zaSection, st);
+        zaPos = 0;
+        zaRenderReader();
+      };
+      return;
+    }
+    zaPos = Math.max(0, Math.min(total - 1, zaPos));
+    const it = st.items[zaPos];
+    body.innerHTML = `<div class="za-reader">
+    <div class="za-progress">
+      <div class="za-progress-row"><span>الذكر ${ar(zaPos + 1)} من ${ar(total)}</span><span id="za-done-count">${done ? `أتممت ${ar(done)}` : ""}</span></div>
+      <span class="zt-bar" aria-hidden="true"><i id="za-bar" style="width:${(done / total * 100).toFixed(1)}%"></i></span></div>
+    <div class="za-text-card"><div class="za-inner">
+      ${it.note ? `<p class="za-note">${esc(it.note)}</p>` : ""}
+      <p class="za-text${it.text.length < 40 ? " short" : ""}">${esc(it.text)}</p>
+      ${it.surahs.length ? `<div class="za-surahs">${it.surahs.map(([n, name]) => `<p>سورة ${name}: <a href="/quran-read/${n}/?from=zad">قراءة</a> | <a href="/quran-listen/${n}/">استماع</a></p>`).join("")}</div>` : ""}</div></div>
+    <button class="zw-tap za-tap" id="za-tap" type="button" data-rapid>
+      <span class="zw-ring">
+        <svg viewBox="0 0 260 260" aria-hidden="true"><circle class="disc" cx="130" cy="130" r="110"/><circle class="bg" cx="130" cy="130" r="110"/><circle class="arc" id="za-arc" cx="130" cy="130" r="110"/></svg>
+        <span class="zw-ring-mid">
+          <span class="zw-live"><b id="za-count"></b><small>من ${ar(it.count)}</small></span>
+          <span class="zw-full">${ZA_CHECK}</span>
+        </span>
+      </span>
+      <span class="zw-hint" id="za-hint"></span>
+    </button>
+    <div class="za-nav">
+      <button type="button" id="za-prev"${zaPos === 0 ? " disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><span>السابق</span></button>
+      <button type="button" id="za-next"><span>التالي</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    </div></div>`;
+    document.getElementById("za-tap").onclick = zaTap;
+    document.getElementById("za-prev").onclick = () => {
+      if (zaPos > 0) {
+        zaPos--;
+        zaRenderReader();
+      }
+    };
+    document.getElementById("za-next").onclick = zaNext;
+    zaPaintCount(st);
+  }
+  function zaPaintCount(st) {
+    const it = st.items[zaPos], n = st.counts[zaPos], full = n >= it.count, done = zaDoneCount(st), total = st.items.length;
+    const tap = document.getElementById("za-tap");
+    if (!tap) return;
+    tap.classList.toggle("done", full);
+    tap.setAttribute("aria-label", full ? "اكتمل هذا الذكر" : `اضغط للعدّ، ${ar(n)} من ${ar(it.count)}`);
+    document.getElementById("za-arc").style.strokeDashoffset = (ZW_BIG * (1 - n / it.count)).toFixed(1);
+    document.getElementById("za-count").textContent = ar(n);
+    document.getElementById("za-hint").textContent = full ? done >= total ? "أتممتها كلها" : "اكتمل، اضغط «التالي»" : "اضغط على الدائرة للعدّ";
+    document.getElementById("za-done-count").textContent = done ? `أتممت ${ar(done)}` : "";
+    document.getElementById("za-bar").style.width = (done / total * 100).toFixed(1) + "%";
+  }
+  function zaTap() {
+    const st = zaLoad(zaSection, zaPrayer), it = st.items[zaPos], n = st.counts[zaPos];
+    if (!it || n >= it.count) return;
+    st.counts[zaPos] = n + 1;
+    zaSave(zaSection, st);
+    const full = n + 1 >= it.count;
+    try {
+      navigator.vibrate?.(full ? [40, 60, 40] : 8);
+    } catch (_) {
+    }
+    zaPaintCount(st);
+    if (full) {
+      clearTimeout(zaAdvance);
+      zaAdvance = setTimeout(() => {
+        if (zaView === "reader") zaNext();
+      }, 450);
+    }
+  }
+  function zaNext() {
+    const st = zaLoad(zaSection, zaPrayer), total = st.items.length;
+    if (zaPos < total - 1) {
+      zaPos++;
+      zaRenderReader();
+      return;
+    }
+    zaPos = zaDoneCount(st) >= total ? total : zaFirstOpen(st);
+    zaRenderReader();
+  }
+  var ZA_SLUGS = { morning: "morning", evening: "evening", prayer: "after-prayer", sleep: "sleep", waking: "wake-up" };
+  function zaSharePath() {
+    if (zwIsOpen()) return "/adhkar/wird/";
+    return zaView === "reader" && ZA_SLUGS[zaSection] ? `/adhkar/${ZA_SLUGS[zaSection]}/` : "/adhkar/";
+  }
+  async function zaShare() {
+    const url = new URL(zaSharePath(), location.origin).href;
+    const title = zwIsOpen() ? "وردك اليوم" : zaView === "reader" ? ZA_NAMES[zaSection] : "الأذكار";
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `${title} — زاد الخير`, url });
+        return;
+      } catch (error) {
+        if (error && error.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("نُسخ الرابط");
+    } catch (_) {
+      appCopyFallback("نسخ الرابط", url);
+    }
+  }
+  var zaLinkSlug = (() => {
+    let slug = null;
+    try {
+      slug = new URLSearchParams(location.search).get("adhkar");
+    } catch (_) {
+    }
+    if (slug !== null) try {
+      history.replaceState(history.state, "", location.pathname + location.hash);
+    } catch (_) {
+    }
+    return slug;
+  })();
+  function zaOpenFromLink() {
+    const slug = zaLinkSlug;
+    if (slug === null) return;
+    zaOpenIndex();
+    const section = Object.keys(ZA_SLUGS).find((key) => ZA_SLUGS[key] === slug);
+    if (section) zaOpen(section, { prayer: section === "prayer" ? zaCurrentPrayer() : null });
+    else if (slug === "wird") zwOpen(0);
+  }
+  function zaOnWirdClose() {
+    if (zaIsOpen() && zaView === "index") zaOpenIndex();
+  }
+  (function zaInit() {
+    document.getElementById("za-back")?.addEventListener("click", () => {
+      if (zaBack()) zkArmRootGuard();
+    });
+    document.getElementById("za-share")?.addEventListener("click", zaShare);
+    document.getElementById("zw-share")?.addEventListener("click", zaShare);
+    setTimeout(zaOpenFromLink, 0);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && zaIsOpen() && !zwIsOpen()) zaBack();
+    }, true);
+  })();
+
+  // src/home/today.mjs
+  var ZT_THEME_KEY = "zad:qcf4:theme";
+  var ZT_KHATMAH_CACHE = "zad:today-khatmah-v1";
+  var ZT_LAST_POSITION = "zad:qcf4:last-position";
+  var ztEl = (id) => document.getElementById(id);
+  var ztArabic = (value) => String(value).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+  function ztTheme() {
+    try {
+      return localStorage.getItem(ZT_THEME_KEY) === "dark" ? "dark" : "light";
+    } catch (_) {
+      return "light";
+    }
+  }
+  function ztApplyTheme() {
+    const dark = ztTheme() === "dark";
+    document.documentElement.dataset.zkTheme = dark ? "dark" : "light";
+    const button = ztEl("zt-theme");
+    if (button) button.setAttribute("aria-label", dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي");
+  }
+  function ztPaintDates() {
+    const now = /* @__PURE__ */ new Date();
+    try {
+      ztEl("zt-hijri").textContent = zpHijriLong(zpTodayNoon()) + " هـ";
+    } catch (_) {
+    }
+    try {
+      ztEl("zt-greg").textContent = new Intl.DateTimeFormat("ar-EG", { weekday: "long", day: "numeric", month: "long" }).format(now);
+    } catch (_) {
+    }
+    const greet = ztEl("zt-greet-title");
+    if (greet) greet.textContent = zfFriday().active ? "جمعتكم مباركة" : "السلام عليكم";
+  }
+  var ZT_PRAYERS = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
+  var ztPrayerTimes = null;
+  function ztPrayerRender() {
+    const host = ztEl("zt-prayer");
+    if (!host) return;
+    if (typeof ptReady !== "function" || !ptReady()) {
+      host.hidden = true;
+      ztPrayerTimes = null;
+      return;
+    }
+    host.hidden = false;
+    const cfg = ptGet();
+    if (!cfg) {
+      ztPrayerTimes = null;
+      host.innerHTML = `<div class="zt-prayer-empty">
+      <h3>اختر مدينتك لعرض المواقيت</h3>
+      <button class="zt-btn-gold" type="button" id="zt-pick-city">اختر مدينتك</button></div>`;
+      ztEl("zt-pick-city").onclick = () => {
+        document.body.classList.add("zk-launch-prayer");
+        ptSetupDialog();
+      };
+      return;
+    }
+    let today2, next, prevAt;
+    try {
+      today2 = ptTimes(cfg);
+      next = ptNext(cfg);
+      const now = Date.now();
+      const passed = ZT_PRAYERS.filter((k) => today2[k].getTime() <= now);
+      prevAt = passed.length ? today2[passed[passed.length - 1]].getTime() : ptTimes(cfg, new Date(now - 864e5)).isha.getTime();
+    } catch (_) {
+      host.hidden = true;
+      ztPrayerTimes = null;
+      return;
+    }
+    ztPrayerTimes = { prevAt, tz: cfg.tz, next: { key: next.key, at: next.at.getTime() } };
+    let current = null;
+    try {
+      current = ptCurrent(cfg);
+    } catch (_) {
+    }
+    const items = ZT_PRAYERS.map((k) => {
+      const cls = k === next.key ? "is-next" : k === current ? "is-now" : "";
+      return `<li class="${cls}">${k === current ? '<span class="zt-now">الآن</span>' : ""}<span>${ptName(k, today2[k], cfg.tz)}</span><span class="t"><bdi>${ptFmt(today2[k], cfg.tz, false)}</bdi></span></li>`;
+    }).join("");
+    const adhkarLink = current ? `<button class="zt-adhkar-link" type="button" data-za-prayer="${current}"><span>أذكار بعد صلاة ${ptName(current, today2[current], cfg.tz)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>` : "";
+    host.innerHTML = `<div class="zt-prayer-top"><span>الصلاة القادمة في ${esc(cfg.city)}</span><span class="zt-clock" id="zt-clock"></span></div>
+    <div class="zt-arc">
+      <svg viewBox="-8 -2 236 124" aria-hidden="true">
+        <path class="zt-arc-track" d="M 206 110 A 96 96 0 0 0 14 110"/>
+        <path class="zt-arc-fill" id="zt-arc-fill" d="M 206 110 A 96 96 0 0 0 14 110"/>
+        <g class="zt-sun-dot" id="zt-sun-dot"><circle r="9" fill="#E4C980" opacity=".25"/><circle r="5" fill="#FFF4CD"/></g>
+      </svg>
+      <div class="zt-arc-label">
+        <div class="zt-next-name">${ptName(next.key, next.at, cfg.tz)}</div>
+        <div class="zt-countdown" id="zt-countdown"></div>
+      </div>
+    </div>
+    <ol class="zt-prayers${current ? " has-now" : ""}">${items}</ol>${adhkarLink}`;
+    host.onclick = null;
+    host.querySelector("[data-za-prayer]")?.addEventListener("click", (event) => zaOpen("prayer", { direct: true, prayer: event.currentTarget.dataset.zaPrayer }));
+    ztPrayerTick();
+  }
+  function ztPrayerTick() {
+    if (!ztPrayerTimes) return;
+    const now = Date.now(), { prevAt, next } = ztPrayerTimes;
+    const left = next.at - now;
+    if (left <= 0) {
+      ztRefresh();
+      return;
+    }
+    const s = Math.floor(left / 1e3), two = (n) => String(n).padStart(2, "0");
+    const countdown = ztEl("zt-countdown");
+    if (countdown) countdown.innerHTML = 'بعد <bdi dir="ltr">' + ztArabic(Math.floor(s / 3600) + ":" + two(Math.floor(s / 60) % 60) + ":" + two(s % 60)) + "</bdi>";
+    const clock = ztEl("zt-clock");
+    if (clock && ztPrayerTimes.tz) clock.textContent = "الآن " + ptFmt(/* @__PURE__ */ new Date(), ztPrayerTimes.tz);
+    const elapsed = Math.min(1, Math.max(0, (now - prevAt) / Math.max(1, next.at - prevAt)));
+    const fill = ztEl("zt-arc-fill");
+    if (fill) fill.style.strokeDashoffset = (301.6 * (1 - elapsed)).toFixed(1);
+    const sun = ztEl("zt-sun-dot");
+    if (sun) {
+      const a = Math.PI * elapsed;
+      sun.style.transform = `translate(${(110 + 96 * Math.cos(a)).toFixed(1)}px,${(110 - 96 * Math.sin(a)).toFixed(1)}px)`;
+    }
+  }
+  function ztKhatmahSummary(khatmahCode, me, remote) {
+    const juz = Array.isArray(remote && remote.juz) ? remote.juz : [];
+    return {
+      code: khatmahCode,
+      title: String(remote.title || ""),
+      groupDone: juz.filter((j) => j.status === "done").length,
+      mine: juz.map((j, i) => ({ n: i + 1, owner: j.ownerId, done: j.status === "done" })).filter((j) => j.owner === me.id).map(({ n, done }) => ({ n, done })),
+      at: Date.now()
+    };
+  }
+  function ztReadingCard(summary) {
+    const host = ztEl("zt-reading");
+    if (!host) return;
+    let html = "";
+    if (summary) {
+      const pending = summary.mine.filter((j) => !j.done);
+      const ring = `<div class="zt-ring" role="img" aria-label="أُتمّ ${ztArabic(summary.groupDone)} من ${ztArabic(30)} جزءًا في الختمة"><svg viewBox="0 0 84 84" aria-hidden="true"><circle class="bg" cx="42" cy="42" r="30"/><circle class="fg" cx="42" cy="42" r="30" style="stroke-dashoffset:${(188.5 * (1 - summary.groupDone / 30)).toFixed(1)}"/></svg>
+      <div class="zt-ring-label"><b>${ztArabic(summary.groupDone)}</b><small>من ${ztArabic(30)}</small></div><span class="zt-ring-cap">أُتمّ</span></div>`;
+      const where = summary.title ? `«${esc(summary.title)}»` : "ختمتك";
+      if (pending.length) {
+        const j = pending[0].n, more = summary.mine.length > 1 ? `<span class="zt-sub zt-order">${ztJuzOrder(summary.mine.filter((x) => x.done).length + 1, summary.mine.length)}</span>` : "";
+        const [first, last2] = JUZ_PAGES[j - 1], total = last2 - first + 1;
+        const reached = Number((ztReadJson(ZT_JUZ_PROGRESS) || {})[summary.code]?.[j]);
+        const started = reached >= first && reached <= last2;
+        const read = started ? reached - first : 0, atEnd = started && reached === last2;
+        const progress = started ? `<div class="zt-progress">
+          <div class="zt-progress-row"><span>${atEnd ? "وصلت إلى آخر صفحة في جزئك" : `قرأت ${ztArabic(read)} من ${ztArabic(total)} صفحة`}</span><span>${started ? `الصفحة ${ztArabic(reached)}` : ""}</span></div>
+          <span class="zt-bar"><i style="width:${(atEnd ? 100 : read / total * 100).toFixed(1)}%"></i></span></div>` : "";
+        const readHref = readerLink(j, summary.code, started ? reached : null);
+        const readLabel = !started ? "اقرأ جزءك" : atEnd ? "راجع جزءك" : "تابع القراءة";
+        html = `<section class="zt-card" aria-label="جزؤك في الختمة">
+        <div class="zt-card-row"><div class="zt-card-text">
+          <span class="zt-eyebrow">جزؤك في ${summary.title && !/^\s*(ال)?ختم/.test(summary.title) ? "ختمة " : ""}${where}</span>
+          <span class="zt-title">الجزء ${ztArabic(j)}</span>
+          <span class="zt-sub">${esc(JUZ[j - 1] || "")}</span>${more}
+        </div>${ring}</div>
+        ${progress}
+        <div class="zt-actions">
+          <a class="zt-btn${atEnd ? " quiet" : ""}" href="${readHref}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v15M3 4c4-1 6 0 9 2 3-2 5-3 9-2v15c-4-1-6 0-9 2-3-2-5-3-9-2Z"/></svg><span>${readLabel}</span></a>
+          <button class="zt-btn${atEnd ? " gold" : " quiet"}" type="button" data-zt-complete="${j}">أتممت الجزء</button>
+        </div></section>`;
+      } else if (summary.mine.length) {
+        html = `<section class="zt-card" aria-label="ختمتك"><div class="zt-card-row"><div class="zt-card-text">
+          <span class="zt-eyebrow">${where}</span><span class="zt-title">أتممت أجزاءك، تقبّل الله منك</span></div>${ring}</div></section>`;
+      } else {
+        html = `<section class="zt-card" aria-label="ختمتك"><div class="zt-card-row"><div class="zt-card-text">
+          <span class="zt-eyebrow">${where}</span><span class="zt-title">لم تحجز جزءًا بعد</span></div>${ring}</div>
+        <div class="zt-actions"><button class="zt-btn" type="button" data-zt-open-khatmah>احجز جزءًا</button></div></section>`;
+      }
+      if (!ztPaintReading(host, html)) return;
+      host.querySelectorAll("[data-zt-open-khatmah]").forEach((b) => b.onclick = () => {
+        zkHideLaunch();
+        boot();
+      });
+      host.querySelectorAll("[data-zt-complete]").forEach((b) => b.onclick = () => ztCompleteJuz(summary.code, Number(b.dataset.ztComplete)));
+      return;
+    }
+    const last = ztReadJson(ZT_LAST_POSITION), page = Number(last && last.page);
+    if (page >= 1 && page <= 604) {
+      const s = surahForPage(page);
+      html = `<a class="zt-continue" href="/quran-read/?page=${page}&amp;from=zad">
+      <span class="zt-card-text"><span class="zt-eyebrow">تابع القراءة</span><span class="zt-title">سورة ${esc(s.name)}</span>
+      <span class="zt-sub">من حيث توقفت · الصفحة ${ztArabic(page)}</span></span>
+      <span class="zt-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6v15M3 4c4-1 6 0 9 2 3-2 5-3 9-2v15c-4-1-6 0-9 2-3-2-5-3-9-2Z"/></svg></span></a>`;
+    } else {
+      html = `<a class="zt-continue" href="/quran-read/?from=zad">
+      <span class="zt-card-text"><span class="zt-eyebrow">القرآن العظيم</span><span class="zt-title">ابدأ القراءة</span>
+      <span class="zt-sub">المصحف الشريف مع التفسير الوجيز</span></span>
+      <span class="zt-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6v15M3 4c4-1 6 0 9 2 3-2 5-3 9-2v15c-4-1-6 0-9 2-3-2-5-3-9-2Z"/></svg></span></a>`;
+    }
+    ztPaintReading(host, html);
+  }
+  function ztPaintReading(host, html) {
+    if (host.dataset.ztHtml === html) return false;
+    const shown = host.dataset.ztHtml !== void 0;
+    const oldRing = host.querySelector(".zt-ring .fg")?.style.strokeDashoffset;
+    const oldBar = host.querySelector(".zt-bar i")?.style.width;
+    host.innerHTML = html;
+    host.dataset.ztHtml = html;
+    host.classList.toggle("zt-no-intro", shown);
+    if (!shown) return true;
+    const ring = host.querySelector(".zt-ring .fg"), bar = host.querySelector(".zt-bar i");
+    const slide = (el, prop, from) => {
+      if (!el || !from) return;
+      const to = el.style[prop];
+      if (to === from) return;
+      el.style[prop] = from;
+      el.getBoundingClientRect();
+      el.style[prop] = to;
+    };
+    slide(ring, "strokeDashoffset", oldRing);
+    slide(bar, "width", oldBar);
+    return true;
+  }
+  async function ztCompleteJuz(khatmahCode, n) {
+    if (activeKhatmahGet() !== khatmahCode) return;
+    zkHideLaunch();
+    await boot();
+    if (!appState.state || !appState.viewer || appState.code !== khatmahCode) return;
+    const j = appState.state.juz[n - 1];
+    if (!j || j.ownerId !== appState.viewer.id || j.status === "done") return;
+    if (!await appConfirm(`هل أتممت قراءة الجزء ${ar(n)}؟`, { title: "إتمام الجزء", ok: "نعم، أتممته" })) return;
+    await act("done", n - 1);
+  }
+  var ztReadingSeq = 0;
+  async function ztReadingRender() {
+    const seq = ++ztReadingSeq;
+    const khatmahCode = activeKhatmahGet();
+    const me = khatmahCode ? ztReadJson("zad:viewer:" + khatmahCode) : null;
+    if (!khatmahCode || !me || !me.id) {
+      ztReadingCard(null);
+      return;
+    }
+    const cached = ztReadJson(ZT_KHATMAH_CACHE);
+    const fresh = cached && cached.code === khatmahCode ? cached : null;
+    if (fresh) ztReadingCard(fresh);
+    else if (!ztEl("zt-reading").firstChild) ztEl("zt-reading").innerHTML = '<div class="zt-skeleton" aria-hidden="true"></div>';
+    if (!navigator.onLine) {
+      if (!fresh) ztReadingCard(null);
+      return;
+    }
+    try {
+      const remote = await rpc("get_state", { p_code: khatmahCode });
+      if (seq !== ztReadingSeq) return;
+      if (!remote) {
+        try {
+          localStorage.removeItem(ZT_KHATMAH_CACHE);
+        } catch (_) {
+        }
+        ztReadingCard(null);
+        return;
+      }
+      const summary = ztKhatmahSummary(khatmahCode, me, remote);
+      try {
+        localStorage.setItem(ZT_KHATMAH_CACHE, JSON.stringify(summary));
+      } catch (_) {
+      }
+      ztReadingCard(summary);
+    } catch (_) {
+      if (seq === ztReadingSeq && !fresh) ztReadingCard(null);
+    }
+  }
+  function ztPaintTabs() {
+    const tabs = ztEl("zk-tabs");
+    if (!tabs) return;
+    const onHome = document.body.classList.contains("zk-launch-open");
+    const current = !onHome ? "zk-launch-zad" : ztView === "prayer" ? "zk-launch-prayer" : "zk-tab-home";
+    ZT_TAB_IDS.forEach((id, i) => {
+      const el = ztEl(id);
+      if (!el) return;
+      if (id === current) {
+        el.setAttribute("aria-current", "page");
+        tabs.style.setProperty("--zk-tab", String(i));
+      } else el.removeAttribute("aria-current");
+    });
+  }
+  var ZT_TAB_IDS = ["zk-tab-home", "zk-launch-quran", "zk-launch-listen", "zk-launch-zad", "zk-launch-prayer"];
+  function ztMarkTab(id) {
+    const tabs = ztEl("zk-tabs");
+    if (!tabs) return;
+    ZT_TAB_IDS.forEach((tab, i) => {
+      const el = ztEl(tab);
+      if (!el) return;
+      if (tab === id) {
+        el.setAttribute("aria-current", "page");
+        tabs.style.setProperty("--zk-tab", String(i));
+      } else el.removeAttribute("aria-current");
+    });
+  }
+  function ztNavigateAfterTab(id, url) {
+    ztMarkTab(id);
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    setTimeout(() => {
+      location.href = url;
+    }, still ? 0 : 280);
+  }
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) ztPaintTabs();
+  });
+  function ztOnLaunchChange() {
+    ztPaintTabs();
+    ztMenu(false);
+    if (document.body.classList.contains("zk-launch-open")) ztRefresh();
+  }
+  onDatesChange(() => ztRefresh());
+  function ztRefresh() {
+    ztPaintDates();
+    if (ztView === "prayer") zpRender();
+    else {
+      ztPrayerRender();
+      zfKahfRender();
+      zaCardRender();
+      ztReadingRender();
+    }
+  }
+  var ztView = "today";
+  function ztSetView(view) {
+    ztView = view === "prayer" ? "prayer" : "today";
+    const today2 = ztEl("zt-today-page"), prayer = ztEl("zt-prayer-page");
+    if (today2) today2.hidden = ztView !== "today";
+    if (prayer) prayer.hidden = ztView !== "prayer";
+    const scroll = document.querySelector("#zk-launch .zt-scroll");
+    if (scroll) scroll.scrollTop = 0;
+    if (ztView === "prayer") zpReset();
+    ztPaintTabs();
+    ztMenu(false);
+    if (typeof zkSyncSection === "function") zkSyncSection();
+    if (document.body.classList.contains("zk-launch-open")) ztRefresh();
+  }
+  async function ztShareApp() {
+    const url = new URL("/install/", location.origin).href;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "زاد الخير", url });
+        return;
+      } catch (error) {
+        if (error && error.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("نُسخ الرابط");
+    } catch (_) {
+      appCopyFallback("نسخ الرابط", url);
+    }
+  }
+  function ztMenu(open) {
+    const menu = ztEl("zt-menu"), button = ztEl("zt-menu-btn");
+    if (!menu || !button) return;
+    menu.hidden = !open;
+    button.setAttribute("aria-expanded", String(!!open));
+  }
+  (function ztInit() {
+    ztApplyTheme();
+    ztEl("zt-theme")?.addEventListener("click", () => {
+      try {
+        localStorage.setItem(ZT_THEME_KEY, ztTheme() === "dark" ? "light" : "dark");
+      } catch (_) {
+      }
+      ztApplyTheme();
+    });
+    window.addEventListener("storage", (event) => {
+      if (event.key === ZT_THEME_KEY) ztApplyTheme();
+    });
+    ztEl("zt-menu-btn")?.addEventListener("click", (event) => {
+      event.stopPropagation();
+      ztMenu(ztEl("zt-menu").hidden);
+    });
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".zt-menu-wrap")) ztMenu(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") ztMenu(false);
+    });
+    ztEl("zt-help")?.addEventListener("click", () => {
+      ztMenu(false);
+      document.body.classList.add("zk-launch-prayer");
+      helpDialog();
+    });
+    ztEl("zt-share-app")?.addEventListener("click", () => {
+      ztMenu(false);
+      ztShareApp();
+    });
+    ztEl("zt-menu")?.addEventListener("click", (event) => {
+      if (event.target.closest('a[href^="mailto:"]')) ztMenu(false);
+    });
+    ztEl("zk-tab-home")?.addEventListener("click", () => {
+      zkShowLaunch();
+      ztSetView("today");
+      zkArmRootGuard();
+    });
+    requestAnimationFrame(() => requestAnimationFrame(() => ztEl("zk-tabs")?.classList.add("zk-tabs-ready")));
+    const layer = ztEl("layer");
+    if (layer && "MutationObserver" in window) {
+      new MutationObserver(() => {
+        if (!layer.firstChild && document.body.classList.contains("zk-launch-open")) ztRefresh();
+      }).observe(layer, { childList: true });
+    }
+    setInterval(() => {
+      if (document.hidden || !document.body.classList.contains("zk-launch-open")) return;
+      ztView === "prayer" ? zpTick() : ztPrayerTick();
+    }, 1e3);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && document.body.classList.contains("zk-launch-open")) ztRefresh();
+    });
+    window.addEventListener("online", () => {
+      if (document.body.classList.contains("zk-launch-open") && ztView === "today") ztReadingRender();
+    });
+  })();
+
+  // src/home/phone-codes.mjs
+  var PHONE_CODES = [
+    ["SY", "سوريا", "963"],
+    ["SA", "السعودية", "966"],
+    ["EG", "مصر", "20"],
+    ["JO", "الأردن", "962"],
+    ["LB", "لبنان", "961"],
+    ["PS", "فلسطين", "970"],
+    ["IQ", "العراق", "964"],
+    ["AE", "الإمارات", "971"],
+    ["KW", "الكويت", "965"],
+    ["QA", "قطر", "974"],
+    ["BH", "البحرين", "973"],
+    ["OM", "عُمان", "968"],
+    ["YE", "اليمن", "967"],
+    ["LY", "ليبيا", "218"],
+    ["TN", "تونس", "216"],
+    ["DZ", "الجزائر", "213"],
+    ["MA", "المغرب", "212"],
+    ["SD", "السودان", "249"],
+    ["MR", "موريتانيا", "222"],
+    ["SO", "الصومال", "252"],
+    ["DJ", "جيبوتي", "253"],
+    ["KM", "جزر القمر", "269"],
+    ["TR", "تركيا", "90"],
+    ["DE", "ألمانيا", "49"],
+    ["SE", "السويد", "46"],
+    ["NL", "هولندا", "31"],
+    ["FR", "فرنسا", "33"],
+    ["GB", "المملكة المتحدة", "44"],
+    ["US", "الولايات المتحدة", "1"],
+    ["CA", "كندا", "1"],
+    ["JP", "اليابان", "81"],
+    ["MY", "ماليزيا", "60"],
+    ["ID", "إندونيسيا", "62"],
+    ["PK", "باكستان", "92"],
+    ["IN", "الهند", "91"],
+    ["BD", "بنغلاديش", "880"],
+    ["AT", "النمسا", "43"],
+    ["BE", "بلجيكا", "32"],
+    ["CH", "سويسرا", "41"],
+    ["DK", "الدنمارك", "45"],
+    ["NO", "النرويج", "47"],
+    ["FI", "فنلندا", "358"],
+    ["IT", "إيطاليا", "39"],
+    ["ES", "إسبانيا", "34"],
+    ["GR", "اليونان", "30"],
+    ["CY", "قبرص", "357"],
+    ["IE", "أيرلندا", "353"],
+    ["AU", "أستراليا", "61"],
+    ["NZ", "نيوزيلندا", "64"],
+    ["BR", "البرازيل", "55"],
+    ["AR", "الأرجنتين", "54"],
+    ["CN", "الصين", "86"],
+    ["KR", "كوريا الجنوبية", "82"],
+    ["SG", "سنغافورة", "65"],
+    ["IR", "إيران", "98"],
+    ["AF", "أفغانستان", "93"],
+    ["AZ", "أذربيجان", "994"],
+    ["KZ", "كازاخستان", "7"],
+    ["RU", "روسيا", "7"],
+    ["UA", "أوكرانيا", "380"],
+    ["NG", "نيجيريا", "234"],
+    ["SN", "السنغال", "221"],
+    ["TD", "تشاد", "235"],
+    ["ER", "إريتريا", "291"],
+    ["ET", "إثيوبيا", "251"],
+    ["KE", "كينيا", "254"],
+    ["ZA", "جنوب أفريقيا", "27"]
+  ];
+  var ZONE_COUNTRY = {
+    "Asia/Damascus": "SY",
+    "Asia/Riyadh": "SA",
+    "Africa/Cairo": "EG",
+    "Asia/Amman": "JO",
+    "Asia/Beirut": "LB",
+    "Asia/Gaza": "PS",
+    "Asia/Hebron": "PS",
+    "Asia/Baghdad": "IQ",
+    "Asia/Dubai": "AE",
+    "Asia/Kuwait": "KW",
+    "Asia/Qatar": "QA",
+    "Asia/Bahrain": "BH",
+    "Asia/Muscat": "OM",
+    "Asia/Aden": "YE",
+    "Africa/Tripoli": "LY",
+    "Africa/Tunis": "TN",
+    "Africa/Algiers": "DZ",
+    "Africa/Casablanca": "MA",
+    "Africa/Khartoum": "SD",
+    "Africa/Nouakchott": "MR",
+    "Europe/Istanbul": "TR",
+    "Europe/Berlin": "DE",
+    "Europe/Stockholm": "SE",
+    "Europe/Amsterdam": "NL",
+    "Europe/Paris": "FR",
+    "Europe/London": "GB",
+    "Asia/Tokyo": "JP",
+    "Asia/Kuala_Lumpur": "MY",
+    "Asia/Jakarta": "ID",
+    "Asia/Karachi": "PK",
+    "Asia/Kolkata": "IN",
+    "Asia/Dhaka": "BD",
+    "Europe/Vienna": "AT",
+    "Europe/Brussels": "BE",
+    "Europe/Zurich": "CH",
+    "Europe/Copenhagen": "DK",
+    "Europe/Oslo": "NO",
+    "Europe/Rome": "IT",
+    "Europe/Madrid": "ES",
+    "Australia/Sydney": "AU",
+    "America/Toronto": "CA",
+    "America/New_York": "US"
+  };
+  function guessCountry() {
+    try {
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      if (ZONE_COUNTRY[zone]) return ZONE_COUNTRY[zone];
+      if (zone.startsWith("America/")) return "US";
+    } catch (_) {
+    }
+    return "SY";
+  }
+  function splitPhone(phone, preferred) {
+    const digits = String(phone || "").replace(/^\+/, "");
+    let best = null;
+    for (const [iso, , code] of PHONE_CODES) {
+      if (!digits.startsWith(code)) continue;
+      if (!best || code.length > best[2].length || code.length === best[2].length && iso === preferred) best = [iso, , code];
+    }
+    return best ? [best[0], digits.slice(best[2].length)] : [preferred || guessCountry(), ""];
+  }
+  function joinPhone(iso, local) {
+    const entry = PHONE_CODES.find((c) => c[0] === iso);
+    if (!entry) return "";
+    const digits = String(local || "").replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776)).replace(/\D/g, "").replace(/^0+/, "");
+    const full = entry[2] + digits;
+    return digits.length >= 6 && full.length <= 15 ? "+" + full : "";
+  }
+
+  // src/shared/account-session.mjs
+  var SB_URL = "https://webqpbcijjbawatykoxe.supabase.co";
+  var API_KEY = "sb_publishable_51JPJ2XgwWW5l66bwqHN3Q_CJrEtyZv";
+  var ACCOUNT_KEY = "zad:account";
+  var TELEGRAM_PROVIDER = "custom:zad-telegram";
+  function accountSession() {
+    try {
+      const s = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || "null");
+      return s && typeof s.refresh_token === "string" && typeof s.access_token === "string" && s.user_id ? s : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function accountSave(tokens, me) {
+    const s = { ...accountSession() || {} };
+    if (tokens) {
+      s.access_token = tokens.access_token;
+      s.refresh_token = tokens.refresh_token;
+      s.expires_at = Number(tokens.expires_at) || Math.floor(Date.now() / 1e3) + Number(tokens.expires_in || 3600);
+      if (tokens.user && tokens.user.id) s.user_id = tokens.user.id;
+    }
+    if (me) {
+      Object.assign(s, {
+        first: me.first_name || "",
+        family: me.family_name || "",
+        providers: me.providers || [],
+        birth: me.birth_date || "",
+        gender: me.gender || "",
+        nationality: me.nationality || "",
+        phone: me.phone || "",
+        complete: me.complete === true
+      });
+    }
+    try {
+      localStorage.setItem(ACCOUNT_KEY, JSON.stringify(s));
+    } catch (_) {
+    }
+    return s;
+  }
+  function accountClear() {
+    try {
+      localStorage.removeItem(ACCOUNT_KEY);
+    } catch (_) {
+    }
+    try {
+      window.dispatchEvent(new StorageEvent("storage", { key: ACCOUNT_KEY, storageArea: localStorage }));
+    } catch (_) {
+    }
+  }
+  var authFetch = (path, body, token) => fetch(SB_URL + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: API_KEY, ...token ? { Authorization: "Bearer " + token } : {} },
+    body: body == null ? void 0 : JSON.stringify(body)
+  });
+  async function accountSignInWithTelegram(idToken) {
+    const r = await authFetch("/auth/v1/token?grant_type=id_token", { provider: TELEGRAM_PROVIDER, id_token: idToken });
+    if (!r.ok) throw new Error("sign-in " + r.status);
+    return r.json();
+  }
+  var refreshing = null;
+  function refresh2(s) {
+    if (!refreshing) refreshing = (async () => {
+      const r = await authFetch("/auth/v1/token?grant_type=refresh_token", { refresh_token: s.refresh_token });
+      if (r.status === 400 || r.status === 401 || r.status === 403) {
+        accountClear();
+        return null;
+      }
+      if (!r.ok) throw new Error("refresh " + r.status);
+      return accountSave(await r.json(), null).access_token;
+    })().finally(() => {
+      refreshing = null;
+    });
+    return refreshing;
+  }
+  async function accountToken(force = false) {
+    const s = accountSession();
+    if (!s) return null;
+    if (!force && s.expires_at * 1e3 - Date.now() > 6e4) return s.access_token;
+    return refresh2(s);
+  }
+  async function accountRpc(fn, body = {}, { keepalive = false } = {}) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const token = await accountToken(attempt > 0);
+      if (!token) throw new Error("signed-out");
+      const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
+        method: "POST",
+        keepalive,
+        headers: { "Content-Type": "application/json", apikey: API_KEY, Authorization: "Bearer " + token },
+        body: JSON.stringify(body)
+      });
+      if (r.status === 401 && attempt === 0) continue;
+      if (!r.ok) throw new Error(fn + " " + r.status);
+      return r.json();
+    }
+    throw new Error("signed-out");
+  }
+  async function accountSignOut(everywhere) {
+    const token = await accountToken().catch(() => null);
+    if (token) await authFetch(`/auth/v1/logout?scope=${everywhere ? "global" : "local"}`, null, token).catch(() => {
+    });
+    accountClear();
+  }
+  async function accountDelete() {
+    const token = await accountToken();
+    if (!token) return false;
+    const r = await authFetch("/functions/v1/account-delete", {}, token);
+    return r.ok;
+  }
+
+  // src/shared/account-sync.mjs
+  var STATE_KEY = "zad:account-sync";
+  var EVERY_MS = 3e4;
+  var TOMBSTONE_MS = 120 * 24 * 3600 * 1e3;
+  var raw = (k) => {
+    try {
+      return localStorage.getItem(k);
+    } catch (_) {
+      return null;
+    }
+  };
+  var json = (k, fallback) => {
+    try {
+      const v = JSON.parse(raw(k));
+      return v ?? fallback;
+    } catch (_) {
+      return fallback;
+    }
+  };
+  function put(k, value) {
+    const before = raw(k);
+    const after = value == null ? null : typeof value === "string" ? value : JSON.stringify(value);
+    if (before === after) return false;
+    try {
+      after == null ? localStorage.removeItem(k) : localStorage.setItem(k, after);
+    } catch (_) {
+      return false;
+    }
+    try {
+      window.dispatchEvent(new StorageEvent("storage", { key: k, oldValue: before, newValue: after, storageArea: localStorage }));
+    } catch (_) {
+    }
+    return true;
+  }
+  var isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+  var rawGroup = (key, keys) => ({
+    key,
+    local() {
+      const m = {};
+      for (const k of keys) {
+        const v = raw(k);
+        if (v !== null) m[k] = v;
+      }
+      return m;
+    },
+    apply(m) {
+      for (const k of keys) put(k, typeof m[k] === "string" ? m[k] : null);
+    }
+  });
+  var PAGE_KINDS = ["read", "hifz", "review"];
+  var GROUPS = [
+    {
+      key: "reading.position",
+      local() {
+        const p = json("zad:qcf4:last-position", null);
+        return p && Number(p.page) > 0 ? { p } : {};
+      },
+      time: (v) => Number(v.savedAt) || 0,
+      apply(m) {
+        if (isObj(m.p)) put("zad:qcf4:last-position", m.p);
+      }
+    },
+    {
+      key: "reading.juz-progress",
+      local() {
+        const out = {}, all = json("zad:juz-progress-v1", {});
+        if (isObj(all)) {
+          for (const [code, byJuz] of Object.entries(all))
+            if (isObj(byJuz)) {
+              for (const [n, page] of Object.entries(byJuz)) if (Number(page) > 0) out[code + ":" + n] = Number(page);
+            }
+        }
+        return out;
+      },
+      pick: (a, b) => Math.max(Number(a) || 0, Number(b) || 0) || null,
+      apply(m) {
+        const all = {};
+        for (const [id, page] of Object.entries(m)) {
+          const i = id.lastIndexOf(":");
+          (all[id.slice(0, i)] || (all[id.slice(0, i)] = {}))[id.slice(i + 1)] = page;
+        }
+        put("zad:juz-progress-v1", Object.keys(all).length ? all : null);
+      }
+    },
+    /* آخر الزيارات: بند لكل صفحة بوقت زيارتها، ولا حذف فيها: ما يخرج من الخمس على جهاز لأن
+       زيارة أحدث دفعته لا يُحذف من غيره. يُبقى في الحساب أحدث عشر، ويُعرض أحدث خمس. */
+    {
+      key: "reading.recent",
+      local() {
+        const out = {}, list = json("zad:qcf4:recent-visits", []);
+        if (Array.isArray(list)) for (const v of list) {
+          const p = Number(v && v.page);
+          if (p > 0 && (!out[p] || (v.savedAt || 0) > out[p].savedAt)) out[p] = { savedAt: Number(v.savedAt) || 0 };
+        }
+        return out;
+      },
+      time: (v) => Number(v.savedAt) || 0,
+      noDeletes: true,
+      keep: 10,
+      apply(m) {
+        const list = Object.entries(m).map(([page, v]) => ({ page: Number(page), savedAt: v.savedAt })).sort((a, b) => b.savedAt - a.savedAt).slice(0, 5);
+        const now = json("zad:qcf4:recent-visits", []);
+        if (JSON.stringify(Array.isArray(now) ? now.map((v) => [Number(v.page), Number(v.savedAt) || 0]) : []) !== JSON.stringify(list.map((v) => [v.page, v.savedAt])))
+          put("zad:qcf4:recent-visits", list.length ? list : null);
+      }
+    },
+    {
+      key: "bookmarks.pages",
+      local() {
+        const out = {}, list = json("zad:qcf4:page-bookmarks", []);
+        if (Array.isArray(list)) for (const b of list) {
+          const kind = PAGE_KINDS.includes(b && b.kind) ? b.kind : "read";
+          if (Number(b && b.page) > 0 && (!out[kind] || (b.savedAt || 0) > (out[kind].savedAt || 0))) out[kind] = { page: Number(b.page), savedAt: Number(b.savedAt) || 0 };
+        }
+        return out;
+      },
+      time: (v) => Number(v.savedAt) || 0,
+      apply(m) {
+        const list = PAGE_KINDS.filter((k) => isObj(m[k])).map((k) => ({ page: m[k].page, savedAt: m[k].savedAt, kind: k }));
+        const now = this.local();
+        if (JSON.stringify(now) !== JSON.stringify(Object.fromEntries(list.map((b) => [b.kind, { page: b.page, savedAt: b.savedAt }]))))
+          put("zad:qcf4:page-bookmarks", list.length ? list : null);
+      }
+    },
+    {
+      key: "hafiz.words",
+      local() {
+        const m = json("zad:hafiz-words", {});
+        return isObj(m) ? m : {};
+      },
+      time: (v) => Number(v.t) || 0,
+      apply(m) {
+        put("zad:hafiz-words", Object.keys(m).length ? m : null);
+      }
+    },
+    {
+      key: "listen.favorites",
+      local() {
+        const out = {}, list = json("zad:listen:favorites-v1", []);
+        if (Array.isArray(list)) {
+          for (const n of list) if (n >= 1 && n <= 114) out[n] = 1;
+        }
+        return out;
+      },
+      /* ترتيب المفضّلة يختاره المستخدم بالسحب (listen.mjs) ويُحفظ في القائمة نفسها: يبقى ترتيب الجهاز،
+         وما وصل من جهاز آخر يُضاف في آخرها، وما حُذف يُزال. الترتيب نفسه لا يُزامَن. */
+      apply(m) {
+        const keep = new Set(Object.keys(m).map(Number).filter((n) => n >= 1 && n <= 114));
+        const now = json("zad:listen:favorites-v1", []);
+        const head = (Array.isArray(now) ? now.map(Number) : []).filter((n, i, a) => keep.has(n) && a.indexOf(n) === i);
+        const list = [...head, ...[...keep].filter((n) => !head.includes(n)).sort((a, b) => a - b)];
+        put("zad:listen:favorites-v1", list.length ? list : null);
+      }
+    },
+    {
+      key: "listen.last",
+      local() {
+        const l = json("zad:listen:last-v1", null);
+        return isObj(l) && l.s ? { l } : {};
+      },
+      time: (v) => Number(v.at) || 0,
+      apply(m) {
+        if (isObj(m.l)) put("zad:listen:last-v1", m.l);
+      }
+    },
+    rawGroup("prefs.reader", [
+      "zad:qcf4:theme",
+      "zad:qcf4:qari",
+      "zad:qcf4:continuous",
+      "zad:mushaf-tajweed",
+      "zad:riwaya",
+      "zad:qiraat-shade",
+      "zad:tafsir-book",
+      "zad:listen:tayassur-v1"
+    ]),
+    rawGroup("prefs.prayer", ["zad:prayer", "zad:hijri-adjust"])
+  ];
+  var same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  function localChanges(group, local, base, first, now) {
+    const changes = {};
+    for (const id of /* @__PURE__ */ new Set([...Object.keys(local), ...Object.keys(base)])) {
+      const lv = id in local ? local[id] : null, bv = base[id] ? base[id].v : null;
+      if (same(lv, bv) || lv == null && group.noDeletes) continue;
+      const t = lv != null && group.time ? group.time(lv) || now : first ? 0 : now;
+      changes[id] = { v: lv, t };
+    }
+    return changes;
+  }
+  function mergeMaps(group, remote, changes, now) {
+    const merged = { ...remote };
+    for (const [id, c] of Object.entries(changes)) {
+      const r = merged[id];
+      if (!r) merged[id] = c;
+      else if (group.pick) merged[id] = { v: group.pick(r.v, c.v), t: Math.max(r.t || 0, c.t || 0) };
+      else if ((c.t || 0) > (r.t || 0)) merged[id] = c;
+    }
+    for (const [id, e] of Object.entries(merged)) if (!isObj(e) || e.v == null && now - (e.t || 0) > TOMBSTONE_MS) delete merged[id];
+    if (group.keep) Object.entries(merged).sort((a, b) => (b[1].t || 0) - (a[1].t || 0)).slice(group.keep).forEach(([id]) => delete merged[id]);
+    return merged;
+  }
+  var values = (map) => {
+    const out = {};
+    for (const [id, e] of Object.entries(map)) if (e.v != null) out[id] = e.v;
+    return out;
+  };
+  function stateFor(session) {
+    const s = json(STATE_KEY, null);
+    const owner = session.user_id;
+    return s && s.owner === owner && isObj(s.groups) ? s : { owner, since: null, groups: {} };
+  }
+  var saveState = (s) => {
+    try {
+      localStorage.setItem(STATE_KEY, JSON.stringify(s));
+    } catch (_) {
+    }
+  };
+  function accountSyncReset() {
+    try {
+      localStorage.removeItem(STATE_KEY);
+    } catch (_) {
+    }
+  }
+  var call = (fn, body, keepalive = false) => accountRpc(fn, body, { keepalive });
+  var running = null;
+  var lastRun = 0;
+  function accountSyncNow(opts = {}) {
+    if (running) return running;
+    running = syncOnce(opts).catch(() => false).finally(() => {
+      running = null;
+      lastRun = Date.now();
+    });
+    return running;
+  }
+  async function syncOnce({ keepalive = false } = {}) {
+    const session = accountSession();
+    if (!session || document.prerendering) return false;
+    const state = stateFor(session), now = Date.now();
+    const pulled = await call("account_pull", { p_since: state.since }, keepalive);
+    if (!pulled) return false;
+    const remoteOf = {};
+    for (const it of pulled.items || []) if (isObj(it.value)) remoteOf[it.key] = { map: it.value, at: it.updated_at };
+    const plan = [];
+    for (const g of GROUPS) {
+      const base = state.groups[g.key] || null;
+      const remote = remoteOf[g.key] || base || { map: {}, at: null };
+      const changes = localChanges(g, g.local(), base ? base.map : {}, !base, now);
+      const merged = mergeMaps(g, remote.map, changes, now);
+      g.apply(values(merged));
+      state.groups[g.key] = { map: merged, at: remote.at };
+      if (!same(merged, remote.map)) plan.push({ g, changes, remote });
+    }
+    state.since = pulled.now;
+    saveState(state);
+    await pushPlan(session, state, plan, now, keepalive);
+    return true;
+  }
+  async function pushPlan(session, state, plan, now, keepalive) {
+    for (let round = 0; plan.length && round < 3; round++) {
+      const items = plan.map(({ g, remote }) => ({ key: g.key, value: state.groups[g.key].map, base: remote.at }));
+      let res = await call("account_push", { p_items: items }, keepalive);
+      if (res && res.ok === false) {
+        res = { ok: true, items: [] };
+        for (const item of items) {
+          const one = await call("account_push", { p_items: [item] }, keepalive).catch(() => null);
+          if (one && one.ok) res.items.push(...one.items);
+        }
+      }
+      if (!res || !res.ok) return;
+      const again = [];
+      for (const it of res.items || []) {
+        const step = plan.find((p) => p.g.key === it.key);
+        if (!step) continue;
+        if (!it.conflict) {
+          state.groups[it.key].at = it.updated_at;
+          continue;
+        }
+        const remote = { map: isObj(it.value) ? it.value : {}, at: it.updated_at };
+        const merged = mergeMaps(step.g, remote.map, step.changes, now);
+        step.g.apply(values(merged));
+        state.groups[it.key] = { map: merged, at: remote.at };
+        if (!same(merged, remote.map)) again.push({ ...step, remote });
+      }
+      saveState(state);
+      plan = again;
+    }
+  }
+  function initAccountSync() {
+    const start = () => {
+      setTimeout(() => accountSyncNow(), 1200);
+      setInterval(() => {
+        if (document.visibilityState === "visible" && Date.now() - lastRun > EVERY_MS - 1e3) accountSyncNow();
+      }, EVERY_MS);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") accountSyncNow({ keepalive: true });
+        else if (Date.now() - lastRun > 5e3) accountSyncNow();
+      });
+      window.addEventListener("online", () => accountSyncNow());
+      window.addEventListener("storage", (e) => {
+        if (e.key === "zad:account" && e.newValue) accountSyncNow();
+      });
+    };
+    if (document.prerendering) document.addEventListener("prerenderingchange", start, { once: true });
+    else start();
+  }
+
+  // src/home/my-account.mjs
+  var PENDING_KEY = "zad:account-tg";
+  var PENDING_MS = 15 * 60 * 1e3;
+  var pollTimer = null;
+  var wake = null;
+  var ICONS = {
+    edit: `<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>`,
+    out: `<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/>`,
+    outAll: `<rect x="3" y="4" width="13" height="10" rx="2"/><path d="M8 18h3M17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V9"/>`,
+    trash: `<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>`
+  };
+  var CHEV = `<svg class="zc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>`;
+  var row = (id, icon, label, cls = "") => `<button class="zc-row${cls ? " " + cls : ""}" id="${id}" type="button">
+  <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg><span>${label}</span>${cls ? "" : CHEV}</button>`;
+  var tgUrl = (nonce) => `https://t.me/${BOT_USERNAME}?start=acct_${nonce}`;
+  function pendingGet() {
+    try {
+      const p = JSON.parse(localStorage.getItem(PENDING_KEY) || "null");
+      if (p && /^[0-9a-f]{32}$/.test(p.nonce) && Date.now() - p.at < PENDING_MS) return p;
+    } catch (_) {
+    }
+    pendingClear();
+    return null;
+  }
+  function pendingClear() {
+    try {
+      localStorage.removeItem(PENDING_KEY);
+    } catch (_) {
+    }
+  }
+  function stopPolling() {
+    clearInterval(pollTimer);
+    pollTimer = null;
+    if (wake) {
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("pageshow", wake);
+      window.removeEventListener("focus", wake);
+      wake = null;
+    }
+  }
+  var screen = () => document.getElementById("zc-screen");
+  function zcIsOpen() {
+    const s = screen();
+    return !!(s && !s.hidden);
+  }
+  function show(title, html) {
+    const s = screen();
+    if (!s) return;
+    document.getElementById("zc-title").textContent = title;
+    document.getElementById("zc-body").innerHTML = html;
+    if (s.hidden) {
+      s.hidden = false;
+      document.body.classList.add("zc-open");
+      zkArmRootGuard();
+    }
+  }
+  function zcClose() {
+    const s = screen();
+    if (!s || s.hidden) return false;
+    stopPolling();
+    s.hidden = true;
+    document.body.classList.remove("zc-open");
+    return true;
+  }
+  var on = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = fn;
+  };
+  async function signedIn(tokens) {
+    accountSave(tokens, null);
+    let me = null;
+    try {
+      me = await accountRpc("account_me");
+    } catch (_) {
+    }
+    const s = accountSave(null, me);
+    syncMenu();
+    accountSyncReset();
+    accountSyncNow();
+    return s;
+  }
+  function openMyAccount() {
+    const s = accountSession();
+    if (s) return showAccount(s);
+    const p = pendingGet();
+    if (p) return waitForTelegram(p);
+    showSignedOut();
+  }
+  function showSignedOut() {
+    show("حسابي", `<div class="zc-hero">
+      <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
+      <h3 class="zc-name">حسابك في زاد الخير</h3>
+      <p class="zc-sub">قراءتك وعلاماتك وتفضيلاتك معك على كل أجهزتك</p>
+    </div>
+    <button class="zc-tg" id="zc-tg" type="button">${TG_ICON}<span>ادخل عبر تيليغرام</span></button>
+    <p class="zc-note">التطبيق كله يعمل دون حساب</p>`);
+    on("zc-tg", startTelegram);
+  }
+  async function startTelegram() {
+    const w = window.open("about:blank", "_blank");
+    if (w) w.opener = null;
+    let nonce = null;
+    try {
+      nonce = await rpc("account_tg_start", { p_device: deviceId() });
+    } catch (_) {
+    }
+    if (typeof nonce !== "string" || !/^[0-9a-f]{32}$/.test(nonce)) {
+      if (w) w.close();
+      return toast("تعذّر الآن، حاول بعد قليل");
+    }
+    const p = { nonce, at: Date.now() };
+    try {
+      localStorage.setItem(PENDING_KEY, JSON.stringify(p));
+    } catch (_) {
+    }
+    if (w) w.location.replace(tgUrl(nonce));
+    waitForTelegram(p);
+  }
+  function waitForTelegram(p) {
+    stopPolling();
+    show("حسابي", `<div class="zc-hero">
+      <span class="zc-icon">${TG_ICON}</span>
+      <h3 class="zc-name">أكمل في تيليغرام</h3>
+      <p class="zc-sub">اضغط «ابدأ» ثم «نعم، أدخلني»، وارجع إلى هنا</p>
+    </div>
+    <a class="zc-tg" id="zc-open" href="${tgUrl(p.nonce)}" target="_blank" rel="noopener">${TG_ICON}<span>افتح تيليغرام</span></a>
+    <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`);
+    on("zc-cancel", () => {
+      stopPolling();
+      pendingClear();
+      showSignedOut();
+    });
+    let checking = false;
+    const check = async () => {
+      if (checking) return;
+      checking = true;
+      try {
+        let r = null;
+        try {
+          const res = await fetch(SB_URL + "/functions/v1/telegram-idp/claim", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ nonce: p.nonce, device: deviceId() })
+          });
+          r = await res.json();
+        } catch (_) {
+          return;
+        }
+        if (r && r.pending) {
+          if (Date.now() - p.at > PENDING_MS) {
+            stopPolling();
+            pendingClear();
+            showSignedOut();
+            toast("انتهت مدة الطلب، حاول من جديد");
+          }
+          return;
+        }
+        stopPolling();
+        pendingClear();
+        if (!r || !r.ok || !r.id_token) {
+          showSignedOut();
+          return toast("انتهت مدة الطلب، حاول من جديد");
+        }
+        await finish(r);
+      } finally {
+        checking = false;
+      }
+    };
+    wake = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("pageshow", wake);
+    window.addEventListener("focus", wake);
+    pollTimer = setInterval(check, 2500);
+    check();
+  }
+  async function adoptMemberships(list) {
+    if (!Array.isArray(list) || !list.length) return;
+    storeMemberships(list);
+    const active = activeKhatmahGet();
+    const hasActive = !!(active && localStorage.getItem("zad:viewer:" + active));
+    if (!hasActive) activeKhatmahSet(list[0].code, true);
+    await Promise.all(list.map(async (m) => {
+      let st = null;
+      try {
+        st = await rpc("get_state", { p_code: m.code });
+      } catch (_) {
+      }
+      mineAdd({ code: m.code, name: m.name, title: st && st.title || "", publicId: st && st.publicId || null });
+    }));
+    try {
+      ztReadingRender();
+    } catch (_) {
+    }
+  }
+  async function finish(r) {
+    let tokens;
+    try {
+      tokens = await accountSignInWithTelegram(r.id_token);
+    } catch (_) {
+      showSignedOut();
+      return toast("تعذّر الدخول الآن، حاول بعد قليل");
+    }
+    adoptMemberships(r.memberships);
+    const s = await signedIn(tokens);
+    if (!s.complete) return editProfile({ ...s, first: s.first || r.first || "", family: s.family || r.last || "" }, true);
+    showAccount(s);
+    toast("أهلًا بك");
+  }
+  var today = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  function profileForm(v, submit) {
+    const [iso, local] = splitPhone(v.phone, guessCountry());
+    const options = PHONE_CODES.map(([c, name, code]) => `<option value="${c}"${c === iso ? " selected" : ""}>${name} ‎+${code}</option>`).join("");
+    const nat = v.nationality || "";
+    const nations = [...PHONE_CODES].filter((c, i, a) => a.findIndex((x) => x[0] === c[0]) === i).map(([c, name]) => `<option value="${c}"${c === nat ? " selected" : ""}>${name}</option>`).join("");
+    const sex = (val, label) => `<label class="zc-seg-opt"><input type="radio" name="zc-gender" value="${val}"${v.gender === val ? " checked" : ""}><span>${label}</span></label>`;
+    return `<form class="zc-form" id="zc-form" novalidate>
+      <label>الاسم<input id="zc-first" maxlength="40" autocomplete="given-name" required value="${esc(v.first || "")}"></label>
+      <label>الكنية<input id="zc-family" maxlength="40" autocomplete="family-name" required value="${esc(v.family || "")}"></label>
+      <label>تاريخ الميلاد<input id="zc-birth" type="date" min="1900-01-01" max="${today()}" autocomplete="bday" required value="${esc(v.birth || "")}"></label>
+      <div class="zc-field"><span>الجنس</span><div class="zc-seg">${sex("m", "ذكر")}${sex("f", "أنثى")}</div></div>
+      <label>الجنسية<select id="zc-nation" class="zc-select" required><option value=""${nat ? "" : " selected"} disabled>اختر</option>${nations}</select></label>
+      <div class="zc-field"><span>رقم الهاتف</span><div class="zc-phone">
+        <select id="zc-code" aria-label="رمز الدولة">${options}</select>
+        <input id="zc-phone" type="tel" inputmode="tel" autocomplete="tel-national" required value="${esc(local)}"></div></div>
+      <p class="zc-privacy">معلومات شخصية محفوظة بعناية لا يراها غيرك، تُستعمل للإحصاء العام وللتواصل معك عند الحاجة، كأن تبلّغ عن خطأ.</p>
+      <button class="zt-btn" id="zc-save" type="submit">${submit}</button>
+    </form>
+    <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`;
+  }
+  function bindProfileForm(onSubmit) {
+    const form = document.getElementById("zc-form"), button = document.getElementById("zc-save");
+    const el = (id) => document.getElementById(id);
+    const value = () => {
+      const birth = el("zc-birth").value;
+      return {
+        first: el("zc-first").value.trim(),
+        family: el("zc-family").value.trim(),
+        birth: birth && birth >= "1900-01-01" && birth <= today() ? birth : "",
+        gender: (form.querySelector('input[name="zc-gender"]:checked') || {}).value || "",
+        nationality: el("zc-nation").value,
+        phone: joinPhone(el("zc-code").value, el("zc-phone").value)
+      };
+    };
+    const ready = (v) => !!(v.first && v.family && v.birth && v.gender && v.nationality && v.phone);
+    const sync = () => {
+      button.disabled = !ready(value());
+    };
+    form.oninput = sync;
+    form.onchange = sync;
+    sync();
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const v = value();
+      if (!ready(v)) return;
+      button.disabled = true;
+      try {
+        await onSubmit(v);
+      } finally {
+        if (document.body.contains(button)) sync();
+      }
+    };
+    (el("zc-first").value ? el("zc-family") : el("zc-first")).focus({ preventScroll: true });
+  }
+  var PROVIDER_NAMES = { "custom:zad-telegram": "تيليغرام", google: "Google", email: "البريد" };
+  function showAccount(s) {
+    if (!s.complete) return editProfile(s, true);
+    const chips = (s.providers || []).map((p) => `<span class="zc-chip">${p === "custom:zad-telegram" ? TG_ICON : ""}${esc(PROVIDER_NAMES[p] || p)}</span>`).join("");
+    show("حسابي", `<div class="zc-hero">
+      <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
+      <h3 class="zc-name" id="zc-name">${esc(s.first)} ${esc(s.family)}</h3>
+      ${chips}
+    </div>
+    <div class="zc-list">
+      ${row("zc-rename", "edit", "تعديل البيانات")}
+      ${row("zc-out", "out", "الخروج من هذا الجهاز")}
+      ${row("zc-out-all", "outAll", "الخروج من كل الأجهزة")}
+    </div>
+    <div class="zc-list">${row("zc-delete", "trash", "حذف الحساب", "danger")}</div>`);
+    on("zc-rename", () => editProfile(s));
+    on("zc-out", () => signOut(s, false));
+    on("zc-out-all", () => signOut(s, true));
+    on("zc-delete", () => deleteAccount(s));
+    refreshAccount(s);
+  }
+  async function refreshAccount(s) {
+    let me;
+    try {
+      me = await accountRpc("account_me");
+    } catch (e) {
+      if (!accountSession()) {
+        accountSyncReset();
+        syncMenu();
+        if (document.getElementById("zc-out")) {
+          showSignedOut();
+          toast("خرجت من حسابك على هذا الجهاز");
+        }
+      }
+      return;
+    }
+    if (!me) return;
+    const here = !!document.getElementById("zc-out");
+    if (me.first_name !== s.first || me.family_name !== s.family || String(me.providers) !== String(s.providers) || (me.birth_date || "") !== s.birth || (me.gender || "") !== s.gender || (me.nationality || "") !== s.nationality || (me.phone || "") !== s.phone || me.complete !== s.complete) {
+      const next = accountSave(null, me);
+      if (here) showAccount(next);
+    }
+  }
+  function editProfile(s, first = false) {
+    show(first ? "أكمل بياناتك" : "تعديل البيانات", profileForm(s, "حفظ"));
+    on("zc-cancel", () => first ? zcClose() : showAccount(s));
+    bindProfileForm(async (v) => {
+      let ok = false;
+      try {
+        ok = await accountRpc("account_set_profile", { p_first: v.first, p_family: v.family, p_birth: v.birth, p_gender: v.gender, p_nationality: v.nationality, p_phone: v.phone });
+      } catch (_) {
+      }
+      if (!ok) return toast("تعذّر الحفظ الآن");
+      showAccount(accountSave(null, { first_name: v.first, family_name: v.family, birth_date: v.birth, gender: v.gender, nationality: v.nationality, phone: v.phone, complete: true, providers: s.providers }));
+      toast("حُفظ");
+    });
+  }
+  async function signOut(s, everywhere) {
+    if (everywhere && !await appConfirm("ستخرج من حسابك على كل أجهزتك.", { title: "الخروج من كل الأجهزة", ok: "خروج" })) return;
+    await accountSignOut(everywhere);
+    accountSyncReset();
+    syncMenu();
+    showSignedOut();
+    toast("خرجت من حسابك");
+  }
+  async function deleteAccount(s) {
+    if (!await appConfirm("يُحذف حسابك وما حُفظ فيه نهائيًا. ختماتك لا تتأثر.", { title: "حذف الحساب", ok: "حذف", danger: true })) return;
+    let ok = false;
+    try {
+      ok = await accountDelete();
+    } catch (_) {
+      return toast("تعذّر الحذف الآن");
+    }
+    if (!ok) return toast("تعذّر الحذف الآن");
+    await accountSignOut(false);
+    accountSyncReset();
+    syncMenu();
+    showSignedOut();
+    toast("حُذف الحساب");
+  }
+  function syncMenu() {
+    const item = document.getElementById("zt-account");
+    if (item) item.hidden = false;
+  }
+  function initMyAccount() {
+    syncMenu();
+    document.getElementById("zt-account")?.addEventListener("click", () => {
+      document.getElementById("zt-menu").hidden = true;
+      document.getElementById("zt-menu-btn")?.setAttribute("aria-expanded", "false");
+      openMyAccount();
+    });
+    document.getElementById("zc-back")?.addEventListener("click", zcClose);
+    if (pendingGet() && !accountSession()) openMyAccount();
   }
 
   // src/home/live-sync.mjs

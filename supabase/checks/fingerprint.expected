@@ -1,6 +1,7 @@
+function private.account_claims() 2ec621fae400cb106c3ef30d79ae837e
 function private.account_clean_name(p text) 8e96cd11b11de340132cdfca04a9787f
-function private.account_from_token(p_token text) 413d1637e16c9a1459fc72927c9df0e7
 function private.account_profile_ok(p_birth date, p_gender text, p_nationality text, p_phone text) 38323f39b8381268df192ed12f7d2785
+function private.account_uid() f7523778c14c1d9df79ca25ed60cdff0
 function private.attach_device(p_chat bigint, p_device text) b5909153253c40832739da375813d6cc
 function private.broadcast_khatmah_change() 6f334352a085ea6b2cd735523d704b94
 function private.capture_khatmah_completion() e5a640ac481c15e9ab38a74f8e859af8
@@ -11,17 +12,12 @@ function private.memberships_of(p_chat bigint) 41b03aeccfba60b385e1fa484df79626
 function private.organizer_code_ok(p_khatmah_id uuid, p_org_code text, p_device text) 6ab18189d3da972e74570df384a39e68
 function public._member_device_ok(p_khatmah_id uuid, p_member_id text, p_device text) 3e057fe74a52070db207f7f1f3f5122d
 function public._organizer_device_ok(p_khatmah_id uuid, p_org_code text, p_device text) 1b850a56dce786070fbf4d57d1fef970
-function public.account_delete(p_token text) f0ee125e89b4f74aa182cb19e94df26a
-function public.account_me(p_token text) 8b63560f57fe2918e90772e66f6f3e1b
-function public.account_pull(p_token text, p_since timestamp with time zone) 641b841a679c5ae19b8f4019e278b73c
-function public.account_push(p_token text, p_items jsonb) 16139b09388ca8146f12c355bc61ffab
-function public.account_set_name(p_token text, p_first text, p_family text) e0e06611c7c948c0fd8f2d08f79accfe
-function public.account_set_profile(p_token text, p_first text, p_family text, p_birth date, p_gender text, p_nationality text, p_phone text) 3e34b58a688ae222d7152c62287c7734
-function public.account_sign_out(p_token text, p_everywhere boolean) 81843b3e139dcd27b7c77b7c11f9c2ea
-function public.account_start_session(p_provider text, p_subject text, p_first text, p_family text, p_device text) c5dece25b0396eda6cc531e738ef2f39
+function public.account_me() caa1ef1bdc44c4ee1677eeb49203af1c
+function public.account_pull(p_since timestamp with time zone) dbab91a115d5b0f7adac4c5b53c2ca2d
+function public.account_push(p_items jsonb) a529fabb2d98b4765afbdf52bc31492e
+function public.account_set_profile(p_first text, p_family text, p_birth date, p_gender text, p_nationality text, p_phone text) ce0662645b1148dd22952cbf1f6100bd
 function public.account_tg_claim(p_nonce text, p_device text) 190b6f18a4c5bcf72310807ffdd35a8f
-function public.account_tg_confirm(p_nonce text, p_chat bigint, p_first text, p_last text, p_confirm boolean) 9802985570ff75904acc2d45f85404eb
-function public.account_tg_finish(p_nonce text, p_device text, p_first text, p_family text, p_birth date, p_gender text, p_nationality text, p_phone text) 31c497983d8b54d06b46071235b2607c
+function public.account_tg_confirm(p_nonce text, p_chat bigint, p_first text, p_last text, p_confirm boolean) d57027f04a4553e41c91030efec9a93e
 function public.account_tg_start(p_device text) e860c19ceaed1be3397e6a41be5c8687
 function public.add_member(p_code text, p_org_code text, p_id text, p_name text, p_device text) 16bdb35302590b256da81770901c218b
 function public.assign_juz(p_code text, p_org_code text, p_num integer, p_to text, p_device text) 4b3c14086275c732d3d18701604f1660
@@ -37,7 +33,7 @@ function public.create_khatmah(p_title text, p_dedication text, p_end date, p_ho
 function public.delete_khatmah(p_code text, p_org_code text, p_device text) c98c3b0c7733f265cd708ad8a14ddf44
 function public.due_reminders(p_local_date date, p_hour integer, p_minute integer) d01ebcb916dfc01686aa0b9c24dd2382
 function public.events_purge() fdc0bd8b32d603efa3c9f86d18d735c3
-function public.finish_tg_login(p_nonce text, p_device text) 6429ff614968ce3094fa255c09b53bfd
+function public.finish_tg_login(p_nonce text, p_device text) 73f8cf5bd2aa9ac5917f75ab74104d49
 function public.gen_code(p_len integer) f8e19ff60d740baee595c5cbca6e0cec
 function public.get_my_history(p_code text, p_id text, p_device text) 70c2638554405aece77fb3a9eaad47d0
 function public.get_state(p_code text) b1b36a646705a1fbe46ee1b40ac3227a
@@ -84,16 +80,14 @@ function public.unlink_telegram(p_code text, p_id text) 5a890ee52a0d2067d20e89d2
 function public.update_settings(p_code text, p_org_code text, p_title text, p_dedication text, p_end date, p_hour integer, p_minute integer, p_device text, p_access_type text) 61c2e7476b31549a5128749f4634cd87
 sequence public.events_id_seq 81593569211c5a3d949894cf9145a31a
 sequence public.khatmah_creation_log_id_seq 81593569211c5a3d949894cf9145a31a
-table private.account_data 74b3a3519645cf221d1166a402d295c1
-table private.account_identities d201a7525d01d11e73ce2706151957de
-table private.account_sessions b35cba1ef9aade4371842da62047e1fd
+table private.account_data f4b9bc8ef56a9c97853ae76056e524a3
 table private.account_tg_requests 3b3d542e01f7d615ffee458ad2d07d8d
-table private.accounts 7ef72dcd104ba9acf1d9ed14be18e2c1
 table private.completed_khatmahs c428ae9279cc60c28d99e114220d1f9b
 table private.content_reports 95841e86bacde7222849af547d0f7422
 table private.idp_keys 7ac258ca51d6ce8c4b3f9c3c6af63447
 table private.login_links 2650a3bfa0fc6b92a8daed9494b70b96
 table private.organizer_code_attempts 79342cedda58cf55f775bfc48226a2fa
+table private.profiles 8696d4d1f7c9f26fc059ec82c3ced2f2
 table private.retired_domain_migration_rows d12f575d145371b064732fb1d5742836
 table private.tg_login_requests 999dfb862bbe8139e7bd05dc5160c2df
 table public.events 11ea16f9057740775d6c3032f3fde73b
