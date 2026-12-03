@@ -1742,5 +1742,21 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-google-wrap:focus-within .zc-google-face,.zc-google-face.pressed{transform:scale(.97);background:#E8EAED;transition:none}
 .zc-google-face{transition:transform .2s ease,background-color .2s ease}
 .zc-google{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:flex-start;opacity:.01;transform-origin:0 0}
-.zc-links{display:flex;flex-direction:column;gap:10px}
-.zc-links-title{margin:4px 4px 0;text-align:center;font-size:12.5px;color:var(--zt-muted)}
+.zc-chips{display:flex;flex-wrap:nowrap;justify-content:center;gap:6px}
+.zc-section{margin:6px 6px 8px;font-size:12.5px;font-weight:600;color:var(--zt-muted)}
+.zc-method{display:flex;align-items:center;gap:12px;min-height:58px;padding:0 16px;font-size:14.5px;color:var(--zt-ink)}
+.zc-method+.zc-method{border-top:1px solid var(--zt-line)}
+.zc-method>span:nth-child(2){flex:1;direction:ltr;text-align:right}
+.zc-method-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--zt-bg)}
+.zc-method-icon .tgicon{width:18px;height:18px}
+.zc-method-icon.tg{background:#2AABEE;color:#fff}
+.zc-method-icon.tg .tgicon{width:16px;height:16px}
+.zc-linked{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#2F7D5B}
+:root[data-zk-theme="dark"] .zc-linked{color:#7CC9A3}
+.zc-linked svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.zc-pill{display:inline-flex;align-items:center;justify-content:center;min-width:64px;height:32px;padding:0 14px;border:1px solid var(--zt-gold);
+  border-radius:999px;background:transparent;color:var(--zt-gold);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.zc-pill:active{background:var(--zt-gold-soft)}
+.zc-google-wrap.zc-pill-wrap{width:64px;min-height:32px;height:32px;border-radius:999px;flex:none}
+.zc-pill-wrap .zc-google-face.zc-pill{position:absolute;inset:0;border:1px solid var(--zt-gold);background:transparent;color:var(--zt-gold)}
+.zc-pill-wrap:focus-within .zc-google-face.zc-pill{background:var(--zt-gold-soft);transform:scale(.96)}

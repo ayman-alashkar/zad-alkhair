@@ -336,21 +336,21 @@ function bindProfileForm(onSubmit,focus=true){
   };
   if(focus) (el("zc-first").value?el("zc-family"):el("zc-first")).focus({preventScroll:true});
 }
-const PROVIDER_NAMES={"custom:zad-telegram":"تيليغرام",google:"Google",email:"البريد"};
+const PROVIDER_NAMES={"custom:zad-telegram":"Telegram",google:"Google",email:"البريد"};
 function showAccount(s){
   if(!s.complete) return editProfile(s,true);
   const chips=(s.providers||[]).map(p=>`<span class="zc-chip">${p==="custom:zad-telegram"?TG_ICON:p==="google"?GOOGLE_ICON:""}${esc(PROVIDER_NAMES[p]||p)}</span>`).join("");
   show("حسابي",`<div class="zc-hero">
       <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
       <h3 class="zc-name" id="zc-name">${esc(s.first)} ${esc(s.family)}</h3>
-      ${chips}
+      ${chips?`<div class="zc-chips">${chips}</div>`:""}
     </div>
     <div class="zc-list">
       ${row("zc-rename","edit","تعديل البيانات")}
       ${row("zc-out","out","الخروج من هذا الجهاز")}
       ${row("zc-out-all","outAll","الخروج من كل الأجهزة")}
     </div>
-    ${linkButtons(s)}
+    ${signInMethods(s)}
     <div class="zc-list">${row("zc-delete","trash","حذف الحساب","danger")}</div>`);
   on("zc-link-tg",()=>startTelegram(true));
   if(document.getElementById("zc-google")) mountGoogle(true);
@@ -360,15 +360,21 @@ function showAccount(s){
   on("zc-delete",()=>deleteAccount(s));
   refreshAccount(s);
 }
-/* طرق الدخول غير المربوطة بعد، بشكل زرَي شاشة الدخول نفسيهما. */
-function linkButtons(s){
+/* «طرق الدخول»: Telegram وGoogle بشكل قائمة الإعدادات. المربوطة عليها «مربوط»، والأخرى زر «ربط»
+   صغير (لـGoogle زرها الرسمي ممدود فوقه شفافًا، كما في شاشة الدخول). */
+function signInMethods(s){
   const has=p=>(s.providers||[]).includes(p);
-  const parts=[];
-  if(!has(TELEGRAM_PROVIDER_ID)) parts.push(`<button class="zc-tg" id="zc-link-tg" type="button">${TG_ICON}<span>اربط تيليغرام بحسابك</span></button>`);
-  if(!has("google")) parts.push(`<div class="zc-google-wrap">
-      <span class="zc-google-face" aria-hidden="true">${GOOGLE_G}<span>اربط Google بحسابك</span></span>
-      <div class="zc-google" id="zc-google" aria-label="اربط Google بحسابك"></div></div>`);
-  return parts.length?`<div class="zc-links"><p class="zc-links-title">اربط طريقة دخول أخرى، فتدخل حسابك بأيهما</p>${parts.join("")}</div>`:"";
+  const linked='<span class="zc-linked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>مربوط</span>';
+  const tg=has(TELEGRAM_PROVIDER_ID)?linked:'<button class="zc-pill" id="zc-link-tg" type="button">ربط</button>';
+  const google=has("google")?linked:`<span class="zc-google-wrap zc-pill-wrap">
+      <span class="zc-google-face zc-pill" aria-hidden="true">ربط</span>
+      <span class="zc-google" id="zc-google" aria-label="ربط Google بحسابك"></span></span>`;
+  return `<div class="zc-methods">
+    <p class="zc-section">طرق الدخول</p>
+    <div class="zc-list">
+      <div class="zc-method"><span class="zc-method-icon tg">${TG_ICON}</span><span>Telegram</span>${tg}</div>
+      <div class="zc-method"><span class="zc-method-icon">${GOOGLE_G}</span><span>Google</span>${google}</div>
+    </div></div>`;
 }
 /* الاسم قد يُعدَّل من جهاز آخر، والجلسة قد تُلغى منه: يُسأل الخادم عند كل فتح. */
 async function refreshAccount(s){

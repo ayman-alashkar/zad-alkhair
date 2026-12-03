@@ -1787,8 +1787,24 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-google-wrap:focus-within .zc-google-face,.zc-google-face.pressed{transform:scale(.97);background:#E8EAED;transition:none}
 .zc-google-face{transition:transform .2s ease,background-color .2s ease}
 .zc-google{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:flex-start;opacity:.01;transform-origin:0 0}
-.zc-links{display:flex;flex-direction:column;gap:10px}
-.zc-links-title{margin:4px 4px 0;text-align:center;font-size:12.5px;color:var(--zt-muted)}
+.zc-chips{display:flex;flex-wrap:nowrap;justify-content:center;gap:6px}
+.zc-section{margin:6px 6px 8px;font-size:12.5px;font-weight:600;color:var(--zt-muted)}
+.zc-method{display:flex;align-items:center;gap:12px;min-height:58px;padding:0 16px;font-size:14.5px;color:var(--zt-ink)}
+.zc-method+.zc-method{border-top:1px solid var(--zt-line)}
+.zc-method>span:nth-child(2){flex:1;direction:ltr;text-align:right}
+.zc-method-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--zt-bg)}
+.zc-method-icon .tgicon{width:18px;height:18px}
+.zc-method-icon.tg{background:#2AABEE;color:#fff}
+.zc-method-icon.tg .tgicon{width:16px;height:16px}
+.zc-linked{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#2F7D5B}
+:root[data-zk-theme="dark"] .zc-linked{color:#7CC9A3}
+.zc-linked svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.zc-pill{display:inline-flex;align-items:center;justify-content:center;min-width:64px;height:32px;padding:0 14px;border:1px solid var(--zt-gold);
+  border-radius:999px;background:transparent;color:var(--zt-gold);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.zc-pill:active{background:var(--zt-gold-soft)}
+.zc-google-wrap.zc-pill-wrap{width:64px;min-height:32px;height:32px;border-radius:999px;flex:none}
+.zc-pill-wrap .zc-google-face.zc-pill{position:absolute;inset:0;border:1px solid var(--zt-gold);background:transparent;color:var(--zt-gold)}
+.zc-pill-wrap:focus-within .zc-google-face.zc-pill{background:var(--zt-gold-soft);transform:scale(.96)}
 </style>
 
 
@@ -7946,21 +7962,21 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     };
     if (focus) (el("zc-first").value ? el("zc-family") : el("zc-first")).focus({ preventScroll: true });
   }
-  var PROVIDER_NAMES = { "custom:zad-telegram": "تيليغرام", google: "Google", email: "البريد" };
+  var PROVIDER_NAMES = { "custom:zad-telegram": "Telegram", google: "Google", email: "البريد" };
   function showAccount(s) {
     if (!s.complete) return editProfile(s, true);
     const chips = (s.providers || []).map((p) => `<span class="zc-chip">${p === "custom:zad-telegram" ? TG_ICON : p === "google" ? GOOGLE_ICON : ""}${esc(PROVIDER_NAMES[p] || p)}</span>`).join("");
     show("حسابي", `<div class="zc-hero">
       <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
       <h3 class="zc-name" id="zc-name">${esc(s.first)} ${esc(s.family)}</h3>
-      ${chips}
+      ${chips ? `<div class="zc-chips">${chips}</div>` : ""}
     </div>
     <div class="zc-list">
       ${row("zc-rename", "edit", "تعديل البيانات")}
       ${row("zc-out", "out", "الخروج من هذا الجهاز")}
       ${row("zc-out-all", "outAll", "الخروج من كل الأجهزة")}
     </div>
-    ${linkButtons(s)}
+    ${signInMethods(s)}
     <div class="zc-list">${row("zc-delete", "trash", "حذف الحساب", "danger")}</div>`);
     on("zc-link-tg", () => startTelegram(true));
     if (document.getElementById("zc-google")) mountGoogle(true);
@@ -7970,14 +7986,19 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     on("zc-delete", () => deleteAccount(s));
     refreshAccount(s);
   }
-  function linkButtons(s) {
+  function signInMethods(s) {
     const has = (p) => (s.providers || []).includes(p);
-    const parts = [];
-    if (!has(TELEGRAM_PROVIDER_ID)) parts.push(`<button class="zc-tg" id="zc-link-tg" type="button">${TG_ICON}<span>اربط تيليغرام بحسابك</span></button>`);
-    if (!has("google")) parts.push(`<div class="zc-google-wrap">
-      <span class="zc-google-face" aria-hidden="true">${GOOGLE_G}<span>اربط Google بحسابك</span></span>
-      <div class="zc-google" id="zc-google" aria-label="اربط Google بحسابك"></div></div>`);
-    return parts.length ? `<div class="zc-links"><p class="zc-links-title">اربط طريقة دخول أخرى، فتدخل حسابك بأيهما</p>${parts.join("")}</div>` : "";
+    const linked = '<span class="zc-linked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>مربوط</span>';
+    const tg = has(TELEGRAM_PROVIDER_ID) ? linked : '<button class="zc-pill" id="zc-link-tg" type="button">ربط</button>';
+    const google = has("google") ? linked : `<span class="zc-google-wrap zc-pill-wrap">
+      <span class="zc-google-face zc-pill" aria-hidden="true">ربط</span>
+      <span class="zc-google" id="zc-google" aria-label="ربط Google بحسابك"></span></span>`;
+    return `<div class="zc-methods">
+    <p class="zc-section">طرق الدخول</p>
+    <div class="zc-list">
+      <div class="zc-method"><span class="zc-method-icon tg">${TG_ICON}</span><span>Telegram</span>${tg}</div>
+      <div class="zc-method"><span class="zc-method-icon">${GOOGLE_G}</span><span>Google</span>${google}</div>
+    </div></div>`;
   }
   async function refreshAccount(s) {
     let me;
