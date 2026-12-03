@@ -34,7 +34,7 @@
 2. تقارن بصمتها بـ`fingerprint.expected`. أي فرق يُفشل الفحص.
 3. تشغّل كل ملف في `tests/` داخل معاملة واحدة تُلغى في آخرها. الاختبار ينجح إن انتهى بـ`ALL_TESTS_PASSED`.
 
-للتشغيل محليًا على PostgreSQL عادي: `ZAD_DB_PRE=<ملف بدائل للأدوار وschemas: net وrealtime وvault> scripts/db-test.sh` مع متغيرات الاتصال المعتادة (`PGHOST` وغيرها).
+للتشغيل محليًا على PostgreSQL عادي: `ZAD_DB_PRE=<ملف بدائل للأدوار وschemas: net وrealtime وvault، وauth بجدولَي users وidentities> scripts/db-test.sh` مع متغيرات الاتصال المعتادة (`PGHOST` وغيرها).
 
 ### خطوات أي تغيير في القاعدة أو الوظائف (منذ ٢٤ نوفمبر)
 
@@ -54,6 +54,17 @@
 - **الملف والبيانات:** `private.profiles` (الاسم والكنية والميلاد والجنس والجنسية والهاتف، إلزامية) و`private.account_data` (قائمة مفاتيح مغلقة في قيد `account_data_key`)، مربوطان بـ`auth.users` ويُحذفان معه.
 - **دوال المتصفح** (لـ`authenticated` وحدها، والمستخدم من رمز الجلسة): `account_me` و`account_set_profile` و`account_pull` و`account_push`.
 - الاختبارات في `tests/20261203_accounts_supabase.sql` و`tests/20261203_telegram_idp.sql`. والقاعدة المحلية تحتاج جدول `auth.users` (في `ZAD_DB_PRE`).
+
+### الختمات بالحساب، الخطوة ١: أساس القاعدة (٣ ديسمبر ٢٠٢٦)
+
+الترحيل `20261203200000_khatmah_accounts_foundation.sql` واختباره `tests/20261203_khatmah_accounts_foundation.sql`. إضافة فقط، ولا يتغيّر شيء في الواجهة. الخطة كاملة في مستند «خطة الختمات بالحساب».
+
+- **الملكية:** `khatmah.owner_id` (لا يُحذف حساب يملك ختمة) و`members.user_id` (حذف الحساب يبقي الاسم والتقدّم، فيصير اسمًا يديره المشرف). عضوية واحدة للحساب في الختمة.
+- **صفتا الشخص** في `private.profiles`: `time_zone` لموعد التذكير بساعته، و`notify_via` (`auto` أو `push`) لمن له القناتان.
+- **`private.push_subscriptions`:** اشتراكات إشعارات التطبيق، صف لكل جهاز.
+- **`private.channel_of(uid)`:** المكان الوحيد الذي يقرّر قناة التذكير: إشعارات التطبيق إن اختارها وله اشتراك سليم، ثم تيليغرام، ثم إشعارات التطبيق، ثم لا شيء. رقم المحادثة يُقرأ من هوية `custom:zad-telegram` في `auth.identities` (`private.telegram_chat_of`)، ولا يُخزَّن مرة ثانية.
+- **الالتحاق:** `account_me` يستدعي `private.adopt_telegram` عند كل دخول، فتصير عضويات تيليغرام القديمة (`members.tg_chat_id`) لحساب صاحب المحادثة، ويصير مالك الختمة إن كان منظّمها. لا يُنقل أي صف تقدّم. وإن كان قد انضم بحسابه قبل التحاقه يُضمّ صفه الجديد إلى القديم (`private.merge_member_rows`). `account_me` لم تعد `stable` لأنها تكتب.
+- **اسم العضو** هو اسم حسابه، ويتبعه حين يتغيّر (trigger `profiles_sync_member_names`).
 
 ### مراجعة أسبوع النشر الآلي (٣٠ نوفمبر ٢٠٢٦)
 

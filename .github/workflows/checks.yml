@@ -54,6 +54,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Extensions the baseline expects
         run: psql -X -v ON_ERROR_STOP=1 -U supabase_admin -c "create extension if not exists pg_net with schema extensions"
+      - name: Auth tables the image lacks
+        # خدمة Auth تنشئ auth.identities في الإنتاج، والصورة لا تحمله. نسخة بالأعمدة التي نقرؤها.
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -U supabase_admin <<'SQL'
+          create table if not exists auth.identities (
+            id uuid primary key default gen_random_uuid(),
+            provider_id text not null,
+            user_id uuid not null references auth.users (id) on delete cascade,
+            identity_data jsonb not null default '{}',
+            provider text not null,
+            constraint identities_provider_id_provider_unique unique (provider_id, provider));
+          grant all on auth.identities to postgres;
+          SQL
       - name: Build from the repo, compare with production, run tests
         run: scripts/db-test.sh
         env:
