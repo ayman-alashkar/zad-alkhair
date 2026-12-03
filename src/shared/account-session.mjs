@@ -103,3 +103,21 @@ export async function accountDelete(){
   const r=await authFetch("/functions/v1/account-delete",{},token);
   return r.ok;
 }
+
+/* المستخدم من Supabase Auth مع هوياته (طرق الدخول وبياناتها: بريد Google، ومعرّف Telegram). */
+export async function accountUser(){
+  const token=await accountToken();
+  if(!token) return null;
+  const r=await fetch(SB_URL+"/auth/v1/user",{headers:{apikey:API_KEY,Authorization:"Bearer "+token}});
+  return r.ok?r.json():null;
+}
+/* فك ربط طريقة دخول (identity_id من accountUser). Supabase يرفضه إن كانت الطريقة الوحيدة. */
+export async function accountUnlink(identityId){
+  const token=await accountToken();
+  if(!token) return false;
+  const r=await fetch(SB_URL+"/auth/v1/user/identities/"+encodeURIComponent(identityId),
+    {method:"DELETE",headers:{apikey:API_KEY,Authorization:"Bearer "+token}});
+  if(!r.ok) return false;
+  await accountToken(true);
+  return true;
+}

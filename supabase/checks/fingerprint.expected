@@ -16,8 +16,8 @@ function public.account_me() caa1ef1bdc44c4ee1677eeb49203af1c
 function public.account_pull(p_since timestamp with time zone) dbab91a115d5b0f7adac4c5b53c2ca2d
 function public.account_push(p_items jsonb) a529fabb2d98b4765afbdf52bc31492e
 function public.account_set_profile(p_first text, p_family text, p_birth date, p_gender text, p_nationality text, p_phone text) ce0662645b1148dd22952cbf1f6100bd
-function public.account_tg_claim(p_nonce text, p_device text) 190b6f18a4c5bcf72310807ffdd35a8f
-function public.account_tg_confirm(p_nonce text, p_chat bigint, p_first text, p_last text, p_confirm boolean) d57027f04a4553e41c91030efec9a93e
+function public.account_tg_claim(p_nonce text, p_device text) 0fa7cee018aa0e69b173fbacfaf19451
+function public.account_tg_confirm(p_nonce text, p_chat bigint, p_first text, p_last text, p_confirm boolean, p_username text) 5d6355ae456cc3df99e57f8f6cc24a96
 function public.account_tg_start(p_device text) e860c19ceaed1be3397e6a41be5c8687
 function public.add_member(p_code text, p_org_code text, p_id text, p_name text, p_device text) 16bdb35302590b256da81770901c218b
 function public.assign_juz(p_code text, p_org_code text, p_num integer, p_to text, p_device text) 4b3c14086275c732d3d18701604f1660
@@ -81,7 +81,7 @@ function public.update_settings(p_code text, p_org_code text, p_title text, p_de
 sequence public.events_id_seq 81593569211c5a3d949894cf9145a31a
 sequence public.khatmah_creation_log_id_seq 81593569211c5a3d949894cf9145a31a
 table private.account_data f4b9bc8ef56a9c97853ae76056e524a3
-table private.account_tg_requests 3b3d542e01f7d615ffee458ad2d07d8d
+table private.account_tg_requests 8eb51ceccf909ec52cde154566a24a90
 table private.completed_khatmahs c428ae9279cc60c28d99e114220d1f9b
 table private.content_reports 95841e86bacde7222849af547d0f7422
 table private.idp_keys 7ac258ca51d6ce8c4b3f9c3c6af63447

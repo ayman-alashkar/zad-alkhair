@@ -13,7 +13,7 @@ import { ztReadingRender } from "./today.mjs";
 import { esc } from "./format.mjs";
 import { zkArmRootGuard } from "./bootstrap-hooks.mjs";
 import { PHONE_CODES, guessCountry, joinPhone, splitPhone } from "./phone-codes.mjs";
-import { SB_URL, accountDelete, accountRpc, accountSave, accountSession, TELEGRAM_PROVIDER_ID, accountLink, accountSignInWithGoogle, accountSignInWithTelegram, accountSignOut, accountToken } from "../shared/account-session.mjs";
+import { SB_URL, accountDelete, accountRpc, accountSave, accountSession, TELEGRAM_PROVIDER_ID, accountLink, accountSignInWithGoogle, accountSignInWithTelegram, accountSignOut, accountToken, accountUnlink, accountUser } from "../shared/account-session.mjs";
 import { accountSyncNow, accountSyncReset } from "../shared/account-sync.mjs";
 
 const PENDING_KEY="zad:account-tg";
@@ -353,6 +353,8 @@ function showAccount(s){
     ${signInMethods(s)}
     <div class="zc-list">${row("zc-delete","trash","حذف الحساب","danger")}</div>`);
   on("zc-link-tg",()=>startTelegram(true));
+  document.querySelectorAll("[data-unlink]").forEach(b=>b.onclick=()=>unlinkMethod(s,b.dataset.unlink));
+  fillIdentities();
   if(document.getElementById("zc-google")) mountGoogle(true);
   on("zc-rename",()=>editProfile(s));
   on("zc-out",()=>signOut(s,false));
@@ -360,21 +362,52 @@ function showAccount(s){
   on("zc-delete",()=>deleteAccount(s));
   refreshAccount(s);
 }
-/* «طرق الدخول»: Telegram وGoogle بشكل قائمة الإعدادات. المربوطة عليها «مربوط»، والأخرى زر «ربط»
-   صغير (لـGoogle زرها الرسمي ممدود فوقه شفافًا، كما في شاشة الدخول). */
+/* «طرق الدخول»: Telegram وGoogle بشكل قائمة الإعدادات، وتحت كل منهما الحساب المربوط (المعرّف أو
+   البريد). المربوطة عليها علامة ✓، وحين تكون الاثنتان مربوطتين يظهر «فك الربط» (لا تُفك الوحيدة).
+   وغير المربوطة زر «ربط» صغير (لـGoogle زرها الرسمي ممدود فوقه شفافًا، كما في شاشة الدخول). */
+const CHECK='<span class="zc-check" aria-label="مربوط"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 12.5 3.6 3.6 7.4-8.2"/></svg></span>';
 function signInMethods(s){
   const has=p=>(s.providers||[]).includes(p);
-  const linked='<span class="zc-linked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>مربوط</span>';
-  const tg=has(TELEGRAM_PROVIDER_ID)?linked:'<button class="zc-pill" id="zc-link-tg" type="button">ربط</button>';
-  const google=has("google")?linked:`<span class="zc-google-wrap zc-pill-wrap">
+  const both=has(TELEGRAM_PROVIDER_ID)&&has("google");
+  const end=(p,link)=>has(p)?`${both?`<button class="zc-unlink" type="button" data-unlink="${p}">فك الربط</button>`:""}${CHECK}`:link;
+  const tgLink='<button class="zc-pill" id="zc-link-tg" type="button">ربط</button>';
+  const googleLink=`<span class="zc-google-wrap zc-pill-wrap">
       <span class="zc-google-face zc-pill" aria-hidden="true">ربط</span>
       <span class="zc-google" id="zc-google" aria-label="ربط Google بحسابك"></span></span>`;
+  const line=(p,icon,cls,name,link)=>`<div class="zc-method"><span class="zc-method-icon${cls}">${icon}</span>
+      <span class="zc-method-text"><b>${name}</b><small data-sub="${p}"></small></span>${end(p,link)}</div>`;
   return `<div class="zc-methods">
     <p class="zc-section">طرق الدخول</p>
     <div class="zc-list">
-      <div class="zc-method"><span class="zc-method-icon tg">${TG_ICON}</span><span>Telegram</span>${tg}</div>
-      <div class="zc-method"><span class="zc-method-icon">${GOOGLE_G}</span><span>Google</span>${google}</div>
+      ${line(TELEGRAM_PROVIDER_ID,TG_ICON," tg","Telegram",tgLink)}
+      ${line("google",GOOGLE_G,"","Google",googleLink)}
     </div></div>`;
+}
+/* الحساب المربوط بكل طريقة، من هويات Supabase. */
+let identities=[];
+async function fillIdentities(){
+  let user=null;
+  try{ user=await accountUser(); }catch(_){ }
+  if(!user||!Array.isArray(user.identities)) return;
+  identities=user.identities;
+  for(const it of identities){
+    const d=it.identity_data||{};
+    const label=it.provider==="google"?(d.email||user.email||""):d.preferred_username?"@"+d.preferred_username:(d.name||"");
+    const el=document.querySelector(`.zc-method small[data-sub="${it.provider}"]`);
+    if(el) el.textContent=label;
+  }
+}
+async function unlinkMethod(s,provider){
+  const it=identities.find(x=>x.provider===provider);
+  const name=provider==="google"?"Google":"Telegram";
+  const note=provider==="google"?"ستدخل حسابك بعدها بـTelegram وحده.":"ستدخل حسابك بعدها بـGoogle وحده، ولن تصلك تذكيرات الختمات عبر الحساب.";
+  if(!it) return toast("تعذّر الآن، حاول بعد قليل");
+  if(!await appConfirm(note,{title:`فك ربط ${name}`,ok:"فك الربط"})) return;
+  if(!await accountUnlink(it.identity_id)) return toast("تعذّر فك الربط الآن");
+  let me=null;
+  try{ me=await accountRpc("account_me"); }catch(_){ }
+  showAccount(accountSave(null,me));
+  toast(`فُك ربط ${name}`);
 }
 /* الاسم قد يُعدَّل من جهاز آخر، والجلسة قد تُلغى منه: يُسأل الخادم عند كل فتح. */
 async function refreshAccount(s){

@@ -58,7 +58,7 @@ async function claim(req: Request) {
   const name = [r.first, r.last].filter(Boolean).join(" ");
   const token = await signToken({
     iss: ISSUER, aud: CLIENT_ID, sub: String(r.chat), iat: now, exp: now + TOKEN_SECONDS,
-    ...(name ? { name } : {}), ...(r.first ? { given_name: r.first } : {}), ...(r.last ? { family_name: r.last } : {}),
+    ...(name ? { name } : {}), ...(r.username ? { preferred_username: r.username } : {}), ...(r.first ? { given_name: r.first } : {}), ...(r.last ? { family_name: r.last } : {}),
   }, await signingKey());
   return json({ ok: true, id_token: token, memberships: r.memberships ?? [] });
 }
@@ -77,7 +77,7 @@ Deno.serve(async req => {
         subject_types_supported: ["public"],
         id_token_signing_alg_values_supported: ["RS256"],
         scopes_supported: ["openid", "profile"],
-        claims_supported: ["sub", "name", "given_name", "family_name"],
+        claims_supported: ["sub", "name", "given_name", "family_name", "preferred_username"],
       }, 200, "public, max-age=3600");
     }
     if (path === "/jwks") return json({ keys: (await rpc("idp_keys_public")) ?? [] }, 200, "public, max-age=600");
