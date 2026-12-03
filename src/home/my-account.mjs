@@ -3,7 +3,7 @@
    الدخول مثل «ادخل عبر تيليغرام» في الختمات (telegram.mjs): طلب من القاعدة، ثم تأكيد
    بزر في البوت، ثم سؤال القاعدة حتى يصل التأكيد. الطلب المعلّق يُحفظ ليُستأنف إن
    أعاد المتصفح تحميل الصفحة عند العودة من تيليغرام. */
-import { BOT_USERNAME } from "./config.mjs";
+import { BOT_USERNAME, GOOGLE_CLIENT_ID } from "./config.mjs";
 import { TG_ICON, appConfirm, toast } from "./ui.mjs";
 import { rpc } from "./api.mjs";
 import { deviceId } from "./identity.mjs";
@@ -13,7 +13,7 @@ import { ztReadingRender } from "./today.mjs";
 import { esc } from "./format.mjs";
 import { zkArmRootGuard } from "./bootstrap-hooks.mjs";
 import { PHONE_CODES, guessCountry, joinPhone, splitPhone } from "./phone-codes.mjs";
-import { SB_URL, accountDelete, accountRpc, accountSave, accountSession, accountSignInWithTelegram, accountSignOut } from "../shared/account-session.mjs";
+import { SB_URL, accountDelete, accountRpc, accountSave, accountSession, accountSignInWithGoogle, accountSignInWithTelegram, accountSignOut } from "../shared/account-session.mjs";
 import { accountSyncNow, accountSyncReset } from "../shared/account-sync.mjs";
 
 const PENDING_KEY="zad:account-tg";
@@ -98,8 +98,51 @@ function showSignedOut(){
       <p class="zc-sub">قراءتك وعلاماتك وتفضيلاتك معك على كل أجهزتك</p>
     </div>
     <button class="zc-tg" id="zc-tg" type="button">${TG_ICON}<span>ادخل عبر تيليغرام</span></button>
+    <div class="zc-google" id="zc-google" aria-label="الدخول بحساب Google"></div>
     <p class="zc-note">التطبيق كله يعمل دون حساب</p>`);
   on("zc-tg",startTelegram);
+  mountGoogle();
+}
+
+/* ── Google: زر Google الرسمي (Google Identity Services) يعطي رمز هوية في نافذة فوق الصفحة،
+   فيعطيه المتصفح Supabase Auth. nonce عشوائي: بصمته لـGoogle، وأصله لـSupabase. ── */
+let gisLoading=null;
+function loadGis(){
+  if(window.google&&window.google.accounts&&window.google.accounts.id) return Promise.resolve();
+  if(!gisLoading) gisLoading=new Promise((resolve,reject)=>{
+    const script=document.createElement("script");
+    script.src="https://accounts.google.com/gsi/client";script.async=true;
+    script.onload=()=>resolve();script.onerror=()=>{gisLoading=null;reject(new Error("gis"));};
+    document.head.appendChild(script);
+  });
+  return gisLoading;
+}
+async function mountGoogle(){
+  const host=document.getElementById("zc-google");
+  if(!host) return;
+  const raw=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+  const hashed=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(raw))),b=>b.toString(16).padStart(2,"0")).join("");
+  try{ await loadGis(); }catch(_){ host.hidden=true; return; }
+  if(!document.body.contains(host)) return;
+  const id=window.google.accounts.id;
+  id.initialize({client_id:GOOGLE_CLIENT_ID,nonce:hashed,ux_mode:"popup",use_fedcm_for_button:true,
+    callback:response=>finishGoogle(response.credential,raw)});
+  const dark=document.documentElement.dataset.zkTheme==="dark";
+  id.renderButton(host,{type:"standard",theme:dark?"filled_black":"outline",size:"large",shape:"pill",
+    text:"signin_with",locale:"ar",logo_alignment:"center",width:Math.min(400,host.clientWidth||320)});
+}
+async function finishGoogle(credential,nonce){
+  let tokens;
+  try{ tokens=await accountSignInWithGoogle(credential,nonce); }
+  catch(_){ return toast("تعذّر الدخول الآن، حاول بعد قليل"); }
+  const s=await signedIn(tokens);
+  if(!s.complete){
+    const meta=(tokens.user&&tokens.user.user_metadata)||{};
+    const parts=String(meta.full_name||meta.name||"").trim().split(/\s+/);
+    return editProfile({...s,first:s.first||parts[0]||"",family:s.family||parts.slice(1).join(" ")},true);
+  }
+  showAccount(s);
+  toast("أهلًا بك");
 }
 
 async function startTelegram(){
@@ -238,9 +281,10 @@ function bindProfileForm(onSubmit){
   (el("zc-first").value?el("zc-family"):el("zc-first")).focus({preventScroll:true});
 }
 const PROVIDER_NAMES={"custom:zad-telegram":"تيليغرام",google:"Google",email:"البريد"};
+const GOOGLE_ICON='<svg class="tgicon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3zM12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22zM6.4 14a6 6 0 0 1 0-3.9V7.5H3.1a10 10 0 0 0 0 9zM12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5L6.4 10C7.2 7.8 9.4 6 12 6z"/></svg>';
 function showAccount(s){
   if(!s.complete) return editProfile(s,true);
-  const chips=(s.providers||[]).map(p=>`<span class="zc-chip">${p==="custom:zad-telegram"?TG_ICON:""}${esc(PROVIDER_NAMES[p]||p)}</span>`).join("");
+  const chips=(s.providers||[]).map(p=>`<span class="zc-chip">${p==="custom:zad-telegram"?TG_ICON:p==="google"?GOOGLE_ICON:""}${esc(PROVIDER_NAMES[p]||p)}</span>`).join("");
   show("حسابي",`<div class="zc-hero">
       <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
       <h3 class="zc-name" id="zc-name">${esc(s.first)} ${esc(s.family)}</h3>

@@ -5,7 +5,7 @@ name: Supabase Auth config
 on:
   workflow_dispatch:
   push:
-    branches: [main, account-google]
+    branches: [main]
     paths: ['supabase/auth/**', '.github/workflows/auth-config.yml']
 permissions:
   contents: read

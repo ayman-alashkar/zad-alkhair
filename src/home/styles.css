@@ -1732,3 +1732,5 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-privacy>svg{width:20px;height:20px;flex:none;margin-top:2px;fill:none;stroke:var(--zt-gold);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .zc-privacy strong{display:block;font-size:13px;color:var(--zt-ink)}
 .zc-privacy p{margin:2px 0 0;font-size:12px;line-height:1.8;color:var(--zt-muted)}
+.zc-google{display:flex;justify-content:center;min-height:44px}
+.zc-google[hidden]{display:none}
