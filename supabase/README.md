@@ -34,7 +34,7 @@
 2. تقارن بصمتها بـ`fingerprint.expected`. أي فرق يُفشل الفحص.
 3. تشغّل كل ملف في `tests/` داخل معاملة واحدة تُلغى في آخرها. الاختبار ينجح إن انتهى بـ`ALL_TESTS_PASSED`.
 
-للتشغيل محليًا على PostgreSQL عادي: `ZAD_DB_PRE=<ملف بدائل للأدوار وschemas: net وrealtime وvault> scripts/db-test.sh` مع متغيرات الاتصال المعتادة (`PGHOST` وغيرها).
+للتشغيل محليًا على PostgreSQL عادي: `ZAD_DB_PRE=<ملف بدائل للأدوار وschemas: net وrealtime وvault، وauth بجدولَي users وidentities> scripts/db-test.sh` مع متغيرات الاتصال المعتادة (`PGHOST` وغيرها).
 
 ### خطوات أي تغيير في القاعدة أو الوظائف (منذ ٢٤ نوفمبر)
 

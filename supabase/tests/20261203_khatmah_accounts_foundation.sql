@@ -1,16 +1,6 @@
 -- الختمات بالحساب، الخطوة ١ (٢٠٢٦١٢٠٣): القناة، والالتحاق بالعضويات القديمة دون أن يضيع تقدّم،
 -- واسم العضو من الحساب، والدمج حين يكون الشخص قد انضم بحسابه، والصلاحيات.
 do $$
-begin
-  -- صورة Supabase في CI قد لا تحمل جدول الهويات (تنشئه خدمة Auth)؛ نسخة دنيا داخل المعاملة تكفي.
-  if to_regclass('auth.identities') is null then
-    execute 'create table auth.identities (id uuid primary key default gen_random_uuid(),
-               user_id uuid not null references auth.users (id) on delete cascade,
-               provider text not null, provider_id text not null, identity_data jsonb)';
-  end if;
-end $$;
-
-do $$
 declare
   u1 constant uuid := '00000000-0000-4000-8000-0000000000a1';
   u2 constant uuid := '00000000-0000-4000-8000-0000000000a2';
