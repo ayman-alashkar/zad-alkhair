@@ -34,8 +34,9 @@ jobs:
           if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing"; exit 1; fi
           echo "all four secrets are set"
       - name: Site URL and allowed redirects
+        # يحتاج رمز وصول بصلاحية auth_config_write؛ رمز النشر لا يملكها، فيُستعمل SUPABASE_AUTH_TOKEN إن وُجد.
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_AUTH_TOKEN || secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           body=$(jq -c . supabase/auth/config.json)
           code=$(curl -sS -o /tmp/out -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
@@ -44,6 +45,7 @@ jobs:
           if [ "${code:0:1}" = 2 ]; then jq '{site_url, uri_allow_list}' /tmp/out; else head -c 600 /tmp/out; echo; fi
           [ "${code:0:1}" = 2 ]
       - name: Telegram provider
+        if: ${{ !cancelled() }}
         env:
           KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           CLIENT_ID: ${{ secrets.TELEGRAM_OIDC_CLIENT_ID }}
