@@ -1732,5 +1732,10 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-privacy>svg{width:20px;height:20px;flex:none;margin-top:2px;fill:none;stroke:var(--zt-gold);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .zc-privacy strong{display:block;font-size:13px;color:var(--zt-ink)}
 .zc-privacy p{margin:2px 0 0;font-size:12px;line-height:1.8;color:var(--zt-muted)}
-.zc-google{display:flex;justify-content:center;min-height:44px}
-.zc-google[hidden]{display:none}
+/* زر Google: شكل بحجم زر تيليغرام، وزر Google الرسمي ممدود فوقه شفافًا يتلقى الضغطة. */
+.zc-google-wrap{position:relative;width:100%;min-height:52px;border-radius:16px;overflow:hidden}
+.zc-google-wrap[hidden]{display:none}
+.zc-google-face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--zt-line);
+  border-radius:16px;background:#fff;color:#1F1F1F;font-size:15px;font-weight:600;pointer-events:none}
+.zc-google-face .tgicon{width:20px;height:20px}
+.zc-google{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:flex-start;opacity:.01;transform-origin:0 0}

@@ -26,6 +26,8 @@ const ICONS={
   outAll:`<rect x="3" y="4" width="13" height="10" rx="2"/><path d="M8 18h3M17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V9"/>`,
   trash:`<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>`
 };
+const GOOGLE_ICON='<svg class="tgicon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3zM12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22zM6.4 14a6 6 0 0 1 0-3.9V7.5H3.1a10 10 0 0 0 0 9zM12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5L6.4 10C7.2 7.8 9.4 6 12 6z"/></svg>';
+const GOOGLE_G='<svg class="tgicon" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.6l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.2-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
 const CHEV=`<svg class="zc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>`;
 const row=(id,icon,label,cls="")=>`<button class="zc-row${cls?" "+cls:""}" id="${id}" type="button">
   <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg><span>${label}</span>${cls?"":CHEV}</button>`;
@@ -98,7 +100,10 @@ function showSignedOut(){
       <p class="zc-sub">قراءتك وعلاماتك وتفضيلاتك معك على كل أجهزتك</p>
     </div>
     <button class="zc-tg" id="zc-tg" type="button">${TG_ICON}<span>ادخل عبر تيليغرام</span></button>
-    <div class="zc-google" id="zc-google" aria-label="الدخول بحساب Google"></div>
+    <div class="zc-google-wrap">
+      <span class="zc-google-face" aria-hidden="true">${GOOGLE_G}<span>ادخل بحساب Google</span></span>
+      <div class="zc-google" id="zc-google" aria-label="ادخل بحساب Google"></div>
+    </div>
     <p class="zc-note">التطبيق كله يعمل دون حساب</p>`);
   on("zc-tg",startTelegram);
   mountGoogle();
@@ -122,24 +127,42 @@ async function mountGoogle(){
   if(!host) return;
   const raw=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
   const hashed=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(raw))),b=>b.toString(16).padStart(2,"0")).join("");
-  try{ await loadGis(); }catch(_){ host.hidden=true; return; }
+  try{ await loadGis(); }catch(_){ host.parentElement.hidden=true; return; }
   if(!document.body.contains(host)) return;
   const id=window.google.accounts.id;
   id.initialize({client_id:GOOGLE_CLIENT_ID,nonce:hashed,ux_mode:"popup",use_fedcm_for_button:true,
     callback:response=>finishGoogle(response.credential,raw)});
-  const dark=document.documentElement.dataset.zkTheme==="dark";
-  id.renderButton(host,{type:"standard",theme:dark?"filled_black":"outline",size:"large",shape:"pill",
-    text:"signin_with",locale:"ar",logo_alignment:"center",width:Math.min(400,host.clientWidth||320)});
+  /* زر Google الرسمي يُرسم بأبعاده هو (أقصى عرضه ٤٠٠ وارتفاعه ٤٤)؛ فيُمدّ شفافًا فوق زر بشكل
+     زر تيليغرام وحجمه، فتقع الضغطة عليه هو. */
+  const wrap=host.parentElement;
+  id.renderButton(host,{type:"standard",theme:"outline",size:"large",shape:"pill",text:"signin_with",locale:"ar",
+    width:Math.min(400,Math.round(wrap.clientWidth||320))});
+  const fit=()=>{
+    const frame=host.firstElementChild;
+    if(!frame||!document.body.contains(wrap)) return;
+    const w=frame.offsetWidth||1,h=frame.offsetHeight||1;
+    host.style.transform=`scale(${wrap.clientWidth/w},${wrap.clientHeight/h})`;
+  };
+  setTimeout(fit,300);setTimeout(fit,1200);
 }
+/* العودة من نافذة Google: تُرسم الشاشة بعد أن تعود الصفحة ظاهرة، فبعض المتصفحات على الهاتف لا
+   ترسم ما تغيّر والصفحة خلف النافذة، فتبقى فارغة حتى التحديث. */
+const whenVisible=()=>document.visibilityState==="visible"?Promise.resolve():
+  new Promise(resolve=>document.addEventListener("visibilitychange",function on(){ if(document.visibilityState==="visible"){ document.removeEventListener("visibilitychange",on); resolve(); } }));
+const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 async function finishGoogle(credential,nonce){
   let tokens;
   try{ tokens=await accountSignInWithGoogle(credential,nonce); }
   catch(_){ return toast("تعذّر الدخول الآن، حاول بعد قليل"); }
   const s=await signedIn(tokens);
+  await whenVisible(); await nextFrame();
+  const screenEl=document.getElementById("zc-screen");
+  if(screenEl) screenEl.scrollTop=0;
   if(!s.complete){
+    /* من Google: الاسم والكنية فقط؛ الميلاد والجنس والهاتف لا تعطيها Google دون مراجعة خاصة. */
     const meta=(tokens.user&&tokens.user.user_metadata)||{};
     const parts=String(meta.full_name||meta.name||"").trim().split(/\s+/);
-    return editProfile({...s,first:s.first||parts[0]||"",family:s.family||parts.slice(1).join(" ")},true);
+    return editProfile({...s,first:s.first||meta.given_name||parts[0]||"",family:s.family||meta.family_name||parts.slice(1).join(" ")},true,false);
   }
   showAccount(s);
   toast("أهلًا بك");
@@ -257,7 +280,7 @@ function profileForm(v,submit){
     </form>
     <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`;
 }
-function bindProfileForm(onSubmit){
+function bindProfileForm(onSubmit,focus=true){
   const form=document.getElementById("zc-form"),button=document.getElementById("zc-save");
   const el=id=>document.getElementById(id);
   const value=()=>{
@@ -278,10 +301,9 @@ function bindProfileForm(onSubmit){
     button.disabled=true;
     try{ await onSubmit(v); }finally{ if(document.body.contains(button)) sync(); }
   };
-  (el("zc-first").value?el("zc-family"):el("zc-first")).focus({preventScroll:true});
+  if(focus) (el("zc-first").value?el("zc-family"):el("zc-first")).focus({preventScroll:true});
 }
 const PROVIDER_NAMES={"custom:zad-telegram":"تيليغرام",google:"Google",email:"البريد"};
-const GOOGLE_ICON='<svg class="tgicon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3zM12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22zM6.4 14a6 6 0 0 1 0-3.9V7.5H3.1a10 10 0 0 0 0 9zM12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5L6.4 10C7.2 7.8 9.4 6 12 6z"/></svg>';
 function showAccount(s){
   if(!s.complete) return editProfile(s,true);
   const chips=(s.providers||[]).map(p=>`<span class="zc-chip">${p==="custom:zad-telegram"?TG_ICON:p==="google"?GOOGLE_ICON:""}${esc(PROVIDER_NAMES[p]||p)}</span>`).join("");
@@ -321,7 +343,7 @@ async function refreshAccount(s){
 }
 
 /* تعديل البيانات، أو إكمالها لحساب أُنشئ قبل أن تصير إلزامية (first). */
-function editProfile(s,first=false){
+function editProfile(s,first=false,focus=true){
   show(first?"أكمل بياناتك":"تعديل البيانات",profileForm(s,"حفظ"));
   on("zc-cancel",()=>first?zcClose():showAccount(s));
   bindProfileForm(async v=>{
@@ -330,7 +352,7 @@ function editProfile(s,first=false){
     if(!ok) return toast("تعذّر الحفظ الآن");
     showAccount(accountSave(null,{first_name:v.first,family_name:v.family,birth_date:v.birth,gender:v.gender,nationality:v.nationality,phone:v.phone,complete:true,providers:s.providers}));
     toast("حُفظ");
-  });
+  },focus);
 }
 
 async function signOut(s,everywhere){
