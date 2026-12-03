@@ -1623,6 +1623,38 @@ test("jumping from the index records the place left in recent visits", async () 
 
 /* ربط تيليغرام بحساب دخل بـGoogle: زر البوت نفسه، ثم رمز الهوية مع link_identity بجلسة الحساب،
    فتظهر طريقتا الدخول ويختفي زر الربط. */
+test("the Google link button covers its pill and every account button shows a press", async () => {
+  const session = JSON.stringify({ access_token: "access", refresh_token: "refresh", expires_at: Math.floor(Date.now() / 1000) + 3600,
+    user_id: "u-1", first: "سالم", family: "العلي", providers: ["custom:zad-telegram"], complete: true });
+  const { page, errors, context } = await appPage({ storage: { "zad:account": session }, rpc: {
+    account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] } } });
+  const reply = (route, body) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  await context.route(/\/rpc\/account_me/, route => reply(route, { complete: true, first_name: "سالم", family_name: "العلي", birth_date: "1990-01-01",
+    gender: "m", nationality: "SY", phone: "+963944000111", providers: ["custom:zad-telegram"] }));
+  /* بديل زر Google الرسمي: لا يصغر عن ٢٢٠×٤٤ كالحقيقي، ويُرسم بعد لحظة كإطاره. */
+  await context.route(/accounts\.google\.com\/gsi\/client/, route => route.fulfill({ status: 200, contentType: "text/javascript", body: `
+    window.google={accounts:{id:{initialize(){},renderButton(host){setTimeout(()=>{const b=document.createElement("div");
+      b.id="fake-gsi";b.style.cssText="width:220px;height:44px;flex:none";host.appendChild(b);},50);}}}};` }));
+  await page.goto(`${BASE}/`, { waitUntil: "load" });
+  await page.click("#zt-menu-btn");
+  await page.click("#zt-account");
+  await page.waitForSelector("#fake-gsi");
+  await page.waitForTimeout(400);
+  const hits = await page.evaluate(() => {
+    const r = document.querySelector(".zc-pill-wrap").getBoundingClientRect();
+    return [[.15, .5], [.5, .5], [.85, .5]].map(([x, y]) => document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)?.id || "");
+  });
+  assert.deepEqual(hits, ["fake-gsi", "fake-gsi", "fake-gsi"], "a press anywhere on «ربط» reaches the Google button");
+  const pressed = await page.evaluate(() => {
+    const b = document.getElementById("zc-rename");
+    b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    return b.classList.contains("zc-down");
+  });
+  assert.equal(pressed, true, "an account button shows a press");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test("a Google account links Telegram from my account", async () => {
   const nonce = "abcdefabcdefabcdefabcdefabcdef12";
   let linked = false, linkBody = null, linkAuth = null, claims = 0;

@@ -1784,9 +1784,10 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
   border-radius:16px;background:#fff;color:#1F1F1F;font-size:15px;font-weight:600;pointer-events:none}
 .zc-google-face .tgicon{width:20px;height:20px}
 /* أثر الضغطة فوري: التركيز ينتقل إلى إطار Google مع اللمسة نفسها (:focus-within). */
-.zc-google-wrap:focus-within .zc-google-face,.zc-google-face.pressed{transform:scale(.97);background:#E8EAED;transition:none}
 .zc-google-face{transition:transform .2s ease,background-color .2s ease}
-.zc-google{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:flex-start;opacity:.01;transform-origin:0 0}
+/* direction:ltr: زر Google يبدأ من الحافة اليسرى كمركز تصغيره (transform-origin)، وإلا بدأ من اليمين
+   في الصفحة العربية، فخرج معظمه عن زر «ربط» الصغير ولم تقع عليه الضغطة. */
+.zc-google{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:flex-start;direction:ltr;opacity:.01;transform-origin:0 0}
 .zc-chips{display:flex;flex-wrap:nowrap;justify-content:center;gap:6px}
 .zc-section{margin:6px 6px 8px;font-size:12.5px;font-weight:600;color:var(--zt-muted)}
 .zc-method{display:flex;align-items:center;gap:12px;min-height:58px;padding:0 16px;font-size:14.5px;color:var(--zt-ink)}
@@ -1805,10 +1806,25 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-method-icon.tg .tgicon{width:16px;height:16px}
 .zc-pill{display:inline-flex;align-items:center;justify-content:center;min-width:64px;height:32px;padding:0 14px;border:1px solid var(--zt-gold);
   border-radius:999px;background:transparent;color:var(--zt-gold);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
-.zc-pill:active{background:var(--zt-gold-soft)}
+
 .zc-google-wrap.zc-pill-wrap{width:64px;min-height:32px;height:32px;border-radius:999px;flex:none}
 .zc-pill-wrap .zc-google-face.zc-pill{position:absolute;inset:0;border:1px solid var(--zt-gold);background:transparent;color:var(--zt-gold)}
-.zc-pill-wrap:focus-within .zc-google-face.zc-pill{background:var(--zt-gold-soft);transform:scale(.96)}
+/* أثر الضغطة: واحد لأزرار «حسابي» كلها، فوري عند اللمس (zc-down يبقى لحظة حتى في اللمسة السريعة). */
+#zc-body :is(button,a,.zc-seg-opt span){transition:transform .18s ease,background-color .18s ease,opacity .18s ease,filter .18s ease}
+#zc-body :is(button,a,.zc-seg-opt span):active,#zc-body .zc-down{transition:none}
+.zc-tg:is(:active,.zc-down){transform:scale(.97);filter:brightness(.9)}
+.zc-google-wrap:focus-within .zc-google-face,.zc-google-face.zc-down{transform:scale(.97);background:#E8EAED;transition:none}
+.zc-row:is(:active,.zc-down){background:var(--zt-gold-soft)}
+.zc-pill:is(:active,.zc-down),.zc-pill-wrap:focus-within .zc-google-face.zc-pill,.zc-pill-wrap .zc-google-face.zc-pill.zc-down{background:var(--zt-gold-soft);transform:scale(.93)}
+.zc-unlink:is(:active,.zc-down),.zc-cancel:is(:active,.zc-down){opacity:.55;transform:scale(.95)}
+.zc-form .zt-btn:is(:active,.zc-down):not(:disabled){transform:scale(.98);filter:brightness(.92)}
+/* انتظار الخادم: الزر معطل، ونصه يخفت، ودائرة تدور مكانه. */
+#zc-body .zc-wait{position:relative;color:transparent !important;pointer-events:none}
+#zc-body .zc-wait>*{visibility:hidden}
+#zc-body .zc-wait::after{content:"";position:absolute;inset:0;margin:auto;width:16px;height:16px;border-radius:50%;
+  border:2px solid var(--zt-gold);border-inline-end-color:transparent;animation:zc-spin .7s linear infinite}
+#zc-body .zc-tg.zc-wait::after{border-color:#fff;border-inline-end-color:transparent;width:20px;height:20px}
+@keyframes zc-spin{to{transform:rotate(1turn)}}
 </style>
 
 
@@ -5804,7 +5820,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       document.body.appendChild(host);
       const input = host.querySelector("#org-code-input");
       const okBtn = host.querySelector("[data-code-ok]");
-      let settled = false, busy = false;
+      let settled = false, busy2 = false;
       const done = (value) => {
         if (settled) return;
         settled = true;
@@ -5813,10 +5829,10 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
         resolve(value);
       };
       const submit = async () => {
-        if (busy) return;
+        if (busy2) return;
         const oc = norm(input.value);
         if (!oc) return toast("أدخل الرمز");
-        busy = true;
+        busy2 = true;
         okBtn.disabled = true;
         try {
           const r = await rpc("sign_in", {
@@ -5834,7 +5850,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
         } catch (e) {
           toast("تعذّر الاتصال");
         } finally {
-          busy = false;
+          busy2 = false;
           okBtn.disabled = false;
         }
       };
@@ -7636,6 +7652,32 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       zkArmRootGuard();
     }
   }
+  function pressFx(el) {
+    el.classList.add("zc-down");
+    clearTimeout(el._zcDown);
+    el._zcDown = setTimeout(() => el.classList.remove("zc-down"), 220);
+  }
+  function busy(button) {
+    if (!button || !document.body.contains(button)) return () => {
+    };
+    button.classList.add("zc-wait");
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    return () => {
+      button.classList.remove("zc-wait");
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    };
+  }
+  function bindPress() {
+    const body = document.getElementById("zc-body");
+    if (!body || body._zcPress) return;
+    body._zcPress = true;
+    body.addEventListener("pointerdown", (e) => {
+      const el = e.target.closest && e.target.closest("button,a,.zc-seg-opt span");
+      if (el && body.contains(el) && !el.disabled) pressFx(el);
+    });
+  }
   function zcClose() {
     const s = screen();
     if (!s || s.hidden) return false;
@@ -7680,7 +7722,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       <div class="zc-google" id="zc-google" aria-label="ادخل بحساب Google"></div>
     </div>
     <p class="zc-note">كل ميزات زاد الخير تعمل دون حساب، مجانًا ودون إعلانات.<br>والحساب يحفظ علاماتك وتظليلاتك وتعليقاتك وإعدادات المواقيت، فتجدها على كل أجهزتك ولا تُمحى إن غيّرت جهازك.</p>`);
-    on("zc-tg", startTelegram);
+    on("zc-tg", (e) => startTelegram(false, e.currentTarget));
     mountGoogle();
   }
   var gisLoading = null;
@@ -7693,11 +7735,8 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     window.addEventListener("blur", () => {
       if (!(document.activeElement && document.activeElement.closest && document.activeElement.closest("#zc-google"))) return;
       googleAt = Date.now();
-      const face = document.querySelector(".zc-google-face");
-      if (face) {
-        face.classList.add("pressed");
-        setTimeout(() => face.classList.remove("pressed"), 260);
-      }
+      const face = document.activeElement.closest(".zc-google-wrap")?.querySelector(".zc-google-face");
+      if (face) pressFx(face);
     });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden" && zcIsOpen()) mark();
@@ -7754,6 +7793,23 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       const w = frame.offsetWidth || 1, h = frame.offsetHeight || 1;
       host.style.transform = `scale(${wrap.clientWidth / w},${wrap.clientHeight / h})`;
     };
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(() => {
+        if (!document.body.contains(wrap)) return ro.disconnect();
+        fit();
+      });
+      ro.observe(wrap);
+      new MutationObserver((_, mo) => {
+        const f = host.firstElementChild;
+        if (f) {
+          ro.observe(f);
+          fit();
+          mo.disconnect();
+        }
+      }).observe(host, { childList: true });
+      if (host.firstElementChild) ro.observe(host.firstElementChild);
+    }
+    fit();
     setTimeout(fit, 300);
     setTimeout(fit, 1200);
   }
@@ -7777,14 +7833,16 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     }
     location.replace(location.pathname + "?account");
   }
-  async function startTelegram(link = false) {
+  async function startTelegram(link = false, button = null) {
     const w = window.open("about:blank", "_blank");
     if (w) w.opener = null;
+    const done = busy(button);
     let nonce = null;
     try {
       nonce = await rpc("account_tg_start", { p_device: deviceId() });
     } catch (_) {
     }
+    done();
     if (typeof nonce !== "string" || !/^[0-9a-f]{32}$/.test(nonce)) {
       if (w) w.close();
       return toast("تعذّر الآن، حاول بعد قليل");
@@ -7999,8 +8057,8 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     </div>
     ${signInMethods(s)}
     <div class="zc-list">${row("zc-delete", "trash", "حذف الحساب", "danger")}</div>`);
-    on("zc-link-tg", () => startTelegram(true));
-    document.querySelectorAll("[data-unlink]").forEach((b) => b.onclick = () => unlinkMethod(s, b.dataset.unlink));
+    on("zc-link-tg", (e) => startTelegram(true, e.currentTarget));
+    document.querySelectorAll("[data-unlink]").forEach((b) => b.onclick = () => unlinkMethod(s, b.dataset.unlink, b));
     fillIdentities();
     if (document.getElementById("zc-google")) mountGoogle(true);
     on("zc-rename", () => editProfile(s));
@@ -8043,13 +8101,16 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       if (el) el.textContent = label;
     }
   }
-  async function unlinkMethod(s, provider) {
+  async function unlinkMethod(s, provider, button) {
     const it = identities.find((x) => x.provider === provider);
     const name = provider === "google" ? "Google" : "Telegram";
     const note = provider === "google" ? "ستدخل حسابك بعدها بـTelegram وحده." : "ستدخل حسابك بعدها بـGoogle وحده، ولن تصلك تذكيرات الختمات عبر الحساب.";
     if (!it) return toast("تعذّر الآن، حاول بعد قليل");
     if (!await appConfirm(note, { title: `فك ربط ${name}`, ok: "فك الربط" })) return;
-    if (!await accountUnlink(it.identity_id)) return toast("تعذّر فك الربط الآن");
+    const done = busy(button);
+    const ok = await accountUnlink(it.identity_id);
+    done();
+    if (!ok) return toast("تعذّر فك الربط الآن");
     let me = null;
     try {
       me = await accountRpc("account_me");
@@ -8124,6 +8185,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   function initMyAccount() {
     syncMenu();
     watchGoogle();
+    bindPress();
     document.getElementById("zt-account")?.addEventListener("click", () => {
       document.getElementById("zt-menu").hidden = true;
       document.getElementById("zt-menu-btn")?.setAttribute("aria-expanded", "false");
