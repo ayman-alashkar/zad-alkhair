@@ -28,3 +28,6 @@ verify_jwt = false
 
 [functions.report-notify]
 verify_jwt = false
+
+[functions.telegram-idp]
+verify_jwt = false
