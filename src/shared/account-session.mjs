@@ -39,12 +39,27 @@ const authFetch=(path,body,token)=>fetch(SB_URL+path,{method:"POST",
   headers:{"Content-Type":"application/json",apikey:API_KEY,...(token?{Authorization:"Bearer "+token}:{})},
   body:body==null?undefined:JSON.stringify(body)});
 
-/* رمز تيليغرام من telegram-idp ← جلسة Supabase. */
-export async function accountSignInWithTelegram(idToken){
-  const r=await authFetch("/auth/v1/token?grant_type=id_token",{provider:TELEGRAM_PROVIDER,id_token:idToken});
+/* رمز هوية ← جلسة Supabase: من telegram-idp (زر البوت)، أو من زر Google (مع nonce الخام). */
+async function signInWithIdToken(provider,idToken,nonce){
+  const r=await authFetch("/auth/v1/token?grant_type=id_token",{provider,id_token:idToken,...(nonce?{nonce}:{})});
   if(!r.ok) throw new Error("sign-in "+r.status);
   return r.json();
 }
+export const accountSignInWithTelegram=idToken=>signInWithIdToken(TELEGRAM_PROVIDER,idToken);
+/* ربط طريقة دخول ثانية بالحساب الحالي (رمز هوية مع link_identity). تفشل إن كانت الهوية في حساب آخر.
+   بعدها تُجدَّد الجلسة لتحمل طرق الدخول الجديدة. */
+export async function accountLink(provider,idToken,nonce){
+  const token=await accountToken();
+  if(!token) throw new Error("signed-out");
+  const r=await authFetch("/auth/v1/token?grant_type=id_token",{provider,id_token:idToken,link_identity:true,...(nonce?{nonce}:{})},token);
+  if(!r.ok){
+    let body={};try{ body=await r.json(); }catch(_){ }
+    const e=new Error("link "+r.status);e.code=body.error_code||body.code||"";throw e;
+  }
+  await accountToken(true);
+}
+export const TELEGRAM_PROVIDER_ID=TELEGRAM_PROVIDER;
+export const accountSignInWithGoogle=(idToken,nonce)=>signInWithIdToken("google",idToken,nonce);
 
 let refreshing=null;
 function refresh(s){
