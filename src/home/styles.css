@@ -1739,9 +1739,10 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
   border-radius:16px;background:#fff;color:#1F1F1F;font-size:15px;font-weight:600;pointer-events:none}
 .zc-google-face .tgicon{width:20px;height:20px}
 /* أثر الضغطة فوري: التركيز ينتقل إلى إطار Google مع اللمسة نفسها (:focus-within). */
-.zc-google-wrap:focus-within .zc-google-face,.zc-google-face.pressed{transform:scale(.97);background:#E8EAED;transition:none}
 .zc-google-face{transition:transform .2s ease,background-color .2s ease}
-.zc-google{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:flex-start;opacity:.01;transform-origin:0 0}
+/* direction:ltr: زر Google يبدأ من الحافة اليسرى كمركز تصغيره (transform-origin)، وإلا بدأ من اليمين
+   في الصفحة العربية، فخرج معظمه عن زر «ربط» الصغير ولم تقع عليه الضغطة. */
+.zc-google{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:flex-start;direction:ltr;opacity:.01;transform-origin:0 0}
 .zc-chips{display:flex;flex-wrap:nowrap;justify-content:center;gap:6px}
 .zc-section{margin:6px 6px 8px;font-size:12.5px;font-weight:600;color:var(--zt-muted)}
 .zc-method{display:flex;align-items:center;gap:12px;min-height:58px;padding:0 16px;font-size:14.5px;color:var(--zt-ink)}
@@ -1760,7 +1761,22 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-method-icon.tg .tgicon{width:16px;height:16px}
 .zc-pill{display:inline-flex;align-items:center;justify-content:center;min-width:64px;height:32px;padding:0 14px;border:1px solid var(--zt-gold);
   border-radius:999px;background:transparent;color:var(--zt-gold);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
-.zc-pill:active{background:var(--zt-gold-soft)}
+
 .zc-google-wrap.zc-pill-wrap{width:64px;min-height:32px;height:32px;border-radius:999px;flex:none}
 .zc-pill-wrap .zc-google-face.zc-pill{position:absolute;inset:0;border:1px solid var(--zt-gold);background:transparent;color:var(--zt-gold)}
-.zc-pill-wrap:focus-within .zc-google-face.zc-pill{background:var(--zt-gold-soft);transform:scale(.96)}
+/* أثر الضغطة: واحد لأزرار «حسابي» كلها، فوري عند اللمس (zc-down يبقى لحظة حتى في اللمسة السريعة). */
+#zc-body :is(button,a,.zc-seg-opt span){transition:transform .18s ease,background-color .18s ease,opacity .18s ease,filter .18s ease}
+#zc-body :is(button,a,.zc-seg-opt span):active,#zc-body .zc-down{transition:none}
+.zc-tg:is(:active,.zc-down){transform:scale(.97);filter:brightness(.9)}
+.zc-google-wrap:focus-within .zc-google-face,.zc-google-face.zc-down{transform:scale(.97);background:#E8EAED;transition:none}
+.zc-row:is(:active,.zc-down){background:var(--zt-gold-soft)}
+.zc-pill:is(:active,.zc-down),.zc-pill-wrap:focus-within .zc-google-face.zc-pill,.zc-pill-wrap .zc-google-face.zc-pill.zc-down{background:var(--zt-gold-soft);transform:scale(.93)}
+.zc-unlink:is(:active,.zc-down),.zc-cancel:is(:active,.zc-down){opacity:.55;transform:scale(.95)}
+.zc-form .zt-btn:is(:active,.zc-down):not(:disabled){transform:scale(.98);filter:brightness(.92)}
+/* انتظار الخادم: الزر معطل، ونصه يخفت، ودائرة تدور مكانه. */
+#zc-body .zc-wait{position:relative;color:transparent !important;pointer-events:none}
+#zc-body .zc-wait>*{visibility:hidden}
+#zc-body .zc-wait::after{content:"";position:absolute;inset:0;margin:auto;width:16px;height:16px;border-radius:50%;
+  border:2px solid var(--zt-gold);border-inline-end-color:transparent;animation:zc-spin .7s linear infinite}
+#zc-body .zc-tg.zc-wait::after{border-color:#fff;border-inline-end-color:transparent;width:20px;height:20px}
+@keyframes zc-spin{to{transform:rotate(1turn)}}
