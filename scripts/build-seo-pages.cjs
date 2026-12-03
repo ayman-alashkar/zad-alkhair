@@ -147,7 +147,7 @@ for(const page of require("../src/home/adhkar-pages.json")){
 `);
 }
 write("quran/player-guide/index.html",shareShell(fs.readFileSync(path.join(root,"quran/player-guide/index.html"),"utf8")));
-for(const relative of ["about/index.html","khatmahs/index.html"]){
+for(const relative of ["about/index.html","khatmahs/index.html","privacy/index.html"]){
   const html=shareShell(fs.readFileSync(path.join(root,"src/discovery",relative.replace("/index.html",".html")),"utf8"));
   write(relative,html);
 }
@@ -155,7 +155,7 @@ const swSource=fs.readFileSync(path.join(root,"sw.js"),"utf8");
 const swAssets=/"\.\/seo-pages\.css\?v=[^"]+","\.\/seo-pages\.js\?v=[^"]+","\.\/seo-install\.js\?v=[^"]+"/;
 if(!swAssets.test(swSource))throw new Error("sw.js: guide asset list not found");
 write("sw.js",swSource.replace(swAssets,`"./seo-pages.css?v=${assetVersion}","./seo-pages.js?v=${assetVersion}","./seo-install.js?v=${assetVersion}"`));
-const urls=["/",indexPath,"/quran/player-guide/","/khatmahs/","/about/","/install/",...reciters.map(r=>`/quran/reciters/${r.slug}/`),...surahs.map(s=>readSurahPath(s.n)),...juz.map(j=>`/juz/${j.n}/`)];
+const urls=["/",indexPath,"/quran/player-guide/","/khatmahs/","/about/","/privacy/","/install/",...reciters.map(r=>`/quran/reciters/${r.slug}/`),...surahs.map(s=>readSurahPath(s.n)),...juz.map(j=>`/juz/${j.n}/`)];
 // Preserve dates and ordering for unchanged pages; rebuilding alone is not a modification.
 const previous=fs.existsSync(path.join(root,"sitemap.xml"))?fs.readFileSync(path.join(root,"sitemap.xml"),"utf8"):"";
 const dates=new Map([...previous.matchAll(/<url><loc>([^<]+)<\/loc><lastmod>([^<]+)<\/lastmod><\/url>/g)].map(m=>[m[1],m[2]]));
