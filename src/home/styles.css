@@ -1728,4 +1728,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-select{min-height:50px;padding:0 12px;border:1px solid var(--zt-line);border-radius:14px;background:var(--zt-bg);color:var(--zt-ink);font:inherit;font-size:15px}
 .zc-select:focus{border-color:var(--zt-gold);box-shadow:0 0 0 3px var(--zt-gold-soft);outline:none}
 :root[data-zk-theme="dark"] .zc-form input,:root[data-zk-theme="dark"] .zc-form select{color-scheme:dark}
-.zc-privacy{margin:2px 0 0;font-size:12px;line-height:1.8;color:var(--zt-muted)}
+.zc-privacy{display:flex;gap:10px;align-items:flex-start;margin-top:2px;padding:12px 14px;border-radius:14px;background:var(--zt-gold-soft)}
+.zc-privacy>svg{width:20px;height:20px;flex:none;margin-top:2px;fill:none;stroke:var(--zt-gold);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.zc-privacy strong{display:block;font-size:13px;color:var(--zt-ink)}
+.zc-privacy p{margin:2px 0 0;font-size:12px;line-height:1.8;color:var(--zt-muted)}

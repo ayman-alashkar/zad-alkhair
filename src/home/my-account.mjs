@@ -205,7 +205,11 @@ function profileForm(v,submit){
       <div class="zc-field"><span>رقم الهاتف</span><div class="zc-phone">
         <select id="zc-code" aria-label="رمز الدولة">${options}</select>
         <input id="zc-phone" type="tel" inputmode="tel" autocomplete="tel-national" required value="${esc(local)}"></div></div>
-      <p class="zc-privacy">معلومات شخصية محفوظة بعناية لا يراها غيرك، تُستعمل للإحصاء العام وللتواصل معك عند الحاجة، كأن تبلّغ عن خطأ.</p>
+      <div class="zc-privacy">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2"/></svg>
+        <div><strong>بياناتك في أمان</strong>
+        <p>بياناتك الشخصية محفوظة ومشفّرة، ولا نشاركها مع أي جهة. نستخدمها فقط في الإحصاءات العامة لتحسين زاد الخير، وللتواصل معك بشأن بلاغاتك الفنية.</p></div>
+      </div>
       <button class="zt-btn" id="zc-save" type="submit">${submit}</button>
     </form>
     <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`;
