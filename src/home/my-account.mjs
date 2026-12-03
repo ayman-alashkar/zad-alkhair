@@ -104,7 +104,7 @@ function showSignedOut(){
       <span class="zc-google-face" aria-hidden="true">${GOOGLE_G}<span>ادخل بحساب Google</span></span>
       <div class="zc-google" id="zc-google" aria-label="ادخل بحساب Google"></div>
     </div>
-    <p class="zc-note">كل ميزات زاد الخير تعمل دون حساب، مجانًا ودون إعلانات.<br>والحساب يحفظ علاماتك وتظليلاتك وتعليقاتك وإعدادات المواقيت، فتجدها على كل أجهزتك ولا تضيع إن غيّرت جهازك.</p>`);
+    <p class="zc-note">كل ميزات زاد الخير تعمل دون حساب، مجانًا ودون إعلانات.<br>والحساب يحفظ علاماتك وتظليلاتك وتعليقاتك وإعدادات المواقيت، فتجدها على كل أجهزتك ولا تُمحى إن غيّرت جهازك.</p>`);
   on("zc-tg",startTelegram);
   mountGoogle();
 }
@@ -118,7 +118,13 @@ export const zcBusy=()=>Date.now()-googleAt<8000;
 function watchGoogle(){
   const mark=()=>{ if(document.getElementById("zc-google")) googleAt=Date.now(); };
   /* الضغط داخل إطار زر Google ينقل التركيز إليه، فتفقد النافذة التركيز. */
-  window.addEventListener("blur",()=>{ if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#zc-google")) googleAt=Date.now(); });
+  window.addEventListener("blur",()=>{
+    if(!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#zc-google"))) return;
+    googleAt=Date.now();
+    /* أثر الضغطة: الضغطة تقع في إطار Google فلا يراها الزر نفسه، فيُعرف بانتقال التركيز إليه. */
+    const face=document.querySelector(".zc-google-face");
+    if(face){ face.classList.add("pressed"); setTimeout(()=>face.classList.remove("pressed"),260); }
+  });
   document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden"&&zcIsOpen()) mark(); });
 }
 function loadGis(){
@@ -154,29 +160,22 @@ async function mountGoogle(){
   };
   setTimeout(fit,300);setTimeout(fit,1200);
 }
-/* العودة من نافذة Google: تُرسم الشاشة بعد أن تعود الصفحة ظاهرة، فبعض المتصفحات على الهاتف لا
-   ترسم ما تغيّر والصفحة خلف النافذة، فتبقى فارغة حتى التحديث. */
-const whenVisible=()=>document.visibilityState==="visible"?Promise.resolve():
-  new Promise(resolve=>document.addEventListener("visibilitychange",function on(){ if(document.visibilityState==="visible"){ document.removeEventListener("visibilitychange",on); resolve(); } }));
-const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 async function finishGoogle(credential,nonce){
   googleAt=Date.now();
   let tokens;
   try{ tokens=await accountSignInWithGoogle(credential,nonce); }
   catch(_){ return toast("تعذّر الدخول الآن، حاول بعد قليل"); }
   const s=await signedIn(tokens);
-  await whenVisible(); await nextFrame();
-  googleAt=Date.now();
-  const screenEl=document.getElementById("zc-screen");
-  if(screenEl) screenEl.scrollTop=0;
-  if(!s.complete){
-    /* من Google: الاسم والكنية فقط؛ الميلاد والجنس والهاتف لا تعطيها Google دون مراجعة خاصة. */
+  /* حساب جديد: الاسم والكنية من Google (الميلاد والجنس والهاتف لا تعطيها Google دون مراجعة خاصة). */
+  if(!s.complete&&!s.first){
     const meta=(tokens.user&&tokens.user.user_metadata)||{};
     const parts=String(meta.full_name||meta.name||"").trim().split(/\s+/);
-    return editProfile({...s,first:s.first||meta.given_name||parts[0]||"",family:s.family||meta.family_name||parts.slice(1).join(" ")},true,false);
+    accountSave(null,{first_name:meta.given_name||parts[0]||"",family_name:meta.family_name||parts.slice(1).join(" "),providers:s.providers,complete:false});
   }
-  showAccount(s);
-  toast("أهلًا بك");
+  /* العودة من نافذة Google تترك الصفحة على الهاتف فارغة أحيانًا حتى تُحدَّث، فتُحدَّث هي: الجلسة
+     محفوظة، و?account يفتح «حسابي» بعد التحميل (نموذج البيانات إن كان الحساب جديدًا). */
+  try{ sessionStorage.setItem("zad:account-welcome","1"); }catch(_){ }
+  location.replace(location.pathname+"?account");
 }
 
 async function startTelegram(){
@@ -400,4 +399,12 @@ export function initMyAccount(){
   document.getElementById("zc-back")?.addEventListener("click",zcClose);
   /* طلب معلّق من قبل إعادة التحميل يُستأنف. */
   if(pendingGet()&&!accountSession()) openMyAccount();
+  /* ?account: بعد الدخول بـGoogle (finishGoogle) تُفتح «حسابي» مباشرة. */
+  if(new URLSearchParams(location.search).has("account")){
+    history.replaceState(history.state,"",location.pathname+location.hash);
+    openMyAccount();
+    let welcome=false;
+    try{ welcome=sessionStorage.getItem("zad:account-welcome")==="1"; sessionStorage.removeItem("zad:account-welcome"); }catch(_){ }
+    if(welcome&&accountSession()&&accountSession().complete) toast("أهلًا بك");
+  }
 }

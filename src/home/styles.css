@@ -1738,4 +1738,6 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-google-face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--zt-line);
   border-radius:16px;background:#fff;color:#1F1F1F;font-size:15px;font-weight:600;pointer-events:none}
 .zc-google-face .tgicon{width:20px;height:20px}
+.zc-google-face{transition:transform .15s ease,background-color .15s ease}
+.zc-google-face.pressed{transform:scale(.98);background:#F1F3F4}
 .zc-google{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:flex-start;opacity:.01;transform-origin:0 0}
