@@ -6,7 +6,6 @@ import { rpc } from "./api.mjs";
 import { activeKhatmahSet } from "./session.mjs";
 import { deviceId, memberOf } from "./identity.mjs";
 import { loadViewer, storeMemberships } from "./account.mjs";
-import { adoptAccountToken } from "./my-account.mjs";
 import { refresh } from "./state-sync.mjs";
 import { render } from "./views.mjs";
 
@@ -159,7 +158,6 @@ function tgLoginWait(p){
       tgLoginStop(); tgPendingClear(); closeLayer();
       if(!r||!r.ok) return toast("انتهت مدة الطلب، حاول من جديد");
       storeMemberships(r.memberships);
-      adoptAccountToken(r.account);
       if(!appState.code){ toast("أهلًا بك"); return; }
       loadViewer();
       if(!appState.viewer){ appState.screen="gate"; render(); return toast("حساب تيليغرام هذا ليس في هذه الختمة"); }

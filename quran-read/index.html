@@ -11430,25 +11430,97 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
 
   // src/shared/account-session.mjs
+  var SB_URL = "https://webqpbcijjbawatykoxe.supabase.co";
+  var API_KEY = "sb_publishable_51JPJ2XgwWW5l66bwqHN3Q_CJrEtyZv";
   var ACCOUNT_KEY = "zad:account";
   function accountSession() {
     try {
       const s = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || "null");
-      return s && typeof s.token === "string" && /^[0-9a-f]{64}$/.test(s.token) ? s : null;
+      return s && typeof s.refresh_token === "string" && typeof s.access_token === "string" && s.user_id ? s : null;
     } catch (_) {
       return null;
     }
+  }
+  function accountSave(tokens, me) {
+    const s = { ...accountSession() || {} };
+    if (tokens) {
+      s.access_token = tokens.access_token;
+      s.refresh_token = tokens.refresh_token;
+      s.expires_at = Number(tokens.expires_at) || Math.floor(Date.now() / 1e3) + Number(tokens.expires_in || 3600);
+      if (tokens.user && tokens.user.id) s.user_id = tokens.user.id;
+    }
+    if (me) {
+      Object.assign(s, {
+        first: me.first_name || "",
+        family: me.family_name || "",
+        providers: me.providers || [],
+        birth: me.birth_date || "",
+        gender: me.gender || "",
+        nationality: me.nationality || "",
+        phone: me.phone || "",
+        complete: me.complete === true
+      });
+    }
+    try {
+      localStorage.setItem(ACCOUNT_KEY, JSON.stringify(s));
+    } catch (_) {
+    }
+    return s;
   }
   function accountClear() {
     try {
       localStorage.removeItem(ACCOUNT_KEY);
     } catch (_) {
     }
+    try {
+      window.dispatchEvent(new StorageEvent("storage", { key: ACCOUNT_KEY, storageArea: localStorage }));
+    } catch (_) {
+    }
+  }
+  var authFetch = (path, body, token) => fetch(SB_URL + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: API_KEY, ...token ? { Authorization: "Bearer " + token } : {} },
+    body: body == null ? void 0 : JSON.stringify(body)
+  });
+  var refreshing = null;
+  function refresh2(s) {
+    if (!refreshing) refreshing = (async () => {
+      const r = await authFetch("/auth/v1/token?grant_type=refresh_token", { refresh_token: s.refresh_token });
+      if (r.status === 400 || r.status === 401 || r.status === 403) {
+        accountClear();
+        return null;
+      }
+      if (!r.ok) throw new Error("refresh " + r.status);
+      return accountSave(await r.json(), null).access_token;
+    })().finally(() => {
+      refreshing = null;
+    });
+    return refreshing;
+  }
+  async function accountToken(force = false) {
+    const s = accountSession();
+    if (!s) return null;
+    if (!force && s.expires_at * 1e3 - Date.now() > 6e4) return s.access_token;
+    return refresh2(s);
+  }
+  async function accountRpc(fn, body = {}, { keepalive = false } = {}) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const token = await accountToken(attempt > 0);
+      if (!token) throw new Error("signed-out");
+      const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
+        method: "POST",
+        keepalive,
+        headers: { "Content-Type": "application/json", apikey: API_KEY, Authorization: "Bearer " + token },
+        body: JSON.stringify(body)
+      });
+      if (r.status === 401 && attempt === 0) continue;
+      if (!r.ok) throw new Error(fn + " " + r.status);
+      return r.json();
+    }
+    throw new Error("signed-out");
   }
 
   // src/shared/account-sync.mjs
-  var RPC = "https://webqpbcijjbawatykoxe.supabase.co/rest/v1/rpc/";
-  var API_KEY = "sb_publishable_51JPJ2XgwWW5l66bwqHN3Q_CJrEtyZv";
   var STATE_KEY = "zad:account-sync";
   var EVERY_MS = 3e4;
   var TOMBSTONE_MS = 120 * 24 * 3600 * 1e3;
@@ -11655,7 +11727,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   };
   function stateFor(session) {
     const s = json(STATE_KEY, null);
-    const owner = session.token.slice(0, 16);
+    const owner = session.user_id;
     return s && s.owner === owner && isObj(s.groups) ? s : { owner, since: null, groups: {} };
   }
   var saveState = (s) => {
@@ -11664,22 +11736,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     } catch (_) {
     }
   };
-  function accountSyncReset() {
-    try {
-      localStorage.removeItem(STATE_KEY);
-    } catch (_) {
-    }
-  }
-  async function call(fn, body, keepalive = false) {
-    const r = await fetch(RPC + fn, {
-      method: "POST",
-      keepalive,
-      headers: { "Content-Type": "application/json", apikey: API_KEY, Authorization: "Bearer " + API_KEY },
-      body: JSON.stringify(body)
-    });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    return r.json();
-  }
+  var call = (fn, body, keepalive = false) => accountRpc(fn, body, { keepalive });
   var running = null;
   var lastRun = 0;
   function accountSyncNow(opts2 = {}) {
@@ -11694,16 +11751,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const session = accountSession();
     if (!session || document.prerendering) return false;
     const state = stateFor(session), now = Date.now();
-    const pulled = await call("account_pull", { p_token: session.token, p_since: state.since }, keepalive);
-    if (pulled === null) {
-      accountClear();
-      accountSyncReset();
-      try {
-        window.dispatchEvent(new StorageEvent("storage", { key: "zad:account", storageArea: localStorage }));
-      } catch (_) {
-      }
-      return false;
-    }
+    const pulled = await call("account_pull", { p_since: state.since }, keepalive);
+    if (!pulled) return false;
     const remoteOf = {};
     for (const it of pulled.items || []) if (isObj(it.value)) remoteOf[it.key] = { map: it.value, at: it.updated_at };
     const plan = [];
@@ -11724,11 +11773,11 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   async function pushPlan(session, state, plan, now, keepalive) {
     for (let round = 0; plan.length && round < 3; round++) {
       const items = plan.map(({ g, remote }) => ({ key: g.key, value: state.groups[g.key].map, base: remote.at }));
-      let res = await call("account_push", { p_token: session.token, p_items: items }, keepalive);
+      let res = await call("account_push", { p_items: items }, keepalive);
       if (res && res.ok === false) {
         res = { ok: true, items: [] };
         for (const item of items) {
-          const one = await call("account_push", { p_token: session.token, p_items: [item] }, keepalive).catch(() => null);
+          const one = await call("account_push", { p_items: [item] }, keepalive).catch(() => null);
           if (one && one.ok) res.items.push(...one.items);
         }
       }

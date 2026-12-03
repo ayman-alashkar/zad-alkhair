@@ -1,20 +1,90 @@
-/* جلسة الحساب العام على هذا الجهاز: رمز الجلسة واسم صاحبها، في zad:account.
-   الرمز وحده يكفي للدخول إلى الحساب، فلا يُرسل إلا إلى دوال account_* في القاعدة.
-   مشتركة بين الرئيسية والقارئ (account-sync.mjs تقرؤها من الاثنين). */
+/* جلسة الحساب العام على هذا الجهاز: جلسة Supabase Auth (رمز الوصول ورمز التجديد) مع ملف
+   صاحبها، في zad:account. مشتركة بين الرئيسية والقارئ (account-sync.mjs تقرؤها من الاثنين).
+   رمز الوصول قصير العمر ويُجدَّد هنا قبل انتهائه؛ وإن رُفض التجديد (خروج من كل الأجهزة أو حذف
+   الحساب) ينسى الجهاز الجلسة وتبقى بياناته عليه. */
+export const SB_URL="https://webqpbcijjbawatykoxe.supabase.co";
+const API_KEY="sb_publishable_51JPJ2XgwWW5l66bwqHN3Q_CJrEtyZv";
 const ACCOUNT_KEY="zad:account";
+/* مزوّد تيليغرام بزر البوت (supabase/functions/telegram-idp). */
+const TELEGRAM_PROVIDER="custom:zad-telegram";
 
 export function accountSession(){
   try{
     const s=JSON.parse(localStorage.getItem(ACCOUNT_KEY)||"null");
-    return s&&typeof s.token==="string"&&/^[0-9a-f]{64}$/.test(s.token)?s:null;
+    return s&&typeof s.refresh_token==="string"&&typeof s.access_token==="string"&&s.user_id?s:null;
   }catch(_){ return null; }
 }
-export function accountSave(token,me){
-  const s={token,first:me&&me.first_name||"",family:me&&me.family_name||"",providers:me&&me.providers||[],
-    birth:me&&me.birth_date||"",gender:me&&me.gender||"",nationality:me&&me.nationality||"",phone:me&&me.phone||"",complete:!me||me.complete!==false};
+/* tokens: جواب Supabase (access_token وrefresh_token وexpires_at وuser) أو null لإبقاء الحالية.
+   me: جواب account_me، أو null لإبقاء الملف الحالي. */
+export function accountSave(tokens,me){
+  const s={...(accountSession()||{})};
+  if(tokens){
+    s.access_token=tokens.access_token;s.refresh_token=tokens.refresh_token;
+    s.expires_at=Number(tokens.expires_at)||Math.floor(Date.now()/1000)+Number(tokens.expires_in||3600);
+    if(tokens.user&&tokens.user.id) s.user_id=tokens.user.id;
+  }
+  if(me){
+    Object.assign(s,{first:me.first_name||"",family:me.family_name||"",providers:me.providers||[],
+      birth:me.birth_date||"",gender:me.gender||"",nationality:me.nationality||"",phone:me.phone||"",complete:me.complete===true});
+  }
   try{ localStorage.setItem(ACCOUNT_KEY,JSON.stringify(s)); }catch(_){ }
   return s;
 }
 export function accountClear(){
   try{ localStorage.removeItem(ACCOUNT_KEY); }catch(_){ }
+  try{ window.dispatchEvent(new StorageEvent("storage",{key:ACCOUNT_KEY,storageArea:localStorage})); }catch(_){ }
+}
+
+const authFetch=(path,body,token)=>fetch(SB_URL+path,{method:"POST",
+  headers:{"Content-Type":"application/json",apikey:API_KEY,...(token?{Authorization:"Bearer "+token}:{})},
+  body:body==null?undefined:JSON.stringify(body)});
+
+/* رمز تيليغرام من telegram-idp ← جلسة Supabase. */
+export async function accountSignInWithTelegram(idToken){
+  const r=await authFetch("/auth/v1/token?grant_type=id_token",{provider:TELEGRAM_PROVIDER,id_token:idToken});
+  if(!r.ok) throw new Error("sign-in "+r.status);
+  return r.json();
+}
+
+let refreshing=null;
+function refresh(s){
+  if(!refreshing) refreshing=(async()=>{
+    const r=await authFetch("/auth/v1/token?grant_type=refresh_token",{refresh_token:s.refresh_token});
+    if(r.status===400||r.status===401||r.status===403){ accountClear(); return null; }
+    if(!r.ok) throw new Error("refresh "+r.status);
+    return accountSave(await r.json(),null).access_token;
+  })().finally(()=>{ refreshing=null; });
+  return refreshing;
+}
+/* رمز وصول صالح، أو null إن لم يكن على الجهاز حساب. */
+export async function accountToken(force=false){
+  const s=accountSession();
+  if(!s) return null;
+  if(!force&&s.expires_at*1000-Date.now()>60000) return s.access_token;
+  return refresh(s);
+}
+/* دالة حساب في القاعدة بجلسة المستخدم. رمز مرفوض يُجدَّد مرة ويُعاد الطلب. */
+export async function accountRpc(fn,body={},{keepalive=false}={}){
+  for(let attempt=0;attempt<2;attempt++){
+    const token=await accountToken(attempt>0);
+    if(!token) throw new Error("signed-out");
+    const r=await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:"POST",keepalive,
+      headers:{"Content-Type":"application/json",apikey:API_KEY,Authorization:"Bearer "+token},body:JSON.stringify(body)});
+    if(r.status===401&&attempt===0) continue;
+    if(!r.ok) throw new Error(fn+" "+r.status);
+    return r.json();
+  }
+  throw new Error("signed-out");
+}
+/* الخروج: من هذا الجهاز، أو من كل الأجهزة (تُلغى كل جلسات الحساب). */
+export async function accountSignOut(everywhere){
+  const token=await accountToken().catch(()=>null);
+  if(token) await authFetch(`/auth/v1/logout?scope=${everywhere?"global":"local"}`,null,token).catch(()=>{});
+  accountClear();
+}
+export async function accountDelete(){
+  const token=await accountToken();
+  if(!token) return false;
+  const r=await authFetch("/functions/v1/account-delete",{},token);
+  return r.ok;
 }

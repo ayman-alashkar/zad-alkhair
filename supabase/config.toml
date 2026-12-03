@@ -31,3 +31,6 @@ verify_jwt = false
 
 [functions.telegram-idp]
 verify_jwt = false
+
+[functions.account-delete]
+verify_jwt = false

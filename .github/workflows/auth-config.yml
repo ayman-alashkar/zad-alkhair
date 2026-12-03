@@ -1,0 +1,70 @@
+name: Supabase Auth config
+# إعدادات Supabase Auth من المستودع لا من لوحة Supabase: عنوان الموقع وروابط العودة المسموحة،
+# ومزوّد تيليغرام بزر البوت (custom:zad-telegram، الوظيفة telegram-idp). الأسرار في إعدادات
+# المستودع؛ والقيم العامة في supabase/auth/.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['supabase/auth/**', '.github/workflows/auth-config.yml']
+permissions:
+  contents: read
+concurrency:
+  group: supabase-auth-config
+  cancel-in-progress: false
+env:
+  PROJECT_REF: webqpbcijjbawatykoxe
+  AUTH_URL: https://webqpbcijjbawatykoxe.supabase.co/auth/v1
+jobs:
+  auth:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secrets present
+        env:
+          A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          S: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          missing=""
+          [ -n "$A" ] || missing="$missing SUPABASE_ACCESS_TOKEN"
+          [ -n "$S" ] || missing="$missing SUPABASE_SECRET_KEY"
+          if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing"; exit 1; fi
+          echo "secrets are set"
+      - name: Site URL and allowed redirects
+        # يحتاج رمز وصول بصلاحية auth_config_write؛ رمز النشر لا يملكها، فيُستعمل SUPABASE_AUTH_TOKEN إن وُجد.
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_AUTH_TOKEN || secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          body=$(jq -c . supabase/auth/config.json)
+          code=$(curl -sS -o /tmp/out -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d "$body")
+          echo "PATCH config/auth -> $code"
+          if [ "${code:0:1}" = 2 ]; then jq '{site_url, uri_allow_list}' /tmp/out; else head -c 600 /tmp/out; echo; fi
+          [ "${code:0:1}" = 2 ]
+      - name: Providers
+        if: ${{ !cancelled() }}
+        env:
+          KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          h=(-H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json")
+          # upsert <file> [client_id client_secret]: يُنشئ المزوّد أو يحدّثه. القيم العامة من الملف،
+          # والسرّية (إن لزمت) من أسرار المستودع.
+          upsert() {
+            local file=$1 body id get code
+            body=$(jq -c '. + {enabled:true}' "$file")
+            if [ -n "${2:-}" ]; then body=$(jq -c --arg ci "$2" --arg cs "$3" '. + {client_id:$ci, client_secret:$cs}' <<<"$body"); fi
+            id=$(jq -r .identifier <<<"$body")
+            get=$(curl -sS -o /tmp/get -w '%{http_code}' "${h[@]}" "$AUTH_URL/admin/custom-providers/$id")
+            if [ "$get" = 200 ]; then
+              code=$(curl -sS -o /tmp/out -w '%{http_code}' -X PUT "${h[@]}" -d "$(jq -c 'del(.provider_type, .identifier)' <<<"$body")" "$AUTH_URL/admin/custom-providers/$id")
+              echo "$id: PUT -> $code"
+            else
+              code=$(curl -sS -o /tmp/out -w '%{http_code}' -X POST "${h[@]}" -d "$body" "$AUTH_URL/admin/custom-providers")
+              echo "$id: POST -> $code"
+            fi
+            if [ "${code:0:1}" != 2 ]; then head -c 600 /tmp/out; echo; return 1; fi
+          }
+          upsert supabase/auth/zad-telegram.json
+          # دخول تيليغرام الرسمي (custom:telegram) جُرّب ثم تُرك: لا يعطي رقم المحادثة، ويعرض نطاق Supabase.
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE "${h[@]}" "$AUTH_URL/admin/custom-providers/custom:telegram")
+          echo "custom:telegram: DELETE -> $code"
