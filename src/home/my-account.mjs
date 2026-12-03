@@ -15,6 +15,7 @@ import { zkArmRootGuard } from "./bootstrap-hooks.mjs";
 import { PHONE_CODES, guessCountry, joinPhone, splitPhone } from "./phone-codes.mjs";
 import { SB_URL, accountDelete, accountRpc, accountSave, accountSession, TELEGRAM_PROVIDER_ID, accountLink, accountSignInWithGoogle, accountSignInWithTelegram, accountSignOut, accountToken, accountUnlink, accountUser } from "../shared/account-session.mjs";
 import { accountSyncNow, accountSyncReset } from "../shared/account-sync.mjs";
+import { holdBusy, pressFx } from "../shared/press.mjs";
 
 const PENDING_KEY="zad:account-tg";
 const PENDING_MS=15*60*1000;
@@ -62,29 +63,7 @@ function show(title,html){
   document.getElementById("zc-body").innerHTML=html;
   if(s.hidden){ s.hidden=false; document.body.classList.add("zc-open"); zkArmRootGuard(); }
 }
-/* ── الأزرار: أثر ضغطة واحد لكل أزرار «حسابي»، وحالة انتظار لما يتصل بالخادم. ──
-   :active وحده لا يظهر على الهاتف في لمسة سريعة، فيُضاف صنف يبقى لحظة تُرى. */
-function pressFx(el){
-  el.classList.add("zc-down");
-  clearTimeout(el._zcDown);
-  el._zcDown=setTimeout(()=>el.classList.remove("zc-down"),220);
-}
-function busy(button){
-  if(!button||!document.body.contains(button)) return ()=>{};
-  button.classList.add("zc-wait");
-  button.disabled=true;
-  button.setAttribute("aria-busy","true");
-  return ()=>{ button.classList.remove("zc-wait"); button.disabled=false; button.removeAttribute("aria-busy"); };
-}
-function bindPress(){
-  const body=document.getElementById("zc-body");
-  if(!body||body._zcPress) return;
-  body._zcPress=true;
-  body.addEventListener("pointerdown",e=>{
-    const el=e.target.closest&&e.target.closest("button,a,.zc-seg-opt span");
-    if(el&&body.contains(el)&&!el.disabled) pressFx(el);
-  });
-}
+/* ── الأزرار: أثر الضغطة وحالة الانتظار من src/shared/press.mjs، كبقية التطبيق. ── */
 export function zcClose(){
   const s=screen();
   if(!s||s.hidden) return false;
@@ -213,7 +192,7 @@ async function startTelegram(link=false,button=null){
   /* النافذة تُفتح داخل الضغطة نفسها، وإلا منعها المتصفح. */
   const w=window.open("about:blank","_blank");
   if(w) w.opener=null;
-  const done=busy(button);
+  const done=holdBusy(button);
   let nonce=null;
   try{ nonce=await rpc("account_tg_start",{p_device:deviceId()}); }catch(_){ }
   done();
@@ -436,7 +415,7 @@ async function unlinkMethod(s,provider,button){
   const note=provider==="google"?"ستدخل حسابك بعدها بـTelegram وحده.":"ستدخل حسابك بعدها بـGoogle وحده، ولن تصلك تذكيرات الختمات عبر الحساب.";
   if(!it) return toast("تعذّر الآن، حاول بعد قليل");
   if(!await appConfirm(note,{title:`فك ربط ${name}`,ok:"فك الربط"})) return;
-  const done=busy(button);
+  const done=holdBusy(button);
   const ok=await accountUnlink(it.identity_id);
   done();
   if(!ok) return toast("تعذّر فك الربط الآن");
@@ -502,7 +481,6 @@ function syncMenu(){
 export function initMyAccount(){
   syncMenu();
   watchGoogle();
-  bindPress();
   document.getElementById("zt-account")?.addEventListener("click",()=>{
     document.getElementById("zt-menu").hidden=true;
     document.getElementById("zt-menu-btn")?.setAttribute("aria-expanded","false");

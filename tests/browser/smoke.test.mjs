@@ -919,6 +919,33 @@ test("a member's khatmah tab opens from the saved state before the server answer
   await context.close();
 });
 
+/* التفاعل الموحّد: زر يتصل بالخادم يُظهر الانتظار ويتعطّل حتى يرجع الرد، ولا يُرسل مرتين. */
+test("a khatmah button waits for the server with a spinner and cannot be pressed twice", async () => {
+  const state = { publicId: "p", code: "ABCD", title: "ختمتي", endDate: "2030-01-01", accessType: "private", organizerId: "org", roundNo: 1,
+    members: [{ id: "me", name: "أنا", linked: true }, { id: "org", name: "المشرف", linked: true }],
+    juz: Array.from({ length: 30 }, () => ({ status: "free", ownerId: null })) };
+  const { page, errors, context } = await appPage({
+    storage: { "zad:last": "ABCD", "zad:viewer:ABCD": JSON.stringify({ id: "me", name: "أنا" }) },
+    rpc: { get_state: state, list_active_khatmahs: [] }
+  });
+  let claims = 0, answer;
+  await context.route(/\/rpc\/claim_juz/, route => { claims++; answer = () => route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' }); });
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  await page.click("#zk-launch-zad");
+  await page.waitForFunction(() => document.querySelectorAll("#app .cell").length >= 30, null, { timeout: 3000 });
+  await page.click('#app .cell[data-i="4"]');
+  const take = page.locator('[data-act="take"]');
+  await take.click();
+  await page.waitForFunction(() => document.querySelector('[data-act="take"]')?.getAttribute("aria-busy") === "true");
+  assert.equal(await take.evaluate(b => b.disabled && b.classList.contains("zk-wait")), true, "the button waits for the server");
+  await take.click({ force: true });
+  assert.equal(claims, 1, "a waiting button is not sent twice");
+  answer();
+  await page.waitForFunction(() => !document.querySelector('[data-act="take"][aria-busy]'));
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test("on Friday the home greets with «جمعتكم مباركة» and counts the Kahf pages read since Thursday's maghrib", async () => {
   const fri = new Date("2026-11-06T10:00:00").getTime();
   const pages = n => JSON.stringify(Object.fromEntries(Array.from({ length: n }, (_, i) => [293 + i, fri - 3600e3])));
@@ -1648,7 +1675,7 @@ test("the Google link button covers its pill and every account button shows a pr
   const pressed = await page.evaluate(() => {
     const b = document.getElementById("zc-rename");
     b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-    return b.classList.contains("zc-down");
+    return b.classList.contains("zk-down");
   });
   assert.equal(pressed, true, "an account button shows a press");
   assert.deepEqual(errors, []);

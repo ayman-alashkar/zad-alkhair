@@ -21,6 +21,7 @@ import { closeLayer, toast } from "./ui.mjs";
 import { closeTopMenu, render, toggleTopMenu } from "./views.mjs";
 import { zuSurface } from "../shared/usage.mjs";
 import { initAccountSync } from "../shared/account-sync.mjs";
+import { installPress } from "../shared/press.mjs";
 /* مدخل الرئيسية: يُقيَّم بعد كل الوحدات (app.js يستورده آخرًا)، ثم يربط الأزرار ويقلع.
    ما يحتاجه غيره من دواله يُسجَّل أولًا في bootstrap-hooks.mjs. */
 registerBootstrap({ boot, syncState, zkArmRootGuard, zkCountSurface, zkHideLaunch, zkLaunchVisible, zkShowLaunch, zkSyncSection });
@@ -251,6 +252,7 @@ if(zkIncomingKhatmah||zkSection==="khatmahs"){
   Promise.resolve(booted).finally(resumeTgLogin);
 }
 else{zkShowLaunch();if(zkSection==="prayer")ztSetView("prayer")}
+installPress();
 initMyAccount();
 initAccountSync();
 zkArmRootGuard();

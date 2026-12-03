@@ -1,6 +1,7 @@
 /* ===================== إسناد الأجزاء ===================== */
 import { goHome } from "./account.mjs";
-import { edge, GROUP_SEND_TIMEOUT, requestError, rpc } from "./api.mjs";
+import { edge, GROUP_SEND_TIMEOUT, requestError, rpcFrom } from "./api.mjs";
+import { busy } from "../shared/press.mjs";
 import { appState } from "./app-state.mjs";
 import { JUZ } from "./content.mjs";
 import { organizerCode } from "./dialogs.mjs";
@@ -42,7 +43,7 @@ export function assignDialog(i){
   document.querySelectorAll("[data-to]").forEach(b=>b.onclick=async()=>{
     const m=memberOf(b.dataset.to);
     if(!await appConfirm(`سيُسنَد الجزء ${ar(num)} إلى ${m?m.name:""}.`,{title:"إسناد الجزء",ok:"نعم، أسنده"})) return;
-    await doAssign(num,b.dataset.to);
+    await doAssign(num,b.dataset.to,b);
   });
 
   document.getElementById("asg-add").onclick=async()=>{
@@ -53,17 +54,17 @@ export function assignDialog(i){
     if(!await appConfirm(`سيُضاف ${nm} إلى المشاركين ويُسنَد إليه الجزء ${ar(num)}.\nلن يصله تذكير حتى يدخل بنفسه ويفعّله.`,{title:"إضافة مشارك",ok:"أضفه وأسنده"})) return;
     const oc=await organizerCode(); if(!oc) return;
     try{
-      const r=await rpc("add_member",{p_code:appState.code,p_org_code:oc,p_id:id,p_name:nm,p_device:deviceId()});
+      const r=await rpcFrom(document.getElementById("asg-add"),"add_member",{p_code:appState.code,p_org_code:oc,p_id:id,p_name:nm,p_device:deviceId()});
       if(!r.ok) return toast(r.error||"تعذّر الإضافة");
-      await doAssign(num,id);
+      await doAssign(num,id,document.getElementById("asg-add"));
     }catch(e){ toast("تعذّر الاتصال"); }
   };
 }
 
-async function doAssign(num,to){
+async function doAssign(num,to,button){
   const oc=await organizerCode(); if(!oc) return;
   try{
-    const r=await rpc("assign_juz",{p_code:appState.code,p_org_code:oc,p_num:num,p_to:to,p_device:deviceId()});
+    const r=await rpcFrom(button,"assign_juz",{p_code:appState.code,p_org_code:oc,p_num:num,p_to:to,p_device:deviceId()});
     if(!r.ok) return toast(r.error||"تعذّر الإسناد");
     closeLayer(); await refresh();
     toast(r.linked?`أُسنِد إلى ${r.name}`:`أُسنِد إلى ${r.name} — بلّغه بنفسك`);
@@ -89,7 +90,7 @@ function mergeDialog(fromId){
     const to=document.getElementById("f-to").value;
     const oc=await organizerCode(); if(!oc) return;
     try{
-      const r=await rpc("merge_members",{p_code:appState.code,p_org_code:oc,p_from:fromId,p_to:to,p_device:deviceId()});
+      const r=await rpcFrom(document.getElementById("mg-go"),"merge_members",{p_code:appState.code,p_org_code:oc,p_from:fromId,p_to:to,p_device:deviceId()});
       if(!r.ok) return toast(r.error||"تعذّر الدمج");
       closeLayer(); await refresh();
       toast(`نُقلت ${ar(r.moved)} أجزاء إلى ${r.name}`);
@@ -211,7 +212,7 @@ function nameAccessDialog(id){
     if(!await appConfirm(message,{title:"فتح الاسم",ok:mode==="lock"?"ألغِ الفتح":"تأكيد"})) return;
     const oc=await organizerCode(); if(!oc) return;
     try{
-      const r=await rpc("set_name_access",{p_code:appState.code,p_org_code:oc,p_id:id,p_device:deviceId(),p_mode:mode});
+      const r=await rpcFrom(document.getElementById(`access-${mode}`),"set_name_access",{p_code:appState.code,p_org_code:oc,p_id:id,p_device:deviceId(),p_mode:mode});
       if(!r?.ok) return toast(r?.error||"تعذّر التنفيذ");
       closeLayer(); await refresh(); toast(mode==="once"?"فُتح الاسم لمرة واحدة":"أُلغي الفتح الدائم");
     }catch(e){toast("تعذّر الاتصال");}
@@ -265,7 +266,7 @@ export function memberDialog(id){
     if(on&&!await appConfirm(`سيدخل «${m.name}» ويحجز بلا تفعيل تلغرام، ولن يصله تذكير.`,{title:"الدخول بلا تذكير",ok:"ائذن له"})) return;
     const oc=await organizerCode(); if(!oc) return;
     try{
-      const r=await rpc("set_exempt",{p_code:appState.code,p_org_code:oc,p_id:id,p_on:on,p_device:deviceId()});
+      const r=await rpcFrom(ex,"set_exempt",{p_code:appState.code,p_org_code:oc,p_id:id,p_on:on,p_device:deviceId()});
       if(!r.ok) return toast(r.error||"تعذّر التنفيذ");
       closeLayer(); await refresh(); toast(on?"أُذِن له بالدخول":"سُحب الإذن");
     }catch(e){ toast("تعذّر الاتصال"); }
@@ -291,7 +292,7 @@ export function askReminder(){
   document.getElementById("rm-yes").onclick=askReminderHour;
   document.getElementById("rm-no").onclick=async()=>{
     try{
-      const r=await rpc("set_my_reminder",{p_code:appState.code,p_id:appState.viewer.id,
+      const r=await rpcFrom(document.getElementById("rm-no"),"set_my_reminder",{p_code:appState.code,p_id:appState.viewer.id,
         p_device:deviceId(),p_wants:false,p_hour:null,p_minute:null});
       if(!r||!r.ok) return toast((r&&r.error)||"تعذّر التنفيذ");
       closeLayer(); await refresh(); toast("أهلًا بك");
@@ -315,7 +316,7 @@ export function askReminderHour(){
   document.getElementById("rm-go").onclick=async()=>{
     const hh=+document.getElementById("rm-hour").value;
     try{
-      const r=await rpc("set_my_reminder",{p_code:appState.code,p_id:appState.viewer.id,
+      const r=await rpcFrom(document.getElementById("rm-go"),"set_my_reminder",{p_code:appState.code,p_id:appState.viewer.id,
         p_device:deviceId(),p_wants:true,p_hour:hh,p_minute:0});
       if(!r||!r.ok) return toast((r&&r.error)||"تعذّر التنفيذ");
     }catch(e){ return toast("تعذّر الاتصال"); }
@@ -340,7 +341,7 @@ export function leaveDialog(){
   document.getElementById("lv-no").onclick=closeLayer;
   document.getElementById("lv-go").onclick=async()=>{
     try{
-      const r=await rpc("leave_khatmah",{p_code:appState.code,p_id:appState.viewer.id,p_device:deviceId()});
+      const r=await rpcFrom(document.getElementById("lv-go"),"leave_khatmah",{p_code:appState.code,p_id:appState.viewer.id,p_device:deviceId()});
       if(!r||!r.ok) return toast((r&&r.error)||"تعذّر التنفيذ");
       mineForget(appState.code);
       localStorage.removeItem(vKey()); localStorage.removeItem(cKey());
@@ -379,7 +380,7 @@ export function transferDialog(){
     if(!await appConfirm(`سيصير ${who?who.name:""} مشرف الختمة، وتفقد أنت صلاحيات الإشراف.`,{title:"تسليم الإشراف",ok:"سلّم الإشراف",danger:true})) return;
     const oc=await organizerCode(); if(!oc) return;
     try{
-      const r=await rpc("transfer_organizer",{p_code:appState.code,p_org_code:oc,
+      const r=await rpcFrom(document.getElementById("tr-go"),"transfer_organizer",{p_code:appState.code,p_org_code:oc,
         p_device:deviceId(),p_to:to,p_new_code:nc});
       if(!r||!r.ok) return toast((r&&r.error)||"تعذّر التسليم");
       localStorage.removeItem(cKey());
@@ -403,7 +404,7 @@ export function orgCodeDialog(){
     if(nc.length<6) return toast("الرمز ستة محارف فأكثر");
     const oc=await organizerCode(); if(!oc) return;
     try{
-      const r=await rpc("change_organizer_code",{p_code:appState.code,p_org_code:oc,
+      const r=await rpcFrom(document.getElementById("oc-go"),"change_organizer_code",{p_code:appState.code,p_org_code:oc,
         p_device:deviceId(),p_new_code:nc});
       if(!r||!r.ok) return toast((r&&r.error)||"تعذّر التغيير");
       localStorage.setItem(cKey(),nc);
@@ -437,8 +438,8 @@ export function messageDialog(id,name){
     toast("جارٍ الإرسال…");
     try{
       const body={code: appState.code,orgCode:oc,device:deviceId(),to:id||null,text:t};
-      const r=await edge("send-message",body,
-        {key:`message:${appState.code}:${id||"all"}:${t}`,timeout:GROUP_SEND_TIMEOUT});
+      const r=await busy(document.getElementById("msg-go"),edge("send-message",body,
+        {key:`message:${appState.code}:${id||"all"}:${t}`,timeout:GROUP_SEND_TIMEOUT}));
       if(!r.ok) return toast(r.error||"تعذّر الإرسال");
       closeLayer();
       toast(r.sent?`وصلت ${ar(r.sent)} ${r.sent===1?"رسالة":"رسائل"}`:"لم تصل أي رسالة");
@@ -476,7 +477,7 @@ function removeDialog(id){
   document.getElementById("rm-go").onclick=async()=>{
     const oc=await organizerCode(); if(!oc) return;
     try{
-      const r=await rpc("remove_member",{p_code:appState.code,p_org_code:oc,p_id:id,p_device:deviceId()});
+      const r=await rpcFrom(document.getElementById("rm-go"),"remove_member",{p_code:appState.code,p_org_code:oc,p_id:id,p_device:deviceId()});
       if(!r.ok) return toast(r.error||"تعذّر الحذف");
       closeLayer(); await refresh();
       toast(r.freed?`حُذف ${r.name}، وتحرّرت ${ar(r.freed)} أجزاء`:`حُذف ${r.name}`);

@@ -2,6 +2,7 @@
    الاتصال بالخادم وحده: postJSON وrpc وedge. ما يُعرض للمستخدم حين يرفض الخادم
    الجهاز يأتي من الواجهة عبر onDeviceNotRecognised. */
 import { SUPABASE_KEY, SUPABASE_URL } from "./config.mjs";
+import { busy } from "../shared/press.mjs";
 import { appState } from "./app-state.mjs";
 import { cKey, deviceId, isOrganizer, orgCode } from "./identity.mjs";
 
@@ -102,6 +103,9 @@ export async function rpc(fn, args){
   }
   return r;
 }
+
+/* طلب يبدأ من زر: الزر منتظر حتى يرجع الخادم (src/shared/press.mjs). */
+export const rpcFrom=(button,fn,args)=>busy(button,rpc(fn,args));
 
 export const edge=(fn,body,options={})=>postJSON(
   `${SUPABASE_URL}/functions/v1/${fn}`,body,
