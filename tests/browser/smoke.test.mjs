@@ -1620,3 +1620,33 @@ test("jumping from the index records the place left in recent visits", async () 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+/* ربط تيليغرام بحساب دخل بـGoogle: زر البوت نفسه، ثم رمز الهوية مع link_identity بجلسة الحساب،
+   فتظهر طريقتا الدخول ويختفي زر الربط. */
+test("a Google account links Telegram from my account", async () => {
+  const nonce = "abcdefabcdefabcdefabcdefabcdef12";
+  let linked = false, linkBody = null, linkAuth = null, claims = 0;
+  const session = JSON.stringify({ access_token: "access", refresh_token: "refresh", expires_at: Math.floor(Date.now() / 1000) + 3600,
+    user_id: "u-1", first: "سالم", family: "العلي", providers: ["google"], complete: true });
+  const { page, errors, context } = await appPage({ storage: { "zad:account": session }, rpc: {
+    account_tg_start: nonce, account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] } } });
+  const reply = (route, body) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  await context.route(/\/functions\/v1\/telegram-idp\/claim/, route => reply(route, ++claims < 2 ? { ok: false, pending: true }
+    : { ok: true, id_token: "tg.id.token", first: "Salem", last: "", memberships: [] }));
+  await context.route(/\/auth\/v1\/token/, route => {
+    const body = JSON.parse(route.request().postData());
+    if (body.link_identity) { linkBody = body; linkAuth = route.request().headers().authorization; linked = true; }
+    reply(route, { access_token: "access2", refresh_token: "refresh2", expires_in: 3600, user: { id: "u-1" } });
+  });
+  await context.route(/\/rpc\/account_me/, route => reply(route, { complete: true, first_name: "سالم", family_name: "العلي", birth_date: "1990-01-01",
+    gender: "m", nationality: "SY", phone: "+963944000111", providers: linked ? ["custom:zad-telegram", "google"] : ["google"] }));
+  await page.goto(`${BASE}/`, { waitUntil: "load" });
+  await page.click("#zt-menu-btn");
+  await page.click("#zt-account");
+  await page.click("#zc-link-tg");
+  await page.waitForFunction(() => document.querySelectorAll(".zc-chip").length === 2, null, { timeout: 10000 });
+  assert.deepEqual([linkBody.provider, linkBody.id_token, linkAuth], ["custom:zad-telegram", "tg.id.token", "Bearer access"]);
+  assert.equal(await page.locator("#zc-link-tg").count(), 0, "no link button once Telegram is linked");
+  assert.deepEqual(errors, []);
+  await context.close();
+});

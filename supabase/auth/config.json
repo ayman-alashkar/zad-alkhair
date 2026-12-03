@@ -1,5 +1,5 @@
 {
   "site_url": "https://zad-alkhair.net",
-  "uri_allow_list": "https://zad-alkhair.net/**,https://*.zad-alkhair.pages.dev/**"
+  "uri_allow_list": "https://zad-alkhair.net/**,https://*.zad-alkhair.pages.dev/**",
+  "security_manual_linking_enabled": true
 }
-

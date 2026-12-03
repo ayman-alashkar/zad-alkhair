@@ -13,7 +13,7 @@ import { ztReadingRender } from "./today.mjs";
 import { esc } from "./format.mjs";
 import { zkArmRootGuard } from "./bootstrap-hooks.mjs";
 import { PHONE_CODES, guessCountry, joinPhone, splitPhone } from "./phone-codes.mjs";
-import { SB_URL, accountDelete, accountRpc, accountSave, accountSession, accountSignInWithGoogle, accountSignInWithTelegram, accountSignOut } from "../shared/account-session.mjs";
+import { SB_URL, accountDelete, accountRpc, accountSave, accountSession, TELEGRAM_PROVIDER_ID, accountLink, accountSignInWithGoogle, accountSignInWithTelegram, accountSignOut, accountToken } from "../shared/account-session.mjs";
 import { accountSyncNow, accountSyncReset } from "../shared/account-sync.mjs";
 
 const PENDING_KEY="zad:account-tg";
@@ -137,7 +137,7 @@ function loadGis(){
   });
   return gisLoading;
 }
-async function mountGoogle(){
+async function mountGoogle(link=false){
   const host=document.getElementById("zc-google");
   if(!host) return;
   const raw=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
@@ -146,7 +146,7 @@ async function mountGoogle(){
   if(!document.body.contains(host)) return;
   const id=window.google.accounts.id;
   id.initialize({client_id:GOOGLE_CLIENT_ID,nonce:hashed,ux_mode:"popup",use_fedcm_for_button:true,
-    callback:response=>finishGoogle(response.credential,raw)});
+    callback:response=>(link?linkGoogle:finishGoogle)(response.credential,raw)});
   /* زر Google الرسمي يُرسم بأبعاده هو (أقصى عرضه ٤٠٠ وارتفاعه ٤٤)؛ فيُمدّ شفافًا فوق زر بشكل
      زر تيليغرام وحجمه، فتقع الضغطة عليه هو. */
   const wrap=host.parentElement;
@@ -178,7 +178,7 @@ async function finishGoogle(credential,nonce){
   location.replace(location.pathname+"?account");
 }
 
-async function startTelegram(){
+async function startTelegram(link=false){
   /* النافذة تُفتح داخل الضغطة نفسها، وإلا منعها المتصفح. */
   const w=window.open("about:blank","_blank");
   if(w) w.opener=null;
@@ -188,7 +188,7 @@ async function startTelegram(){
     if(w) w.close();
     return toast("تعذّر الآن، حاول بعد قليل");
   }
-  const p={nonce,at:Date.now()};
+  const p={nonce,at:Date.now(),link:link===true};
   try{ localStorage.setItem(PENDING_KEY,JSON.stringify(p)); }catch(_){ }
   if(w) w.location.replace(tgUrl(nonce));
   waitForTelegram(p);
@@ -203,7 +203,7 @@ function waitForTelegram(p){
     </div>
     <a class="zc-tg" id="zc-open" href="${tgUrl(p.nonce)}" target="_blank" rel="noopener">${TG_ICON}<span>افتح تيليغرام</span></a>
     <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`);
-  on("zc-cancel",()=>{ stopPolling(); pendingClear(); showSignedOut(); });
+  on("zc-cancel",()=>{ stopPolling(); pendingClear(); if(p.link&&accountSession()) showAccount(accountSession()); else showSignedOut(); });
   let checking=false;
   const check=async()=>{
     if(checking) return;
@@ -221,8 +221,8 @@ function waitForTelegram(p){
       }
       stopPolling();
       pendingClear();
-      if(!r||!r.ok||!r.id_token){ showSignedOut(); return toast("انتهت مدة الطلب، حاول من جديد"); }
-      await finish(r);
+      if(!r||!r.ok||!r.id_token){ if(p.link&&accountSession()) showAccount(accountSession()); else showSignedOut(); return toast("انتهت مدة الطلب، حاول من جديد"); }
+      if(p.link&&accountSession()) await linkTelegram(r); else await finish(r);
     }finally{ checking=false; }
   };
   wake=()=>{ if(document.visibilityState==="visible") check(); };
@@ -260,6 +260,29 @@ async function finish(r){
   if(!s.complete) return editProfile({...s,first:s.first||r.first||"",family:s.family||r.last||""},true);
   showAccount(s);
   toast("أهلًا بك");
+}
+
+/* ── ربط طريقة دخول ثانية: تيليغرام وGoogle في حساب واحد، فيُدخل بأيهما. ── */
+function linkError(e){
+  return toast(e&&/identity.*(exists|already)|already.*linked|identity_already_exists/i.test(e.code||e.message||"")
+    ?"هذا الحساب مرتبط بحساب آخر في زاد الخير":"تعذّر الربط الآن، حاول بعد قليل");
+}
+async function linkTelegram(r){
+  try{ await accountLink(TELEGRAM_PROVIDER_ID,r.id_token); }
+  catch(e){ showAccount(accountSession()); return linkError(e); }
+  adoptMemberships(r.memberships);
+  let me=null;
+  try{ me=await accountRpc("account_me"); }catch(_){ }
+  showAccount(accountSave(null,me));
+  toast("رُبط تيليغرام بحسابك");
+}
+async function linkGoogle(credential,nonce){
+  googleAt=Date.now();
+  try{ await accountLink("google",credential,nonce); }
+  catch(e){ return linkError(e); }
+  /* كما بعد الدخول بـGoogle: تُحدَّث الصفحة وتُفتح «حسابي». */
+  try{ sessionStorage.setItem("zad:account-welcome","linked-google"); }catch(_){ }
+  location.replace(location.pathname+"?account");
 }
 
 /* بيانات الحساب: الاسم والكنية والميلاد والجنس والجنسية والهاتف، كلها إلزامية، والزر لا يعمل حتى تُملأ. */
@@ -327,12 +350,25 @@ function showAccount(s){
       ${row("zc-out","out","الخروج من هذا الجهاز")}
       ${row("zc-out-all","outAll","الخروج من كل الأجهزة")}
     </div>
+    ${linkButtons(s)}
     <div class="zc-list">${row("zc-delete","trash","حذف الحساب","danger")}</div>`);
+  on("zc-link-tg",()=>startTelegram(true));
+  if(document.getElementById("zc-google")) mountGoogle(true);
   on("zc-rename",()=>editProfile(s));
   on("zc-out",()=>signOut(s,false));
   on("zc-out-all",()=>signOut(s,true));
   on("zc-delete",()=>deleteAccount(s));
   refreshAccount(s);
+}
+/* طرق الدخول غير المربوطة بعد، بشكل زرَي شاشة الدخول نفسيهما. */
+function linkButtons(s){
+  const has=p=>(s.providers||[]).includes(p);
+  const parts=[];
+  if(!has(TELEGRAM_PROVIDER_ID)) parts.push(`<button class="zc-tg" id="zc-link-tg" type="button">${TG_ICON}<span>اربط تيليغرام بحسابك</span></button>`);
+  if(!has("google")) parts.push(`<div class="zc-google-wrap">
+      <span class="zc-google-face" aria-hidden="true">${GOOGLE_G}<span>اربط Google بحسابك</span></span>
+      <div class="zc-google" id="zc-google" aria-label="اربط Google بحسابك"></div></div>`);
+  return parts.length?`<div class="zc-links"><p class="zc-links-title">اربط طريقة دخول أخرى، فتدخل حسابك بأيهما</p>${parts.join("")}</div>`:"";
 }
 /* الاسم قد يُعدَّل من جهاز آخر، والجلسة قد تُلغى منه: يُسأل الخادم عند كل فتح. */
 async function refreshAccount(s){
@@ -404,7 +440,8 @@ export function initMyAccount(){
     history.replaceState(history.state,"",location.pathname+location.hash);
     openMyAccount();
     let welcome=false;
-    try{ welcome=sessionStorage.getItem("zad:account-welcome")==="1"; sessionStorage.removeItem("zad:account-welcome"); }catch(_){ }
-    if(welcome&&accountSession()&&accountSession().complete) toast("أهلًا بك");
+    try{ welcome=sessionStorage.getItem("zad:account-welcome"); sessionStorage.removeItem("zad:account-welcome"); }catch(_){ }
+    if(welcome==="linked-google") toast("رُبط Google بحسابك");
+    else if(welcome&&accountSession()&&accountSession().complete) toast("أهلًا بك");
   }
 }
