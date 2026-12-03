@@ -1,0 +1,70 @@
+name: Supabase Auth config
+# إعدادات Supabase Auth من المستودع لا من لوحة Supabase: عنوان الموقع وروابط العودة المسموحة،
+# ومزوّد تيليغرام (OIDC). الأسرار في إعدادات المستودع؛ والقيم العامة في supabase/auth/.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, auth-telegram]
+    paths: ['supabase/auth/**', '.github/workflows/auth-config.yml']
+permissions:
+  contents: read
+concurrency:
+  group: supabase-auth-config
+  cancel-in-progress: false
+env:
+  PROJECT_REF: webqpbcijjbawatykoxe
+  AUTH_URL: https://webqpbcijjbawatykoxe.supabase.co/auth/v1
+jobs:
+  auth:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secrets present
+        env:
+          A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          S: ${{ secrets.SUPABASE_SECRET_KEY }}
+          I: ${{ secrets.TELEGRAM_OIDC_CLIENT_ID }}
+          C: ${{ secrets.TELEGRAM_OIDC_CLIENT_SECRET }}
+        run: |
+          missing=""
+          [ -n "$A" ] || missing="$missing SUPABASE_ACCESS_TOKEN"
+          [ -n "$S" ] || missing="$missing SUPABASE_SECRET_KEY"
+          [ -n "$I" ] || missing="$missing TELEGRAM_OIDC_CLIENT_ID"
+          [ -n "$C" ] || missing="$missing TELEGRAM_OIDC_CLIENT_SECRET"
+          if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing"; exit 1; fi
+          echo "all four secrets are set"
+      - name: Site URL and allowed redirects
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          body=$(jq -c . supabase/auth/config.json)
+          code=$(curl -sS -o /tmp/out -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d "$body")
+          echo "PATCH config/auth -> $code"
+          jq '{site_url, uri_allow_list}' /tmp/out 2>/dev/null || head -c 400 /tmp/out
+          [ "${code:0:1}" = 2 ]
+      - name: Telegram provider
+        env:
+          KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          CLIENT_ID: ${{ secrets.TELEGRAM_OIDC_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.TELEGRAM_OIDC_CLIENT_SECRET }}
+        run: |
+          id=$(jq -r .identifier supabase/auth/telegram.json)
+          body=$(jq -c --arg ci "$CLIENT_ID" --arg cs "$CLIENT_SECRET" '. + {client_id:$ci, client_secret:$cs, enabled:true}' supabase/auth/telegram.json)
+          h=(-H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json")
+          get=$(curl -sS -o /tmp/get -w '%{http_code}' "${h[@]}" "$AUTH_URL/admin/custom-providers/$id")
+          echo "GET provider -> $get"
+          if [ "$get" = 200 ]; then
+            update=$(jq -c 'del(.provider_type, .identifier)' <<<"$body")
+            code=$(curl -sS -o /tmp/out -w '%{http_code}' -X PUT "${h[@]}" -d "$update" "$AUTH_URL/admin/custom-providers/$id")
+            echo "PUT provider -> $code"
+            if [ "${code:0:1}" != 2 ]; then
+              code=$(curl -sS -o /tmp/out -w '%{http_code}' -X PATCH "${h[@]}" -d "$update" "$AUTH_URL/admin/custom-providers/$id")
+              echo "PATCH provider -> $code"
+            fi
+          else
+            code=$(curl -sS -o /tmp/out -w '%{http_code}' -X POST "${h[@]}" -d "$body" "$AUTH_URL/admin/custom-providers")
+            echo "POST provider -> $code"
+          fi
+          jq 'del(.client_secret)' /tmp/out 2>/dev/null || head -c 400 /tmp/out
+          [ "${code:0:1}" = 2 ]

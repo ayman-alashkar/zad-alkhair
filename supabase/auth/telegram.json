@@ -1,0 +1,8 @@
+{
+  "provider_type": "oidc",
+  "identifier": "custom:telegram",
+  "name": "Telegram",
+  "issuer": "https://oauth.telegram.org",
+  "scopes": ["openid", "profile"],
+  "email_optional": true
+}
