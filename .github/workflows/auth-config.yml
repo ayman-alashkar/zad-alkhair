@@ -5,7 +5,7 @@ name: Supabase Auth config
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, account-google]
     paths: ['supabase/auth/**', '.github/workflows/auth-config.yml']
 permissions:
   contents: read
@@ -30,16 +30,21 @@ jobs:
           [ -n "$S" ] || missing="$missing SUPABASE_SECRET_KEY"
           if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing"; exit 1; fi
           echo "secrets are set"
-      - name: Site URL and allowed redirects
+      - name: Site URL, allowed redirects and Google
         # يحتاج رمز وصول بصلاحية auth_config_write؛ رمز النشر لا يملكها، فيُستعمل SUPABASE_AUTH_TOKEN إن وُجد.
+        # Google: معرّف العميل وسرّه من أسرار المستودع؛ والدخول بزر Google الرسمي (رمز هوية).
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_AUTH_TOKEN || secrets.SUPABASE_ACCESS_TOKEN }}
+          GOOGLE_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
-          body=$(jq -c . supabase/auth/config.json)
+          if [ -z "$GOOGLE_ID" ] || [ -z "$GOOGLE_SECRET" ]; then echo "::error::GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET missing"; exit 1; fi
+          body=$(jq -c --arg id "$GOOGLE_ID" --arg secret "$GOOGLE_SECRET" \
+            '. + {external_google_enabled:true, external_google_client_id:$id, external_google_secret:$secret}' supabase/auth/config.json)
           code=$(curl -sS -o /tmp/out -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d "$body")
           echo "PATCH config/auth -> $code"
-          if [ "${code:0:1}" = 2 ]; then jq '{site_url, uri_allow_list}' /tmp/out; else head -c 600 /tmp/out; echo; fi
+          if [ "${code:0:1}" = 2 ]; then jq '{site_url, uri_allow_list, external_google_enabled}' /tmp/out; else head -c 600 /tmp/out; echo; fi
           [ "${code:0:1}" = 2 ]
       - name: Providers
         if: ${{ !cancelled() }}
