@@ -1,0 +1,10 @@
+{
+  "provider_type": "oidc",
+  "identifier": "custom:zad-telegram",
+  "name": "Telegram (Zad Alkhair bot)",
+  "issuer": "https://webqpbcijjbawatykoxe.supabase.co/functions/v1/telegram-idp",
+  "client_id": "zad-alkhair-web",
+  "client_secret": "unused-the-flow-is-id-token-only",
+  "scopes": ["openid", "profile"],
+  "email_optional": true
+}

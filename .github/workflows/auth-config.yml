@@ -44,29 +44,30 @@ jobs:
           echo "PATCH config/auth -> $code"
           if [ "${code:0:1}" = 2 ]; then jq '{site_url, uri_allow_list}' /tmp/out; else head -c 600 /tmp/out; echo; fi
           [ "${code:0:1}" = 2 ]
-      - name: Telegram provider
+      - name: Providers
         if: ${{ !cancelled() }}
         env:
           KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          CLIENT_ID: ${{ secrets.TELEGRAM_OIDC_CLIENT_ID }}
-          CLIENT_SECRET: ${{ secrets.TELEGRAM_OIDC_CLIENT_SECRET }}
+          TG_ID: ${{ secrets.TELEGRAM_OIDC_CLIENT_ID }}
+          TG_SECRET: ${{ secrets.TELEGRAM_OIDC_CLIENT_SECRET }}
         run: |
-          id=$(jq -r .identifier supabase/auth/telegram.json)
-          body=$(jq -c --arg ci "$CLIENT_ID" --arg cs "$CLIENT_SECRET" '. + {client_id:$ci, client_secret:$cs, enabled:true}' supabase/auth/telegram.json)
           h=(-H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json")
-          get=$(curl -sS -o /tmp/get -w '%{http_code}' "${h[@]}" "$AUTH_URL/admin/custom-providers/$id")
-          echo "GET provider -> $get"
-          if [ "$get" = 200 ]; then
-            update=$(jq -c 'del(.provider_type, .identifier)' <<<"$body")
-            code=$(curl -sS -o /tmp/out -w '%{http_code}' -X PUT "${h[@]}" -d "$update" "$AUTH_URL/admin/custom-providers/$id")
-            echo "PUT provider -> $code"
-            if [ "${code:0:1}" != 2 ]; then
-              code=$(curl -sS -o /tmp/out -w '%{http_code}' -X PATCH "${h[@]}" -d "$update" "$AUTH_URL/admin/custom-providers/$id")
-              echo "PATCH provider -> $code"
+          # upsert <file> [client_id client_secret]: يُنشئ المزوّد أو يحدّثه. القيم العامة من الملف،
+          # والسرّية (إن لزمت) من أسرار المستودع.
+          upsert() {
+            local file=$1 body id get code
+            body=$(jq -c '. + {enabled:true}' "$file")
+            if [ -n "${2:-}" ]; then body=$(jq -c --arg ci "$2" --arg cs "$3" '. + {client_id:$ci, client_secret:$cs}' <<<"$body"); fi
+            id=$(jq -r .identifier <<<"$body")
+            get=$(curl -sS -o /tmp/get -w '%{http_code}' "${h[@]}" "$AUTH_URL/admin/custom-providers/$id")
+            if [ "$get" = 200 ]; then
+              code=$(curl -sS -o /tmp/out -w '%{http_code}' -X PUT "${h[@]}" -d "$(jq -c 'del(.provider_type, .identifier)' <<<"$body")" "$AUTH_URL/admin/custom-providers/$id")
+              echo "$id: PUT -> $code"
+            else
+              code=$(curl -sS -o /tmp/out -w '%{http_code}' -X POST "${h[@]}" -d "$body" "$AUTH_URL/admin/custom-providers")
+              echo "$id: POST -> $code"
             fi
-          else
-            code=$(curl -sS -o /tmp/out -w '%{http_code}' -X POST "${h[@]}" -d "$body" "$AUTH_URL/admin/custom-providers")
-            echo "POST provider -> $code"
-          fi
-          jq 'del(.client_secret)' /tmp/out 2>/dev/null || head -c 400 /tmp/out
-          [ "${code:0:1}" = 2 ]
+            if [ "${code:0:1}" != 2 ]; then head -c 600 /tmp/out; echo; return 1; fi
+          }
+          upsert supabase/auth/telegram.json "$TG_ID" "$TG_SECRET"
+          upsert supabase/auth/zad-telegram.json

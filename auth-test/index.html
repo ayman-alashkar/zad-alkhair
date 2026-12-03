@@ -14,33 +14,42 @@
 </head>
 <body>
 <main>
-  <h1>تجربة دخول تيليغرام عبر Supabase Auth</h1>
+  <h1>تجربة الدخول بزر البوت عبر Supabase Auth</h1>
   <p>صفحة تجربة مؤقتة، لا يصلها أحد من التطبيق.</p>
   <button id="go" type="button">ادخل عبر تيليغرام</button>
+  <p id="wait" hidden>أكمل في تيليغرام: «ابدأ» ثم «نعم، أدخلني»، وارجع إلى هنا.</p>
   <pre id="out" hidden></pre>
 </main>
 <script>
-/* تجربة: Supabase Auth يحوّل إلى تيليغرام، ثم يعود إلى هنا برمز الدخول في الرابط، فتُعرض الهوية. */
-const AUTH="https://webqpbcijjbawatykoxe.supabase.co/auth/v1";
+/* الحل المختلط: زر البوت كما في التطبيق (account_tg_start ثم تأكيد في البوت)، ثم رمز هوية من
+   الوظيفة telegram-idp، يعطيه المتصفح Supabase Auth فينال جلسة، وتُعرض الهوية. */
+const SB="https://webqpbcijjbawatykoxe.supabase.co";
 const KEY="sb_publishable_51JPJ2XgwWW5l66bwqHN3Q_CJrEtyZv";
+const H={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
 const out=document.getElementById("out");
 const show=v=>{out.hidden=false;out.textContent=typeof v==="string"?v:JSON.stringify(v,null,2);};
-document.getElementById("go").onclick=()=>{
-  location.href=`${AUTH}/authorize?provider=custom:telegram&redirect_to=${encodeURIComponent(location.origin+location.pathname)}`;
+let device=localStorage.getItem("zad:auth-test-device");
+if(!device){device="test-"+crypto.randomUUID();localStorage.setItem("zad:auth-test-device",device);}
+document.getElementById("go").onclick=async()=>{
+  const w=window.open("about:blank","_blank");
+  const nonce=await fetch(SB+"/rest/v1/rpc/account_tg_start",{method:"POST",headers:H,body:JSON.stringify({p_device:device})}).then(r=>r.json()).catch(()=>null);
+  if(typeof nonce!=="string"){if(w)w.close();return show("تعذّر بدء الطلب");}
+  if(w)w.location.replace("https://t.me/ZadAlkhair_Bot?start=acct_"+nonce);
+  document.getElementById("wait").hidden=false;
+  const tick=async()=>{
+    const c=await fetch(SB+"/functions/v1/telegram-idp/claim",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({nonce,device})}).then(r=>r.json()).catch(e=>({error:String(e)}));
+    if(c.pending) return setTimeout(tick,2500);
+    document.getElementById("wait").hidden=true;
+    if(!c.ok) return show({step:"claim",result:c});
+    const s=await fetch(SB+"/auth/v1/token?grant_type=id_token",{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},
+      body:JSON.stringify({provider:"custom:zad-telegram",id_token:c.id_token})}).then(r=>r.json()).catch(e=>({error:String(e)}));
+    if(!s.access_token) return show({step:"supabase",result:s});
+    const u=s.user||{};
+    show({supabase_user:u.id,provider:u.app_metadata&&u.app_metadata.provider,telegram_chat_id:u.user_metadata&&u.user_metadata.sub,
+      name:u.user_metadata&&u.user_metadata.name,khatmahs:c.memberships});
+  };
+  tick();
 };
-const hash=new URLSearchParams(location.hash.slice(1)),query=new URLSearchParams(location.search);
-const err=hash.get("error_description")||query.get("error_description")||hash.get("error")||query.get("error");
-if(err) show("خطأ: "+err);
-const token=hash.get("access_token");
-if(token){
-  history.replaceState(null,"",location.pathname);
-  fetch(`${AUTH}/user`,{headers:{apikey:KEY,Authorization:"Bearer "+token}})
-    .then(r=>r.json())
-    .then(u=>show({id:u.id,provider:u.app_metadata&&u.app_metadata.provider,name:u.user_metadata&&(u.user_metadata.name||u.user_metadata.full_name),
-      telegram_id:u.user_metadata&&(u.user_metadata.sub||u.user_metadata.provider_id),username:u.user_metadata&&u.user_metadata.preferred_username,
-      metadata:u.user_metadata}))
-    .catch(e=>show("تعذّر جلب الهوية: "+e));
-}
 </script>
 </body>
 </html>
