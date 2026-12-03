@@ -150,7 +150,7 @@ export async function joinKhatmahCard(publicId){
   if(item.accessType==="public"){
     toast("جارٍ فتح الختمة…");
     let publicCode;
-    try{publicCode=await rpcFrom(document.querySelector(`[data-khatmah-card="${CSS.escape(publicId)}"]`),"open_public_khatmah",{p_public_id:publicId});}
+    try{publicCode=await rpcFrom([...document.querySelectorAll("[data-khatmah-card]")].find(b=>b.dataset.khatmahCard===publicId),"open_public_khatmah",{p_public_id:publicId});}
     catch(e){return toast("تعذّر فتح الختمة الآن");}
     if(!publicCode) return toast("لم تعد هذه الختمة متاحة");
     zkReplaceHash(String(publicCode).toUpperCase());boot();return;
