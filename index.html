@@ -1791,14 +1791,18 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-section{margin:6px 6px 8px;font-size:12.5px;font-weight:600;color:var(--zt-muted)}
 .zc-method{display:flex;align-items:center;gap:12px;min-height:58px;padding:0 16px;font-size:14.5px;color:var(--zt-ink)}
 .zc-method+.zc-method{border-top:1px solid var(--zt-line)}
-.zc-method>span:nth-child(2){flex:1;direction:ltr;text-align:right}
+.zc-method-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.zc-method-text b{font-weight:600}
+.zc-method-text small{direction:ltr;text-align:right;font-size:12px;color:var(--zt-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zc-method-text small:empty{display:none}
+.zc-check{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;background:linear-gradient(135deg,#3FA37A,#2F7D5B);
+  box-shadow:0 4px 10px -4px rgba(47,125,91,.6)}
+.zc-check svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.zc-unlink{flex:none;padding:4px 8px;border:0;background:transparent;color:var(--zt-muted);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .zc-method-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--zt-bg)}
 .zc-method-icon .tgicon{width:18px;height:18px}
 .zc-method-icon.tg{background:#2AABEE;color:#fff}
 .zc-method-icon.tg .tgicon{width:16px;height:16px}
-.zc-linked{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#2F7D5B}
-:root[data-zk-theme="dark"] .zc-linked{color:#7CC9A3}
-.zc-linked svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .zc-pill{display:inline-flex;align-items:center;justify-content:center;min-width:64px;height:32px;padding:0 14px;border:1px solid var(--zt-gold);
   border-radius:999px;background:transparent;color:var(--zt-gold);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .zc-pill:active{background:var(--zt-gold-soft)}
@@ -7251,6 +7255,23 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     const r = await authFetch("/functions/v1/account-delete", {}, token);
     return r.ok;
   }
+  async function accountUser() {
+    const token = await accountToken();
+    if (!token) return null;
+    const r = await fetch(SB_URL + "/auth/v1/user", { headers: { apikey: API_KEY, Authorization: "Bearer " + token } });
+    return r.ok ? r.json() : null;
+  }
+  async function accountUnlink(identityId) {
+    const token = await accountToken();
+    if (!token) return false;
+    const r = await fetch(
+      SB_URL + "/auth/v1/user/identities/" + encodeURIComponent(identityId),
+      { method: "DELETE", headers: { apikey: API_KEY, Authorization: "Bearer " + token } }
+    );
+    if (!r.ok) return false;
+    await accountToken(true);
+    return true;
+  }
 
   // src/shared/account-sync.mjs
   var STATE_KEY = "zad:account-sync";
@@ -7979,6 +8000,8 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     ${signInMethods(s)}
     <div class="zc-list">${row("zc-delete", "trash", "حذف الحساب", "danger")}</div>`);
     on("zc-link-tg", () => startTelegram(true));
+    document.querySelectorAll("[data-unlink]").forEach((b) => b.onclick = () => unlinkMethod(s, b.dataset.unlink));
+    fillIdentities();
     if (document.getElementById("zc-google")) mountGoogle(true);
     on("zc-rename", () => editProfile(s));
     on("zc-out", () => signOut(s, false));
@@ -7986,19 +8009,54 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     on("zc-delete", () => deleteAccount(s));
     refreshAccount(s);
   }
+  var CHECK = '<span class="zc-check" aria-label="مربوط"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 12.5 3.6 3.6 7.4-8.2"/></svg></span>';
   function signInMethods(s) {
     const has = (p) => (s.providers || []).includes(p);
-    const linked = '<span class="zc-linked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>مربوط</span>';
-    const tg = has(TELEGRAM_PROVIDER_ID) ? linked : '<button class="zc-pill" id="zc-link-tg" type="button">ربط</button>';
-    const google = has("google") ? linked : `<span class="zc-google-wrap zc-pill-wrap">
+    const both = has(TELEGRAM_PROVIDER_ID) && has("google");
+    const end = (p, link) => has(p) ? `${both ? `<button class="zc-unlink" type="button" data-unlink="${p}">فك الربط</button>` : ""}${CHECK}` : link;
+    const tgLink = '<button class="zc-pill" id="zc-link-tg" type="button">ربط</button>';
+    const googleLink = `<span class="zc-google-wrap zc-pill-wrap">
       <span class="zc-google-face zc-pill" aria-hidden="true">ربط</span>
       <span class="zc-google" id="zc-google" aria-label="ربط Google بحسابك"></span></span>`;
+    const line = (p, icon, cls, name, link) => `<div class="zc-method"><span class="zc-method-icon${cls}">${icon}</span>
+      <span class="zc-method-text"><b>${name}</b><small data-sub="${p}"></small></span>${end(p, link)}</div>`;
     return `<div class="zc-methods">
     <p class="zc-section">طرق الدخول</p>
     <div class="zc-list">
-      <div class="zc-method"><span class="zc-method-icon tg">${TG_ICON}</span><span>Telegram</span>${tg}</div>
-      <div class="zc-method"><span class="zc-method-icon">${GOOGLE_G}</span><span>Google</span>${google}</div>
+      ${line(TELEGRAM_PROVIDER_ID, TG_ICON, " tg", "Telegram", tgLink)}
+      ${line("google", GOOGLE_G, "", "Google", googleLink)}
     </div></div>`;
+  }
+  var identities = [];
+  async function fillIdentities() {
+    let user = null;
+    try {
+      user = await accountUser();
+    } catch (_) {
+    }
+    if (!user || !Array.isArray(user.identities)) return;
+    identities = user.identities;
+    for (const it of identities) {
+      const d = it.identity_data || {};
+      const label = it.provider === "google" ? d.email || user.email || "" : d.preferred_username ? "@" + d.preferred_username : d.name || "";
+      const el = document.querySelector(`.zc-method small[data-sub="${it.provider}"]`);
+      if (el) el.textContent = label;
+    }
+  }
+  async function unlinkMethod(s, provider) {
+    const it = identities.find((x) => x.provider === provider);
+    const name = provider === "google" ? "Google" : "Telegram";
+    const note = provider === "google" ? "ستدخل حسابك بعدها بـTelegram وحده." : "ستدخل حسابك بعدها بـGoogle وحده، ولن تصلك تذكيرات الختمات عبر الحساب.";
+    if (!it) return toast("تعذّر الآن، حاول بعد قليل");
+    if (!await appConfirm(note, { title: `فك ربط ${name}`, ok: "فك الربط" })) return;
+    if (!await accountUnlink(it.identity_id)) return toast("تعذّر فك الربط الآن");
+    let me = null;
+    try {
+      me = await accountRpc("account_me");
+    } catch (_) {
+    }
+    showAccount(accountSave(null, me));
+    toast(`فُك ربط ${name}`);
   }
   async function refreshAccount(s) {
     let me;

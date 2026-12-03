@@ -26,7 +26,7 @@ type TelegramUpdate = {
   callback_query?: {
     id: string;
     data?: string;
-    from?: { first_name?: string; last_name?: string };
+    from?: { first_name?: string; last_name?: string; username?: string };
     message?: TelegramMessage;
   };
   message?: TelegramMessage;
@@ -174,7 +174,8 @@ Deno.serve(async (req) => {
         let r: { ok?: boolean } | null = null;
         try {
           r = await rpc("account_tg_confirm", { p_nonce: data.slice(3), p_chat: cChat,
-            p_first: cb.from?.first_name ?? null, p_last: cb.from?.last_name ?? null, p_confirm: true });
+            p_first: cb.from?.first_name ?? null, p_last: cb.from?.last_name ?? null, p_confirm: true,
+            p_username: cb.from?.username ?? null });
         } catch { /**/ }
         await send(cChat, r?.ok
           ? `🕌 <b>زاد الخير</b>\n\nتم. ارجع إلى المتصفح الذي طلبت منه الدخول لتكمل.`
