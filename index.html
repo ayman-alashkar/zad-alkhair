@@ -2590,6 +2590,8 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
   var ZU_LOCK = "zad:usage-flush-at";
   var ZU_SURFACES = ["home", "prayer", "khatmahs", "adhkar", "quran", "reader", "listen"];
   var ZU_KEYS = ZU_SURFACES.concat("listen_seconds", "tayassar_seconds", "storage_reset", "pack_fresh");
+  var ZU_FEATURE = /^(riwaya_listen\.[a-z]{1,16}|riwaya\.[a-z]{1,16}|card\.[a-z0-9-]{1,24}|tafsir\.[a-z0-9-]{1,24}|tajweed|hafiz\.(highlight|note))$/;
+  var zuKnown = (key) => ZU_KEYS.includes(key) || ZU_FEATURE.test(key);
   var ZU_KEEP_DAYS = 6;
   var ZU_REOPEN_MS = 30 * 60 * 1e3;
   (function zuReadSwitch() {
@@ -2689,7 +2691,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
     for (const d of Object.keys(store)) if (d < oldest) delete store[d];
     const row2 = store[day] || (store[day] = {});
     for (const [key, n] of Object.entries(counts)) {
-      if (!ZU_KEYS.includes(key) || !(n > 0)) continue;
+      if (!zuKnown(key) || !(n > 0)) continue;
       row2[key] = (row2[key] || 0) + Math.round(n);
     }
     if (!Object.keys(row2).length) delete store[day];
@@ -2709,6 +2711,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
   var zuWanted = null;
   var zuSurfaceTimer = 0;
   var zuHiddenAt = 0;
+  var zuSurfaceListeners = [];
   function zuSurface(name) {
     if (!ZU_SURFACES.includes(name)) return;
     zuWanted = name;
@@ -2717,11 +2720,18 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
       if (document.hidden || zuWanted === zuShown) return;
       zuShown = zuWanted;
       zuAdd({ [zuShown]: 1 });
+      for (const fn of zuSurfaceListeners) {
+        try {
+          fn(zuShown);
+        } catch (_) {
+        }
+      }
     }, 600);
   }
   var zuAudioFrom = 0;
   var zuAudioCarry = 0;
   var zuAudioTayassar = () => false;
+  var zuAudioFeature = () => null;
   function zuCommitAudio(keepGoing) {
     if (!zuAudioFrom) return;
     const now = Date.now(), ms = now - zuAudioFrom;
@@ -2730,12 +2740,19 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
     const total = ms + zuAudioCarry, secs = Math.floor(total / 1e3);
     zuAudioCarry = total - secs * 1e3;
     if (!secs) return;
-    let tayassar = false;
+    let tayassar = false, feature = null;
     try {
       tayassar = !!zuAudioTayassar();
     } catch (_) {
     }
-    zuAdd(tayassar ? { listen_seconds: secs, tayassar_seconds: secs } : { listen_seconds: secs });
+    try {
+      feature = zuAudioFeature();
+    } catch (_) {
+    }
+    const add = { listen_seconds: secs };
+    if (tayassar) add.tayassar_seconds = secs;
+    if (feature) add[feature] = secs;
+    zuAdd(add);
   }
   var zuFlushing = false;
   async function zuFlush() {
@@ -2755,12 +2772,15 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
     const persisted = await zuPersisted();
     try {
       for (const day of days) {
-        const counts = store[day];
+        const counts = store[day], base = {}, features = {};
+        for (const [key, n] of Object.entries(counts)) (ZU_KEYS.includes(key) ? base : features)[key] = n;
+        const body = { p_device: id, p_day: day, p_platform: zuPlatform(), p_installed: zuInstalled(), p_tz: zuTimeZone(), p_persisted: persisted, p_counts: base };
+        if (Object.keys(features).length) body.p_features = features;
         const r = await fetch(ZU_ENDPOINT, {
           method: "POST",
           keepalive: true,
           headers: { "Content-Type": "application/json", apikey: ZU_KEY, Authorization: "Bearer " + ZU_KEY },
-          body: JSON.stringify({ p_device: id, p_day: day, p_platform: zuPlatform(), p_installed: zuInstalled(), p_tz: zuTimeZone(), p_persisted: persisted, p_counts: counts })
+          body: JSON.stringify(body)
         });
         if (r.ok || r.status >= 400 && r.status < 500) zuSubtract(day, counts);
         else break;

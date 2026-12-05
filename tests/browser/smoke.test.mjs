@@ -265,6 +265,47 @@ test("usage stats tell the recitation player from the mushaf in the reader page"
   await context.close();
 });
 
+/* ميزات الحافظ: المصحف بروايته وبالتجويد، وما ظهر في بطاقة الكلمة والتفسير المختار فيها، مرة لكل فتح للبطاقة. */
+test("usage stats count the riwaya, tajweed, card sections and the chosen tafsir", async () => {
+  const { page, errors, context } = await readerPage();
+  const sent = [];
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "webdriver", { get: () => false });
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36" });
+  });
+  page.on("request", r => { if (r.url().includes("/rpc/record_usage")) sent.push(JSON.parse(r.postData())); });
+  try {
+    await page.goto(BASE + "/quran-read/?page=3", { waitUntil: "load" });
+    const root = page.locator('.page[data-page="3"]');
+    await root.locator(".word.end").first().waitFor({ state: "attached" });
+    await page.waitForTimeout(900);
+    await page.locator("#tajweedBtn").evaluate(b => b.click());
+    await root.locator(".line:first-child .verse-segment").first().tap();
+    await page.locator("#tafsirBtn").tap();
+    await page.locator(".zc-sheet .zc-chip").first().waitFor();
+    await page.locator(".zc-sheet .zc-chip", { hasText: "القرطبي" }).click();
+    await page.waitForFunction(() => document.querySelector(".zc-sheet .zc-chip.on")?.textContent === "القرطبي");
+    await page.locator(".zc-sheet .tafsir-nav-btn").last().click();   // الآية التالية: لا يُعدّ القسم مرة ثانية
+    await page.waitForTimeout(300);
+    await page.locator(".zc-sheet .zc-more").click();
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    await page.waitForTimeout(400);
+    assert.equal(sent.length, 1);
+    const f = sent[0].p_features;
+    assert.equal(f["riwaya.hafs"], 1);
+    assert.equal(f.tajweed, 1);
+    assert.equal(f["card.tafsir"], 1);
+    assert.equal(f["tafsir.al-qurtubi"], 1);
+    assert.equal(f["card.more"], 1);
+    assert.equal(sent[0].p_counts.reader, 1);
+    assert.equal(sent[0].p_counts["card.tafsir"], undefined, "features are not mixed into the base counts");
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 /* هواتف أندرويد كثيرة عرضها ٣٦٠، ويقلّ العرض أكثر حين يكبّر المستخدم الخط من إعدادات الهاتف.
    صف المواقيت يبقى سطرًا واحدًا لكل وقت، دون انكسار أو فيض خارج خانته. */
 test("the home prayer row keeps every time on one line down to a 320px-wide page", async () => {

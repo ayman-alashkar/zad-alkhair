@@ -8,6 +8,8 @@
   var ZU_LOCK = "zad:usage-flush-at";
   var ZU_SURFACES = ["home", "prayer", "khatmahs", "adhkar", "quran", "reader", "listen"];
   var ZU_KEYS = ZU_SURFACES.concat("listen_seconds", "tayassar_seconds", "storage_reset", "pack_fresh");
+  var ZU_FEATURE = /^(riwaya_listen\.[a-z]{1,16}|riwaya\.[a-z]{1,16}|card\.[a-z0-9-]{1,24}|tafsir\.[a-z0-9-]{1,24}|tajweed|hafiz\.(highlight|note))$/;
+  var zuKnown = (key) => ZU_KEYS.includes(key) || ZU_FEATURE.test(key);
   var ZU_KEEP_DAYS = 6;
   var ZU_REOPEN_MS = 30 * 60 * 1e3;
   (function zuReadSwitch() {
@@ -107,7 +109,7 @@
     for (const d of Object.keys(store)) if (d < oldest) delete store[d];
     const row = store[day] || (store[day] = {});
     for (const [key, n] of Object.entries(counts)) {
-      if (!ZU_KEYS.includes(key) || !(n > 0)) continue;
+      if (!zuKnown(key) || !(n > 0)) continue;
       row[key] = (row[key] || 0) + Math.round(n);
     }
     if (!Object.keys(row).length) delete store[day];
@@ -123,10 +125,18 @@
     if (!Object.keys(row).length) delete store[day];
     zuWrite(store);
   }
+  function zuFeature(key, n = 1) {
+    zuAdd({ [key]: n });
+  }
   var zuShown = null;
   var zuWanted = null;
   var zuSurfaceTimer = 0;
   var zuHiddenAt = 0;
+  var zuSurfaceListeners = [];
+  function zuOnSurface(fn) {
+    zuSurfaceListeners.push(fn);
+  }
+  var zuCurrentSurface = () => zuShown;
   function zuSurface(name) {
     if (!ZU_SURFACES.includes(name)) return;
     zuWanted = name;
@@ -135,11 +145,18 @@
       if (document.hidden || zuWanted === zuShown) return;
       zuShown = zuWanted;
       zuAdd({ [zuShown]: 1 });
+      for (const fn of zuSurfaceListeners) {
+        try {
+          fn(zuShown);
+        } catch (_) {
+        }
+      }
     }, 600);
   }
   var zuAudioFrom = 0;
   var zuAudioCarry = 0;
   var zuAudioTayassar = () => false;
+  var zuAudioFeature = () => null;
   function zuCommitAudio(keepGoing) {
     if (!zuAudioFrom) return;
     const now = Date.now(), ms = now - zuAudioFrom;
@@ -148,16 +165,24 @@
     const total = ms + zuAudioCarry, secs = Math.floor(total / 1e3);
     zuAudioCarry = total - secs * 1e3;
     if (!secs) return;
-    let tayassar = false;
+    let tayassar = false, feature = null;
     try {
       tayassar = !!zuAudioTayassar();
     } catch (_) {
     }
-    zuAdd(tayassar ? { listen_seconds: secs, tayassar_seconds: secs } : { listen_seconds: secs });
+    try {
+      feature = zuAudioFeature();
+    } catch (_) {
+    }
+    const add = { listen_seconds: secs };
+    if (tayassar) add.tayassar_seconds = secs;
+    if (feature) add[feature] = secs;
+    zuAdd(add);
   }
-  function zuTrackAudio(el3, isTayassar) {
+  function zuTrackAudio(el3, isTayassar, featureOf) {
     if (!el3) return;
     if (typeof isTayassar === "function") zuAudioTayassar = isTayassar;
+    if (typeof featureOf === "function") zuAudioFeature = featureOf;
     el3.addEventListener("playing", () => {
       if (!zuAudioFrom) zuAudioFrom = Date.now();
     });
@@ -182,12 +207,15 @@
     const persisted = await zuPersisted();
     try {
       for (const day of days) {
-        const counts = store[day];
+        const counts = store[day], base = {}, features = {};
+        for (const [key, n] of Object.entries(counts)) (ZU_KEYS.includes(key) ? base : features)[key] = n;
+        const body = { p_device: id, p_day: day, p_platform: zuPlatform(), p_installed: zuInstalled(), p_tz: zuTimeZone(), p_persisted: persisted, p_counts: base };
+        if (Object.keys(features).length) body.p_features = features;
         const r = await fetch(ZU_ENDPOINT, {
           method: "POST",
           keepalive: true,
           headers: { "Content-Type": "application/json", apikey: ZU_KEY, Authorization: "Bearer " + ZU_KEY },
-          body: JSON.stringify({ p_device: id, p_day: day, p_platform: zuPlatform(), p_installed: zuInstalled(), p_tz: zuTimeZone(), p_persisted: persisted, p_counts: counts })
+          body: JSON.stringify(body)
         });
         if (r.ok || r.status >= 400 && r.status < 500) zuSubtract(day, counts);
         else break;
@@ -1452,6 +1480,7 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
       opts: opts2,
       report: false,
       seq: 0,
+      counted: /* @__PURE__ */ new Set(),
       full: !first,
       level: first ? first.level : opts2.level || "word",
       tab: first ? { [first.level]: first.id } : {}
@@ -1528,6 +1557,12 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
       if (C.report) for (const t of body.querySelectorAll("[data-report]")) t.appendChild(reportButton(ctx, active, t));
     } else body.appendChild(el2("div", "zc-none", "لا شيء هنا لهذه الكلمة"));
     if (C.report) body.prepend(el2("div", "zc-hint", "اضغط العلامة بجانب النص الذي فيه الخطأ"));
+    for (const key of [active && "card." + active.id, active && active.usageKey && active.usageKey(), C.full && "card.more"]) {
+      if (key && !C.counted.has(key)) {
+        C.counted.add(key);
+        zuFeature(key);
+      }
+    }
     const foot = el2("div", "zc-foot");
     if (active && active.nav !== "none") {
       const [p, n] = NAV[active.nav || active.level] || NAV.word;
@@ -1998,6 +2033,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     title: () => TAFSIRS.find((t) => t.id === book).id === "al-wajeez" ? "التفسير الوجيز" : "التفسير",
     available: () => true,
     source: () => TAFSIR_SOURCE[book],
+    usageKey: () => "tafsir." + book,
     get sourceMore() {
       return book === "al-wajeez" ? { label: "اقرأ المزيد", run: () => window.dispatchEvent(new CustomEvent("zad:tafsir-author")) } : null;
     },
@@ -2226,8 +2262,15 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     save(gi);
   }
   var markOf = (gi) => load()[gi] || null;
-  var setHighlight = (gi, c, meta) => update(gi, { c: c || 0 }, meta);
-  var setNote = (gi, text, meta) => update(gi, { n: String(text || "").trim().slice(0, 2e3) }, meta);
+  function setHighlight(gi, c, meta) {
+    if (c && (markOf(gi)?.c || 0) !== c) zuFeature("hafiz.highlight");
+    update(gi, { c: c || 0 }, meta);
+  }
+  function setNote(gi, text, meta) {
+    const n = String(text || "").trim().slice(0, 2e3);
+    if (n && (markOf(gi)?.n || "") !== n) zuFeature("hafiz.note");
+    update(gi, { n }, meta);
+  }
   var allMarks = () => Object.entries(load()).map(([gi, v]) => ({ gi: Number(gi), ...v })).sort((a, b) => a.gi - b.gi);
   var onMarksChange = (fn) => {
     listeners2.add(fn);
@@ -7517,6 +7560,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       btn.classList.toggle("active", on);
     }
     if (announce) showToast(on ? "تم تفعيل وضع التجويد" : "تم إيقاف وضع التجويد");
+    if (announce && on) zuFeature("tajweed");
   }
   function initQcfPalettes() {
     {
@@ -8335,8 +8379,21 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       }
     })();
     new MutationObserver(() => zuSurface(readerUsageSurface())).observe(document.body, { childList: true });
+    zuOnSurface((name) => {
+      if (name !== "reader") return;
+      const r = riwaya();
+      zuFeature("riwaya." + r);
+      if (r === "hafs" && document.documentElement.dataset.tajweed === "on") zuFeature("tajweed");
+    });
+    document.addEventListener("zad:riwaya", (e) => {
+      if (zuCurrentSurface() === "reader") zuFeature("riwaya." + e.detail);
+    });
     zuSurface(readerUsageSurface());
-    zuTrackAudio(audio, () => !!tayassur && playback.continuousStopRef === tayassur.stop && !isSurahOnly());
+    zuTrackAudio(
+      audio,
+      () => !!tayassur && playback.continuousStopRef === tayassur.stop && !isSurahOnly(),
+      () => playback.reciter?.riwaya ? "riwaya_listen." + playback.reciter.riwaya : null
+    );
   }
 
   // src/shared/account-session.mjs

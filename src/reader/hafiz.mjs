@@ -1,6 +1,8 @@
 /* أدوات الحافظ على الكلمة: تظليل بلون فاتح، وتعليق. في المتصفح الآن (localStorage)، مفتاحها
    رقم الكلمة gi مع وقت آخر تعديل، لتُزامَن مع الحساب لاحقًا.
    ألوانها فاتحة مستطيلة كقلم التظليل، مختلفة تمامًا عن ألوان القراءات المشبعة. */
+import { zuFeature } from "../shared/usage.mjs";
+
 const KEY = "zad:hafiz-words";
 export const HIGHLIGHTS = [
   { id: 1, name: "أصفر" },
@@ -30,8 +32,16 @@ function update(gi, patch, meta = {}) {
 }
 
 export const markOf = gi => load()[gi] || null;
-export const setHighlight = (gi, c, meta) => update(gi, { c: c || 0 }, meta);
-export const setNote = (gi, text, meta) => update(gi, { n: String(text || "").trim().slice(0, 2000) }, meta);
+/* الإحصاء (src/shared/usage.mjs) يعدّ تظليلًا أو تعليقًا جديدًا أو مغيّرًا، لا الحذف ولا الحفظ دون تغيير. */
+export function setHighlight(gi, c, meta) {
+  if (c && (markOf(gi)?.c || 0) !== c) zuFeature("hafiz.highlight");
+  update(gi, { c: c || 0 }, meta);
+}
+export function setNote(gi, text, meta) {
+  const n = String(text || "").trim().slice(0, 2000);
+  if (n && (markOf(gi)?.n || "") !== n) zuFeature("hafiz.note");
+  update(gi, { n }, meta);
+}
 /** كل التظليل والتعليقات بترتيب المصحف: [{gi, c, n, p, k, w, t}…]. */
 export const allMarks = () => Object.entries(load()).map(([gi, v]) => ({ gi: Number(gi), ...v })).sort((a, b) => a.gi - b.gi);
 export const onMarksChange = fn => { listeners.add(fn); return () => listeners.delete(fn); };

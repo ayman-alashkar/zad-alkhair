@@ -6,6 +6,7 @@
    (STATUS_BREAKPOINT) حين يتخلص المتصفح من الخط (٣٠ نوفمبر). */
 import { showToast } from "./mushaf.mjs";
 import { storageGet, storageSet } from "./storage.mjs";
+import { zuFeature } from "../shared/usage.mjs";
 const QCF_PALETTE_ORDER=["lt","la","lj","dt","da","dj"];
 /* لكل خط صفحة عنصر <style> خاص باختيار مجموعاته، يُضاف عند تحميل الخط ويُحذف عند تحريره
    (releaseQcfFonts)، فلا يكبر عنصر واحد مع كل صفحة. */
@@ -47,6 +48,8 @@ function setTajweed(on,announce=false){
   const btn=document.getElementById("tajweedBtn");
   if(btn){btn.setAttribute("aria-pressed",String(on));btn.classList.toggle("active",on)}
   if(announce)showToast(on?"تم تفعيل وضع التجويد":"تم إيقاف وضع التجويد");
+  /* تفعيله بالزر قراءةٌ بالتجويد (src/shared/usage.mjs)؛ وفتح المصحف وهو مفعّل يعدّه bootstrap.mjs. */
+  if(announce&&on)zuFeature("tajweed");
 }
 
 /* ربط الأزرار والأحداث، يستدعيه app.js في موضع هذا القسم القديم فلا يتغيّر ترتيب الإقلاع. */

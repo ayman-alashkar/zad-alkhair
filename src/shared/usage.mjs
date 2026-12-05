@@ -12,6 +12,12 @@ const ZU_ID_KEY="zad:pwa-install-id";
 const ZU_LOCK="zad:usage-flush-at";
 const ZU_SURFACES=["home","prayer","khatmahs","adhkar","quran","reader","listen"];
 const ZU_KEYS=ZU_SURFACES.concat("listen_seconds","tayassar_seconds","storage_reset","pack_fresh");
+/* ميزات القارئ (الحافظ) تُرسل في p_features، والخادم يقبل المفاتيح نفسها (private.usage_feature_cap):
+   riwaya.<رواية> فتح المصحف بها، riwaya_listen.<رواية> ثواني تلاوتها، card.<قسم> وtafsir.<كتاب>
+   ما ظهر في بطاقة الكلمة، tajweed القراءة بالتجويد، hafiz.highlight وhafiz.note التظليل والتعليق.
+   اسم الرواية والقسم والكتاب وحده يُرسل، لا الكلمة ولا الآية. */
+const ZU_FEATURE=/^(riwaya_listen\.[a-z]{1,16}|riwaya\.[a-z]{1,16}|card\.[a-z0-9-]{1,24}|tafsir\.[a-z0-9-]{1,24}|tajweed|hafiz\.(highlight|note))$/;
+const zuKnown=key=>ZU_KEYS.includes(key)||ZU_FEATURE.test(key);
 const ZU_KEEP_DAYS=6;          /* الخادم يقبل أيام الأسبوع الأخير فقط */
 const ZU_REOPEN_MS=30*60*1000; /* العودة إلى التطبيق بعد نصف ساعة في الخلفية تُعدّ فتحًا جديدًا */
 
@@ -83,7 +89,7 @@ export function zuAdd(counts){
   for(const d of Object.keys(store))if(d<oldest)delete store[d];
   const row=store[day]||(store[day]={});
   for(const [key,n] of Object.entries(counts)){
-    if(!ZU_KEYS.includes(key)||!(n>0))continue;
+    if(!zuKnown(key)||!(n>0))continue;
     row[key]=(row[key]||0)+Math.round(n);
   }
   if(!Object.keys(row).length)delete store[day];
@@ -101,8 +107,16 @@ function zuSubtract(day,sent){
   zuWrite(store);
 }
 
+/** ميزة من ميزات القارئ (مفتاحها في ZU_FEATURE)؛ غير المعروف يُهمل. */
+export function zuFeature(key,n=1){zuAdd({[key]:n})}
+
 /* ── الأقسام: يُعدّ القسم حين يبقى ظاهرًا ٦٠٠ ملّي ثانية، فلا تُعدّ المراحل العابرة. ── */
 let zuShown=null,zuWanted=null,zuSurfaceTimer=0,zuHiddenAt=0;
+const zuSurfaceListeners=[];
+/** يُنادى fn(اسم القسم) كلما عُدّ فتح قسم، ليعدّ القارئ معه حالته (الرواية، التجويد). */
+export function zuOnSurface(fn){zuSurfaceListeners.push(fn)}
+/** القسم المعدود الظاهر الآن، أو null. */
+export const zuCurrentSurface=()=>zuShown;
 export function zuSurface(name){
   if(!ZU_SURFACES.includes(name))return;
   zuWanted=name;
@@ -111,11 +125,12 @@ export function zuSurface(name){
     if(document.hidden||zuWanted===zuShown)return;
     zuShown=zuWanted;
     zuAdd({[zuShown]:1});
+    for(const fn of zuSurfaceListeners){try{fn(zuShown)}catch(_){}}
   },600);
 }
 
 /* ── الاستماع: الثواني التي كان الصوت يعمل فيها فعلًا. ── */
-let zuAudioFrom=0,zuAudioCarry=0,zuAudioTayassar=()=>false;
+let zuAudioFrom=0,zuAudioCarry=0,zuAudioTayassar=()=>false,zuAudioFeature=()=>null;
 function zuCommitAudio(keepGoing){
   if(!zuAudioFrom)return;
   const now=Date.now(),ms=now-zuAudioFrom;
@@ -125,12 +140,19 @@ function zuCommitAudio(keepGoing){
   const total=ms+zuAudioCarry,secs=Math.floor(total/1000);
   zuAudioCarry=total-secs*1000;
   if(!secs)return;
-  let tayassar=false;try{tayassar=!!zuAudioTayassar()}catch(_){}
-  zuAdd(tayassar?{listen_seconds:secs,tayassar_seconds:secs}:{listen_seconds:secs});
+  let tayassar=false,feature=null;
+  try{tayassar=!!zuAudioTayassar()}catch(_){}
+  try{feature=zuAudioFeature()}catch(_){}
+  const add={listen_seconds:secs};
+  if(tayassar)add.tayassar_seconds=secs;
+  if(feature)add[feature]=secs;
+  zuAdd(add);
 }
-export function zuTrackAudio(el,isTayassar){
+/* featureOf: مفتاح ميزة تُعدّ فيه ثواني الاستماع أيضًا (riwaya_listen.<رواية>)، أو null. */
+export function zuTrackAudio(el,isTayassar,featureOf){
   if(!el)return;
   if(typeof isTayassar==="function")zuAudioTayassar=isTayassar;
+  if(typeof featureOf==="function")zuAudioFeature=featureOf;
   el.addEventListener("playing",()=>{if(!zuAudioFrom)zuAudioFrom=Date.now()});
   for(const type of ["pause","ended","waiting","emptied","error"])el.addEventListener(type,()=>zuCommitAudio(false));
   /* يُحفظ ما سُمع كل نصف دقيقة، فلا يضيع إن أُغلق التطبيق من الخلفية فجأة. */
@@ -154,11 +176,14 @@ export async function zuFlush(){
   const persisted=await zuPersisted();
   try{
     for(const day of days){
-      const counts=store[day];
+      const counts=store[day],base={},features={};
+      for(const [key,n] of Object.entries(counts))(ZU_KEYS.includes(key)?base:features)[key]=n;
+      const body={p_device:id,p_day:day,p_platform:zuPlatform(),p_installed:zuInstalled(),p_tz:zuTimeZone(),p_persisted:persisted,p_counts:base};
+      if(Object.keys(features).length)body.p_features=features;
       const r=await fetch(ZU_ENDPOINT,{
         method:"POST",keepalive:true,
         headers:{"Content-Type":"application/json",apikey:ZU_KEY,Authorization:"Bearer "+ZU_KEY},
-        body:JSON.stringify({p_device:id,p_day:day,p_platform:zuPlatform(),p_installed:zuInstalled(),p_tz:zuTimeZone(),p_persisted:persisted,p_counts:counts})
+        body:JSON.stringify(body)
       });
       /* رفض الخادم (يوم أقدم من المسموح مثلًا) يُسقط هذا اليوم؛ عطل الخادم يُبقيه للمرة القادمة. */
       if(r.ok||(r.status>=400&&r.status<500))zuSubtract(day,counts);

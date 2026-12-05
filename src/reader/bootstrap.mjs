@@ -16,7 +16,8 @@ import { defaultReciter, isSurahOnly, RECITERS } from "./reciters.mjs";
 import { STORAGE_KEYS, storageGet, storageJsonGet, storageJsonSet, storageSet } from "./storage.mjs";
 import { loadTafsirIndex } from "./tafsir.mjs";
 import { tayassur } from "./tayassar.mjs";
-import { zuSurface, zuTrackAudio } from "../shared/usage.mjs";
+import { riwaya } from "./riwaya.mjs";
+import { zuCurrentSurface, zuFeature, zuOnSurface, zuSurface, zuTrackAudio } from "../shared/usage.mjs";
 function readerUsageSurface(){
   return document.querySelector(".zad-listen")?"listen":document.querySelector(".quran-index")?"quran":"reader";
 }
@@ -131,7 +132,18 @@ export function initBootstrap(){
     }
   })();
   new MutationObserver(()=>zuSurface(readerUsageSurface())).observe(document.body,{childList:true});
+  /* ميزات الحافظ: كل فتح للمصحف يُعدّ بروايته، وبالتجويد إن كان مفعّلًا (لحفص وحده)؛
+     وتغيير الرواية والمصحف ظاهر فتحٌ بالرواية الجديدة. */
+  zuOnSurface(name=>{
+    if(name!=="reader")return;
+    const r=riwaya();
+    zuFeature("riwaya."+r);
+    if(r==="hafs"&&document.documentElement.dataset.tajweed==="on")zuFeature("tajweed");
+  });
+  document.addEventListener("zad:riwaya",e=>{if(zuCurrentSurface()==="reader")zuFeature("riwaya."+e.detail)});
   zuSurface(readerUsageSurface());
-  /* فحص بلا أثر: tayassurActive() تُنهي الوضع حين تراه منتهيًا، والإحصاء لا يغيّر شيئًا. */
-  zuTrackAudio(audio,()=>!!tayassur&&playback.continuousStopRef===tayassur.stop&&!isSurahOnly());
+  /* فحص بلا أثر: tayassurActive() تُنهي الوضع حين تراه منتهيًا، والإحصاء لا يغيّر شيئًا.
+     وتلاوة الرواية (غير حفص) تُعدّ ثوانيها باسم روايتها أيضًا. */
+  zuTrackAudio(audio,()=>!!tayassur&&playback.continuousStopRef===tayassur.stop&&!isSurahOnly(),
+    ()=>playback.reciter?.riwaya?"riwaya_listen."+playback.reciter.riwaya:null);
 }

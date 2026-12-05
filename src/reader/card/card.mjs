@@ -4,7 +4,8 @@
    القسم كائن مسجّل في card/sections/:
      { id, level, label, order, title?, nav: "word"|"ayah"|"page"|"occ",
        available(ctx) → bool، render(ctx) → عنصر، source(ctx) → نص المصدر،
-       sourceMore?: { label, run(ctx) }، shareText?(ctx) → نص، step?(ctx, d) → {page?, gi} }
+       sourceMore?: { label, run(ctx) }، shareText?(ctx) → نص، step?(ctx, d) → {page?, gi}،
+       usageKey?() → مفتاح إحصاء إضافي (التفسير: tafsir.<الكتاب>) }
    ctx: { page, gi, riwaya, surah, ayah, pos, i, Q } (يُكمَّل من locate في data.mjs).
 
    الاستعمال:
@@ -12,6 +13,7 @@
 import { locate, wordIndex, ayahFirstGi } from "./data.mjs";
 import { injectStyles } from "./style.mjs";
 import { reportButton, reportTarget } from "./report.mjs";
+import { zuFeature } from "../../shared/usage.mjs";
 
 export const LEVELS = [
   { id: "word", label: "الكلمة" },
@@ -59,7 +61,7 @@ export async function openCard(where, opts = {}) {
   sheet.querySelector(".close-sheet").onclick = () => closeCard();
   root.appendChild(sheet);
   const C = {
-    root, sheet, ctx, opts, report: false, seq: 0,
+    root, sheet, ctx, opts, report: false, seq: 0, counted: new Set(),
     full: !first, level: first ? first.level : (opts.level || "word"), tab: first ? { [first.level]: first.id } : {},
   };
   current = C;
@@ -128,6 +130,11 @@ async function render() {
     if (C.report) for (const t of body.querySelectorAll("[data-report]")) t.appendChild(reportButton(ctx, active, t));
   } else body.appendChild(el("div", "zc-none", "لا شيء هنا لهذه الكلمة"));
   if (C.report) body.prepend(el("div", "zc-hint", "اضغط العلامة بجانب النص الذي فيه الخطأ"));
+  /* الإحصاء (src/shared/usage.mjs): كل قسم ظهر، وكل تفسير اختير، و«المزيد»، مرة واحدة لكل فتح للبطاقة،
+     فلا يُكثّر التنقل بين الكلمات العدد. */
+  for (const key of [active && "card." + active.id, active && active.usageKey && active.usageKey(), C.full && "card.more"]) {
+    if (key && !C.counted.has(key)) { C.counted.add(key); zuFeature(key); }
+  }
 
   const foot = el("div", "zc-foot");
   if (active && active.nav !== "none") {
