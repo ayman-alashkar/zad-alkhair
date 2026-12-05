@@ -25,7 +25,7 @@ function usageEnv({search="",now=Date.parse("2026-11-11T10:00:00Z"),fetchStatus=
   };
   vm.createContext(ctx);
   // وحدة ES: تُشغَّل هنا في سياق معزول بعد حذف كلمة export، لتتحكم البيئة بالساعة والتخزين والمؤقتات
-  vm.runInContext(read("src/shared/usage.mjs").replace(/^export /gm,"")+";this.api={zuDay,zuSurface,zuTrackAudio,zuFlush,zuRead,zuAdd,zuDeviceId,zuPackFresh};",ctx);
+  vm.runInContext(read("src/shared/usage.mjs").replace(/^export /gm,"")+";this.api={zuDay,zuSurface,zuTrackAudio,zuFlush,zuRead,zuAdd,zuDeviceId,zuPackFresh,zuFeature,zuOnSurface,zuCurrentSurface};",ctx);
   const runTimers=()=>{const due=timers.splice(0);due.forEach(t=>t.f&&t.f())};
   return {api:ctx.api,store,sent,clock,runTimers};
 }
@@ -121,4 +121,65 @@ test("storage diagnostics: fresh Quran pack downloads and the persistence answer
   assert.equal(env.sent.length,1);
   assert.equal(env.sent[0].body.p_persisted,true);
   assert.deepEqual(env.sent[0].body.p_counts,{pack_fresh:1});
+});
+
+test("hafiz features: known keys are kept, sent apart in p_features, and unknown keys dropped",async()=>{
+  const env=usageEnv();
+  env.api.zuAdd({reader:1});
+  env.api.zuFeature("riwaya.warsh");env.api.zuFeature("riwaya.warsh");
+  env.api.zuFeature("card.qiraat");env.api.zuFeature("tafsir.al-qurtubi");env.api.zuFeature("tafsir.al-baghawi");
+  env.api.zuFeature("tajweed");env.api.zuFeature("hafiz.highlight");env.api.zuFeature("hafiz.note");
+  env.api.zuFeature("surah.2");env.api.zuFeature("card.Qiraat");env.api.zuFeature("riwaya.warsh.x");env.api.zuFeature("card.qiraat",0);
+  await env.api.zuFlush();
+  assert.equal(env.sent.length,1);
+  assert.deepEqual(env.sent[0].body.p_counts,{reader:1});
+  assert.deepEqual(env.sent[0].body.p_features,{"riwaya.warsh":2,"card.qiraat":1,"tafsir.al-qurtubi":1,"tafsir.al-baghawi":1,tajweed:1,"hafiz.highlight":1,"hafiz.note":1});
+  assert.deepEqual(JSON.parse(JSON.stringify(env.api.zuRead())),{});
+});
+
+test("a day without features sends no p_features, as before",async()=>{
+  const env=usageEnv();
+  env.api.zuAdd({home:1});await env.api.zuFlush();
+  assert.equal("p_features" in env.sent[0].body,false);
+});
+
+test("riwaya listening seconds are counted under the riwaya as well as in total listening",()=>{
+  const env=usageEnv(),handlers={};
+  const audio={addEventListener:(t,f)=>(handlers[t]=handlers[t]||[]).push(f)};
+  let key="riwaya_listen.warsh";
+  env.api.zuTrackAudio(audio,()=>false,()=>key);
+  const fire=t=>handlers[t].forEach(f=>f());
+  fire("playing");env.clock.now+=40000;fire("pause");
+  key=null;fire("playing");env.clock.now+=20000;fire("pause");
+  assert.deepEqual(JSON.parse(JSON.stringify(env.api.zuRead())),{"2026-11-11":{listen_seconds:60,"riwaya_listen.warsh":40}});
+});
+
+test("surface listeners hear each counted opening, so the reader can count its riwaya with it",()=>{
+  const {api,runTimers}=usageEnv(),heard=[];
+  api.zuOnSurface(name=>heard.push(name));
+  api.zuSurface("reader");runTimers();
+  api.zuSurface("reader");runTimers();
+  api.zuSurface("quran");runTimers();
+  assert.deepEqual(heard,["reader","quran"]);
+  assert.equal(api.zuCurrentSurface(),"quran");
+});
+
+test("the reader counts riwaya, tajweed, card sections, tafsir books and hafiz marks",()=>{
+  const boot=read("src/reader/bootstrap.mjs"),card=read("src/reader/card/card.mjs"),ayah=read("src/reader/card/sections/ayah.mjs");
+  assert.match(boot,/zuFeature\("riwaya\."\+r\)/);
+  assert.match(boot,/zuFeature\("tajweed"\)/);
+  assert.match(boot,/"riwaya_listen\."\+playback\.reciter\.riwaya/);
+  assert.match(card,/"card\." \+ active\.id/);
+  assert.match(card,/C\.counted/);
+  assert.match(ayah,/usageKey: \(\) => "tafsir\." \+ book/);
+  assert.match(read("src/reader/hafiz.mjs"),/zuFeature\("hafiz\.highlight"\)[\s\S]*zuFeature\("hafiz\.note"\)/);
+  assert.match(read("src/reader/qcf-palettes.mjs"),/if\(announce&&on\)zuFeature\("tajweed"\)/);
+});
+
+test("client feature keys match the server's accepted keys",()=>{
+  const sql=read("supabase/migrations/20261205140000_usage_features.sql");
+  for(const key of ["riwaya_listen.warsh","riwaya.hafs","card.ayah-irab","tafsir.al-qurtubi","tajweed","hafiz.highlight","hafiz.note"])
+    assert.ok(sql.includes(key.split(".")[0]),key);
+  assert.match(read("src/shared/usage.mjs"),/riwaya_listen\\\.\[a-z\]\{1,16\}/);
+  assert.match(sql,/riwaya_listen\\\.\[a-z\]\{1,16\}/);
 });

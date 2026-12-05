@@ -29,6 +29,7 @@ registerSection({
   title: () => TAFSIRS.find(t => t.id === book).id === "al-wajeez" ? "التفسير الوجيز" : "التفسير",
   available: () => true,
   source: () => TAFSIR_SOURCE[book],
+  usageKey: () => "tafsir." + book,
   get sourceMore() {
     return book === "al-wajeez" ? { label: "اقرأ المزيد", run: () => window.dispatchEvent(new CustomEvent("zad:tafsir-author")) } : null;
   },

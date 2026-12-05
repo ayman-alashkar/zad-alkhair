@@ -16,6 +16,8 @@ function private.merge_member_rows(p_khatmah uuid, p_from text, p_into text) d7d
 function private.organizer_code_ok(p_khatmah_id uuid, p_org_code text, p_device text) 6ab18189d3da972e74570df384a39e68
 function private.sync_member_names() c7e27f32be194a90722aee5d7e777c74
 function private.telegram_chat_of(p_uid uuid) 35c09d652535d97e24c9a81538157a9d
+function private.usage_feature_cap(k text) 670fc1903379e30996b22d20d5cf2b72
+function private.usage_merge_features(a jsonb, b jsonb) 9e0dd40d9069c9adcdfc59630a07fd77
 function public._member_device_ok(p_khatmah_id uuid, p_member_id text, p_device text) 3e057fe74a52070db207f7f1f3f5122d
 function public._organizer_device_ok(p_khatmah_id uuid, p_org_code text, p_device text) 1b850a56dce786070fbf4d57d1fef970
 function public.account_me() a6e349427b1aad8a8db34e4a94f6a7c3
@@ -60,7 +62,7 @@ function public.notification_finish(p_delivery uuid, p_ok boolean, p_permanent b
 function public.open_public_khatmah(p_public_id text) 1c4c79bb99225d3fd6f5ed2f5f1258f8
 function public.purge_abandoned() df32df3722333352e611ae08f8e46b60
 function public.record_pwa_install(p_device_id uuid, p_platform text, p_event text, p_app_version text) 80dbb25ae3f86eea4041d4bba0306693
-function public.record_usage(p_device uuid, p_day date, p_platform text, p_installed boolean, p_counts jsonb, p_tz text, p_bot text, p_persisted boolean) d8b1b03fd9c0694948c256f301bed712
+function public.record_usage(p_device uuid, p_day date, p_platform text, p_installed boolean, p_counts jsonb, p_tz text, p_bot text, p_persisted boolean, p_features jsonb) 1b079afb318c1d7add0b0f15b587d381
 function public.redeem_login_link(p_token text, p_device text) daa13da813373ab2d5f4aa5088fac96a
 function public.release_juz(p_code text, p_id text, p_num integer, p_org_code text, p_device text) cec0c8940f0ba71142d8b972400f7a20
 function public.release_name(p_code text, p_org_code text, p_id text, p_device text) 0e47d10ed5fc7d26b08e6326d3af8681
@@ -108,10 +110,13 @@ table public.reading_history 28ddaf5698be962978824a101fde8202
 table public.round_requests 6b3e4b7bcd745c05af2fc13ca19bd1eb
 table public.share_pending 8010706c019124cec682a62ee1da3c8a
 table public.share_wait b113859e830d98401b02123d4077ea94
-table public.usage_daily e9bdffbb5d938518532a6628cfe49dd4
+table public.usage_daily 8cbea6fbc664d5c4d0ed49085474571d
 view private.usage_active 50bd9fff73479a0468af39b3f1ed903e
 view private.usage_countries 8c8588a1eeb9c741fcca3e4c33878565
-view private.usage_human 35c9208687dd3ade79ffe348553c099c
+view private.usage_feature_names 6636def1f3d61ab7c6bd7296ca88d9a7
+view private.usage_hafiz 058feecd6d5890ed0cd177970da72d2c
+view private.usage_hafiz_daily 2eb8d96daf4acd1adf7b11d2ce750715
+view private.usage_human 03a05743368ca5dec3e4057553379ec1
 view private.usage_listening b423d91b9d95a8f7b9fe530cd3cd4fff
 view private.usage_reach edec847026af1b8f5fa8a959096304f9
 view private.usage_retention 4efde7444eb9ab0a47c16ed9d23945d0
