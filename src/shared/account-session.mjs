@@ -97,6 +97,16 @@ export async function accountSignOut(everywhere){
   if(token) await authFetch(`/auth/v1/logout?scope=${everywhere?"global":"local"}`,null,token).catch(()=>{});
   accountClear();
 }
+/* وظيفة Supabase بجلسة المستخدم (مثل push-test). تعيد الاستجابة كما هي، أو null بلا حساب. */
+export async function accountFunction(name,body={}){
+  const token=await accountToken();
+  if(!token) return null;
+  return authFetch("/functions/v1/"+name,body,token);
+}
+/* وظيفة لا تحتاج حسابًا (مثل push-config). */
+export function publicFunction(name){
+  return fetch(SB_URL+"/functions/v1/"+name,{headers:{apikey:API_KEY}});
+}
 export async function accountDelete(){
   const token=await accountToken();
   if(!token) return false;

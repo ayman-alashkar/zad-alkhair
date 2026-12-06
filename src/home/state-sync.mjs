@@ -24,6 +24,13 @@ export async function refresh(silent=false){
   appState.state=nextState;
   if(!appState.state){ mineForget(appState.code); activeKhatmahForget(appState.code); khatmahStateForget(); appState.screen="notfound"; if(!silent) render(); return true; }
   if(appState.viewer && !memberOf(appState.viewer.id)){ /* حُذف أو دُمج */ appState.viewer=null; localStorage.removeItem(vKey()); }
+  /* الاسم المحفوظ على الجهاز يتبع اسمه في الختمة كما يعرفه الخادم (يتغيّر مع اسم الحساب، أو باختياره
+     في الختمة)، فلا تبقى قائمة الحساب و«ختماتي» على اسم قديم. */
+  const meNow=appState.viewer?memberOf(appState.viewer.id):null;
+  if(meNow&&meNow.name&&meNow.name!==appState.viewer.name){
+    appState.viewer={...appState.viewer,name:meNow.name};
+    try{ localStorage.setItem(vKey(),JSON.stringify(appState.viewer)); }catch(_){ }
+  }
   if(appState.screen!=="linking"){
     const me=appState.viewer?memberOf(appState.viewer.id):null;
     /* الربط شرط للدخول، ويُستثنى المنظّم ومن أُذن له */

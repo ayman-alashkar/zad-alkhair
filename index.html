@@ -1801,6 +1801,12 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-check svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .zc-unlink{flex:none;padding:4px 8px;border:0;background:transparent;color:var(--zt-muted);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .zc-method-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--zt-bg)}
+/* «التذكيرات»: سطر الحال جملة عربية تلتفّ، والاختيار بين القناتين تحت سؤاله. */
+#zc-notify .zc-method{padding-block:10px}
+#zc-notify .zc-method-text small{direction:rtl;white-space:normal;line-height:1.75}
+#zc-notify .zc-method-icon{color:var(--zt-gold)}
+#zc-notify .zc-via{flex-wrap:wrap;gap:8px}
+#zc-notify .zc-via .zc-seg{flex:1 1 100%}
 .zc-method-icon .tgicon{width:18px;height:18px}
 .zc-method-icon.tg{background:#2AABEE;color:#fff}
 .zc-method-icon.tg .tgicon{width:16px;height:16px}
@@ -1808,6 +1814,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
   border-radius:999px;background:transparent;color:var(--zt-gold);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 
 .zc-google-wrap.zc-pill-wrap{width:64px;min-height:32px;height:32px;border-radius:999px;flex:none}
+a.zc-pill{text-decoration:none}
 .zc-pill-wrap .zc-google-face.zc-pill{position:absolute;inset:0;border:1px solid var(--zt-gold);background:transparent;color:var(--zt-gold)}
 /* أثر الضغطة في «حسابي»: أشكال خاصة لأزرارها، والصنف zk-down من src/shared/press.mjs. */
 #zc-body :is(button,a,.zc-seg-opt span){transition:transform .18s ease,background-color .18s ease,opacity .18s ease,filter .18s ease}
@@ -5000,6 +5007,14 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
       appState.viewer = null;
       localStorage.removeItem(vKey());
     }
+    const meNow = appState.viewer ? memberOf(appState.viewer.id) : null;
+    if (meNow && meNow.name && meNow.name !== appState.viewer.name) {
+      appState.viewer = { ...appState.viewer, name: meNow.name };
+      try {
+        localStorage.setItem(vKey(), JSON.stringify(appState.viewer));
+      } catch (_) {
+      }
+    }
     if (appState.screen !== "linking") {
       const me = appState.viewer ? memberOf(appState.viewer.id) : null;
       if (me && !me.linked && !me.exempt) {
@@ -7332,6 +7347,14 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     });
     accountClear();
   }
+  async function accountFunction(name, body = {}) {
+    const token = await accountToken();
+    if (!token) return null;
+    return authFetch("/functions/v1/" + name, body, token);
+  }
+  function publicFunction(name) {
+    return fetch(SB_URL + "/functions/v1/" + name, { headers: { apikey: API_KEY } });
+  }
   async function accountDelete() {
     const token = await accountToken();
     if (!token) return false;
@@ -7661,6 +7684,123 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     else start();
   }
 
+  // src/shared/push.mjs
+  var STAMP_KEY = "zad:push-synced";
+  var SYNC_EVERY = 24 * 3600 * 1e3;
+  var isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  var isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  var isInAppBrowser = () => /FBAN|FBAV|Instagram|WhatsApp|Line\//.test(navigator.userAgent);
+  var supported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  function pushEnvironment() {
+    if (isInAppBrowser()) return "in-app";
+    if (isIOS() && !isStandalone()) return "ios-browser";
+    if (!supported()) return "unsupported";
+    if (Notification.permission === "denied") return "denied";
+    return Notification.permission === "granted" ? "granted" : "ask";
+  }
+  function keyBytes(base64url) {
+    const b64 = base64url.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((base64url.length + 3) % 4);
+    return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  }
+  var sameKey = (a, b) => !!a && !!b && a.byteLength === b.byteLength && new Uint8Array(a).every((x, i) => x === b[i]);
+  var publicKeyCache;
+  async function publicKey() {
+    if (publicKeyCache !== void 0) return publicKeyCache;
+    try {
+      const r = await publicFunction("push-config");
+      publicKeyCache = r.ok ? (await r.json()).publicKey || null : null;
+    } catch (_) {
+      return null;
+    }
+    return publicKeyCache;
+  }
+  async function pushAvailable() {
+    return !!await publicKey();
+  }
+  function ready() {
+    return Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("sw")), 1e4))]);
+  }
+  async function browserSubscription(key) {
+    const reg = await ready();
+    const current = await reg.pushManager.getSubscription();
+    if (current && sameKey(current.options && current.options.applicationServerKey, key)) return current;
+    if (current) await current.unsubscribe().catch(() => {
+    });
+    return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  }
+  async function saveSubscription(sub) {
+    const j = sub.toJSON();
+    await accountRpc("push_subscribe", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_ua: navigator.userAgent.slice(0, 300) });
+    try {
+      localStorage.setItem(STAMP_KEY, JSON.stringify({ endpoint: j.endpoint, at: Date.now() }));
+    } catch (_) {
+    }
+  }
+  async function pushEnable() {
+    const env = pushEnvironment();
+    if (env !== "ask" && env !== "granted") return { ok: false, reason: env };
+    const key = await publicKey();
+    if (!key) return { ok: false, reason: "unavailable" };
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") return { ok: false, reason: permission === "denied" ? "denied" : "dismissed" };
+    try {
+      await saveSubscription(await browserSubscription(keyBytes(key)));
+      return { ok: true };
+    } catch (_) {
+      return { ok: false, reason: "failed" };
+    }
+  }
+  async function pushSync() {
+    if (!accountSession() || pushEnvironment() !== "granted") return;
+    try {
+      const key = await publicKey();
+      if (!key) return;
+      const sub = await browserSubscription(keyBytes(key));
+      let stamp = null;
+      try {
+        stamp = JSON.parse(localStorage.getItem(STAMP_KEY) || "null");
+      } catch (_) {
+      }
+      if (stamp && stamp.endpoint === sub.endpoint && Date.now() - stamp.at < SYNC_EVERY) return;
+      await saveSubscription(sub);
+    } catch (_) {
+    }
+  }
+  async function pushDisableHere() {
+    try {
+      localStorage.removeItem(STAMP_KEY);
+    } catch (_) {
+    }
+    if (!supported()) return;
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg && await reg.pushManager.getSubscription();
+      if (!sub) return;
+      if (accountSession()) await accountRpc("push_unsubscribe", { p_endpoint: sub.endpoint }).catch(() => {
+      });
+      await sub.unsubscribe();
+    } catch (_) {
+    }
+  }
+  async function pushSubscribedHere() {
+    if (pushEnvironment() !== "granted") return false;
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      return !!(reg && await reg.pushManager.getSubscription());
+    } catch (_) {
+      return false;
+    }
+  }
+  async function pushTest() {
+    try {
+      const r = await accountFunction("push-test");
+      if (!r || !r.ok) return false;
+      return !!(await r.json()).ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // src/home/my-account.mjs
   var PENDING_KEY = "zad:account-tg";
   var PENDING_MS = 15 * 60 * 1e3;
@@ -7670,7 +7810,8 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     edit: `<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>`,
     out: `<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/>`,
     outAll: `<rect x="3" y="4" width="13" height="10" rx="2"/><path d="M8 18h3M17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V9"/>`,
-    trash: `<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>`
+    trash: `<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>`,
+    bell: `<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>`
   };
   var GOOGLE_ICON = '<svg class="tgicon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3zM12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22zM6.4 14a6 6 0 0 1 0-3.9V7.5H3.1a10 10 0 0 0 0 9zM12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5L6.4 10C7.2 7.8 9.4 6 12 6z"/></svg>';
   var GOOGLE_G = '<svg class="tgicon" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.6l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.2-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
@@ -8062,9 +8203,9 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
         phone: joinPhone(el("zc-code").value, el("zc-phone").value)
       };
     };
-    const ready = (v) => !!(v.first && v.family && v.birth && v.gender && v.nationality && v.phone);
+    const ready2 = (v) => !!(v.first && v.family && v.birth && v.gender && v.nationality && v.phone);
     const sync = () => {
-      button.disabled = !ready(value());
+      button.disabled = !ready2(value());
     };
     form.oninput = sync;
     form.onchange = sync;
@@ -8072,7 +8213,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     form.onsubmit = async (e) => {
       e.preventDefault();
       const v = value();
-      if (!ready(v)) return;
+      if (!ready2(v)) return;
       button.disabled = true;
       try {
         await onSubmit(v);
@@ -8096,11 +8237,14 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       ${row("zc-out", "out", "الخروج من هذا الجهاز")}
       ${row("zc-out-all", "outAll", "الخروج من كل الأجهزة")}
     </div>
+    <div class="zc-methods" id="zc-notify" hidden></div>
     ${signInMethods(s)}
     <div class="zc-list">${row("zc-delete", "trash", "حذف الحساب", "danger")}</div>`);
     on("zc-link-tg", (e) => startTelegram(true, e.currentTarget));
     document.querySelectorAll("[data-unlink]").forEach((b) => b.onclick = () => unlinkMethod(s, b.dataset.unlink, b));
     fillIdentities();
+    fillReminders();
+    syncDevice();
     if (document.getElementById("zc-google")) mountGoogle(true);
     on("zc-rename", () => editProfile(s));
     on("zc-out", () => signOut(s, false));
@@ -8125,6 +8269,92 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       ${line(TELEGRAM_PROVIDER_ID, TG_ICON, " tg", "Telegram", tgLink)}
       ${line("google", GOOGLE_G, "", "Google", googleLink)}
     </div></div>`;
+  }
+  var BELL = `<svg class="tgicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS.bell}</svg>`;
+  var DEVICE_NOTES = {
+    "in-app": "افتح زاد الخير في المتصفح لتفعيل الإشعارات، فهذا المتصفح الداخلي لا يدعمها.",
+    "ios-browser": "على الآيفون تصل الإشعارات بعد تثبيت زاد الخير: زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية».",
+    unsupported: "هذا المتصفح لا يدعم الإشعارات.",
+    denied: "الإشعارات ممنوعة في هذا المتصفح. اسمح بها من إعدادات الموقع، ثم ارجع إلى هنا."
+  };
+  async function fillReminders() {
+    const box = document.getElementById("zc-notify");
+    if (!box || !await pushAvailable()) return;
+    let ch = null;
+    try {
+      ch = await accountRpc("my_channel");
+    } catch (_) {
+    }
+    if (!ch || !document.body.contains(box)) return;
+    const env = pushEnvironment();
+    const here = await pushSubscribedHere();
+    const title = ch.channel === "telegram" ? "تصلك على تيليغرام" : ch.channel === "push" ? "تصلك إشعارات على أجهزتك" : "لا تصلك تذكيرات بعد";
+    let note = "";
+    if (!here) note = DEVICE_NOTES[env] || (ch.channel === "telegram" ? "ويمكن أن تصلك إشعارات على هذا الجهاز بدلها." : "فعّل الإشعارات لتصلك تذكيرات أجزائك.");
+    else if (ch.channel === "push") note = "منها هذا الجهاز.";
+    const canEnable = !here && (env === "ask" || env === "granted");
+    const action = canEnable ? '<button class="zc-pill" id="zc-n-on" type="button">تفعيل</button>' : env === "ios-browser" && !here ? '<a class="zc-pill" href="/install/">التثبيت</a>' : "";
+    const both = ch.telegram && ch.devices > 0;
+    const opt = (val, label) => `<label class="zc-seg-opt"><input type="radio" name="zc-via" value="${val}"${ch.notify_via === val ? " checked" : ""}><span>${label}</span></label>`;
+    box.innerHTML = `<p class="zc-section">التذكيرات</p>
+    <div class="zc-list">
+      <div class="zc-method"><span class="zc-method-icon">${BELL}</span>
+        <span class="zc-method-text"><b>${title}</b><small>${esc(note)}</small></span>${action}</div>
+      ${both ? `<div class="zc-method zc-via"><span class="zc-method-text"><b>أين تصلك التذكيرات؟</b></span>
+        <div class="zc-seg">${opt("auto", "تيليغرام")}${opt("push", "إشعارات التطبيق")}</div></div>` : ""}
+    </div>
+    ${here || ch.channel === "push" ? `<div class="zc-list">${row("zc-n-test", "bell", "أرسل إشعارًا تجريبيًا")}</div>` : ""}`;
+    box.hidden = false;
+    on("zc-n-on", (e) => enableHere(e.currentTarget));
+    on("zc-n-test", (e) => sendTest(e.currentTarget));
+    box.querySelectorAll('input[name="zc-via"]').forEach((input) => input.onchange = async () => {
+      let ok = false;
+      try {
+        ok = await accountRpc("account_notify_via", { p_via: input.value });
+      } catch (_) {
+      }
+      toast(ok ? input.value === "push" ? "ستصلك التذكيرات إشعاراتٍ على أجهزتك" : "ستصلك التذكيرات على تيليغرام" : "تعذّر الحفظ الآن");
+      fillReminders();
+    });
+  }
+  async function enableHere(button) {
+    const done = holdBusy(button);
+    const r = await pushEnable();
+    done();
+    if (r.ok) toast("فُعّلت الإشعارات على هذا الجهاز");
+    else if (r.reason === "denied") toast("لم يُسمح بالإشعارات");
+    else if (r.reason !== "dismissed") toast("تعذّر التفعيل الآن");
+    fillReminders();
+  }
+  async function sendTest(button) {
+    const done = holdBusy(button);
+    const ok = await pushTest();
+    done();
+    toast(ok ? "أُرسل الإشعار، وسيصلك بعد لحظات" : "تعذّر الإرسال الآن");
+  }
+  var ZONE_KEY = "zad:account-zone";
+  function syncDevice() {
+    const s = accountSession();
+    if (!s || !s.complete) return;
+    pushSync();
+    let zone = "";
+    try {
+      zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    } catch (_) {
+    }
+    let saved = "";
+    try {
+      saved = localStorage.getItem(ZONE_KEY) || "";
+    } catch (_) {
+    }
+    if (!zone || zone === saved) return;
+    accountRpc("account_time_zone", { p_tz: zone }).then((ok) => {
+      if (ok) try {
+        localStorage.setItem(ZONE_KEY, zone);
+      } catch (_) {
+      }
+    }).catch(() => {
+    });
   }
   var identities = [];
   async function fillIdentities() {
@@ -8198,6 +8428,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   }
   async function signOut(s, everywhere) {
     if (everywhere && !await appConfirm("ستخرج من حسابك على كل أجهزتك.", { title: "الخروج من كل الأجهزة", ok: "خروج" })) return;
+    await pushDisableHere();
     await accountSignOut(everywhere);
     accountSyncReset();
     syncMenu();
@@ -8207,6 +8438,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   async function deleteAccount(s) {
     if (!await appConfirm("يُحذف حسابك وما حُفظ فيه نهائيًا. ختماتك لا تتأثر.", { title: "حذف الحساب", ok: "حذف", danger: true })) return;
     let ok = false;
+    await pushDisableHere();
     try {
       ok = await accountDelete();
     } catch (_) {
@@ -8225,6 +8457,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   }
   function initMyAccount() {
     syncMenu();
+    syncDevice();
     watchGoogle();
     document.getElementById("zt-account")?.addEventListener("click", () => {
       document.getElementById("zt-menu").hidden = true;
@@ -8732,17 +8965,17 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     helpDialog();
   })();
   var ZK_OFFLINE_LIBRARY_KEY = "zad:offline-library-v1";
-  function zkRememberOfflineLibrary(ready) {
+  function zkRememberOfflineLibrary(ready2) {
     try {
-      if (ready) localStorage.setItem(ZK_OFFLINE_LIBRARY_KEY, "1");
+      if (ready2) localStorage.setItem(ZK_OFFLINE_LIBRARY_KEY, "1");
       else localStorage.removeItem(ZK_OFFLINE_LIBRARY_KEY);
       localStorage.removeItem("zad:quran-offline-v1");
     } catch (_) {
     }
   }
-  function zkPaintOfflineStatus(ready) {
+  function zkPaintOfflineStatus(ready2) {
     if (!zkOfflineStatus) return;
-    zkOfflineStatus.classList.toggle("ready", !!ready);
+    zkOfflineStatus.classList.toggle("ready", !!ready2);
     const label = zkOfflineStatus.querySelector("span:last-child");
     if (label) label.textContent = "";
   }

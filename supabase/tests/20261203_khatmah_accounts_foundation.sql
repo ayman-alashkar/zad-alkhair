@@ -54,7 +54,8 @@ begin
   if (select user_id from public.members where khatmah_id = k1 and mid = 'org') is distinct from u1 then raise exception 'FAIL: organizer row not adopted'; end if;
   if (select owner_id from public.khatmah where id = k1) is distinct from u1 then raise exception 'FAIL: owner not set'; end if;
   if (select owner_id from public.khatmah where id = k2) is not null then raise exception 'FAIL: owner set on a khatmah he does not organize'; end if;
-  if (select name from public.members where khatmah_id = k1 and mid = 'org') <> 'سالم العلي' then raise exception 'FAIL: name not from the account'; end if;
+  -- اسمه القديم في الختمة غير اسم حسابه، فيبقى اسمه فيها (٢٠٢٦١٢٠٧: الاسم لكل ختمة)
+  if (select name || ':' || name_custom from public.members where khatmah_id = k1 and mid = 'org') <> 'أبو سالم:true' then raise exception 'FAIL: old khatmah name not kept'; end if;
   if (select user_id from public.members where khatmah_id = k1 and mid = 'm2') is not null then raise exception 'FAIL: unrelated member adopted'; end if;
 
   -- التقدّم لم يتغيّر في الأولى، وصار صفًّا واحدًا في الثانية يجمع ما كان في الصفين
@@ -72,9 +73,11 @@ begin
   -- دخول ثانٍ لا يغيّر شيئًا
   if private.adopt_telegram(u1) <> 0 then raise exception 'FAIL: adoption not idempotent'; end if;
 
-  -- تغيير الاسم في الحساب يغيّره في كل الختمات
-  update private.profiles set first_name = 'أبو', family_name = 'سالم' where user_id = u1;
-  if (select count(*) from public.members where user_id = u1 and name = 'أبو سالم') <> 2 then raise exception 'FAIL: name not synced'; end if;
+  -- تغيير الاسم في الحساب يغيّره حيث يتبع اسمَ الحساب، ولا يمسّ اسمًا اختاره في ختمة
+  update public.members set name_custom = false where khatmah_id = k1 and mid = 'org';
+  update private.profiles set first_name = 'أبو', family_name = 'عمر' where user_id = u1;
+  if (select name from public.members where khatmah_id = k1 and mid = 'org') <> 'أبو عمر' then raise exception 'FAIL: name not synced'; end if;
+  if (select name from public.members where khatmah_id = k2 and mid = 'old') <> 'سالم' then raise exception 'FAIL: custom name overwritten'; end if;
 
   -- مالك ختمة لا يُحذف حسابه قبل نقلها؛ وحذف حساب عضو يبقي اسمه وتقدّمه
   begin

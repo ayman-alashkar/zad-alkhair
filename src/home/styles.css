@@ -1756,6 +1756,12 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-check svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .zc-unlink{flex:none;padding:4px 8px;border:0;background:transparent;color:var(--zt-muted);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .zc-method-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--zt-bg)}
+/* «التذكيرات»: سطر الحال جملة عربية تلتفّ، والاختيار بين القناتين تحت سؤاله. */
+#zc-notify .zc-method{padding-block:10px}
+#zc-notify .zc-method-text small{direction:rtl;white-space:normal;line-height:1.75}
+#zc-notify .zc-method-icon{color:var(--zt-gold)}
+#zc-notify .zc-via{flex-wrap:wrap;gap:8px}
+#zc-notify .zc-via .zc-seg{flex:1 1 100%}
 .zc-method-icon .tgicon{width:18px;height:18px}
 .zc-method-icon.tg{background:#2AABEE;color:#fff}
 .zc-method-icon.tg .tgicon{width:16px;height:16px}
@@ -1763,6 +1769,7 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
   border-radius:999px;background:transparent;color:var(--zt-gold);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 
 .zc-google-wrap.zc-pill-wrap{width:64px;min-height:32px;height:32px;border-radius:999px;flex:none}
+a.zc-pill{text-decoration:none}
 .zc-pill-wrap .zc-google-face.zc-pill{position:absolute;inset:0;border:1px solid var(--zt-gold);background:transparent;color:var(--zt-gold)}
 /* أثر الضغطة في «حسابي»: أشكال خاصة لأزرارها، والصنف zk-down من src/shared/press.mjs. */
 #zc-body :is(button,a,.zc-seg-opt span){transition:transform .18s ease,background-color .18s ease,opacity .18s ease,filter .18s ease}
