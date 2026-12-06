@@ -1704,6 +1704,14 @@ test("the account's reminders section shows the channel and offers this device's
     await app.context.route(/\/rpc\/account_me/, route => reply(route, { complete: true, first_name: "سالم", family_name: "العلي", birth_date: "1990-01-01",
       gender: "m", nationality: "SY", phone: "+963944000111", providers: ["custom:zad-telegram"] }));
     await app.context.route(/\/functions\/v1\/push-config/, route => reply(route, { publicKey }));
+    /* حال الإشعارات ثابتة في الاختبار: Chromium بلا واجهة يبدأ والإذن ممنوع، وWebKit يُعرّف نفسه
+       جهاز Mac باللمس (أي آيفون أو آيباد في التطبيق). هنا: هاتف أندرويد لم يُسأل بعد. */
+    await app.context.addInitScript(() => {
+      Object.defineProperty(navigator, "platform", { configurable: true, get: () => "Linux armv8l" });
+      if (!window.Notification) window.Notification = { requestPermission: async () => "default" };
+      Object.defineProperty(window.Notification, "permission", { configurable: true, get: () => "default" });
+      if (!window.PushManager) window.PushManager = function PushManager() {};
+    });
     await app.page.goto(`${BASE}/`, { waitUntil: "load" });
     await app.page.click("#zt-menu-btn");
     await app.page.click("#zt-account");
