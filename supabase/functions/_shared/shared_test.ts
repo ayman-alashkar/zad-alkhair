@@ -93,3 +93,41 @@ Deno.test("rpc and loginToken", async () => {
   assertEquals(await loginToken(5), "");
   m.restore();
 });
+
+/* إشعارات التطبيق: التشفير تحقّقنا منه مرة بمكتبتَي Node المرجعيتين (http_ece وweb-push)، وهذا
+   الاختبار يفك الرسالة من جهة الجهاز بالخطوات القياسية نفسها (RFC 8291)، فيثبت أنها لم تتغير. */
+const { b64urlDecode, b64urlEncode, encryptPayload, vapidHeader } = await import("./push.ts");
+
+Deno.test("push: aes128gcm decrypts on the device side, and the VAPID header verifies", async () => {
+  const te = new TextEncoder();
+  const ua = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const uaPublic = new Uint8Array(await crypto.subtle.exportKey("raw", ua.publicKey));
+  const authSecret = crypto.getRandomValues(new Uint8Array(16));
+  const message = { title: "تذكير بجزئك", body: "الجزء ١٢" };
+  const record = await encryptPayload(te.encode(JSON.stringify(message)), b64urlEncode(uaPublic), b64urlEncode(authSecret));
+
+  const salt = record.slice(0, 16), idlen = record[20], asPublic = record.slice(21, 21 + idlen), cipher = record.slice(21 + idlen);
+  assertEquals([...record.slice(16, 20)], [0, 0, 16, 0]);
+  const hkdf = async (s: Uint8Array<ArrayBuffer>, ikm: Uint8Array<ArrayBuffer>, info: Uint8Array<ArrayBuffer>, n: number) => new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "HKDF", hash: "SHA-256", salt: s, info }, await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]), n * 8));
+  const asKey = await crypto.subtle.importKey("raw", asPublic, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const ecdh = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: asKey }, ua.privateKey, 256));
+  const info = new Uint8Array([...te.encode("WebPush: info\0"), ...uaPublic, ...asPublic]);
+  const ikm = await hkdf(authSecret, ecdh, info, 32);
+  const cek = await crypto.subtle.importKey("raw", await hkdf(salt, ikm, te.encode("Content-Encoding: aes128gcm\0"), 16), "AES-GCM", false, ["decrypt"]);
+  const nonce = await hkdf(salt, ikm, te.encode("Content-Encoding: nonce\0"), 12);
+  const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: nonce }, cek, cipher));
+  assertEquals(plain[plain.length - 1], 2);
+  assertEquals(JSON.parse(new TextDecoder().decode(plain.slice(0, -1))), message);
+
+  const signer = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const pub = b64urlEncode(new Uint8Array(await crypto.subtle.exportKey("raw", signer.publicKey)));
+  const d = (await crypto.subtle.exportKey("jwk", signer.privateKey)).d!;
+  const header = await vapidHeader("https://web.push.apple.com/abc", pub, d, "mailto:support@zad-alkhair.net", 1_800_000_000_000);
+  const m = header.match(/^vapid t=([^.]+)\.([^.]+)\.([^,]+), k=(.+)$/)!;
+  assertEquals(m[4], pub);
+  assertEquals(JSON.parse(new TextDecoder().decode(b64urlDecode(m[2]))),
+    { aud: "https://web.push.apple.com", exp: 1_800_000_000 + 12 * 3600, sub: "mailto:support@zad-alkhair.net" });
+  const valid = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, signer.publicKey, b64urlDecode(m[3]), te.encode(`${m[1]}.${m[2]}`));
+  assertEquals(valid, true);
+});

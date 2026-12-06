@@ -1691,6 +1691,69 @@ test("jumping from the index records the place left in recent visits", async () 
 
 /* ربط تيليغرام بحساب دخل بـGoogle: زر البوت نفسه، ثم رمز الهوية مع link_identity بجلسة الحساب،
    فتظهر طريقتا الدخول ويختفي زر الربط. */
+/* «التذكيرات» في «حسابي»: مخفي حتى تُضبط مفاتيح الإشعارات في الخادم، ثم يقول أين تصل التذكيرات
+   ويعرض تفعيل الإشعارات على هذا الجهاز. */
+test("the account's reminders section shows the channel and offers this device's notifications once push is set up", async () => {
+  const session = JSON.stringify({ access_token: "access", refresh_token: "refresh", expires_at: Math.floor(Date.now() / 1000) + 3600,
+    user_id: "u-1", first: "سالم", family: "العلي", providers: ["custom:zad-telegram"], complete: true });
+  const open = async publicKey => {
+    const app = await appPage({ storage: { "zad:account": session }, rpc: {
+      account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] }, account_time_zone: true,
+      my_channel: { channel: "telegram", telegram: true, devices: 0, notify_via: "auto" } } });
+    const reply = (route, body) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    await app.context.route(/\/rpc\/account_me/, route => reply(route, { complete: true, first_name: "سالم", family_name: "العلي", birth_date: "1990-01-01",
+      gender: "m", nationality: "SY", phone: "+963944000111", providers: ["custom:zad-telegram"] }));
+    await app.context.route(/\/functions\/v1\/push-config/, route => reply(route, { publicKey }));
+    /* حال الإشعارات ثابتة في الاختبار: Chromium بلا واجهة يبدأ والإذن ممنوع، وWebKit يُعرّف نفسه
+       جهاز Mac باللمس (أي آيفون أو آيباد في التطبيق). هنا: هاتف أندرويد لم يُسأل بعد. */
+    await app.context.addInitScript(() => {
+      Object.defineProperty(navigator, "platform", { configurable: true, get: () => "Linux armv8l" });
+      if (!window.Notification) window.Notification = { requestPermission: async () => "default" };
+      Object.defineProperty(window.Notification, "permission", { configurable: true, get: () => "default" });
+      if (!window.PushManager) window.PushManager = function PushManager() {};
+    });
+    await app.page.goto(`${BASE}/`, { waitUntil: "load" });
+    await app.page.click("#zt-menu-btn");
+    await app.page.click("#zt-account");
+    await app.page.waitForSelector("#zc-rename");
+    return app;
+  };
+
+  const off = await open(null);
+  await off.page.waitForTimeout(500);
+  assert.equal(await off.page.isHidden("#zc-notify"), true, "hidden until the server has push keys");
+  assert.deepEqual(off.errors, []);
+  await off.context.close();
+
+  const on = await open("BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U");
+  await on.page.waitForSelector("#zc-notify:not([hidden])");
+  const text = (await on.page.innerText("#zc-notify")).replace(/\s+/g, " ");
+  assert.match(text, /التذكيرات/);
+  assert.match(text, /تصلك على تيليغرام/);
+  assert.equal(await on.page.isVisible("#zc-n-on"), true, "offers to turn on this device's notifications");
+  assert.equal(await on.page.locator('input[name="zc-via"]').count(), 0, "no channel choice without app notifications on any device");
+  assert.deepEqual(on.errors, []);
+  await on.context.close();
+});
+
+/* الاسم المحفوظ على الجهاز يتبع اسم العضو في الختمة كما يعرفه الخادم. */
+test("a member's saved name follows the server after the account name changes", async () => {
+  const state = { publicId: "p", code: "ABCD", title: "ختمتي", endDate: "2030-01-01", accessType: "private", organizerId: "org", roundNo: 1,
+    members: [{ id: "me", name: "سالم العلي", linked: true }, { id: "org", name: "المشرف", linked: true }],
+    juz: Array.from({ length: 30 }, () => ({ status: "free", ownerId: null })) };
+  const { page, errors, context } = await appPage({
+    storage: { "zad:last": "ABCD", "zad:viewer:ABCD": JSON.stringify({ id: "me", name: "سالم" }),
+      "zad:mine": JSON.stringify([{ code: "ABCD", name: "سالم", title: "ختمتي", publicId: "p", at: 1 }]) },
+    rpc: { get_state: state, list_active_khatmahs: [] }
+  });
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  await page.click("#zk-launch-zad");
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("zad:viewer:ABCD")).name === "سالم العلي", null, { timeout: 3000 });
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:mine"))[0].name), "سالم العلي");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test("the Google link button covers its pill and every account button shows a press", async () => {
   const session = JSON.stringify({ access_token: "access", refresh_token: "refresh", expires_at: Math.floor(Date.now() / 1000) + 3600,
     user_id: "u-1", first: "سالم", family: "العلي", providers: ["custom:zad-telegram"], complete: true });

@@ -876,3 +876,38 @@ self.addEventListener("message",event=>{
 });
 
 
+
+/* إشعارات التطبيق (src/shared/push.mjs وsupabase/functions/_shared/push.ts): الخادم يرسل
+   {title,body,url,tag} مشفّرًا لهذا الجهاز. tag واحد لكل ختمة، فيحلّ التذكير الأحدث محل الأقدم.
+   الضغط على الإشعار يعيد نافذة التطبيق المفتوحة إلى الرابط، أو يفتح نافذة جديدة. */
+self.addEventListener("push",event=>{
+  let data={};
+  try{ data=event.data?event.data.json():{}; }catch(_){ data={body:event.data?event.data.text():""}; }
+  const title=typeof data.title==="string"&&data.title?data.title:"زاد الخير";
+  event.waitUntil(self.registration.showNotification(title,{
+    body:typeof data.body==="string"?data.body:"",
+    tag:typeof data.tag==="string"&&data.tag?data.tag:undefined,
+    renotify:!!data.tag,
+    icon:"./icons/icon-192.png",
+    badge:"./icons/icon-192.png",
+    lang:"ar",dir:"rtl",
+    data:{url:typeof data.url==="string"?data.url:"./"}
+  }));
+});
+self.addEventListener("notificationclick",event=>{
+  event.notification.close();
+  let target;
+  try{ target=new URL((event.notification.data&&event.notification.data.url)||"./",self.registration.scope); }
+  catch(_){ target=new URL("./",self.registration.scope); }
+  if(target.origin!==self.location.origin) target=new URL("./",self.registration.scope);
+  event.waitUntil((async()=>{
+    const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+    const open=windows.find(w=>new URL(w.url).origin===target.origin);
+    if(open){
+      await open.focus();
+      if(open.url!==target.href&&"navigate" in open) await open.navigate(target.href).catch(()=>{});
+      return;
+    }
+    await self.clients.openWindow(target.href);
+  })());
+});

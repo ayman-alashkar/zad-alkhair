@@ -1,7 +1,9 @@
 name: Deploy Supabase
 # PR: يتحقق من الوصول، ويعرض الترحيلات المعلّقة، ويقارن الإنتاج ببصمة main.
 # الدمج في main: يطبّق الترحيلات الجديدة، ويتحقق من البصمة، وينشر الوظائف التي تغيّرت.
+# التشغيل اليدوي (Run workflow): ينقل مفاتيح إشعارات التطبيق من أسرار GitHub إلى Supabase فقط.
 on:
+  workflow_dispatch:
   pull_request:
     paths: ['supabase/**', 'scripts/db-*.sh', 'scripts/functions-changed.sh', '.github/workflows/deploy.yml']
   push:
@@ -36,6 +38,18 @@ jobs:
           version: 2.121.0
       - name: Link the project
         run: supabase link --project-ref "$PROJECT_REF"
+      - name: Push keys to Supabase
+        # مفتاحا إشعارات التطبيق (VAPID) من أسرار GitHub إلى أسرار الوظائف. قبل أن يُضافا تُتخطّى الخطوة،
+        # وتبقى الإشعارات معطّلة دون أن يتعطل شيء آخر.
+        if: github.event_name != 'pull_request'
+        env:
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+        run: |
+          if [ -z "$VAPID_PUBLIC_KEY" ] || [ -z "$VAPID_PRIVATE_KEY" ]; then echo "push keys not added yet"; exit 0; fi
+          supabase secrets set --project-ref "$PROJECT_REF" \
+            VAPID_PUBLIC_KEY="$VAPID_PUBLIC_KEY" VAPID_PRIVATE_KEY="$VAPID_PRIVATE_KEY" \
+            VAPID_SUBJECT="mailto:support@zad-alkhair.net"
       - name: Database reachable
         run: psql -X -tA -c "select 'connected as ' || current_user"
       - name: Pending migrations
