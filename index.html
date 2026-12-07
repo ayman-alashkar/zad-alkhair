@@ -5335,10 +5335,22 @@ body.zk-launch-open .kjoin{display:none}
       showAccount(saved);
     }, focus);
   }
+  function noSilentGoogle() {
+    try {
+      Promise.resolve(navigator.credentials?.preventSilentAccess?.()).catch(() => {
+      });
+    } catch (_) {
+    }
+    try {
+      window.google?.accounts?.id?.disableAutoSelect();
+    } catch (_) {
+    }
+  }
   async function signOut(s, everywhere) {
     if (everywhere && !await appConfirm("ستخرج من حسابك على كل أجهزتك.", { title: "الخروج من كل الأجهزة", ok: "خروج" })) return;
     await pushDisableHere();
     await accountSignOut(everywhere);
+    noSilentGoogle();
     accountSyncReset();
     syncMenu();
     accountChanged();
@@ -5372,6 +5384,7 @@ body.zk-launch-open .kjoin{display:none}
     await Promise.resolve(pushDisableHere()).catch(() => {
     });
     await accountSignOut(false);
+    noSilentGoogle();
     accountSyncReset();
     syncMenu();
     accountChanged();

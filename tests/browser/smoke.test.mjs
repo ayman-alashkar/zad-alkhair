@@ -1571,9 +1571,12 @@ test("my account signs in with Telegram, asks a new account its details, and sig
   assert.equal(await page.evaluate(() => localStorage.getItem("zad:account-tg")), null, "the pending request is cleared");
   /* ختماته من حسابه: أحدثها تصير الختمة النشطة على هذا الجهاز الجديد. */
   await page.waitForFunction(() => localStorage.getItem("zad:last") === "ABCD", null, { timeout: 5000 });
+  await page.evaluate(() => Object.defineProperty(navigator, "credentials", { configurable: true,
+    value: { preventSilentAccess: () => { window.__noSilent = true; return Promise.resolve(); } } }));
   await page.click("#zc-out");
   await page.waitForFunction(() => !localStorage.getItem("zad:account"));
   assert.equal(outs, 1);
+  await page.waitForFunction(() => window.__noSilent === true, null, { timeout: 2000 });
   await page.waitForSelector("#zc-tg");
   await page.goBack();
   await page.waitForSelector("#zc-screen", { state: "hidden" });
