@@ -150,3 +150,16 @@ Deno.test("deliver: Telegram by chat, permanent on a block, and no retry without
   assertEquals(network.permanent, false);
   assertEquals(khatmahTopic("87ve"), "khatmah-87VE");
 });
+
+Deno.test("sessionUser: only a valid user session yields an id", async () => {
+  const { sessionUser } = await import("./session.ts");
+  const req = (auth?: string) => new Request("https://x", { headers: auth ? { authorization: auth } : {} });
+  const ok = (() => Promise.resolve(new Response(JSON.stringify({ id: "u-1" })))) as typeof fetch;
+  const denied = (() => Promise.resolve(new Response("{}", { status: 401 }))) as typeof fetch;
+  const down = (() => Promise.reject(new Error("offline"))) as typeof fetch;
+  if (await sessionUser(req("Bearer t"), ok) !== "u-1") throw new Error("valid session");
+  if (await sessionUser(req(), ok) !== null) throw new Error("no header");
+  if (await sessionUser(req("Basic x"), ok) !== null) throw new Error("not bearer");
+  if (await sessionUser(req("Bearer anon"), denied) !== null) throw new Error("rejected token");
+  if (await sessionUser(req("Bearer t"), down) !== null) throw new Error("network failure");
+});

@@ -7,6 +7,7 @@
 import { CORS } from "../_shared/config.ts";
 import { deliver, khatmahTopic } from "../_shared/deliver.ts";
 import { appLink, navRows } from "../_shared/links.ts";
+import { sessionUser } from "../_shared/session.ts";
 import { loginToken, rpc } from "../_shared/supabase.ts";
 import { eachConcurrently, pause, SEND_LANES, sendMessage } from "../_shared/telegram.ts";
 import { esc } from "../_shared/text.ts";
@@ -39,14 +40,23 @@ Deno.serve(async (req) => {
   }
 
   const message = (body.text ?? "").trim();
-  if (!body.code || !body.orgCode || !body.device || !message) {
+  /* صاحب الحساب المالك (الجلسة)، أو المشرف القديم برمزه وجهازه. */
+  const legacy = !!body.orgCode;
+  if (!body.code || !message || (legacy && !body.device)) {
     return Response.json({ ok: false, error: "بيانات ناقصة" },
       { status: 400, headers: CORS });
+  }
+  const uid = legacy ? null : await sessionUser(req);
+  if (!legacy && !uid) {
+    return Response.json({ ok: false, error: "not_signed_in" },
+      { status: 401, headers: CORS });
   }
 
   let target;
   try {
-    target = body.to
+    target = uid
+      ? await rpc("khatmah_message_targets", { p_uid: uid, p_code: body.code, p_to: body.to ?? null })
+      : body.to
       ? await rpc("chat_of", {
         p_code: body.code,
         p_org_code: body.orgCode,
