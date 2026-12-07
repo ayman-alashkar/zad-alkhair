@@ -39,7 +39,7 @@ test("khatmah screens rely on the bottom tabs: no duplicate brand, Quran link or
   assert.doesNotMatch(home,/class="tb-brand"|class="tb-reader"/);
   // The old floating prayer button is gone from the source, not merely hidden.
   assert.doesNotMatch(read("src/home/prayer.mjs")+read("src/home/views.mjs"),/prayer-fab|btn-prayer/);
-  assert.match(read("src/home/views.mjs"),/data-home>صفحة الختمات<\/button>/);
+  assert.match(read("src/home/views.mjs"),/data-home>[^]*?<span>كل الختمات<\/span><\/button>/);
   assert.doesNotMatch(read("src/home/views.mjs"),/data-home>الصفحة الرئيسية</);
   // One pattern everywhere: the rosette, never the old hexagonal lattice on top.
   assert.match(read("src/home/styles.css"),/body::before\{inset:[^}]*zad-rosette\.svg/);

@@ -446,9 +446,9 @@ function viewMain(){
   const roster=sortedMembers.map(m=>{
     const n=st.juz.filter(j=>j.ownerId===m.id).length;
     const d=st.juz.filter(j=>j.ownerId===m.id&&j.status==="done").length;
-    const tags=[m.id===st.organizerId?'<span class="tag">المشرف</span>':"",
-      org&&m.kind==="managed"?'<span class="tag ex">تديره أنت</span>':"",
-      org&&m.quiet?'<span class="tag warn">لا يصله تذكير</span>':""].join("");
+    /* وسم واحد للحال: الاسم الذي تديره لا يصله تذكير بطبيعته، فلا يُكرَّر. */
+    const tags=m.id===st.organizerId?'<span class="tag">المشرف</span>'
+      :!org?"":m.kind==="managed"?'<span class="tag ex">تديره أنت</span>':m.quiet?'<span class="tag warn">لا يصله تذكير</span>':"";
     return `<div class="roster-row">
       <span class="avatar">${esc(norm(m.name).charAt(0)||"؟")}</span>
       <span class="rwho"><span class="rname">${esc(m.name)}</span></span>
@@ -491,7 +491,7 @@ function viewMain(){
   </div>
 
   <div class="toolbar">
-    <button class="btn quiet" data-home>صفحة الختمات</button>
+    <button class="btn quiet k-back" data-home><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><span>كل الختمات</span></button>
     <button class="btn" id="btn-share">${member?"ادعُ إلى الختمة":"شارك الختمة"}</button>
     ${org?'<button class="btn gold" id="btn-manage">إدارة الختمة</button>':""}
   </div>

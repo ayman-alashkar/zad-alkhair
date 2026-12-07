@@ -22,8 +22,8 @@ Deno.serve(async req => {
   const { id } = await me.json();
   if (!id) return json({ ok: false }, 401);
   const owned = await rpc("account_owned_khatmahs", { p_uid: id }).catch(() => null);
-  if (owned === null) return json({ ok: false }, 503);
-  if (owned > 0) return json({ ok: false, error: "owner", count: owned }, 409);
+  if (!Array.isArray(owned)) return json({ ok: false }, 503);
+  if (owned.length) return json({ ok: false, error: "owner", titles: owned }, 409);
   const del = await fetch(`${SB_URL}/auth/v1/admin/users/${id}`, {
     method: "DELETE", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
   });

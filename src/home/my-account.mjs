@@ -427,8 +427,8 @@ async function fillReminders(){
   if(!ch||!document.body.contains(box)) return;
   const env=pushEnvironment();
   const here=await pushSubscribedHere();
-  /* من لم يربط تيليغرام فإشعارات التطبيق قناته، ولو لم يغيّر الاختيار. */
-  const push=ch.notify_via==="push"||!ch.telegram;
+  /* الخيار كما اختاره صاحبه. ومن اختار تيليغرام ولم يربطه يُقال له كيف يربطه. */
+  const push=ch.notify_via==="push";
   /* سطر صغير تحت الخيارين، كسطر اسم المستخدم في «طرق الدخول»: يقول ما يلزم للخيار المختار. */
   let line="";
   if(push){
@@ -436,7 +436,7 @@ async function fillReminders(){
     else if(env==="ask"||env==="granted") line='<button class="zc-n-link" id="zc-n-on" type="button">فعّل إشعارات التطبيق على هذا الجهاز</button>';
     else line=esc(DEVICE_NOTES[env]||"")+(env==="ios-browser"?' <a href="/install/">طريقة التثبيت</a>':"");
   }else if(!ch.telegram){
-    line="اربط حسابك بتيليغرام من «طرق الدخول» أدناه.";
+    line="اربط حسابك بتيليغرام أولًا: من «طرق الدخول» أدناه، اضغط «ربط» بجانب Telegram.";
   }
   const opt=(val,label,checked)=>`<label class="zc-seg-opt"><input type="radio" name="zc-via" value="${val}"${checked?" checked":""}><span>${label}</span></label>`;
   box.innerHTML=`<p class="zc-section">التذكيرات</p>
@@ -599,7 +599,13 @@ async function deleteAccount(s){
   if(!await appConfirm("يُحذف حسابك وما حُفظ فيه نهائيًا. وتبقى أجزاؤك في الختمات باسمك، يديرها مشرفها.",{title:"حذف الحساب",ok:"حذف",danger:true})) return;
   let ok=false;
   try{ ok=await accountDelete(); }catch(_){ return toast("تعذّر الحذف الآن"); }
-  if(ok==="owner") return appConfirm("أنت مشرف على ختمة. انقل إشرافها إلى مشارك آخر أو أنهِها، ثم احذف حسابك.",{title:"لا يُحذف الحساب الآن",ok:"حسنًا",cancel:"إغلاق"});
+  if(ok&&ok.owner){
+    const t=ok.owner;
+    const which=t.length===1?`ختمة «${t[0]}»`:t.length?`${t.length===2?"ختمتَي":"ختمات"} ${t.map(x=>`«${x}»`).join(" و")}`:"ختمة في زاد الخير";
+    return appConfirm(`أنت مشرف ${which}، وإدارتها تحتاج إلى حسابك.
+
+انقل الإشراف إلى مشارك آخر، أو أنهِ الختمة، من «إدارة الختمة». ثم تستطيع حذف حسابك.`,{title:"لا يُحذف حسابك الآن",ok:"حسنًا",cancel:"إغلاق"});
+  }
   if(!ok) return toast("تعذّر الحذف الآن");
   await Promise.resolve(pushDisableHere()).catch(()=>{});
   await accountSignOut(false); accountSyncReset(); syncMenu(); accountChanged(); showSignedOut();

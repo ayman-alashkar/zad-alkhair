@@ -1806,7 +1806,8 @@ a.zc-pill{text-decoration:none}
 .kjoin .btn{width:min(100%,420px);min-height:50px;font-size:1rem}
 .kjoin-link{border:0;background:none;padding:.2rem .5rem;font:inherit;font-size:.78rem;color:var(--gold-hi);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .kjoin-sub{margin:0;font-size:.76rem;color:rgba(255,249,234,.7)}
-.khatma-shell.k-guest{padding-bottom:7.5rem}
+/* الزائر: يترك أسفل الصفحة (وزر التعليمات فيه) مكانًا لشريط الانضمام، فلا يقع شيء تحته. */
+body.k-visitor .app-help-footer{margin-bottom:calc(8.5rem + env(safe-area-inset-bottom))}
 body.zk-launch-open .kjoin{display:none}
 @keyframes kjoin-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.kjoin{animation:none}}
@@ -1842,3 +1843,7 @@ body.zk-launch-open .kjoin{display:none}
 .zc-g-push svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .zc-g-note{margin-top:0}
 .rm-options{grid-template-columns:1fr}
+
+/* «كل الختمات»: الرجوع إلى صفحة الختمات، بسهم يدل على وجهته. */
+.toolbar .k-back{display:inline-flex;align-items:center;gap:.4rem}
+.toolbar .k-back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

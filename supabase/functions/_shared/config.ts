@@ -17,9 +17,9 @@ export const APP_URL = (() => {
   return `${FINAL_ORIGIN}/`;
 })();
 
-/* ترويسات الوظائف التي تستدعيها الواجهة من المتصفح. */
+/* ترويسات الوظائف التي تستدعيها الواجهة من المتصفح. authorization لجلسة الحساب (المشرف يُعرف بها). */
 export const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "content-type",
+  "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };

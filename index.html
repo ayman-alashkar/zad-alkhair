@@ -1851,7 +1851,8 @@ a.zc-pill{text-decoration:none}
 .kjoin .btn{width:min(100%,420px);min-height:50px;font-size:1rem}
 .kjoin-link{border:0;background:none;padding:.2rem .5rem;font:inherit;font-size:.78rem;color:var(--gold-hi);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .kjoin-sub{margin:0;font-size:.76rem;color:rgba(255,249,234,.7)}
-.khatma-shell.k-guest{padding-bottom:7.5rem}
+/* الزائر: يترك أسفل الصفحة (وزر التعليمات فيه) مكانًا لشريط الانضمام، فلا يقع شيء تحته. */
+body.k-visitor .app-help-footer{margin-bottom:calc(8.5rem + env(safe-area-inset-bottom))}
 body.zk-launch-open .kjoin{display:none}
 @keyframes kjoin-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.kjoin{animation:none}}
@@ -1887,6 +1888,10 @@ body.zk-launch-open .kjoin{display:none}
 .zc-g-push svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .zc-g-note{margin-top:0}
 .rm-options{grid-template-columns:1fr}
+
+/* «كل الختمات»: الرجوع إلى صفحة الختمات، بسهم يدل على وجهته. */
+.toolbar .k-back{display:inline-flex;align-items:center;gap:.4rem}
+.toolbar .k-back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 </style>
 
 
@@ -2464,7 +2469,14 @@ body.zk-launch-open .kjoin{display:none}
     const token = await accountToken();
     if (!token) return false;
     const r = await authFetch("/functions/v1/account-delete", {}, token);
-    if (r.status === 409) return "owner";
+    if (r.status === 409) {
+      let b = {};
+      try {
+        b = await r.json();
+      } catch (_) {
+      }
+      return { owner: Array.isArray(b.titles) ? b.titles : [] };
+    }
     return r.ok;
   }
   async function accountUser() {
@@ -5022,14 +5034,14 @@ body.zk-launch-open .kjoin{display:none}
     if (!ch || !document.body.contains(box)) return;
     const env = pushEnvironment();
     const here = await pushSubscribedHere();
-    const push = ch.notify_via === "push" || !ch.telegram;
+    const push = ch.notify_via === "push";
     let line = "";
     if (push) {
       if (here) line = '<button class="zc-n-link" id="zc-n-test" type="button">أرسل إشعارًا تجريبيًا لهذا الجهاز</button>';
       else if (env === "ask" || env === "granted") line = '<button class="zc-n-link" id="zc-n-on" type="button">فعّل إشعارات التطبيق على هذا الجهاز</button>';
       else line = esc(DEVICE_NOTES[env] || "") + (env === "ios-browser" ? ' <a href="/install/">طريقة التثبيت</a>' : "");
     } else if (!ch.telegram) {
-      line = "اربط حسابك بتيليغرام من «طرق الدخول» أدناه.";
+      line = "اربط حسابك بتيليغرام أولًا: من «طرق الدخول» أدناه، اضغط «ربط» بجانب Telegram.";
     }
     const opt = (val, label, checked) => `<label class="zc-seg-opt"><input type="radio" name="zc-via" value="${val}"${checked ? " checked" : ""}><span>${label}</span></label>`;
     box.innerHTML = `<p class="zc-section">التذكيرات</p>
@@ -5217,7 +5229,13 @@ body.zk-launch-open .kjoin{display:none}
     } catch (_) {
       return toast("تعذّر الحذف الآن");
     }
-    if (ok === "owner") return appConfirm("أنت مشرف على ختمة. انقل إشرافها إلى مشارك آخر أو أنهِها، ثم احذف حسابك.", { title: "لا يُحذف الحساب الآن", ok: "حسنًا", cancel: "إغلاق" });
+    if (ok && ok.owner) {
+      const t = ok.owner;
+      const which = t.length === 1 ? `ختمة «${t[0]}»` : t.length ? `${t.length === 2 ? "ختمتَي" : "ختمات"} ${t.map((x) => `«${x}»`).join(" و")}` : "ختمة في زاد الخير";
+      return appConfirm(`أنت مشرف ${which}، وإدارتها تحتاج إلى حسابك.
+
+انقل الإشراف إلى مشارك آخر، أو أنهِ الختمة، من «إدارة الختمة». ثم تستطيع حذف حسابك.`, { title: "لا يُحذف حسابك الآن", ok: "حسنًا", cancel: "إغلاق" });
+    }
     if (!ok) return toast("تعذّر الحذف الآن");
     await Promise.resolve(pushDisableHere()).catch(() => {
     });
@@ -6010,11 +6028,7 @@ body.zk-launch-open .kjoin{display:none}
     const roster = sortedMembers.map((m) => {
       const n = st.juz.filter((j) => j.ownerId === m.id).length;
       const d = st.juz.filter((j) => j.ownerId === m.id && j.status === "done").length;
-      const tags = [
-        m.id === st.organizerId ? '<span class="tag">المشرف</span>' : "",
-        org && m.kind === "managed" ? '<span class="tag ex">تديره أنت</span>' : "",
-        org && m.quiet ? '<span class="tag warn">لا يصله تذكير</span>' : ""
-      ].join("");
+      const tags = m.id === st.organizerId ? '<span class="tag">المشرف</span>' : !org ? "" : m.kind === "managed" ? '<span class="tag ex">تديره أنت</span>' : m.quiet ? '<span class="tag warn">لا يصله تذكير</span>' : "";
       return `<div class="roster-row">
       <span class="avatar">${esc(norm(m.name).charAt(0) || "؟")}</span>
       <span class="rwho"><span class="rname">${esc(m.name)}</span></span>
@@ -6055,7 +6069,7 @@ body.zk-launch-open .kjoin{display:none}
   </div>
 
   <div class="toolbar">
-    <button class="btn quiet" data-home>صفحة الختمات</button>
+    <button class="btn quiet k-back" data-home><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><span>كل الختمات</span></button>
     <button class="btn" id="btn-share">${member ? "ادعُ إلى الختمة" : "شارك الختمة"}</button>
     ${org ? '<button class="btn gold" id="btn-manage">إدارة الختمة</button>' : ""}
   </div>

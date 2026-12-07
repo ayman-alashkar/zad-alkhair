@@ -172,15 +172,15 @@ begin
                            'authorChat', p.author_chat, 'rest', n);
 end $function$;
 
--- ٣. للخادم وحده (account-delete): ختمات يملكها الحساب، فلا يُحذف قبل نقل إشرافها أو إنهائها.
+-- ٣. للخادم وحده (account-delete): عناوين الختمات التي يملكها الحساب، فلا يُحذف قبل نقل إشرافها أو إنهائها.
 create or replace function public.account_owned_khatmahs(p_uid uuid)
-returns integer
+returns json
 language sql
 stable
 security definer
 set search_path to ''
 as $function$
-  select count(*)::int from public.khatmah k where k.owner_id = p_uid;
+  select coalesce(json_agg(k.title order by k.created_at), '[]'::json) from public.khatmah k where k.owner_id = p_uid;
 $function$;
 
 revoke all on function private.member_chat from public, anon, authenticated, service_role;

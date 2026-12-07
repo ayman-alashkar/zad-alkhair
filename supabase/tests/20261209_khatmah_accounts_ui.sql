@@ -36,7 +36,7 @@ begin
   end if;
 
   -- حذف الحساب يُرفض ما دام مشرفًا
-  if public.account_owned_khatmahs(uo) is distinct from 1 or public.account_owned_khatmahs(ua) is distinct from 0 then raise exception 'FAIL: owned count'; end if;
+  if public.account_owned_khatmahs(uo)::text is distinct from '["ختمة"]' or json_array_length(public.account_owned_khatmahs(ua)) is distinct from 0 then raise exception 'FAIL: owned titles'; end if;
   if has_function_privilege('authenticated', 'public.account_owned_khatmahs(uuid)', 'execute') then raise exception 'FAIL: owned count exposed'; end if;
 
   -- الانتقال بلا خطوات: جهاز مسجّل على عضوية مربوطة بتيليغرام

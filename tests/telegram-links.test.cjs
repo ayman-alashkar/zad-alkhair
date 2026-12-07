@@ -68,3 +68,11 @@ test("the bot names both the requested name and the account's own name when they
   assert.match(src,/طُلب الدخول باسم «\$\{esc\(r\.wanted\)\}»، لكن حساب تيليغرام هذا مربوط باسم «\$\{esc\(r\.name\)\}»/);
   assert.match(src,/text: `ادخل باسم «\$\{r\.name\}»`/);
 });
+
+/* الواجهة تنادي الوظائف بجلسة الحساب (Authorization) والمفتاح العام (apikey)؛ فإن لم تأذن بهما
+   ترويسات CORS رفض المتصفح الطلب قبل أن يخرج، فلا تصل رسالة المشرف ولا يُنهى شيء. */
+test("browser-facing functions allow the account session headers through CORS",()=>{
+  const config=fs.readFileSync(path.join(root,"supabase/functions/_shared/config.ts"),"utf8");
+  const allowed=(config.match(/"Access-Control-Allow-Headers":\s*"([^"]+)"/)||[])[1]||"";
+  for(const h of ["content-type","apikey","authorization"]) assert.ok(allowed.split(/,\s*/).includes(h),h);
+});
