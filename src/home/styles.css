@@ -1850,3 +1850,13 @@ body.zk-launch-open .kjoin{display:none}
 /* خيار لا يُختار بعد (تيليغرام قبل ربطه): باهت، ولا يستجيب للضغط. */
 .zc-seg-opt.is-off{opacity:.45;cursor:not-allowed}
 .zc-seg-opt.is-off span{pointer-events:none}
+/* «أين تفضّل أن يصلك التذكير؟» لمن لا ختمة له: سطر يُفتح ويُطوى، والمختار بلون هادئ (تفضيل
+   يُستعمل حين ينضم إلى ختمة) لا بلون المفعّل. */
+.zc-via-head{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:0 16px;border:0;background:transparent;
+  color:var(--zt-ink);font:inherit;font-size:14.5px;text-align:start;cursor:pointer}
+.zc-via .zc-via-head{padding:0;min-height:0}
+.zc-via-head>svg:first-child{width:21px;height:21px;flex:none;fill:none;stroke:var(--zt-gold);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.zc-via-head span{flex:1;font-weight:600}
+.zc-via-head .zc-chev{width:16px;height:16px;fill:none;stroke:var(--zt-muted);stroke-width:2;transform:rotate(-90deg);transition:transform .18s ease}
+.zc-via-head[aria-expanded="true"] .zc-chev{transform:rotate(90deg)}
+.zc-via.is-idle .zc-seg-opt input:checked+span{background:transparent;color:var(--zt-ink);font-weight:600;box-shadow:inset 0 0 0 1.5px var(--zt-gold)}

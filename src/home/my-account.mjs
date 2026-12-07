@@ -420,8 +420,12 @@ const DEVICE_NOTES={
   unsupported:"هذا المتصفح لا يدعم الإشعارات.",
   denied:"الإشعارات ممنوعة في هذا المتصفح. اسمح بها من إعدادات الموقع، ثم ارجع إلى هنا."
 };
-/* من لا ختمة له لا يحتاج التذكير بعد: يرى القسم مطويًّا في سطره، ويفتحه بضغطة. وما فتحه يبقى
-   مفتوحًا ما دامت الشاشة مفتوحة. */
+/* «التذكيرات»: سؤال واحد، أين يصل التذكير، وتحته سطر صغير لما يلزم الخيار المختار.
+   - المختار هو ما سيُستعمل فعلًا: اختيار صاحبه الصريح، أو تيليغرام إن ربطه، أو إشعارات التطبيق
+     إن فعّلها على جهاز. ومن لم يختر ولا قناة له لا يجد شيئًا مختارًا.
+   - تيليغرام لا يُختار قبل أن يُربط بالحساب.
+   - من لا ختمة له: القسم مطوي في سطر السؤال، يفتحه ويطويه بضغطة. وما يختاره يُحفظ تفضيلًا يُستعمل
+     حين ينضم إلى ختمة، فيظهر بلون هادئ لا بلون المفعّل، ويصير مفعّلًا حين تكون له ختمة. */
 let remindersOpen=false;
 async function fillReminders(){
   const box=document.getElementById("zc-notify");
@@ -429,35 +433,36 @@ async function fillReminders(){
   let ch=null,mine=null;
   try{ [ch,mine]=await Promise.all([accountRpc("my_channel"),accountRpc("khatmah_mine").catch(()=>null)]); }catch(_){ }
   if(!ch||!document.body.contains(box)) return;
-  if(!remindersOpen&&Array.isArray(mine)&&!mine.length){
-    box.innerHTML=`<p class="zc-section">التذكيرات</p>
-      <div class="zc-list">${row("zc-n-open","bell","أين تفضّل أن يصلك التذكير؟")}</div>`;
+  const idle=Array.isArray(mine)&&!mine.length;
+  const head=`<button class="zc-via-head" id="zc-n-toggle" type="button" aria-expanded="${remindersOpen}">
+      <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS.bell}</svg><span>أين تفضّل أن يصلك التذكير؟</span>${CHEV}</button>`;
+  if(idle&&!remindersOpen){
+    box.innerHTML=`<p class="zc-section">التذكيرات</p><div class="zc-list">${head}</div>`;
     box.hidden=false;
-    on("zc-n-open",()=>{ remindersOpen=true; fillReminders(); });
+    on("zc-n-toggle",()=>{ remindersOpen=true; fillReminders(); });
     return;
   }
   const env=pushEnvironment();
   const here=await pushSubscribedHere();
-  /* تيليغرام لا يُختار قبل أن يُربط بالحساب: يبقى معطّلًا، والمختار إشعارات التطبيق، وتحته سطر يدل
-     على ربطه. ومن ربطه يختار بين الاثنين كما يشاء. */
   const tg=!!ch.telegram;
-  const push=ch.notify_via==="push"||!tg;
-  /* سطر صغير تحت الخيارين، كسطر اسم المستخدم في «طرق الدخول»: يقول ما يلزم للخيار المختار. */
+  const sel=ch.notify_via==="push"?"push":tg?"auto":ch.channel==="push"?"push":"";
   const lines=[];
-  if(push){
+  if(idle) lines.push("حين تنضم إلى ختمة، يصلك تذكير بجزئك بالطريقة التي تختارها هنا.");
+  if(sel==="push"){
     if(here) lines.push('<button class="zc-n-link" id="zc-n-test" type="button">أرسل إشعارًا تجريبيًا لهذا الجهاز</button>');
     else if(env==="ask"||env==="granted") lines.push('<button class="zc-n-link" id="zc-n-on" type="button">فعّل إشعارات التطبيق على هذا الجهاز</button>');
     else lines.push(esc(DEVICE_NOTES[env]||"")+(env==="ios-browser"?' <a href="/install/">طريقة التثبيت</a>':""));
   }
   if(!tg) lines.push("لتختار تيليغرام، اربطه بحسابك أولًا من «طرق الدخول» أدناه.");
-  const opt=(val,label,checked,disabled=false)=>`<label class="zc-seg-opt${disabled?" is-off":""}"><input type="radio" name="zc-via" value="${val}"${checked?" checked":""}${disabled?" disabled":""}><span>${label}</span></label>`;
+  const opt=(val,label,disabled=false)=>`<label class="zc-seg-opt${disabled?" is-off":""}"><input type="radio" name="zc-via" value="${val}"${sel===val?" checked":""}${disabled?" disabled":""}><span>${label}</span></label>`;
   box.innerHTML=`<p class="zc-section">التذكيرات</p>
-    <div class="zc-list"><div class="zc-method zc-via">
-      <span class="zc-method-text"><b>أين تفضّل أن يصلك التذكير؟</b></span>
-      <div class="zc-seg">${opt("auto","تيليغرام",!push,!tg)}${opt("push","إشعارات التطبيق",push)}</div>
+    <div class="zc-list"><div class="zc-method zc-via${idle?" is-idle":""}">
+      ${idle?head:'<span class="zc-method-text"><b>أين تفضّل أن يصلك التذكير؟</b></span>'}
+      <div class="zc-seg">${opt("auto","تيليغرام",!tg)}${opt("push","إشعارات التطبيق")}</div>
       ${lines.map(l=>`<small class="zc-n-line">${l}</small>`).join("")}
     </div></div>`;
   box.hidden=false;
+  on("zc-n-toggle",()=>{ remindersOpen=false; fillReminders(); });
   on("zc-n-on",e=>enableHere(e.currentTarget));
   on("zc-n-test",e=>sendTest(e.currentTarget));
   box.querySelectorAll('input[name="zc-via"]').forEach(input=>input.onchange=async()=>{

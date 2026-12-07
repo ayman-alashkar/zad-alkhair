@@ -1821,10 +1821,16 @@ test("the reminders section is folded into one line for an account without khatm
   await page.goto(`${BASE}/`, { waitUntil: "load" });
   await page.click("#zt-menu-btn");
   await page.click("#zt-account");
-  await page.waitForSelector("#zc-n-open", { timeout: 5000 });
+  await page.waitForSelector("#zc-n-toggle", { timeout: 5000 });
   assert.equal(await page.$('#zc-notify input[name="zc-via"]'), null, "folded: no choices yet");
-  await page.click("#zc-n-open");
+  await page.click("#zc-n-toggle");
   await page.waitForSelector('#zc-notify input[value="push"]', { timeout: 5000 });
+  assert.equal(await page.isChecked('#zc-notify input[value="push"]'), false, "nothing chosen for someone with no reminder channel yet");
+  assert.match(await page.textContent("#zc-notify"), /حين تنضم إلى ختمة/);
+  assert.ok(await page.$("#zc-notify .zc-via.is-idle"), "a quiet look until there is a khatmah");
+  await page.waitForTimeout(800);
+  await page.click("#zc-n-toggle");
+  await page.waitForFunction(() => !document.querySelector('#zc-notify input[name="zc-via"]'), null, { timeout: 3000 });
   assert.deepEqual(errors, []);
   await context.close();
 });
