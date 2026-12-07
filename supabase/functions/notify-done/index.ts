@@ -88,7 +88,7 @@ Deno.serve(async (req) => {
     body: `أتممت الجزء ${ar(num)} — ${JUZ[num - 1]}.${left}`,
     url: appLink(body.code),
     tag: `done-${body.code}-${num}`,
-  });
+  }, "", { kind: "done_part", code: body.code, key: `delivery:${delivery.deliveryId}` });
 
   try {
     await rpc("notification_finish", {
