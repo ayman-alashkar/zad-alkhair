@@ -84,6 +84,7 @@ export function zcClose(){
   stopPolling();
   s.hidden=true;
   document.body.classList.remove("zc-open");
+  remindersOpen=false;
   closeHook();
   return true;
 }
@@ -419,31 +420,42 @@ const DEVICE_NOTES={
   unsupported:"هذا المتصفح لا يدعم الإشعارات.",
   denied:"الإشعارات ممنوعة في هذا المتصفح. اسمح بها من إعدادات الموقع، ثم ارجع إلى هنا."
 };
+/* من لا ختمة له لا يحتاج التذكير بعد: يرى القسم مطويًّا في سطره، ويفتحه بضغطة. وما فتحه يبقى
+   مفتوحًا ما دامت الشاشة مفتوحة. */
+let remindersOpen=false;
 async function fillReminders(){
   const box=document.getElementById("zc-notify");
   if(!box||!await pushAvailable()) return;
-  let ch=null;
-  try{ ch=await accountRpc("my_channel"); }catch(_){ }
+  let ch=null,mine=null;
+  try{ [ch,mine]=await Promise.all([accountRpc("my_channel"),accountRpc("khatmah_mine").catch(()=>null)]); }catch(_){ }
   if(!ch||!document.body.contains(box)) return;
+  if(!remindersOpen&&Array.isArray(mine)&&!mine.length){
+    box.innerHTML=`<p class="zc-section">التذكيرات</p>
+      <div class="zc-list">${row("zc-n-open","bell","أين تفضّل أن يصلك التذكير؟")}</div>`;
+    box.hidden=false;
+    on("zc-n-open",()=>{ remindersOpen=true; fillReminders(); });
+    return;
+  }
   const env=pushEnvironment();
   const here=await pushSubscribedHere();
-  /* الخيار كما اختاره صاحبه. ومن اختار تيليغرام ولم يربطه يُقال له كيف يربطه. */
-  const push=ch.notify_via==="push";
+  /* تيليغرام لا يُختار قبل أن يُربط بالحساب: يبقى معطّلًا، والمختار إشعارات التطبيق، وتحته سطر يدل
+     على ربطه. ومن ربطه يختار بين الاثنين كما يشاء. */
+  const tg=!!ch.telegram;
+  const push=ch.notify_via==="push"||!tg;
   /* سطر صغير تحت الخيارين، كسطر اسم المستخدم في «طرق الدخول»: يقول ما يلزم للخيار المختار. */
-  let line="";
+  const lines=[];
   if(push){
-    if(here) line='<button class="zc-n-link" id="zc-n-test" type="button">أرسل إشعارًا تجريبيًا لهذا الجهاز</button>';
-    else if(env==="ask"||env==="granted") line='<button class="zc-n-link" id="zc-n-on" type="button">فعّل إشعارات التطبيق على هذا الجهاز</button>';
-    else line=esc(DEVICE_NOTES[env]||"")+(env==="ios-browser"?' <a href="/install/">طريقة التثبيت</a>':"");
-  }else if(!ch.telegram){
-    line="اربط حسابك بتيليغرام أولًا: من «طرق الدخول» أدناه، اضغط «ربط» بجانب Telegram.";
+    if(here) lines.push('<button class="zc-n-link" id="zc-n-test" type="button">أرسل إشعارًا تجريبيًا لهذا الجهاز</button>');
+    else if(env==="ask"||env==="granted") lines.push('<button class="zc-n-link" id="zc-n-on" type="button">فعّل إشعارات التطبيق على هذا الجهاز</button>');
+    else lines.push(esc(DEVICE_NOTES[env]||"")+(env==="ios-browser"?' <a href="/install/">طريقة التثبيت</a>':""));
   }
-  const opt=(val,label,checked)=>`<label class="zc-seg-opt"><input type="radio" name="zc-via" value="${val}"${checked?" checked":""}><span>${label}</span></label>`;
+  if(!tg) lines.push("لتختار تيليغرام، اربطه بحسابك أولًا من «طرق الدخول» أدناه.");
+  const opt=(val,label,checked,disabled=false)=>`<label class="zc-seg-opt${disabled?" is-off":""}"><input type="radio" name="zc-via" value="${val}"${checked?" checked":""}${disabled?" disabled":""}><span>${label}</span></label>`;
   box.innerHTML=`<p class="zc-section">التذكيرات</p>
     <div class="zc-list"><div class="zc-method zc-via">
       <span class="zc-method-text"><b>أين تفضّل أن يصلك التذكير؟</b></span>
-      <div class="zc-seg">${opt("auto","تيليغرام",!push)}${opt("push","إشعارات التطبيق",push)}</div>
-      ${line?`<small class="zc-n-line">${line}</small>`:""}
+      <div class="zc-seg">${opt("auto","تيليغرام",!push,!tg)}${opt("push","إشعارات التطبيق",push)}</div>
+      ${lines.map(l=>`<small class="zc-n-line">${l}</small>`).join("")}
     </div></div>`;
   box.hidden=false;
   on("zc-n-on",e=>enableHere(e.currentTarget));
@@ -487,7 +499,11 @@ async function showChannelGate(ctx){
     const done=holdBusy(e.currentTarget);
     const r=await pushEnable();
     done();
-    if(r.ok){ toast("فُعّلت إشعارات التطبيق"); if(!readyHook()) showChannelGate(ctx); return; }
+    if(r.ok){
+      /* اختارها صريحًا، فتبقى اختياره ولو ربط تيليغرام لاحقًا (لا تتحول التذكيرات إليه دون أن يختار). */
+      await accountRpc("account_notify_via",{p_via:"push"}).catch(()=>{});
+      toast("فُعّلت إشعارات التطبيق"); if(!readyHook()) showChannelGate(ctx); return;
+    }
     if(r.reason==="denied") return showChannelGate(ctx);
     if(r.reason!=="dismissed") toast("تعذّر التفعيل الآن، جرّب تيليغرام");
   });

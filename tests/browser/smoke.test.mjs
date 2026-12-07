@@ -1787,3 +1787,44 @@ test("a Google account links Telegram from my account", async () => {
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+/* تيليغرام لا يُختار في «التذكيرات» قبل أن يُربط بالحساب: معطّل، والمختار إشعارات التطبيق،
+   وسطر يدل على ربطه. */
+test("the Telegram reminder choice stays off until Telegram is linked to the account", async () => {
+  const session = JSON.stringify({ access_token: "access", refresh_token: "refresh", expires_at: Math.floor(Date.now() / 1000) + 3600,
+    user_id: "u-1", first: "سالم", family: "العلي", providers: ["google"], complete: true });
+  const { page, errors, context } = await appPage({ storage: { "zad:account": session }, rpc: {
+    account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] },
+    my_channel: { channel: "push", telegram: false, devices: 1, notify_via: "auto" },
+    account_me: { complete: true, first_name: "سالم", family_name: "العلي", birth_date: "1990-01-01", gender: "m", nationality: "SY", phone: "+963944000111", providers: ["google"] } } });
+  await context.route(/\/functions\/v1\/push-config/, route => route.fulfill(json({ publicKey: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U" })));
+  await page.goto(`${BASE}/`, { waitUntil: "load" });
+  await page.click("#zt-menu-btn");
+  await page.click("#zt-account");
+  await page.waitForSelector('#zc-notify input[value="auto"]', { timeout: 5000 });
+  assert.equal(await page.isDisabled('#zc-notify input[value="auto"]'), true, "Telegram cannot be chosen");
+  assert.equal(await page.isChecked('#zc-notify input[value="push"]'), true, "app notifications stay chosen");
+  assert.match(await page.textContent("#zc-notify"), /اربطه بحسابك أولًا/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+/* من لا ختمة له يرى «التذكيرات» مطويًّا في سطر «أين تفضّل أن يصلك التذكير؟»، ويفتحه بضغطة. */
+test("the reminders section is folded into one line for an account without khatmahs", async () => {
+  const session = JSON.stringify({ access_token: "access", refresh_token: "refresh", expires_at: Math.floor(Date.now() / 1000) + 3600,
+    user_id: "u-1", first: "سالم", family: "العلي", providers: ["google"], complete: true });
+  const { page, errors, context } = await appPage({ storage: { "zad:account": session }, rpc: {
+    account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] }, khatmah_mine: [],
+    my_channel: { channel: null, telegram: false, devices: 0, notify_via: "auto" },
+    account_me: { complete: true, first_name: "سالم", family_name: "العلي", birth_date: "1990-01-01", gender: "m", nationality: "SY", phone: "+963944000111", providers: ["google"] } } });
+  await context.route(/\/functions\/v1\/push-config/, route => route.fulfill(json({ publicKey: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U" })));
+  await page.goto(`${BASE}/`, { waitUntil: "load" });
+  await page.click("#zt-menu-btn");
+  await page.click("#zt-account");
+  await page.waitForSelector("#zc-n-open", { timeout: 5000 });
+  assert.equal(await page.$('#zc-notify input[name="zc-via"]'), null, "folded: no choices yet");
+  await page.click("#zc-n-open");
+  await page.waitForSelector('#zc-notify input[value="push"]', { timeout: 5000 });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
