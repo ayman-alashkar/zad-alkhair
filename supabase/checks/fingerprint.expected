@@ -66,6 +66,7 @@ function public.idp_key_add(p_kid text, p_private jsonb, p_public jsonb) 9b9cff9
 function public.idp_key_current() ba2144cb9a8c23e6097e8d280ed7cfed
 function public.idp_keys_public() 3623e9e442e77a2bf2272b077030b4cf
 function public.inbox_add(p_uid uuid, p_kind text, p_code text, p_title text, p_body text, p_key text) 182222dc386ebac504cf01b0f4f98010
+function public.inbox_delete(p_id uuid) 144c885dd02224ba48fc6038d7942326
 function public.inbox_list(p_before timestamp with time zone) c680f16555335259026bf6774f6220ae
 function public.inbox_read(p_id uuid) fe8de72e078dc4e2f8201310edd2ae00
 function public.inbox_share(p_code text, p_author_chat bigint, p_title text, p_body text) b5ce1f7c9512904ebede584a0c88b556

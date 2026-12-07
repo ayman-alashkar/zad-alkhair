@@ -1835,7 +1835,7 @@ test("the reminders section is folded into one line for an account without khatm
   await context.close();
 });
 
-test("notifications: a red dot for news, cards by day, a tap opens the khatmah, and a push tap opens its card", async () => {
+test("notifications: a red dot for news, short cards by day, a tap shows it in full, delete, and a push tap opens it", async () => {
   const session = JSON.stringify({ access_token: "access", refresh_token: "refresh", expires_at: Math.floor(Date.now() / 1000) + 3600,
     user_id: "u-1", first: "سالم", family: "العلي", providers: ["custom:zad-telegram"], complete: true });
   const now = Date.now(), ago = ms => new Date(now - ms).toISOString();
@@ -1845,13 +1845,14 @@ test("notifications: a red dot for news, cards by day, a tap opens the khatmah, 
     { id: ID(2), kind: "reminder", code: "abcdef", khatmahTitle: "ختمة العائلة", title: "جزؤك اليوم", body: "الجزء ١٢ ينتظرك.", at: ago(3 * 3600e3), read: true },
     { id: ID(3), kind: "ended", code: "zzzzzz", khatmahTitle: "ختمة رمضان", title: "انتهت ختمة رمضان", body: "شكرًا لكل من شارك.", at: ago(30 * 3600e3), read: true }
   ];
-  const reads = [];
+  const reads = [], deletes = [];
   const open = async (path = "/", { guest = false } = {}) => {
     const app = await appPage({ storage: guest ? {} : { "zad:account": session }, rpc: {
       account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] }, account_time_zone: true,
       khatmah_mine: [], inbox_unread: { count: 1, latest: items[0].at } } });
     const reply = (route, body) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     await app.context.route(/\/rpc\/inbox_list/, route => reply(route, { unread: 1, items }));
+    await app.context.route(/\/rpc\/inbox_delete/, route => { deletes.push(JSON.parse(route.request().postData()).p_id); return reply(route, 0); });
     await app.context.route(/\/rpc\/inbox_read/, route => { reads.push(JSON.parse(route.request().postData()).p_id); return reply(route, 0); });
     await app.page.goto(`${BASE}${path}`, { waitUntil: "load" });
     return app;
@@ -1875,24 +1876,35 @@ test("notifications: a red dot for news, cards by day, a tap opens the khatmah, 
   const days = await app.page.$$eval("#zn-screen .zn-day", h => h.map(x => x.textContent));
   assert.ok(days.length >= 2 && ["اليوم", "أمس"].includes(days[0]), `cards grouped by day: ${days}`);
   assert.equal(await app.page.locator("#zn-screen .zn-card.is-new").count(), 1);
-  assert.match(await app.page.innerText(".zn-card.zn-message .zn-text"), /قبل الجمعة/, "a message shows in full");
-  assert.match(await app.page.innerText(".zn-card.zn-message .zn-meta"), /رسالة من المشرف/);
+  assert.equal(await app.page.innerText(".zn-card.zn-message .zn-title"), "رسالة من ختمة «ختمة العائلة»", "a message is titled by its khatmah");
   await app.page.waitForSelector("#zt-menu-dot[hidden]", { state: "attached" });
-  /* إشعار «انتهت»: يُقرأ ولا يغادر الصفحة. */
-  await app.page.click(".zn-card.zn-ended");
-  assert.equal(await app.page.isVisible("#zn-screen"), true);
-  /* الرسالة: تُعلَّم مقروءة وتُفتح ختمتها. */
+  /* الضغط يعرض الإشعار كاملًا، والرجوع يعيد إلى القائمة. */
   await app.page.click(".zn-card.zn-message");
+  await app.page.waitForSelector(".zn-detail");
+  assert.match(await app.page.innerText(".zn-detail-body"), /السلام عليكم،\nنرجو إنهاء الأجزاء قبل الجمعة\./);
+  assert.ok(reads.includes(ID(1)), "reading it marks it read");
+  await app.page.click("#zn-back");
+  await app.page.waitForSelector(".zn-card.zn-message:not(.is-new)");
+  /* «انتهت»: لا زر لفتح ختمة، والحذف يعيد إلى القائمة بدونها. */
+  await app.page.click(".zn-card.zn-ended");
+  await app.page.waitForSelector(".zn-detail");
+  assert.equal(await app.page.locator("#zn-open").count(), 0);
+  await app.page.click("#zn-del");
+  await app.page.waitForSelector(".zn-card.zn-message");
+  assert.equal(await app.page.locator(".zn-card.zn-ended").count(), 0);
+  assert.deepEqual(deletes, [ID(3)]);
+  /* «افتح الختمة» من الإشعار */
+  await app.page.click(".zn-card.zn-message");
+  await app.page.click("#zn-open");
   await app.page.waitForFunction(() => location.hash.includes("abcdef"));
   assert.equal(await app.page.isHidden("#zn-screen"), true);
-  assert.ok(reads.includes(ID(1)), "the tapped card is marked read");
   assert.deepEqual(app.errors, []);
   await app.context.close();
 
   /* ضغطة على إشعار التطبيق: تفتح الصفحة على بطاقته، ويُحذف المعرّف من العنوان. */
   reads.length = 0;
   const push = await open(`/?inbox=${ID(1)}`);
-  await push.page.waitForSelector(`#zn-screen .zn-card.is-focus[data-id="${ID(1)}"]`);
+  await push.page.waitForSelector(".zn-detail.zn-message");
   assert.equal(new URL(push.page.url()).searchParams.has("inbox"), false);
   await push.page.waitForTimeout(300);
   assert.ok(reads.includes(ID(1)), "opening it from the phone reads it");
