@@ -465,11 +465,27 @@ async function rangedResponse(response,rangeHeader){
   headers.set("Content-Length",String(end-start+1));
   return new Response(buffer.slice(start,end+1),{status:206,statusText:"Partial Content",headers});
 }
+/* تلاوة من الإنترنت لا تمرّ بهذا العامل: يأخذها المتصفح من الشبكة مباشرة، فيعيد وصل ما انقطع منها بنفسه.
+   فالعامل يُوقَف ويُستبدل متى شاء النظام (الشاشة مطفأة، أو نسخة جديدة)، ولو مرّت التلاوة به انقطعت معه
+   وتوقف المشغّل بخطأ. لا يمرّ به إلا ما حُفظ للاستماع دون اتصال (cachedAudio: عناوينه، تُقرأ عند بدء
+   العامل مع أول طلب تلاوة). وقبل أن تُقرأ: يمرّ به ما دام الجهاز غير متصل، ليجد المحفوظ إن وُجد. */
+let cachedAudio=null,cachedAudioLoading=null;
+function loadCachedAudio(){
+  if(!cachedAudioLoading)cachedAudioLoading=caches.open(AUDIO_CACHE).then(c=>c.keys())
+    .then(keys=>{cachedAudio=new Set(keys.map(r=>r.url))}).catch(()=>{cachedAudioLoading=null});
+  return cachedAudioLoading;
+}
+function audioViaWorker(url){
+  if(cachedAudio)return cachedAudio.has(url);
+  loadCachedAudio();
+  return self.navigator?.onLine===false;
+}
 async function audioFetch(request){
   const cache=await caches.open(AUDIO_CACHE);
   const full=fullAudioRequest(request);
   const hit=await cache.match(request.url,{ignoreVary:true})||await cache.match(full,{ignoreVary:true});
   if(hit)return rangedResponse(hit,request.headers.get("range"));
+  cachedAudio?.delete(request.url);   // حُذف تنزيله من الصفحة: يعود إلى الشبكة مباشرة
   return fetch(request);
 }
 async function audioSupportFetch(request){
@@ -490,7 +506,7 @@ self.addEventListener("fetch",event=>{
     return;
   }
   if(isAudioUrl(url,request)){
-    event.respondWith(audioFetch(request));
+    if(audioViaWorker(request.url))event.respondWith(audioFetch(request));
     return;
   }
   if(request.mode==="navigate"||request.destination==="document"){
@@ -852,6 +868,7 @@ async function cacheAudioResources(resources,tag=""){
           const {req,response}=await fetchExplicitAudioResource(item);
           await cache.put(req,response.clone());
         }
+        cachedAudio?.add(item.url);
       }catch(_){failed++}
       done++;
       await notifyAll({type:"AUDIO_OFFLINE_PROGRESS",tag,done,total:clean.length,failed});

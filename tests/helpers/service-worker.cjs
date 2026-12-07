@@ -17,6 +17,7 @@ function setup(){
     }
     async put(r,v){this.items.set(key(r),v.clone())}
     async delete(r){return this.items.delete(key(r))}
+    async keys(){return [...this.items.keys()].map(u=>new Request(u))}
   }
   const caches={
     async open(name){if(!stores.has(name))stores.set(name,new Cache());return stores.get(name)},

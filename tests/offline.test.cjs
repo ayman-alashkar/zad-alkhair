@@ -223,3 +223,21 @@ test('the retired reader.html redirect is never cached or adopted as the offline
   e.setFetch(async()=>{throw Error('offline')});
   assert.equal(await e.run('ensureOfflineShell()'),false,'the redirect page does not stand in for the reader');
 });
+
+test('recitation from the internet bypasses the worker; only saved audio goes through it',async()=>{
+  const e=setup(),url='https://media.way2quran.com/x/hafs-an-asim/002.mp3',saved='https://media.way2quran.com/x/hafs-an-asim/112.mp3';
+  await e.run('loadCachedAudio()');
+  assert.equal(e.run(`audioViaWorker(${JSON.stringify(url)})`),false,'streamed directly, so a stopped worker cannot cut it');
+  e.setFetch(async()=>new Response('audio-content',{headers:{'Content-Type':'audio/mpeg'}}));
+  await e.run(`cacheAudioResources([{url:${JSON.stringify(saved)},kind:"audio"}],"t")`);
+  assert.equal(e.run(`audioViaWorker(${JSON.stringify(saved)})`),true,'a download is served offline');
+  /* حُذف التنزيل من الصفحة: يعود إلى الشبكة مباشرة */
+  await (await e.run('caches.open(AUDIO_CACHE)')).delete(saved);
+  await e.run(`audioFetch(new Request(${JSON.stringify(saved)}))`);
+  assert.equal(e.run(`audioViaWorker(${JSON.stringify(saved)})`),false);
+  /* قبل قراءة المحفوظ: يمرّ بالعامل ما دام الجهاز غير متصل */
+  e.run('cachedAudio=null;self.navigator={onLine:false}');
+  assert.equal(e.run(`audioViaWorker(${JSON.stringify(url)})`),true);
+  e.run('self.navigator={onLine:true}');
+  assert.equal(e.run(`audioViaWorker(${JSON.stringify(url)})`),false);
+});
