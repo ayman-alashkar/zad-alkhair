@@ -1803,14 +1803,12 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-check svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .zc-unlink{flex:none;padding:4px 8px;border:0;background:transparent;color:var(--zt-muted);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .zc-method-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--zt-bg)}
-/* «التذكيرات»: سطر الحال جملة عربية تلتفّ، والاختيار بين القناتين تحت سؤاله. */
-#zc-notify .zc-method{padding-block:10px}
-#zc-notify .zc-method-text small{direction:rtl;white-space:normal;line-height:1.75}
-#zc-notify .zc-method-icon{color:var(--zt-gold)}
-#zc-notify .zc-via{flex-wrap:wrap;gap:8px}
+/* «التذكيرات»: السؤال، ثم الخياران، ثم سطر صغير بخط سطر اسم المستخدم في «طرق الدخول». */
+#zc-notify .zc-via{flex-wrap:wrap;gap:10px;padding-block:12px}
 #zc-notify .zc-via .zc-seg{flex:1 1 100%}
-#zc-notify .zc-n-note{margin:2px 6px 0;font-size:13.5px;line-height:1.8;color:var(--zt-muted)}
-#zc-notify .zc-n-note a{color:var(--zt-gold)}
+#zc-notify .zc-n-line{flex:1 1 100%;font-size:13px;line-height:1.8;color:var(--zt-muted)}
+#zc-notify .zc-n-line a,#zc-notify .zc-n-link{color:var(--zt-gold)}
+#zc-notify .zc-n-link{padding:0;border:0;background:none;font:inherit;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .zc-method-icon .tgicon{width:18px;height:18px}
 .zc-method-icon.tg{background:#2AABEE;color:#fff}
 .zc-method-icon.tg .tgicon{width:16px;height:16px}
@@ -7722,15 +7720,31 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     return !!await publicKey();
   }
   function ready() {
-    return Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("sw")), 1e4))]);
+    return Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("sw")), 2e4))]);
   }
-  async function browserSubscription(key) {
-    const reg = await ready();
-    const current = await reg.pushManager.getSubscription();
-    if (current && sameKey(current.options && current.options.applicationServerKey, key)) return current;
-    if (current) await current.unsubscribe().catch(() => {
+  var wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  var subscribing = null;
+  function browserSubscription(key) {
+    if (subscribing) return subscribing;
+    subscribing = (async () => {
+      const reg = await ready();
+      const current = await reg.pushManager.getSubscription();
+      if (current && sameKey(current.options && current.options.applicationServerKey, key)) return current;
+      if (current) await current.unsubscribe().catch(() => {
+      });
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        } catch (e) {
+          console.warn("push subscribe", attempt, e && e.name, e && e.message);
+          if (attempt >= 3 || e && e.name === "NotAllowedError") throw e;
+          await wait(1500 * attempt);
+        }
+      }
+    })().finally(() => {
+      subscribing = null;
     });
-    return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    return subscribing;
   }
   async function saveSubscription(sub) {
     const j = sub.toJSON();
@@ -8277,8 +8291,6 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       ${line("google", GOOGLE_G, "", "Google", googleLink)}
     </div></div>`;
   }
-  var lineIcon = (d) => `<svg class="tgicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  var BELL = lineIcon(ICONS.bell);
   var DEVICE_NOTES = {
     "in-app": "افتح زاد الخير في المتصفح لتفعيل الإشعارات، فهذا المتصفح الداخلي لا يدعمها.",
     "ios-browser": "على الآيفون تصل الإشعارات بعد تثبيت زاد الخير: زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية».",
@@ -8296,20 +8308,22 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     if (!ch || !document.body.contains(box)) return;
     const env = pushEnvironment();
     const here = await pushSubscribedHere();
-    const where = ch.channel === "telegram" ? "تصلك تذكيرات الختمات على تيليغرام" : ch.channel === "push" ? "تصلك تذكيرات الختمات في إشعارات التطبيق" : "لا تصلك تذكيرات الختمات بعد";
-    const wantsPush = !ch.telegram || ch.notify_via === "push";
-    const canEnable = env === "ask" || env === "granted";
-    const enableRow = wantsPush && !here ? canEnable ? row("zc-n-on", "bell", "فعّل إشعارات التطبيق على هذا الجهاز") : `<p class="zc-n-note">${esc(DEVICE_NOTES[env] || "")}${env === "ios-browser" ? ' <a href="/install/">طريقة التثبيت</a>' : ""}</p>` : "";
-    const opt = (val, label) => `<label class="zc-seg-opt"><input type="radio" name="zc-via" value="${val}"${ch.notify_via === "push" === (val === "push") ? " checked" : ""}><span>${label}</span></label>`;
+    const push = ch.notify_via === "push" || !ch.telegram;
+    let line = "";
+    if (push) {
+      if (here) line = '<button class="zc-n-link" id="zc-n-test" type="button">أرسل إشعارًا تجريبيًا لهذا الجهاز</button>';
+      else if (env === "ask" || env === "granted") line = '<button class="zc-n-link" id="zc-n-on" type="button">فعّل إشعارات التطبيق على هذا الجهاز</button>';
+      else line = esc(DEVICE_NOTES[env] || "") + (env === "ios-browser" ? ' <a href="/install/">طريقة التثبيت</a>' : "");
+    } else if (!ch.telegram) {
+      line = "اربط حسابك بتيليغرام من «طرق الدخول» أدناه.";
+    }
+    const opt = (val, label, checked) => `<label class="zc-seg-opt"><input type="radio" name="zc-via" value="${val}"${checked ? " checked" : ""}><span>${label}</span></label>`;
     box.innerHTML = `<p class="zc-section">التذكيرات</p>
-    <div class="zc-list">
-      <div class="zc-method"><span class="zc-method-icon">${BELL}</span><span class="zc-method-text"><b>${where}</b></span></div>
-      ${here ? row("zc-n-test", "bell", "أرسل إشعارًا تجريبيًا لهذا الجهاز") : ""}
-      ${ch.telegram ? `<div class="zc-method zc-via"><span class="zc-method-text"><b>أين تفضّل أن يصلك التذكير؟</b></span>
-        <div class="zc-seg">${opt("auto", "تيليغرام")}${opt("push", "إشعارات التطبيق")}</div></div>` : ""}
-      ${enableRow.startsWith("<p") ? "" : enableRow}
-    </div>
-    ${enableRow.startsWith("<p") ? enableRow : ""}`;
+    <div class="zc-list"><div class="zc-method zc-via">
+      <span class="zc-method-text"><b>أين تفضّل أن يصلك التذكير؟</b></span>
+      <div class="zc-seg">${opt("auto", "تيليغرام", !push)}${opt("push", "إشعارات التطبيق", push)}</div>
+      ${line ? `<small class="zc-n-line">${line}</small>` : ""}
+    </div></div>`;
     box.hidden = false;
     on("zc-n-on", (e) => enableHere(e.currentTarget));
     on("zc-n-test", (e) => sendTest(e.currentTarget));
@@ -8603,9 +8617,9 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   function zlScheduleRetry() {
     clearTimeout(zlRetryTimer);
     if (document.hidden || !zlWantedCode()) return;
-    const wait = ZL_BACKOFF[Math.min(zlRetry, ZL_BACKOFF.length - 1)];
+    const wait2 = ZL_BACKOFF[Math.min(zlRetry, ZL_BACKOFF.length - 1)];
     zlRetry++;
-    zlRetryTimer = setTimeout(zlConnect, wait);
+    zlRetryTimer = setTimeout(zlConnect, wait2);
   }
   function zlRestart() {
     const socket = zlSocket;

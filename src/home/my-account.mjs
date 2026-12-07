@@ -400,11 +400,9 @@ function signInMethods(s){
       ${line("google",GOOGLE_G,"","Google",googleLink)}
     </div></div>`;
 }
-/* «التذكيرات»: أين تصل تذكيرات الختمات، وإشعار تجريبي لهذا الجهاز، والاختيار بين تيليغرام وإشعارات
-   التطبيق لمن ربط تيليغرام، وزر تفعيلها على هذا الجهاز حين يحتاجه. القسم كله مخفي حتى تُضبط مفاتيح
-   الإشعارات في الخادم. */
-const lineIcon=d=>`<svg class="tgicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const BELL=lineIcon(ICONS.bell);
+/* «التذكيرات»: سؤال واحد، أين يصل التذكير (تيليغرام أو إشعارات التطبيق)، وتحته سطر صغير لما يلزم
+   الخيار المختار: تفعيل إشعارات هذا الجهاز، أو إشعار تجريبي له، أو سبب التعذّر. القسم كله مخفي
+   حتى تُضبط مفاتيح الإشعارات في الخادم. */
 const DEVICE_NOTES={
   "in-app":"افتح زاد الخير في المتصفح لتفعيل الإشعارات، فهذا المتصفح الداخلي لا يدعمها.",
   "ios-browser":"على الآيفون تصل الإشعارات بعد تثبيت زاد الخير: زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية».",
@@ -419,27 +417,24 @@ async function fillReminders(){
   if(!ch||!document.body.contains(box)) return;
   const env=pushEnvironment();
   const here=await pushSubscribedHere();
-  /* أين تصل الآن: كما يقرّرها الخادم (اختيار إشعارات التطبيق بلا أي جهاز مفعّل يبقى على تيليغرام). */
-  const where=ch.channel==="telegram"?"تصلك تذكيرات الختمات على تيليغرام"
-    :ch.channel==="push"?"تصلك تذكيرات الختمات في إشعارات التطبيق"
-    :"لا تصلك تذكيرات الختمات بعد";
-  /* الاختيار لمن ربط تيليغرام وحده؛ ومن لم يربطه فإشعارات التطبيق قناته الوحيدة. */
-  const wantsPush=!ch.telegram||ch.notify_via==="push";
-  const canEnable=env==="ask"||env==="granted";
-  const enableRow=wantsPush&&!here
-    ?(canEnable?row("zc-n-on","bell","فعّل إشعارات التطبيق على هذا الجهاز")
-      :`<p class="zc-n-note">${esc(DEVICE_NOTES[env]||"")}${env==="ios-browser"?' <a href="/install/">طريقة التثبيت</a>':""}</p>`)
-    :"";
-  const opt=(val,label)=>`<label class="zc-seg-opt"><input type="radio" name="zc-via" value="${val}"${(ch.notify_via==="push")===(val==="push")?" checked":""}><span>${label}</span></label>`;
+  /* من لم يربط تيليغرام فإشعارات التطبيق قناته، ولو لم يغيّر الاختيار. */
+  const push=ch.notify_via==="push"||!ch.telegram;
+  /* سطر صغير تحت الخيارين، كسطر اسم المستخدم في «طرق الدخول»: يقول ما يلزم للخيار المختار. */
+  let line="";
+  if(push){
+    if(here) line='<button class="zc-n-link" id="zc-n-test" type="button">أرسل إشعارًا تجريبيًا لهذا الجهاز</button>';
+    else if(env==="ask"||env==="granted") line='<button class="zc-n-link" id="zc-n-on" type="button">فعّل إشعارات التطبيق على هذا الجهاز</button>';
+    else line=esc(DEVICE_NOTES[env]||"")+(env==="ios-browser"?' <a href="/install/">طريقة التثبيت</a>':"");
+  }else if(!ch.telegram){
+    line="اربط حسابك بتيليغرام من «طرق الدخول» أدناه.";
+  }
+  const opt=(val,label,checked)=>`<label class="zc-seg-opt"><input type="radio" name="zc-via" value="${val}"${checked?" checked":""}><span>${label}</span></label>`;
   box.innerHTML=`<p class="zc-section">التذكيرات</p>
-    <div class="zc-list">
-      <div class="zc-method"><span class="zc-method-icon">${BELL}</span><span class="zc-method-text"><b>${where}</b></span></div>
-      ${here?row("zc-n-test","bell","أرسل إشعارًا تجريبيًا لهذا الجهاز"):""}
-      ${ch.telegram?`<div class="zc-method zc-via"><span class="zc-method-text"><b>أين تفضّل أن يصلك التذكير؟</b></span>
-        <div class="zc-seg">${opt("auto","تيليغرام")}${opt("push","إشعارات التطبيق")}</div></div>`:""}
-      ${enableRow.startsWith("<p")?"":enableRow}
-    </div>
-    ${enableRow.startsWith("<p")?enableRow:""}`;
+    <div class="zc-list"><div class="zc-method zc-via">
+      <span class="zc-method-text"><b>أين تفضّل أن يصلك التذكير؟</b></span>
+      <div class="zc-seg">${opt("auto","تيليغرام",!push)}${opt("push","إشعارات التطبيق",push)}</div>
+      ${line?`<small class="zc-n-line">${line}</small>`:""}
+    </div></div>`;
   box.hidden=false;
   on("zc-n-on",e=>enableHere(e.currentTarget));
   on("zc-n-test",e=>sendTest(e.currentTarget));
