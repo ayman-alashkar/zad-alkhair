@@ -101,6 +101,7 @@ async function signedIn(tokens){
   accountSyncReset();
   accountSyncNow();
   accountChanged();
+  syncDevice();
   return s;
 }
 
@@ -529,7 +530,9 @@ async function sendTest(button){
   done();
   toast(ok?"أُرسل الإشعار، وسيصل إلى هذا الجهاز بعد لحظات":"تعذّر الإرسال الآن");
 }
-/* عند فتح التطبيق بحساب مكتمل: يُجدَّد اشتراك هذا الجهاز إن كان مفعّلًا، ويُحفظ توقيته لموعد التذكير. */
+/* عند فتح التطبيق بحساب مكتمل، وحين يكتمل الحساب أو يدخل صاحبه: يُجدَّد اشتراك هذا الجهاز إن كان
+   مفعّلًا، ويُحفظ توقيته لموعد التذكير. ما أُرسل يُذكر لكل حساب وحده: حساب آخر على الجهاز نفسه يُرسل
+   توقيته هو، وإلا بقي بلا توقيت فجاءه التذكير بتوقيت دمشق. */
 const ZONE_KEY="zad:account-zone";
 function syncDevice(){
   const s=accountSession();
@@ -537,11 +540,12 @@ function syncDevice(){
   pushSync();
   let zone="";
   try{ zone=Intl.DateTimeFormat().resolvedOptions().timeZone||""; }catch(_){ }
+  const key=`${ZONE_KEY}:${s.user_id}`;
   let saved="";
-  try{ saved=localStorage.getItem(ZONE_KEY)||""; }catch(_){ }
+  try{ saved=localStorage.getItem(key)||""; }catch(_){ }
   if(!zone||zone===saved) return;
   accountRpc("account_time_zone",{p_tz:zone}).then(ok=>{
-    if(ok) try{ localStorage.setItem(ZONE_KEY,zone); }catch(_){ }
+    if(ok) try{ localStorage.setItem(key,zone); }catch(_){ }
   }).catch(()=>{});
 }
 
@@ -618,6 +622,7 @@ function editProfile(s,first=false,focus=true){
     }
     const saved=accountSave(null,{first_name:v.first,family_name:v.family,birth_date:v.birth,gender:v.gender,nationality:v.nationality,phone:v.phone,complete:true,providers:s.providers});
     toast("حُفظ");
+    syncDevice();
     if(readyHook()) return;
     showAccount(saved);
   },focus);
