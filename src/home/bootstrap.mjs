@@ -15,7 +15,8 @@ import { zlEnsure, zlHealthy } from "./live-sync.mjs";
 import { flushOutbox, outboxWake } from "./notification-outbox.mjs";
 import { helpDialog } from "./organizer.mjs";
 import { readerLink } from "./reader-links.mjs";
-import { activeKhatmahGet, activeKhatmahSet, hashCode, hashPeek, loadMine, zkReplaceHash } from "./session.mjs";
+import { activeKhatmahForget, activeKhatmahGet, activeKhatmahSet, hashCode, hashPeek, loadMine, zkReplaceHash } from "./session.mjs";
+import { accountSession } from "../shared/account-session.mjs";
 import { khatmahStateSaved, refresh, viewerFrom } from "./state-sync.mjs";
 import { ztNavigateAfterTab, ztOnLaunchChange, ztReadingRender, ztSetView, ztView } from "./today.mjs";
 import { closeLayer, toast } from "./ui.mjs";
@@ -52,7 +53,15 @@ async function boot(){
   resumeIntent();
 }
 /* دخل صاحب الحساب أو خرج أو ربط تيليغرام: «ختماتي» والختمة المفتوحة من الخادم من جديد. */
+/* صاحب الحساب تغيّر (خروج، أو دخول بحساب آخر): ختمته النشطة على الجهاز تُنسى، فيفتح تبويب الختمات
+   ختمات صاحب الحساب الجديد، أو صفحة الختمات إن لم تكن له ختمة. والختمة المفتوحة الآن تبقى أمامه. */
+let accountOwner=accountSession()?.user_id||"";
 window.addEventListener(ACCOUNT_EVENT,()=>{
+  const owner=accountSession()?.user_id||"";
+  if(owner!==accountOwner){
+    if(accountOwner) activeKhatmahForget();
+    accountOwner=owner;
+  }
   appState.mine=null; appState.channel=undefined;
   inboxRefreshDot();
   loadMine().then(()=>{ if(appState.screen==="home") render(); try{ ztReadingRender(); }catch(_){ } });

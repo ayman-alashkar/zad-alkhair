@@ -26,21 +26,29 @@ export function cleanKhatmahCode(value){
 function activeSessionGet(){
   try{return cleanKhatmahCode(sessionStorage.getItem(ACTIVE_SESSION));}catch(_){return ""}
 }
+/* الختمة النشطة تُحفظ مع صاحب الحساب الذي هي له (zad:last-owner)، فلا يفتحها التبويب لحساب آخر
+   على الجهاز نفسه. ما حُفظ قبل هذا بلا صاحب تصحّحه loadMine. */
+const LAST_OWNER="zad:last-owner";
+const ownerNow=()=>accountSession()?.user_id||"";
 export function activeKhatmahGet(){
   const session=activeSessionGet();
   if(session)return session;
-  try{return cleanKhatmahCode(localStorage.getItem(LAST));}catch(_){return ""}
+  try{
+    const owner=localStorage.getItem(LAST_OWNER);
+    if(owner!==null&&owner!==ownerNow())return "";
+    return cleanKhatmahCode(localStorage.getItem(LAST));
+  }catch(_){return ""}
 }
 export function activeKhatmahSet(value,persist=false){
   const c=cleanKhatmahCode(value);if(!c)return "";
   try{sessionStorage.setItem(ACTIVE_SESSION,c);}catch(_){ }
-  if(persist){try{localStorage.setItem(LAST,c);}catch(_){ }}
+  if(persist){try{localStorage.setItem(LAST,c);localStorage.setItem(LAST_OWNER,ownerNow());}catch(_){ }}
   return c;
 }
 export function activeKhatmahForget(value=""){
   const c=cleanKhatmahCode(value),session=activeSessionGet();
   try{if(!c||session===c)sessionStorage.removeItem(ACTIVE_SESSION);}catch(_){ }
-  try{const last=cleanKhatmahCode(localStorage.getItem(LAST));if(!c||last===c)localStorage.removeItem(LAST);}catch(_){ }
+  try{const last=cleanKhatmahCode(localStorage.getItem(LAST));if(!c||last===c){localStorage.removeItem(LAST);localStorage.removeItem(LAST_OWNER);}}catch(_){ }
   /* حالة الختمة المحفوظة للعرض الفوري (state-sync.mjs) تُنسى معها. */
   try{const saved=JSON.parse(localStorage.getItem("zad:khatmah-state-v2")||"null");if(!c||saved?.code===c)localStorage.removeItem("zad:khatmah-state-v2");}catch(_){ }
 }
@@ -57,6 +65,10 @@ export function loadMine(){
     try{
       const list=await accountRpc("khatmah_mine");
       appState.mine=Array.isArray(list)?list:[];
+      /* الختمة النشطة المحفوظة لصاحب حساب آخر دخل قبله على الجهاز ليست له: تُنسى، فلا يفتحها
+         التبويب لغير صاحبها. */
+      const last=(()=>{ try{ return cleanKhatmahCode(localStorage.getItem(LAST)); }catch(_){ return ""; } })();
+      if(last&&!appState.mine.some(k=>String(k.code).toUpperCase()===last)) activeKhatmahForget(last);
       /* جهاز جديد بلا ختمة نشطة: أحدث ختمات صاحبه تصير نشطة، فتظهر في «اليوم» ويفتحها التبويب. */
       if(appState.mine.length&&!activeKhatmahGet()) activeKhatmahSet(appState.mine[0].code,true);
     }

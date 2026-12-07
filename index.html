@@ -2628,10 +2628,14 @@ body.zk-launch-open .kjoin{display:none}
       return "";
     }
   }
+  var LAST_OWNER = "zad:last-owner";
+  var ownerNow = () => accountSession()?.user_id || "";
   function activeKhatmahGet() {
     const session = activeSessionGet();
     if (session) return session;
     try {
+      const owner = localStorage.getItem(LAST_OWNER);
+      if (owner !== null && owner !== ownerNow()) return "";
       return cleanKhatmahCode(localStorage.getItem(LAST));
     } catch (_) {
       return "";
@@ -2647,6 +2651,7 @@ body.zk-launch-open .kjoin{display:none}
     if (persist) {
       try {
         localStorage.setItem(LAST, c);
+        localStorage.setItem(LAST_OWNER, ownerNow());
       } catch (_) {
       }
     }
@@ -2660,7 +2665,10 @@ body.zk-launch-open .kjoin{display:none}
     }
     try {
       const last = cleanKhatmahCode(localStorage.getItem(LAST));
-      if (!c || last === c) localStorage.removeItem(LAST);
+      if (!c || last === c) {
+        localStorage.removeItem(LAST);
+        localStorage.removeItem(LAST_OWNER);
+      }
     } catch (_) {
     }
     try {
@@ -2682,6 +2690,14 @@ body.zk-launch-open .kjoin{display:none}
       try {
         const list = await accountRpc("khatmah_mine");
         appState.mine = Array.isArray(list) ? list : [];
+        const last = (() => {
+          try {
+            return cleanKhatmahCode(localStorage.getItem(LAST));
+          } catch (_) {
+            return "";
+          }
+        })();
+        if (last && !appState.mine.some((k) => String(k.code).toUpperCase() === last)) activeKhatmahForget(last);
         if (appState.mine.length && !activeKhatmahGet()) activeKhatmahSet(appState.mine[0].code, true);
       } catch (_) {
         if (!Array.isArray(appState.mine)) appState.mine = [];
@@ -8745,7 +8761,13 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     await refresh2();
     resumeIntent();
   }
+  var accountOwner = accountSession()?.user_id || "";
   window.addEventListener(ACCOUNT_EVENT, () => {
+    const owner = accountSession()?.user_id || "";
+    if (owner !== accountOwner) {
+      if (accountOwner) activeKhatmahForget();
+      accountOwner = owner;
+    }
     appState.mine = null;
     appState.channel = void 0;
     inboxRefreshDot();
