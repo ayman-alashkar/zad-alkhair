@@ -16,12 +16,12 @@ for (const fails of [false, true]) {
     const appState = { code: "ABCD", state: { title: "الختمة السابقة" }, screen: "main", viewer: null };
     const context = vm.createContext({
       appState,
-      onDeviceNotRecognised() {},
-      rpc(method, { p_code }) {
-        assert.equal(method, "get_state");
-        assert.equal(p_code, "ABCD");
+      khatmahView(code) {
+        assert.equal(code, "ABCD");
         return response.promise;
       },
+      accountSession: () => null,
+      accountRpc: () => Promise.resolve(null),
       mineForget: () => calls.push("mineForget"),
       activeKhatmahForget: () => calls.push("activeKhatmahForget"),
       localStorage: { removeItem: () => calls.push("removeItem") },

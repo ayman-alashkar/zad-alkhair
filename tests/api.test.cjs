@@ -1,5 +1,5 @@
 "use strict";
-/* وحدة الاتصال api.mjs: تكرار الطلب نفسه، ورمز المنظّم القديم، وقفل الجهاز. */
+/* وحدة الاتصال api.mjs: تكرار الطلب نفسه. ورسائل رفض دوال الختمة (khatmah-api.mjs). */
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const path=require("node:path");
@@ -26,28 +26,11 @@ test("the same rpc in flight is sent once",async()=>{
   assert.deepEqual(a,{ok:true});assert.equal(a,b);assert.equal(calls.length,1);
 });
 
-test("a rejected organizer code is forgotten so it is asked for again",async()=>{
-  const {api,appState}=await load();reset();
-  Object.assign(appState,{code:"ABCD",viewer:{id:"me",name:"أنا"},state:{organizerId:"me"}});
-  store.set("zad:orgcode:ABCD","old");
-  replies=[{ok:false,error:"الرمز أو الجهاز غير صحيح"}];
-  await api.rpc("update_settings",{p_code:"ABCD"});
-  assert.equal(store.has("zad:orgcode:ABCD"),false);
-});
-
-test("a device lock re-binds this browser once and retries",async()=>{
-  const {api,appState}=await load();reset();
-  Object.assign(appState,{code:"ABCD",viewer:{id:"me",name:"أنا"},state:{organizerId:"x"}});
-  replies=[{ok:false,error:"هذا الحساب مقفول على جهاز صاحبه"},{ok:true},{ok:true,done:1}];
-  assert.deepEqual(await api.rpc("claim_juz",{p_num:1}),{ok:true,done:1});
-  assert.deepEqual(calls.map(c=>c.fn),["claim_juz","sign_in","claim_juz"]);
-});
-
-test("when re-binding fails the interface is told, and the reply is marked handled",async()=>{
-  const {api,appState}=await load();reset();
-  Object.assign(appState,{code:"ABCD",viewer:{id:"me",name:"أنا"},state:{organizerId:"x"}});
-  let told=0;api.onDeviceNotRecognised(()=>told++);
-  replies=[{ok:false,error:"هذا الحساب مقفول على جهاز صاحبه"},{ok:false}];
-  const r=await api.rpc("claim_juz",{p_num:2});
-  assert.equal(told,1);assert.equal(r.handled,true);
+test("a refusal from a khatmah function becomes a plain sentence, never a code",async()=>{
+  const {khatmahError}=await import(path.join(root,"src/home/khatmah-api.mjs"));
+  assert.equal(khatmahError({ok:false,error:"taken"}),"سبقك أحدهم إلى هذا الجزء، فاختر جزءًا آخر");
+  assert.equal(khatmahError({ok:false,error:"owner_stays"}),"المشرف لا يغادر ختمته، فانقل الإشراف أولًا");
+  assert.equal(khatmahError({ok:false,error:"something_new"}),"تعذّر التنفيذ الآن");
+  assert.equal(khatmahError(new Error("signed-out")),"ادخل بحسابك أولًا");
+  assert.equal(khatmahError(new TypeError("Failed to fetch")),"تعذّر الاتصال، حاول بعد قليل");
 });

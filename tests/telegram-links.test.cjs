@@ -42,13 +42,13 @@ test("the «افتح زاد الخير» button carries the recipient's login to
   }
 });
 
-test("the app redeems ?login before opening the khatmah and removes it from the address",()=>{
+/* الهوية صارت الحساب: رمز الدخول القديم في أزرار البوت يُحذف من العنوان دون أن يُستعمل. */
+test("an old bot login token is removed from the address and never redeemed",()=>{
   const account=fs.readFileSync(path.join(root,"src/home/account.mjs"),"utf8");
   const boot=fs.readFileSync(path.join(root,"src/home/bootstrap.mjs"),"utf8");
   assert.match(account,/url\.searchParams\.delete\("login"\)/);
-  assert.match(account,/rpc\("redeem_login_link",\{p_token:token,p_device:deviceId\(\)\}\)/);
-  assert.ok(boot.indexOf("takeLoginToken()")<boot.indexOf("zkCaptureIncomingKhatmah();\n"),"token is taken before the hash is captured");
-  assert.match(boot,/zkLoginReady\.finally\(boot\)/);
+  assert.doesNotMatch(account+boot,/redeem_login_link/);
+  assert.ok(boot.indexOf("dropLoginToken();")<boot.indexOf("zkCaptureIncomingKhatmah();\n"),"the token is dropped before the hash is captured");
 });
 
 /* «ادخل عبر تيليغرام»: البوت لا يُدخل أحدًا بمجرد فتح الرابط، بل يعرض الاسم وزر تأكيد. */

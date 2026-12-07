@@ -1,22 +1,22 @@
 /* ===================== الإقلاع ===================== */
-import { loadViewer, redeemLoginLink, takeLoginToken } from "./account.mjs";
+import { dropLoginToken } from "./account.mjs";
 import { handleTopMenuClick } from "./actions.mjs";
 import { zaBack, zaIsOpen } from "./adhkar.mjs";
 import { appState } from "./app-state.mjs";
 import { registerBootstrap } from "./bootstrap-hooks.mjs";
 import { loadPublicKhatmahs } from "./dialogs.mjs";
 import { zwClose, zwIsOpen } from "./friday-wird.mjs";
-import { memberOf } from "./identity.mjs";
-import { initMyAccount, zcBusy, zcClose, zcIsOpen } from "./my-account.mjs";
+import { ACCOUNT_EVENT, initMyAccount, zcBusy, zcClose, zcIsOpen } from "./my-account.mjs";
+import { initKhatmahJoin, resumeIntent } from "./khatmah-join.mjs";
+import { initBindings } from "./ui-bindings.mjs";
 import { zLoop } from "./khatmah-deadline.mjs";
 import { zlEnsure, zlHealthy } from "./live-sync.mjs";
 import { flushOutbox, outboxWake } from "./notification-outbox.mjs";
 import { helpDialog } from "./organizer.mjs";
 import { readerLink } from "./reader-links.mjs";
-import { activeKhatmahGet, activeKhatmahSet, hashCode, minePruneMissing, zkReplaceHash } from "./session.mjs";
-import { khatmahStateSaved, refresh } from "./state-sync.mjs";
-import { resumeTgLogin } from "./telegram.mjs";
-import { ztNavigateAfterTab, ztOnLaunchChange, ztSetView, ztView } from "./today.mjs";
+import { activeKhatmahGet, activeKhatmahSet, hashCode, loadMine, zkReplaceHash } from "./session.mjs";
+import { khatmahStateSaved, refresh, viewerFrom } from "./state-sync.mjs";
+import { ztNavigateAfterTab, ztOnLaunchChange, ztReadingRender, ztSetView, ztView } from "./today.mjs";
 import { closeLayer, toast } from "./ui.mjs";
 import { closeTopMenu, render, toggleTopMenu } from "./views.mjs";
 import { zuSurface } from "../shared/usage.mjs";
@@ -27,34 +27,33 @@ import { installPress } from "../shared/press.mjs";
 registerBootstrap({ boot, syncState, zkArmRootGuard, zkCountSurface, zkHideLaunch, zkLaunchVisible, zkShowLaunch, zkSyncSection });
 async function boot(){
   flushOutbox();
-  minePruneMissing().then(changed=>{ if(changed&&appState.screen==="home") render(); });
+  loadMine().then(changed=>{ if(changed&&(appState.screen==="home"||appState.screen==="main")) render(); });
   appState.code=hashCode();
+  appState.channel=undefined;
   closeLayer();
-  clearInterval(appState.lkTimer); appState.lkTimer=null; appState.linking=false;
 
   if(!appState.code){
-    /* زر «الختمات الجماعية» يفتح سياق الجلسة أولًا، ثم آخر ختمة محفوظة
-       على الجهاز. إن لم توجد ختمة نشطة أصلًا نعرض صفحة الختمات المعتادة. */
+    /* تبويب الختمات يفتح الختمة النشطة على الجهاز إن وُجدت، وإلا صفحة الختمات. */
     const active=activeKhatmahGet();
     if(active){zkReplaceHash(active);appState.code=active;}
-    else{appState.state=null;appState.viewer=null;appState.screen="home";render();loadPublicKhatmahs();return;}
+    else{appState.state=null;appState.viewer=null;appState.screen="home";render();loadPublicKhatmahs();resumeIntent();return;}
   }
 
   activeKhatmahSet(appState.code,false);
   zlEnsure();
-  loadViewer();
-  if(appState.viewer) activeKhatmahSet(appState.code,true);
-  /* A member who has opened this khatmah before sees it at once; refresh()
-     then corrects it (or moves to linking / not-found) as before. */
-  const saved=appState.viewer?khatmahStateSaved(appState.code):null;
-  if(saved){
-    appState.state=saved;
-    const me=memberOf(appState.viewer.id);
-    if(me&&(me.linked||me.exempt)){appState.screen="main";render();}
-    else{appState.state=null;appState.screen="boot";render();}
-  }else{appState.screen="boot";render();}
+  /* آخر حالة معروفة تظهر فورًا (لصاحب الحساب نفسه وحده)، ثم يصحّحها الخادم. */
+  const saved=khatmahStateSaved(appState.code);
+  if(saved){appState.state=saved;appState.viewer=viewerFrom(saved);appState.screen="main";render();}
+  else{appState.state=null;appState.viewer=null;appState.screen="boot";render();}
   await refresh();
+  resumeIntent();
 }
+/* دخل صاحب الحساب أو خرج أو ربط تيليغرام: «ختماتي» والختمة المفتوحة من الخادم من جديد. */
+window.addEventListener(ACCOUNT_EVENT,()=>{
+  appState.mine=null; appState.channel=undefined;
+  loadMine().then(()=>{ if(appState.screen==="home") render(); try{ ztReadingRender(); }catch(_){ } });
+  if(appState.code&&appState.screen==="main") refresh(true).then(ok=>{ if(ok) render(); });
+});
 document.getElementById("btn-help").onclick=helpDialog;
 const tbHome=document.getElementById("tb-home");
 /* «زاد الخير» opens the launch screen; the active khatmah is kept, so choosing
@@ -218,8 +217,9 @@ window.visualViewport?.addEventListener("resize",zkFitLaunch,{passive:true});
 window.visualViewport?.addEventListener("scroll",zkFitLaunch,{passive:true});
 window.addEventListener("online",outboxWake);
 /* رمز الدخول يُقرأ ويُحذف من العنوان قبل أي شيء، ثم تنتظره الختمة عند الإقلاع. */
-const zkLoginToken=takeLoginToken();
-const zkLoginReady=zkLoginToken?redeemLoginLink(zkLoginToken):null;
+dropLoginToken();
+initKhatmahJoin();
+initBindings();
 const zkIncomingKhatmah=zkCaptureIncomingKhatmah();
 const zkSection=new URLSearchParams(location.search).get("section");
 /* العنوان يتبع الشاشة الظاهرة («?section=khatmahs» أو «prayer»، ولا شيء للرئيسية)،
@@ -247,9 +247,7 @@ function zkCountSurface(){
 }
 if(zkIncomingKhatmah||zkSection==="khatmahs"){
   zkHideLaunch();
-  const booted=zkLoginReady?(appState.screen="boot",render(),zkLoginReady.finally(boot)):boot();
-  /* طلب دخول عبر تيليغرام بدأ قبل إعادة تحميل الصفحة يُستأنف بعد الإقلاع. */
-  Promise.resolve(booted).finally(resumeTgLogin);
+  boot();
 }
 else{zkShowLaunch();if(zkSection==="prayer")ztSetView("prayer")}
 installPress();

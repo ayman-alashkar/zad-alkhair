@@ -1789,3 +1789,56 @@ a.zc-pill{text-decoration:none}
 .zk-wait::after{content:"";position:absolute;inset:0;margin:auto;width:1.15em;height:1.15em;max-width:20px;max-height:20px;
   border-radius:50%;border:2px solid currentColor;border-inline-end-color:transparent;animation:zk-spin .7s linear infinite}
 @keyframes zk-spin{to{transform:rotate(1turn)}}
+
+/* ═══ الختمات بالحساب ═══ */
+/* «ختماتي» من الخادم: عنوان وقائمة ظاهرة، لكل ختمة جزؤك فيها أو تقدّمها، ووسم «المشرف». */
+.mine-title{margin:0 auto;padding:.2rem .9rem;color:var(--ivory);font-family:var(--ruqaa);font-size:clamp(1.25rem,2.5vw,1.55rem);
+  font-weight:700;line-height:1.7;border-bottom:1px solid rgba(228,201,128,.36);display:inline-block}
+.mine-card{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;row-gap:0}
+.mine-card b{grid-column:1;grid-row:1}
+.mine-card span:not(.tag){grid-column:1;grid-row:2}
+.mine-card .tag{grid-column:2;grid-row:1/3;align-self:center;color:#75561B}
+
+/* شريط الانضمام للزائر: ثابت فوق الشريط السفلي، والصفحة تترك له مكانه. */
+.kjoin{position:fixed;z-index:128;inset-inline:0;bottom:calc(72px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:.35rem;
+  padding:.8rem var(--sp) .7rem;background:linear-gradient(180deg,rgba(6,31,29,0),rgba(6,31,29,.92) 28%,rgba(6,31,29,.98));
+  animation:kjoin-in .32s ease both}
+.kjoin .btn{width:min(100%,420px);min-height:50px;font-size:1rem}
+.kjoin-link{border:0;background:none;padding:.2rem .5rem;font:inherit;font-size:.78rem;color:var(--gold-hi);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.kjoin-sub{margin:0;font-size:.76rem;color:rgba(255,249,234,.7)}
+.khatma-shell.k-guest{padding-bottom:7.5rem}
+body.zk-launch-open .kjoin{display:none}
+@keyframes kjoin-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.kjoin{animation:none}}
+
+/* سطر التذكير تحت «أجزاؤك». */
+.kremind{display:flex;align-items:center;gap:.5rem;margin:.7rem .2rem 0;padding:.55rem .85rem;border-radius:14px;
+  font-size:.8rem;line-height:1.7;color:rgba(255,249,234,.8);background:rgba(255,255,255,.04);border:1px solid rgba(228,201,128,.16)}
+.kremind svg{flex:none;width:17px;height:17px;fill:none;stroke:var(--gold-hi);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.kremind span{flex:1;min-width:0}
+.kremind.warn{color:#FBE3E1;border-color:rgba(214,111,117,.45);background:rgba(185,81,87,.12)}
+.kremind.warn svg{stroke:#F0A5A9}
+.kremind-btn{flex:none;border:0;background:none;padding:.15rem .35rem;font:inherit;font-size:.8rem;font-weight:700;color:var(--gold-hi);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.modal .kremind-btn{color:var(--green)}
+
+/* الساعة والدقيقة جنبًا إلى جنب. */
+.time-pick{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:.4rem}
+.rm-options{margin-bottom:.4rem}
+.rm-own{padding:.2rem .3rem .5rem}
+.rm-via{margin:.4rem 0 1rem}
+
+/* إدارة الختمة: أقسام في نافذة واحدة. */
+.mg-modal .frame{max-width:560px}
+.mg-sec{margin-top:1.1rem;padding-top:1rem;border-top:1px solid var(--line)}
+.mg-title{margin:0 0 .7rem;font-family:var(--ruqaa);font-size:1.15rem;color:var(--ink)}
+.mg-inline{display:flex;gap:.45rem}
+.mg-inline .field{flex:1;min-width:0}
+.mg-list .mact+.mact{margin-top:.45rem}
+.mg-sec .field-row{margin-bottom:.7rem}
+
+/* طريقة وصول التذكير في شاشة الحساب. */
+.zc-bell svg{display:block;width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.zc-g-push{width:100%;flex:none}
+.zc-g-push svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.zc-g-note{margin-top:0}
+.rm-options{grid-template-columns:1fr}

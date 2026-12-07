@@ -2,16 +2,18 @@
 import { appState } from "./app-state.mjs";
 import { JUZ } from "./content.mjs";
 import { ar, daysLeft, esc, fmtTime, hourOptions, norm, plusDays, todayISO } from "./format.mjs";
+import { hasAccount } from "./khatmah-api.mjs";
 import { isOrganizer, memberOf } from "./identity.mjs";
 import { onPrayerSettingsChange } from "./prayer.mjs";
 import { JUZ_PAGES } from "./quran-map.mjs";
 import { readerLink } from "./reader-links.mjs";
 import { ZT_JUZ_PROGRESS, ztJuzOrder, ztReadJson } from "./reading-progress.mjs";
-import { linkFor, mineByPublicId, mineGet } from "./session.mjs";
+import { linkFor } from "./session.mjs";
 import { bind } from "./ui-bindings.mjs";
-import { BOOK_ICON, rule, TG_ICON } from "./ui.mjs";
+import { BOOK_ICON, rule } from "./ui.mjs";
 /* للعرض فقط: الذهبي لما تمّت قراءته، والأخضر الداكن للمحجوز، والإطار وحده للمتاح.
    النقطة الذهبية خارج الحلقة تدلّ على أجزائك. الألوان نفسها في شبكة الأجزاء. */
+const myId=()=>appState.viewer?appState.viewer.id:null;
 function shamsa(){
   const cx=100,cy=100,r1=66,r2=90,step=12,gap=1.6;
   const pt=(r,d)=>{const a=d*Math.PI/180;return[(cx+r*Math.cos(a)).toFixed(2),(cy+r*Math.sin(a)).toFixed(2)];};
@@ -21,7 +23,7 @@ function shamsa(){
     const[x1,y1]=pt(r2,a1),[x2,y2]=pt(r2,a2),[x3,y3]=pt(r1,a2),[x4,y4]=pt(r1,a1);
     const cls=j.status==="done"?"done":j.status==="taken"?"taken":"free";
     w+=`<path class="kw ${cls}" style="animation-delay:${i*18}ms" d="M${x1} ${y1}A${r2} ${r2} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${r1} ${r1} 0 0 0 ${x4} ${y4}Z"/>`;
-    if(j.ownerId===appState.viewer.id){const[x,y]=pt(97,-90+(i+.5)*step);dots+=`<circle class="kdot" cx="${x}" cy="${y}" r="2.8"/>`;}
+    if(j.ownerId&&j.ownerId===myId()){const[x,y]=pt(97,-90+(i+.5)*step);dots+=`<circle class="kdot" cx="${x}" cy="${y}" r="2.8"/>`;}
   });
   const done=appState.state.juz.filter(j=>j.status==="done").length;
   return `<svg class="shamsa" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img"
@@ -36,7 +38,7 @@ function shamsa(){
 /* لوحة التقدّم: الشمسة ومفتاح ألوانها، وتحتها الوقت المتبقّي (يحدّثه zTick). */
 function khatmahProgress(){
   const n=s=>appState.state.juz.filter(s).length;
-  const done=n(j=>j.status==="done"),free=n(j=>j.status==="free"),mine=n(j=>j.ownerId===appState.viewer.id);
+  const done=n(j=>j.status==="done"),free=n(j=>j.status==="free"),mine=n(j=>!!j.ownerId&&j.ownerId===myId());
   return `<div class="kp">
     <div class="kp-row">
       <div class="kp-ring">${shamsa()}
@@ -134,18 +136,26 @@ function participantWord(n){
 }
 
 const pct=n=>Math.max(0,Math.min(100,(Number(n)||0)/30*100));
-/* ختمات هذا الجهاز: كلمة مركزية تفتح قائمة العودة إلى الختمات */
+/* «ختماتي» من الخادم (khatmah_mine): كل ختمة لصاحب الحساب، في أي جهاز يدخله. */
+const mineList=()=>Array.isArray(appState.mine)?appState.mine:[];
+export const mineByPublicId=id=>id?mineList().find(x=>x.publicId===id)||null:null;
+function mineNote(x){
+  const mine=Array.isArray(x.mine)?x.mine:[];
+  if(mine.length) return mine.length===1?`جزؤك ${ar(mine[0])}`:`أجزاؤك ${mine.map(n=>ar(n)).join("، ")}`;
+  return `تمّ ${ar(Number(x.doneCount)||0)} من ٣٠`;
+}
 function mineStrip(){
-  const list=mineGet();
+  const list=mineList();
   if(!list.length) return "";
-  return `<details class="mine-strip">
-    <summary class="mine-toggle">ختماتي</summary>
+  return `<section class="mine-strip" aria-labelledby="mine-title">
+    <h2 class="mine-title" id="mine-title">ختماتي</h2>
     <div class="mine-row">${list.map(x=>`
       <button class="mine-card" data-mine="${esc(x.code)}">
         <b>${esc(x.title||"ختمة")}</b>
-        <span>${esc(x.name)}</span>
+        <span>${esc(mineNote(x))}</span>
+        ${x.organizer?'<span class="tag">المشرف</span>':""}
       </button>`).join("")}</div>
-  </details>`;
+  </section>`;
 }
 
 function khatmahCardsGroup(accessType,title,note){
@@ -155,7 +165,7 @@ function khatmahCardsGroup(accessType,title,note){
     const done=Number(k.doneCount)||0,reserved=Number(k.reservedCount)||0;
     const people=Number(k.participantCount)||0,overdue=daysLeft(k.endDate)<0;
     const isPublic=accessType==="public";
-    const label=mineByPublicId(k.publicId)?"افتح الختمة":isPublic?"انضم الآن":"أدخل الرمز";
+    const label=mineByPublicId(k.publicId)?"افتح الختمة":isPublic?"شاهد وانضم":"أدخل الرمز";
     return `<article class="khatmah-card">
       ${cardShamsa(done,reserved)}
       <div class="card-khatmah-body">
@@ -208,22 +218,23 @@ export function closeTopMenu(){
   if(btn) btn.setAttribute("aria-expanded","false");
 }
 function topMineMarkup(withBack=false){
-  const list=mineGet();
+  const list=mineList();
   return `${withBack?'<button class="tb-menu-item tb-menu-back" data-top-action="account">‹ رجوع</button>':""}
     ${list.length?list.map(x=>`<button class="tb-menu-item" data-top-mine="${esc(x.code)}">
-      <span>${esc(x.title||"ختمة")}</span><small>${esc(x.name||"")}</small></button>`).join(""):
-      '<div class="tb-menu-empty">لا توجد ختمات محفوظة على هذا الجهاز.</div>'}`;
+      <span>${esc(x.title||"ختمة")}</span><small>${esc(mineNote(x))}</small></button>`).join(""):
+      '<div class="tb-menu-empty">لم تنضم إلى ختمة بعد.</div>'}`;
 }
-/* قائمة الحساب في شاشة الختمة: الاسم وشارتاه في رأسها، ثم ما كان في شريط المستخدم. */
+/* قائمة الختمة لعضوها: اسمه فيها، ثم ما يخصّه هو. والمشرف يجد فيها «إدارة الختمة». */
 function topAccountMarkup(){
-  const me=appState.viewer&&appState.state?memberOf(appState.viewer.id):null;
   const head=appState.viewer?`<div class="tb-menu-head"><b>${esc(appState.viewer.name)}</b>
-      ${isOrganizer()?'<span class="tag">المنظّم</span>':""}${me&&me.linked?'<span class="tag j">التذكير مفعّل</span>':""}</div>`:"";
-  return `${head}<button class="tb-menu-item" data-top-action="mine">ختماتي</button>
-    <button class="tb-menu-item" data-top-action="history">سجلي</button>
-    <button class="tb-menu-item" data-top-action="reminder">${me&&me.linked?"أعد تفعيل التذكير":"فعّل التذكير"}</button>
-    <button class="tb-menu-item" data-top-action="logout">خروج</button>
-    ${appState.viewer&&appState.state&&!isOrganizer()?'<button class="tb-menu-item danger" data-top-action="leave">مغادرة الختمة</button>':""}`;
+      ${isOrganizer()?'<span class="tag">المشرف</span>':""}</div>`:"";
+  return `${head}
+    ${isOrganizer()?'<button class="tb-menu-item" data-top-action="manage">إدارة الختمة</button>':""}
+    <button class="tb-menu-item" data-top-action="mine">ختماتي</button>
+    <button class="tb-menu-item" data-top-action="history">سجلي في الختمة</button>
+    <button class="tb-menu-item" data-top-action="rename">اسمي في الختمة</button>
+    <button class="tb-menu-item" data-top-action="reminder">التذكير</button>
+    ${isOrganizer()?"":'<button class="tb-menu-item danger" data-top-action="leave">مغادرة الختمة</button>'}`;
 }
 export function showTopMenu(kind,mineBack=(kind==="mine"&&appState.screen==="main")){
   const menu=document.getElementById("tb-popover"),btn=document.getElementById("tb-user");
@@ -238,7 +249,7 @@ export function toggleTopMenu(){
   showTopMenu(appState.screen==="home"?"mine":"account");
 }
 /* قائمة الختمات وشاشة الختمة لهما رأس كبقية التبويبات: «الختمات الجماعية» يمينًا،
-   وزرّ بأيقونة شخص يسارًا يفتح «ختماتي» في القائمة، وقائمة الحساب داخل الختمة.
+   وزرّ بأيقونة شخص يسارًا: «ختماتي» في قائمة الختمات، وقائمة العضو داخل الختمة.
    النص المخفي في الزر يبقى، فـ toggleTopMenu تفتح القائمة متى كان للزر نص. */
 const TOP_USER_ICON=`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20.5c.8-3.8 3.6-5.8 7-5.8s6.2 2 7 5.8"/></svg>`;
 function syncTopUser(){
@@ -247,20 +258,21 @@ function syncTopUser(){
   closeTopMenu();
   const inMain=!!(appState.viewer&&appState.screen==="main");
   document.body.classList.remove("show-top-user","show-home-mine");
-  document.body.classList.toggle("kh-head",appState.screen==="home"||inMain);
+  document.body.classList.toggle("kh-head",appState.screen==="home"||appState.screen==="main");
   topUser.textContent="";
   topUser.removeAttribute("aria-label");
   topUser.disabled=true;
 
-  if(appState.screen==="home"&&mineGet().length){
+  if(appState.screen==="home"&&mineList().length){
     topUser.innerHTML=`${TOP_USER_ICON}<span class="tb-sr">ختماتي</span>`;
     topUser.setAttribute("aria-label","ختماتي");topUser.disabled=false;
     document.body.classList.add("show-home-mine");
   }else if(inMain){
     topUser.innerHTML=`${TOP_USER_ICON}<span class="tb-sr">${esc(appState.viewer.name)}</span>`;
-    topUser.setAttribute("aria-label",`حسابي: ${appState.viewer.name}`);topUser.disabled=false;
+    topUser.setAttribute("aria-label",`قائمتي في الختمة: ${appState.viewer.name}`);topUser.disabled=false;
     document.body.classList.add("show-top-user");
   }
+  document.body.classList.toggle("k-visitor",appState.screen==="main"&&!appState.viewer);
 }
 
 /* The khatmah screen is drawn from the saved state first and again when the
@@ -272,7 +284,7 @@ let lastRendered={screen:"",html:""};
 onPrayerSettingsChange(()=>render());
 export function render(){
   const v={boot:viewBoot,home:viewHome,create:viewSetup,share:viewShare,
-           gate:viewGate,main:viewMain,notfound:viewNotFound,linking:viewLinking}[appState.screen]||viewBoot;
+           main:viewMain,notfound:viewNotFound}[appState.screen]||viewBoot;
   const app=document.getElementById("app"),html=v();
   const sameScreen=lastRendered.screen===appState.screen;
   if(sameScreen&&lastRendered.html===html&&app.firstChild){requestAnimationFrame(syncTopUser);return}
@@ -285,40 +297,21 @@ export function render(){
 
 const viewBoot=()=>`<div class="gate"><p class="lede">جارٍ التحميل…</p></div>`;
 
-function viewLinking(){
-  const org = appState.justCreated || (appState.state && appState.viewer && appState.state.organizerId===appState.viewer.id);
-  return `<div class="gate">
-    <div class="display">${esc(appState.state&&appState.state.title?appState.state.title:"زاد الخير")}</div>
-    ${rule()}
-    <div class="frame card">
-      <div class="tgbig">${TG_ICON}</div>
-      <p class="lede" style="margin:.4rem 0 0">جارٍ فتح تلغرام لتفعيل بوت زاد الخير المرتبط بهذه الختمة…</p>
-      <div id="lk-fallback" class="lk-hidden">
-        <div class="rule" style="margin:1.2rem 0 .9rem"><i>◆</i></div>
-        <p class="hint" style="margin:0 0 .8rem">لم يفتح تلغرام؟</p>
-        <button class="btn gold wide" id="lk-retry">أعد المحاولة</button>
-        <p class="hint" style="margin-top:.9rem;line-height:1.9">${org
-          ? "نعتذر عن أي إزعاج قد يسببه هذا، لكن الختمة لن تُنشأ قبل ربط بوت تلغرام التطبيق بحساب المشرف — حيث به يصلك التذكير، وتُدار بعض صلاحياتك."
-          : "وإن لم يكن تلغرام على هاتفك، أخبر مشرف الختمة ليأذن لك بالدخول."}</p>
-      </div>
-    </div>
-  </div>`;
-}
-
 function viewHome(){
   return `<div class="gate home-gate">
     <div class="brand">كلام الباري يجمعنا</div>
     ${rule()}
     <p class="lede">بتوفيق الله وهمّة بعضنا البعض، نبقى على تماس مع كلام الرحمن.</p>
+    ${mineStrip()}
     <div class="frame card" style="margin-top:1.7rem">
-      <button class="btn gold wide" id="btn-new">نظّم ختمة جديدة</button>
+      <button class="btn gold wide" id="btn-new">أنشئ ختمة جديدة</button>
       <div class="rule" style="margin:1.3rem 0 1.1rem"><i>أو</i></div>
       <div class="field-row" style="margin-bottom:.7rem">
-        <label for="f-join">انضم إلى ختمة برمزها</label>
+        <label for="f-join">افتح ختمة برمزها</label>
         <input id="f-join" class="field codebox" maxlength="4" autocomplete="off"
                placeholder="ABCD" inputmode="text"></div>
-      <button class="btn wide" id="btn-join">انضمام</button>
-      <p class="hint">الرمز أربعة محارف يعطيك إياها منظّم الختمة.</p>
+      <button class="btn wide" id="btn-join">افتح الختمة</button>
+      <p class="hint">الرمز أربعة محارف تجدها في رابط الختمة أو تأخذها من مشرفها.</p>
     </div>
     <section class="public-khatmahs" aria-labelledby="active-khatmahs-title">
       <div class="public-khatmahs-head">
@@ -333,34 +326,42 @@ function viewNotFound(){
   return `<div class="gate">
     <div class="display">لا توجد ختمة بهذا الرمز</div>
     ${rule()}
-    <p class="lede">تأكّد من الرمز <b>${esc(appState.code)}</b>، أو اطلبه من المنظّم من جديد.</p>
+    <p class="lede">تأكّد من الرمز <b>${esc(appState.code)}</b>، أو اطلب الرابط من مشرف الختمة من جديد.</p>
     <button class="btn gold wide" data-home style="margin-top:1.2rem">رجوع</button>
   </div>`;
 }
 
+/* أوقات التذكير بربع الساعة: الساعة من القائمة، والدقيقة ٠ أو ١٥ أو ٣٠ أو ٤٥. */
+export function minuteOptions(sel){
+  return [0,15,30,45].map(m=>`<option value="${m}" ${m===sel?"selected":""}>${ar(String(m).padStart(2,"0"))}</option>`).join("");
+}
+export function hourPicker(prefix,h,m){
+  return `<div class="time-pick"><select id="${prefix}-hour" class="field" aria-label="الساعة">${hourOptions(h)}</select>
+    <select id="${prefix}-min" class="field" aria-label="الدقيقة">${minuteOptions(m)}</select></div>`;
+}
+
+/* إنشاء ختمة: يصل إليه صاحب حساب مكتمل له قناة تذكير (khatmah-join.mjs). لا اسم للمنظّم ولا رمز. */
 function viewSetup(){
   return `<div class="gate" style="max-width:46ch">
-    <div class="display">ابدأ الختمة</div>
+    <div class="display">ختمة جديدة</div>
     ${rule()}
     <div class="frame card">
-      <div class="field-row"><label for="f-org">اسمك (المنظّم)</label>
-        <input id="f-org" class="field" autocomplete="name"></div>
       <div class="field-row"><label for="f-title">اسم الختمة</label>
-        <input id="f-title" class="field" value="زاد الخير"></div>
-      <div class="field-row"><label for="f-ded">على نية:</label>
-        <input id="f-ded" class="field"></div>
+        <input id="f-title" class="field" maxlength="120" placeholder="مثل: ختمة العائلة"></div>
+      <div class="field-row"><label for="f-ded">على نية (اختياري)</label>
+        <input id="f-ded" class="field" maxlength="500"></div>
       <fieldset class="access-picker">
-        <legend>نوع الختمة</legend>
+        <legend>من يراها</legend>
         <div class="access-options">
           <label class="access-option">
             <input type="radio" name="f-access" value="private" checked>
             <span class="access-option-body"><b>خاصة</b>
-              <small>تظهر بطاقتها، ولا يدخلها القارئ إلا برمز الختمة.</small></span>
+              <small>لا يصلها إلا من معه رابطها، لأهل بيت أو حلقة.</small></span>
           </label>
           <label class="access-option">
             <input type="radio" name="f-access" value="public">
             <span class="access-option-body"><b>عامة</b>
-              <small>مفتوحة، وينضم إليها أي قارئ مباشرة.</small></span>
+              <small>تظهر في «الختمات الجارية»، وينضم إليها من يشاء.</small></span>
           </label>
         </div>
       </fieldset>
@@ -368,81 +369,71 @@ function viewSetup(){
         <div class="dtcell"><label for="f-end">تنتهي في</label>
           <input id="f-end" class="field" type="date" value="${plusDays(7)}" min="${todayISO()}">
           <p class="dtprev" id="p-fend"></p></div>
-        <div class="dtcell"><label for="f-hour">التذكير عند</label>
-          <select id="f-hour" class="field">${hourOptions(20)}</select>
-          <p class="dtprev">كل يوم</p></div>
+        <div class="dtcell"><label for="f-hour">التذكير اليومي</label>
+          ${hourPicker("f",20,0)}
+          <p class="dtprev">بتوقيت كل مشارك في بلده</p></div>
       </div>
-      <div class="field-row"><label for="f-code2">رمز المنظّم</label>
-        <input id="f-code2" class="field" placeholder="ستة محارف فأكثر، تحفظها لنفسك">
-        <p class="hint">هذا الرمز لضمان وجود منظّم واحد للختمة، وتجنّب الأخطاء.</p></div>
-      <button class="btn gold wide" id="btn-create">ابدأ الختمة</button>
+      <button class="btn gold wide" id="btn-create">أنشئ الختمة</button>
       <button class="btn quiet wide" data-home style="margin-top:.5rem">رجوع</button>
     </div>
   </div>`;
 }
 
 function viewShare(){
-  const isPublic=appState.state&&appState.state.accessType==="public";
+  const canShare=typeof navigator.share==="function";
   return `<div class="gate" style="max-width:44ch">
-    <div class="display">بدأت الختمة</div>
+    <div class="display">أُنشئت الختمة</div>
     ${rule()}
-    <p class="lede">${isPublic
-      ?"ختمتك عامة؛ يستطيع أي قارئ الانضمام إليها من الصفحة الرئيسية، ويمكنك أيضًا مشاركة رابطها."
-      :"شارك هذا الرابط مع المجموعة. من يفتحه يكتب اسمه ويحجز جزءه مباشرة."}</p>
+    <p class="lede">أرسل رابطها إلى المجموعة: من يفتحه يرى الختمة، وينضم بضغطة، ويحجز جزءه.</p>
     <div class="frame card">
-      ${isPublic?'<span class="access-badge public">ختمة عامة</span>':`
-        <div class="codebig">${esc(appState.code)}</div>
-        <p class="hint" style="margin:0 0 1.1rem">رمز الختمة، لمن أراد الانضمام يدويًا</p>`}
       <div class="linkbox">${esc(linkFor(appState.code))}</div>
-      <button class="btn gold wide" id="btn-copy" style="margin-top:.9rem">نسخ رابط الدعوة</button>
-      <button class="btn wide" id="btn-enter" style="margin-top:.5rem">ادخل إلى الختمة</button>
-      <p class="hint">احفظ رمز المنظّم الذي اخترته، فهو ما يثبت أنك مشرف الختمة.</p>
+      <div class="pairbtn" style="margin-top:.9rem">
+        ${canShare?'<button class="btn gold" id="btn-native-share">شارك الرابط</button>':""}
+        <button class="btn${canShare?"":" gold"}" id="btn-copy">نسخ الرابط</button>
+      </div>
+      <button class="btn quiet wide" id="btn-enter" style="margin-top:.6rem">ادخل إلى الختمة</button>
     </div>
   </div>`;
 }
 
-function viewGate(){
-  const asks=!!appState.gateName;
-  const org=memberOf(appState.state.organizerId);
-  const isPublic=appState.state.accessType==="public";
-  return `<div class="gate">
-    <p class="joining">انضمامك إلى ختمة</p>
-    <div class="display">${esc(appState.state.title)}</div>
-    ${appState.state.dedication?`<p class="lede" style="margin-top:.2rem">على نية: ${esc(appState.state.dedication)}</p>`:""}
-    <p class="joining">بإشراف ${esc(org?org.name:"—")} · ${isPublic
-      ?'<span class="access-badge public">ختمة عامة</span>'
-      :`رمز الختمة <b>${esc(appState.code)}</b>`}</p>
-    ${rule()}
-    <div class="frame card">
-    ${asks?`
-      <div class="field-row"><label for="f-code">رمز المنظّم</label>
-        <input id="f-code" class="field" type="password" autocomplete="off" placeholder="الرمز الذي اخترته">
-        <p class="hint">اسم «${esc(appState.gateName)}» هو منظّم الختمة، ورمزه يضمن أن يبقى منظّمًا واحدًا.</p></div>
-      <button class="btn gold wide" id="btn-code">تأكيد</button>
-      <button class="btn quiet wide" id="btn-back" style="margin-top:.5rem">رجوع</button>`
-    :`
-      <div class="field-row"><input id="f-name" class="field" placeholder="أدخل اسمك لو سمحت" autocomplete="name"></div>
-      <button class="btn gold wide" id="btn-login">دخول</button>
-      <p class="hint">اسمك هو هويتك هنا. ادخل بالاسم نفسه في كل مرة لتجد أجزاءك.</p>
-      ${(appState.state.members||[]).some(m=>m.linked)?`<div class="rule" style="margin:1.1rem 0 .8rem"><i>◆</i></div>
-      <p class="hint" style="margin:0 0 .6rem">دخلت هذه الختمة من قبل؟</p>
-      <button class="btn tg-login outline wide" id="btn-tg-login">${TG_ICON}<span>ادخل عبر تيليغرام</span></button>`:""}`}
-    </div>
-    ${asks?"":`<p class="hint" style="margin-top:1.1rem">
-      أتريد ختمة أخرى؟
-      <button class="btn quiet sm" data-home>صفحة الختمات</button></p>`}
-  </div>`;
+/* من يفتح الرابط بلا عضوية: عضو قديم كان يدخل باسمه من هذا الجهاز، أم زائر. */
+const legacyMember=()=>{ try{ return !!localStorage.getItem("zad:viewer:"+appState.code); }catch(_){ return false; } };
+function joinBar(){
+  if(!hasAccount()&&legacyMember()) return `<div class="kjoin" role="region" aria-label="الانضمام">
+      <button class="btn gold wide" id="btn-k-signin">ادخل بحسابك لتكمل</button>
+      <p class="kjoin-sub">تجد أجزاءك وسجلّك كما تركتها</p></div>`;
+  return `<div class="kjoin" role="region" aria-label="الانضمام">
+      <button class="btn gold wide" id="btn-k-join">انضم إلى الختمة</button>
+      ${hasAccount()?"":'<button class="kjoin-link" id="btn-k-signin" type="button">مشارك من قبل؟ ادخل بحسابك</button>'}</div>`;
+}
+
+const BELL=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>`;
+/* وقت تذكير العضو في الختمة: وقته الخاص إن اختاره، وإلا وقت الختمة. */
+export function myReminderTime(){
+  const st=appState.state,me=st&&st.me||{};
+  const h=me.reminderHour??st.reminderHour,m=me.reminderHour!=null?(me.reminderMinute??0):(st.reminderMinute??0);
+  return {h,m,own:me.reminderHour!=null};
+}
+/* سطر التذكير تحت «أجزاؤك»: متى يصل وأين، و«تغيير». ومن لا قناة له يرى تنبيهًا يدلّه على اختيارها. */
+function reminderLine(){
+  const st=appState.state,me=st.me||{},ch=appState.channel;
+  const {h,m}=myReminderTime();
+  if(me.exempt) return `<p class="kremind">${BELL}<span>لا يصلك تذكير في هذه الختمة</span><button class="kremind-btn" id="btn-remind" type="button">تغيير</button></p>`;
+  if(ch&&!ch.channel) return `<p class="kremind warn">${BELL}<span>لن يصلك التذكير: اختر طريقة لوصوله</span><button class="kremind-btn" id="btn-channel" type="button">اختر</button></p>`;
+  const via=!ch?"":ch.channel==="push"?" بإشعارات التطبيق":" على تيليغرام";
+  return `<p class="kremind">${BELL}<span>يصلك التذكير${via} الساعة ${fmtTime(h,m)}</span><button class="kremind-btn" id="btn-remind" type="button">تغيير</button></p>`;
 }
 
 function viewMain(){
-  const done=appState.state.juz.filter(j=>j.status==="done").length;
-  const free=appState.state.juz.filter(j=>j.status==="free").length;
-  const dl=daysLeft(appState.state.endDate);
-  const me=memberOf(appState.viewer.id)||{};
+  const st=appState.state;
+  const done=st.juz.filter(j=>j.status==="done").length;
+  const free=st.juz.filter(j=>j.status==="free").length;
+  const dl=daysLeft(st.endDate);
+  const member=!!appState.viewer,org=isOrganizer();
 
-  const cells=appState.state.juz.map((j,i)=>{
+  const cells=st.juz.map((j,i)=>{
     const cls=j.status==="done"?"done":j.status==="taken"?"taken":"";
-    const mine=j.ownerId===appState.viewer.id?" mine":"";
+    const mine=j.ownerId&&j.ownerId===myId()?" mine":"";
     const o=j.ownerId?memberOf(j.ownerId):null;
     return `<button class="cell ${cls}${mine}" data-i="${i}" style="animation-delay:${i*14}ms" aria-label="الجزء ${i+1}">
       <span class="num">${ar(i+1)}</span>
@@ -450,39 +441,33 @@ function viewMain(){
       <span class="who">${o?esc(o.name):(j.status==="done"?"مقروء":"متاح")}</span></button>`;
   }).join("");
 
-  const sortedMembers=[...(appState.state.members||[])].sort((a,b)=>
+  const sortedMembers=[...(st.members||[])].sort((a,b)=>
     norm(a.name).localeCompare(norm(b.name),"ar",{sensitivity:"base"}));
   const roster=sortedMembers.map(m=>{
-    const n=appState.state.juz.filter(j=>j.ownerId===m.id).length;
-    const d=appState.state.juz.filter(j=>j.ownerId===m.id&&j.status==="done").length;
+    const n=st.juz.filter(j=>j.ownerId===m.id).length;
+    const d=st.juz.filter(j=>j.ownerId===m.id&&j.status==="done").length;
+    const tags=[m.id===st.organizerId?'<span class="tag">المشرف</span>':"",
+      org&&m.kind==="managed"?'<span class="tag ex">تديره أنت</span>':"",
+      org&&m.quiet?'<span class="tag warn">لا يصله تذكير</span>':""].join("");
     return `<div class="roster-row">
       <span class="avatar">${esc(norm(m.name).charAt(0)||"؟")}</span>
-      <span class="rwho">
-        <span class="rname">${esc(m.name)}</span>
-        ${m.id===appState.state.organizerId?'<span class="tag">المنظّم</span>':""}
-      </span>
-      <span class="rtag">
-        ${m.linked?'<span class="tag j">التذكير مفعّل</span>':(!m.linked&&m.exempt?'<span class="tag ex">بلا تذكير</span>':"")}
-      </span>
+      <span class="rwho"><span class="rname">${esc(m.name)}</span></span>
+      <span class="rtag">${tags}</span>
       <span class="n">${n?`${ar(d)} / ${ar(n)}`:"—"}</span>
-      ${isOrganizer()
-        ? (m.id!==appState.viewer.id
-            ? `<button class="btn quiet sm dots" data-member="${esc(m.id)}" aria-label="خيارات">⋯</button>`
-            : `<span class="dots-gap" aria-hidden="true"></span>`)
-        : ""}
+      ${org?(m.id!==myId()
+            ? `<button class="btn quiet sm dots" data-member="${esc(m.id)}" aria-label="خيارات ${esc(m.name)}">⋯</button>`
+            : `<span class="dots-gap" aria-hidden="true"></span>`):""}
     </div>`;
   }).join("");
-  return `<div class="khatma-shell">
+  return `<div class="khatma-shell${member?"":" k-guest"}">
   <div class="frame hero">
     <div class="hero-intro">
-      <div class="display">${esc(appState.state.title)}</div>
-      ${appState.state.dedication?`<div class="dedication">على نية: ${esc(appState.state.dedication)}</div>`:""}
+      <div class="display">${esc(st.title)}</div>
+      ${st.dedication?`<div class="dedication">على نية: ${esc(st.dedication)}</div>`:""}
     </div>
     ${khatmahProgress()}
   </div>
-  ${myJuzCard()}
-
-  ${me.linked?"":viewLinkCall()}
+  ${member?myJuzCard()+reminderLine():""}
   ${done===30?viewKhatm():dl===0?viewOverdue():""}
 
   <div class="main-layout">
@@ -499,7 +484,7 @@ function viewMain(){
 
     <details class="people-panel" id="people-panel"${appState.peopleOpen?" open":""}>
       <summary class="sec-head"><h2 class="sec">المشاركون</h2>
-        <span class="people-count">${ar((appState.state.members||[]).length)}</span>
+        <span class="people-count">${ar((st.members||[]).length)}</span>
         <svg class="people-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
       <div class="frame roster-list">${roster}</div>
     </details>
@@ -507,27 +492,10 @@ function viewMain(){
 
   <div class="toolbar">
     <button class="btn quiet" data-home>صفحة الختمات</button>
-    <button class="btn" id="btn-share">نسخ رابط الدعوة</button>
-    <span class="codechip">رمز الختمة <b>${esc(appState.code)}</b></span>
-    ${isOrganizer()?`<button class="btn quiet" id="btn-broadcast">رسالة للمجموعة</button>`:""}
-    ${isOrganizer()?`<button class="btn quiet" id="btn-settings">إعدادات الختمة</button>`:""}
-    ${isOrganizer()?`<button class="btn danger" id="btn-reset">إلغاء الختمة</button>`:""}
-    ${isOrganizer()?"":`<button class="btn danger spacer" id="btn-leave">مغادرة الختمة</button>`}
+    <button class="btn" id="btn-share">${member?"ادعُ إلى الختمة":"شارك الختمة"}</button>
+    ${org?'<button class="btn gold" id="btn-manage">إدارة الختمة</button>':""}
   </div>
-  ${appState.state.accessType==="public"
-    ? (me.linked?`<p class="hint">موعد تذكيرك اليومي: ${fmtTime(me.reminderHour??appState.state.reminderHour,me.reminderMinute??0)}.</p>`:"")
-    : `<p class="hint">يصل التذكير يوميًا في ${fmtTime(appState.state.reminderHour,appState.state.reminderMinute??0)} إلى كل من فعّل التذكير وحجز جزءًا ولم يُتمّه.</p>`}
-  </div>`;
-}
-
-function viewLinkCall(){
-  return `<div class="frame linkcall">
-    <div class="lc-text">
-      <h3>فعّل التذكير في تلغرام ${TG_ICON}</h3>
-      <p>يصلك جزؤك ووردك اليومي برسالة تذكيرية لطيفة في وقتها كل يوم، إن شاء الله.</p>
-    </div>
-    <button class="btn green lc-btn" id="btn-link-big">فعّل الآن</button>
-  </div>`;
+  </div>${member?"":joinBar()}`;
 }
 
 function viewOverdue(){
@@ -536,8 +504,7 @@ function viewOverdue(){
     <h2>انقضى الموعد</h2>
     <p>بقي ${ar(left)} ${left===1?"جزء لم يُقرأ":"أجزاء لم تُقرأ"}. لا يُلغى شيء، والتذكير يستمر أسبوعًا بعد الموعد.</p>
     ${isOrganizer()
-      ?`<button class="btn gold" id="btn-extend">مدّد الموعد</button>
-        <p class="hint">أو ابدأ ختمة جديدة من الإعدادات.</p>`
+      ?`<button class="btn gold" id="btn-extend">مدّد الموعد</button>`
       :`<p class="hint">باب الخير مفتوح، فأتمّ جزءك متى تيسّر.</p>`}
   </div>`;
 }
@@ -549,6 +516,6 @@ function viewKhatm(){
     ${isOrganizer()
       ?`<button class="btn gold" id="btn-next">ابدأ ختمة جديدة</button>
         <p class="hint">يبقى المشاركون كما هم، وتُفتح الأجزاء الثلاثون من جديد.</p>`
-      :`<p class="hint">ينتظر المشاركون أن يفتح المنظّم ختمة جديدة.</p>`}
+      :`<p class="hint">ينتظر المشاركون أن يبدأ المشرف ختمة جديدة.</p>`}
   </div>`;
 }

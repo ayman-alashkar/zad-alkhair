@@ -1,8 +1,8 @@
-/* من يستعمل التطبيق في هذا المتصفح: معرّف الجهاز، والمشاهد المحفوظ لكل ختمة،
-   ورمز المنظّم المحفوظ. كلها في localStorage، مفتاحها رمز الختمة المفتوحة. */
+/* معرّف هذا المتصفح (لطلب الدخول بتيليغرام فقط)، والمشرف والعضو في الختمة المفتوحة.
+   الهوية في الختمات هي الحساب: الخادم يعرف صاحب الجلسة، ولا شيء يُحفظ في الجهاز لكل ختمة. */
 import { appState } from "./app-state.mjs";
 
-/* معرّف عشوائي ثابت لهذا المتصفح، به يُقفل الاسم على صاحبه */
+/* معرّف عشوائي ثابت لهذا المتصفح: يربط طلب الدخول بتيليغرام بالمتصفح الذي بدأه. */
 export function deviceId(){
   let d=localStorage.getItem("zad:device");
   if(!d){
@@ -13,12 +13,6 @@ export function deviceId(){
   return d;
 }
 
-/* مفتاح المشاهد المحفوظ للختمة المفتوحة */
-export const vKey=()=>"zad:viewer:"+appState.code;
-
-/* رمز المنظّم المحفوظ للختمة المفتوحة، أو null */
-export const cKey=()=>"zad:orgcode:"+appState.code;
-export const orgCode=()=>localStorage.getItem(cKey())||null;
-
-export const isOrganizer=()=>!!(appState.viewer&&appState.state&&appState.state.organizerId===appState.viewer.id);
+/* المشرف: مالك الختمة، كما يقوله الخادم في عضوية صاحب الجلسة. */
+export const isOrganizer=()=>!!(appState.viewer&&appState.state&&appState.state.me&&appState.state.me.organizer);
 export const memberOf=id=>((appState.state&&appState.state.members)||[]).find(m=>m.id===id);

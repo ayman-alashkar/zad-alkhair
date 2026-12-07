@@ -107,10 +107,12 @@ export async function accountFunction(name,body={}){
 export function publicFunction(name){
   return fetch(SB_URL+"/functions/v1/"+name,{headers:{apikey:API_KEY}});
 }
+/* true إن حُذف، و"owner" إن كان صاحبه مشرفًا على ختمة (يُرفض حتى ينقل إشرافها أو ينهيها). */
 export async function accountDelete(){
   const token=await accountToken();
   if(!token) return false;
   const r=await authFetch("/functions/v1/account-delete",{},token);
+  if(r.status===409) return "owner";
   return r.ok;
 }
 

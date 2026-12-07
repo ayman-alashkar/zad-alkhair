@@ -4,7 +4,9 @@
    حالة الختمات العامة (code و viewer و state)؛ تقرأ بياناتها في متغيرات خاصة. */
 import { act } from "./actions.mjs";
 import { zaCardRender, zaOpen } from "./adhkar.mjs";
-import { rpc } from "./api.mjs";
+import { accountSession } from "../shared/account-session.mjs";
+import { khatmahView } from "./khatmah-api.mjs";
+import { viewerFrom } from "./state-sync.mjs";
 import { appState } from "./app-state.mjs";
 import { boot, zkArmRootGuard, zkHideLaunch, zkShowLaunch, zkSyncSection } from "./bootstrap-hooks.mjs";
 import { JUZ } from "./content.mjs";
@@ -235,19 +237,21 @@ let ztReadingSeq=0;
 export async function ztReadingRender(){
   const seq=++ztReadingSeq;
   const khatmahCode=activeKhatmahGet();
-  const me=khatmahCode?ztReadJson("zad:viewer:"+khatmahCode):null;
-  if(!khatmahCode||!me||!me.id){ztReadingCard(null);return}
+  /* جزؤك في الختمة النشطة لصاحب الحساب على هذا الجهاز. */
+  const who=(accountSession()||{}).user_id||"";
+  if(!khatmahCode||!who){ztReadingCard(null);return}
   /* ما حُفظ آخر مرة يظهر فورًا، ويعمل دون اتصال؛ ثم يُحدَّث من الخادم. */
   const cached=ztReadJson(ZT_KHATMAH_CACHE);
-  const fresh=cached&&cached.code===khatmahCode?cached:null;
+  const fresh=cached&&cached.code===khatmahCode&&cached.who===who?cached:null;
   if(fresh)ztReadingCard(fresh);
   else if(!ztEl("zt-reading").firstChild)ztEl("zt-reading").innerHTML='<div class="zt-skeleton" aria-hidden="true"></div>';
   if(!navigator.onLine){if(!fresh)ztReadingCard(null);return}
   try{
-    const remote=await rpc("get_state",{p_code:khatmahCode});
+    const remote=await khatmahView(khatmahCode);
     if(seq!==ztReadingSeq)return;
-    if(!remote){try{localStorage.removeItem(ZT_KHATMAH_CACHE)}catch(_){}ztReadingCard(null);return}
-    const summary=ztKhatmahSummary(khatmahCode,me,remote);
+    const me=viewerFrom(remote);
+    if(!remote||!me){try{localStorage.removeItem(ZT_KHATMAH_CACHE)}catch(_){}ztReadingCard(null);return}
+    const summary={...ztKhatmahSummary(khatmahCode,me,remote),who};
     try{localStorage.setItem(ZT_KHATMAH_CACHE,JSON.stringify(summary))}catch(_){}
     ztReadingCard(summary);
   }catch(_){
