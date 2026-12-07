@@ -34,8 +34,10 @@ function legacyCandidate(){
   }catch(_){ }
   return false;
 }
+/* جهاز دخل صاحبه حسابه لا يُنقل بعد ذلك صامتًا: الخروج منه خروج، لا دخول بعضوية قديمة عليه. */
+export function legacyDone(){ try{ localStorage.setItem(LEGACY_DONE,"1"); }catch(_){ } }
 export async function quietAccount(token){
-  if(accountSession()) return;
+  if(accountSession()){ legacyDone(); return; }
   const path=token?"/link":legacyCandidate()?"/legacy":"";
   if(!path) return;
   let d=null;
@@ -44,7 +46,7 @@ export async function quietAccount(token){
       body:JSON.stringify(token?{token}:{device:deviceId()})});
     d=await r.json();
   }catch(_){ return; }
-  const done=()=>{ try{ localStorage.setItem(LEGACY_DONE,"1"); }catch(_){ } };
+  const done=legacyDone;
   if(!d||!d.ok||!d.id_token){ if(path==="/legacy"&&d&&d.why!=="busy") done(); return; }
   try{ await accountQuietSignIn(d.id_token); }catch(_){ return; }
   if(path==="/legacy"){ done(); toast("صار لك حساب في زاد الخير، تجده في «حسابي»"); }
