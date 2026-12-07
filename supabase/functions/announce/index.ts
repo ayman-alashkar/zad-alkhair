@@ -123,7 +123,8 @@ Deno.serve(async (req) => {
     const text = body.kind === "done"
       ? doneText(result)
       : roundText(result, chat.name);
-    const delivery = await deliver(chat, c => send(c, text, code), push, khatmahTopic(code));
+    const delivery = await deliver(chat, c => send(c, text, code), push, khatmahTopic(code),
+      { kind: body.kind === "done" ? "done_khatmah" : "new_round", code, key: `delivery:${chat.deliveryId}` });
     if (delivery.ok) sent++;
     else if (delivery.permanent) blocked++;
     else failed++;

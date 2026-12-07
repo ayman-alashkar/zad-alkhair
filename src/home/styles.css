@@ -1091,6 +1091,8 @@ html.zk-launch-open,body.zk-launch-open{width:100%;height:100%;overflow:hidden!i
 .zt-menu svg{width:20px;height:20px;flex:none;fill:none;stroke:var(--zt-gold);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .zt-menu .zt-menu-install{background:var(--zt-gold-soft);color:var(--zt-gold);font-weight:700}
 .zt-menu .zt-menu-install[hidden]{display:none}
+.zt-menu button[hidden]{display:none}
+.zt-menu .zt-dot-inline{width:8px;height:8px}
 .zt-menu-sep{height:1px;margin:6px 12px;background:var(--zt-line)}
 .zt-menu-label{padding:4px 12px 2px;font-size:11px;color:var(--zt-muted)}
 
@@ -1860,3 +1862,54 @@ body.zk-launch-open .kjoin{display:none}
 .zc-via-head .zc-chev{width:16px;height:16px;fill:none;stroke:var(--zt-muted);stroke-width:2;transform:rotate(-90deg);transition:transform .18s ease}
 .zc-via-head[aria-expanded="true"] .zc-chev{transform:rotate(90deg)}
 .zc-via.is-idle .zc-seg-opt input:checked+span{background:transparent;color:var(--zt-ink);font-weight:600;box-shadow:inset 0 0 0 1.5px var(--zt-gold)}
+
+/* ═══ «الإشعارات» ═══
+   بطاقة من روح التطبيق: عاجية بإطار ذهبي خفيف، وأيقونة في شمسة صغيرة، والعنوان بخط واضح، والنص
+   كاملًا للرسائل والخواطر. غير المقروء دافئ بخط ذهبي على حافته ونقطة، والذي فُتح من الهاتف يتوهّج. */
+.zt-icon-btn{position:relative}
+.zt-dot{position:absolute;top:7px;inset-inline-end:7px;width:9px;height:9px;border-radius:50%;background:#D64545;
+  box-shadow:0 0 0 2px var(--zt-surface)}
+.zt-dot[hidden]{display:none}
+.zt-dot-inline{position:static;margin-inline-start:auto;box-shadow:none}
+.zn-body{gap:10px;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+.zn-body>*{flex-shrink:0}
+.zn-tools{display:flex;justify-content:flex-end;padding:0 4px}
+.zn-all{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid var(--zt-line);border-radius:999px;
+  background:var(--zt-surface);color:var(--zt-gold);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.zn-all:hover{background:var(--zt-gold-soft)}
+.zn-list{display:flex;flex-direction:column;gap:10px}
+.zn-day{margin:10px 6px 0;font-family:"Aref Ruqaa",serif;font-weight:700;font-size:17px;color:var(--zt-gold)}
+.zn-day:first-child{margin-top:0}
+.zn-card{position:relative;display:flex;align-items:flex-start;gap:12px;width:100%;padding:14px 14px 14px 16px;border:1px solid var(--zt-line);
+  border-radius:20px;background:var(--zt-surface);color:var(--zt-ink);font:inherit;text-align:start;cursor:pointer;overflow:hidden;
+  box-shadow:0 14px 30px -26px var(--zt-shadow,rgba(0,0,0,.4))}
+.zn-card.is-new{background:linear-gradient(135deg,rgba(228,201,128,.16),transparent 70%),var(--zt-surface);border-color:rgba(197,154,74,.42)}
+.zn-card.is-new::before{content:"";position:absolute;inset-block:12px;inset-inline-start:0;width:3px;border-radius:0 3px 3px 0;background:linear-gradient(#E4C980,#C59A4A)}
+.zn-card.is-focus{animation:znGlow 1.6s ease 2}
+@keyframes znGlow{0%,100%{box-shadow:0 0 0 0 rgba(197,154,74,0)}50%{box-shadow:0 0 0 4px rgba(197,154,74,.35)}}
+@media (prefers-reduced-motion:reduce){.zn-card.is-focus{animation:none;box-shadow:0 0 0 3px rgba(197,154,74,.35)}}
+.zn-icon{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50% 50% 14px 14px;
+  background:linear-gradient(145deg,rgba(228,201,128,.28),rgba(197,154,74,.14));border:1px solid rgba(197,154,74,.35)}
+.zn-icon svg{width:21px;height:21px;fill:none;stroke:var(--zt-gold);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.zn-done_khatmah .zn-icon{background:linear-gradient(145deg,#E4C980,#C59A4A);border-color:transparent}
+.zn-done_khatmah .zn-icon svg{stroke:#173E35}
+.zn-ended .zn-icon{background:var(--zt-track);border-color:var(--zt-line)}
+.zn-ended .zn-icon svg{stroke:var(--zt-muted)}
+.zn-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.zn-meta{display:flex;align-items:center;gap:6px;min-width:0;font-size:11.5px;color:var(--zt-muted)}
+.zn-kind{font-weight:700;color:var(--zt-gold);white-space:nowrap}
+.zn-where{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zn-time{margin-inline-start:auto;flex:none;white-space:nowrap}
+.zn-title{font-size:15px;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
+.zn-text{font-size:13.5px;line-height:1.85;color:var(--zt-muted);overflow-wrap:anywhere}
+.zn-text:not(.is-full){display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.zn-text.is-full{white-space:pre-line;color:var(--zt-ink)}
+.zn-new{flex:none;align-self:center;width:8px;height:8px;border-radius:50%;background:#C59A4A}
+.zn-skeleton{min-height:86px;cursor:default;background:linear-gradient(90deg,var(--zt-surface),var(--zt-gold-soft),var(--zt-surface));background-size:200% 100%;animation:znShimmer 1.2s linear infinite}
+@keyframes znShimmer{to{background-position:-200% 0}}
+.zn-more{align-self:center}
+.zn-empty{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:12vh;padding:0 24px;text-align:center;color:var(--zt-muted)}
+.zn-empty h3{margin:0;font-family:"Aref Ruqaa",serif;font-weight:700;font-size:24px;color:var(--zt-ink)}
+.zn-empty p{margin:0;font-size:13.5px;line-height:1.9}
+.zn-empty-icon{display:grid;place-items:center;width:72px;height:72px;border-radius:50% 50% 22px 22px;background:var(--zt-gold-soft);border:1px solid var(--zt-line)}
+.zn-empty-icon svg{width:34px;height:34px;fill:none;stroke:var(--zt-gold);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}

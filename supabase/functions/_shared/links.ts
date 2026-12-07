@@ -28,6 +28,14 @@ export function appLink(code?: string, login?: string) {
   return root.href;
 }
 
+/* صفحة الإشعارات في التطبيق، مفتوحة على إشعار بعينه (يفتحها الضغط على إشعار التطبيق). */
+export function inboxLink(id: string) {
+  const root = appRoot();
+  if (!root) return APP_URL;
+  root.searchParams.set("inbox", id);
+  return root.href;
+}
+
 /* المصحف، مفتوحًا على جزء من ختمة إن أُعطيا */
 export function readerLink(code?: string, juz?: number) {
   const root = appRoot();

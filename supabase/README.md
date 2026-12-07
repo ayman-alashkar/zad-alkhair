@@ -55,6 +55,14 @@
 - **دوال المتصفح** (لـ`authenticated` وحدها، والمستخدم من رمز الجلسة): `account_me` و`account_set_profile` و`account_pull` و`account_push`.
 - الاختبارات في `tests/20261203_accounts_supabase.sql` و`tests/20261203_telegram_idp.sql`. والقاعدة المحلية تحتاج جدول `auth.users` (في `ZAD_DB_PRE`).
 
+### «الإشعارات» (١٠ ديسمبر ٢٠٢٦)
+
+الترحيل `20261210000000_notifications_inbox.sql` واختباره `tests/20261210_notifications_inbox.sql`. الجدول `private.notifications`: نسخة لكل صاحب حساب من كل ما يصله (تذكير، رسالة المشرف، اكتمال الختمة، دورة جديدة، إنهاء، خاطرة)، تُحذف بعد ثلاثين يومًا.
+
+- يكتبها `deliver` (`_shared/deliver.ts`) عبر `inbox_add` حين يعرف صاحب الحساب (`route.userId`)، أيًّا كانت القناة، ويضع رابطها (`inboxLink`) في إشعار التطبيق. الخواطر تُنسخ للأعضاء دفعة واحدة (`inbox_share` من `telegram-webhook`).
+- `replace_key` يجعل المتكرّر بطاقة واحدة: تذكير اليوم يحلّ محلّ تذكير الأمس ما دام غير مقروء (`reminder:<الرمز>`)، وإعادة محاولة التسليم لا تكرّر (`delivery:<المعرّف>`).
+- للمتصفح: `inbox_list(p_before)` خمسون بطاقة في الصفحة، و`inbox_unread()` للنقطة الحمراء، و`inbox_read(p_id)` لبطاقة أو للكل.
+
 ### الختمات بالحساب، الخطوة ٦: الواجهة الجديدة (٩ ديسمبر ٢٠٢٦)
 
 الترحيل `20261209000000_khatmah_accounts_ui.sql` واختباره `tests/20261209_khatmah_accounts_ui.sql`. الواجهة في `docs/architecture.md` («الختمات بالحساب»).

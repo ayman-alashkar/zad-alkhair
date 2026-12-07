@@ -69,7 +69,8 @@ Deno.serve(async (req) => {
   let failed = 0;
   type Chat = { channel: string; chatId: number | null; userId: string | null };
   await eachConcurrently<Chat>(result.chats ?? [], SEND_LANES, async (chat) => {
-    if ((await deliver(chat, c => sendMessage(c, text), push)).ok) notified++;
+    if ((await deliver(chat, c => sendMessage(c, text), push, "",
+      { kind: "ended", code: String(body.code), key: `ended:${String(body.code).toUpperCase()}` })).ok) notified++;
     else failed++;
     await pause(60);
   });

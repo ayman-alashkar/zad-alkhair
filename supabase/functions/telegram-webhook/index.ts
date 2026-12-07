@@ -128,6 +128,8 @@ async function publish(r: SharePublication) {
     else if (s.blocked) { try { await rpc("unlink_by_chat", { p_chat: c.chatId }); } catch { /**/ } }
     await new Promise((res) => setTimeout(res, 60));
   }
+  /* وفي صفحة الإشعارات لأعضاء الختمة بحساباتهم، أيًّا كانت قناتهم. */
+  if (r.code) await rpc("inbox_share", { p_code: r.code, p_author_chat: r.authorChat ?? null, p_title: "خاطرة من أحد المشاركين", p_body: r.text ?? "" }).catch(() => null);
   if (r.authorChat) {
     await send(r.authorChat,
       `ما كتبتَ وصل إلى ${ar(sent)} من المشاركين. جزاك الله خيرًا.`
