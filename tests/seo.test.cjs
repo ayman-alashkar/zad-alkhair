@@ -199,7 +199,9 @@ test("structured data parses and internal links resolve",()=>{
 
 test("group khatmahs have a dedicated descriptive page",()=>{
   const page=read("khatmahs/index.html");
-  for(const phrase of ["ختمات جماعية","حجز الأجزاء","تذكير يومي اختياري","تلغرام","إدارة الختمة"])assert.ok(page.includes(phrase),phrase);
+  for(const phrase of ["ختمات جماعية","احجز جزءك","تذكير كل يوم","إشعارات التطبيق","تيليغرام","إدارة الختمة"])assert.ok(page.includes(phrase),phrase);
+  /* الطريقة القديمة (كتابة الاسم، والتذكير على تلغرام وحده) لم تعد كما يعمل التطبيق. */
+  assert.doesNotMatch(page,/يكتب اسمه|يربط حسابه في تلغرام/);
   assert.match(page,/href="\/\?section=khatmahs"/);
   assert.doesNotMatch(page,/خدمة مجانية لتنظيم ختم القرآن/);
   assert.doesNotMatch(page,/طلاب الحلقة/);
