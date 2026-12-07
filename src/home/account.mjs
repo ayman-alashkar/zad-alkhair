@@ -1,15 +1,15 @@
-
-/* رابط الدخول في أزرار رسائل البوت (?login=…): على الآيفون لكل مكان يُفتح منه
-   الموقع تخزين منفصل، فيبدو المتصفح جديدًا. الرمز يضيف هذا المتصفح إلى أجهزة
-   صاحب الرسالة في كل ختماته، فيدخل باسمه دون أن يكتب شيئًا.
-   يُحذف الرمز من العنوان فورًا حتى لا يبقى ظاهرًا أو يُنسخ مع الرابط. */
+/* الرجوع إلى صفحة الختمات، والدخول إلى الحساب بلا خطوات (رابط البوت، والانتقال من النظام القديم). */
+import { SB_URL, accountSession } from "../shared/account-session.mjs";
 import { appState } from "./app-state.mjs";
-import { closeLayer } from "./ui.mjs";
-import { rpc } from "./api.mjs";
-import { cleanKhatmahCode, zkReplaceHash } from "./session.mjs";
-import { deviceId, vKey } from "./identity.mjs";
+import { deviceId } from "./identity.mjs";
+import { accountQuietSignIn } from "./my-account.mjs";
+import { closeLayer, toast } from "./ui.mjs";
+import { zkReplaceHash } from "./session.mjs";
 import { loadPublicKhatmahs } from "./dialogs.mjs";
 import { render } from "./views.mjs";
+
+/* رمز الدخول في زر «افتح زاد الخير» برسالة البوت (?login=…): يُحذف من العنوان فورًا حتى لا يبقى
+   ظاهرًا أو يُنسخ مع الرابط. */
 export function takeLoginToken(){
   try{
     const url=new URL(location.href);
@@ -20,40 +20,39 @@ export function takeLoginToken(){
     return /^[0-9a-f]{36}$/.test(token)?token:"";
   }catch(_){ return ""; }
 }
-export async function redeemLoginLink(token){
-  if(!token) return;
-  let r=null;
+
+/* الدخول إلى الحساب بلا خطوات، عند فتح التطبيق بلا حساب:
+   - من زر رسالة البوت: رابطه الشخصي يُدخل صاحبه حسابه.
+   - من جهاز كان يدخل الختمات باسمه (فترة الانتقال): معرّفه المسجّل على عضوية مربوطة بتيليغرام
+     يُدخل صاحبها حسابه، أو يُنشأ له، فيجد أجزاءه كما تركها. يُحاوَل مرة واحدة للجهاز.
+   الخادم يتحقق ويصدر رمز هوية تيليغرام (telegram-idp)، والمتصفح يعطيه Supabase Auth. */
+const LEGACY_DONE="zad:legacy-account";
+function legacyCandidate(){
   try{
-    r=await Promise.race([
-      rpc("redeem_login_link",{p_token:token,p_device:deviceId()}),
-      new Promise(resolve=>setTimeout(()=>resolve(null),8000))
-    ]);
+    if(localStorage.getItem(LEGACY_DONE)||!localStorage.getItem("zad:device")) return false;
+    for(let i=0;i<localStorage.length;i++) if((localStorage.key(i)||"").startsWith("zad:viewer:")) return true;
+  }catch(_){ }
+  return false;
+}
+export async function quietAccount(token){
+  if(accountSession()) return;
+  const path=token?"/link":legacyCandidate()?"/legacy":"";
+  if(!path) return;
+  let d=null;
+  try{
+    const r=await fetch(`${SB_URL}/functions/v1/telegram-idp${path}`,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(token?{token}:{device:deviceId()})});
+    d=await r.json();
   }catch(_){ return; }
-  /* رمز منتهٍ أو خاطئ: يكمل التطبيق كما لو فُتح بلا رمز. */
-  if(!r||!r.ok) return;
-  storeMemberships(r.memberships);
-}
-/* عضويات حساب تيليغرام بعد إضافة هذا المتصفح إليها: يُحفظ لكل ختمة اسم صاحبها. */
-export function storeMemberships(list){
-  if(!Array.isArray(list)) return;
-  for(const m of list){
-    const c=cleanKhatmahCode(m&&m.code);
-    if(!c||!m.id) continue;
-    try{ localStorage.setItem("zad:viewer:"+c,JSON.stringify({id:m.id,name:m.name})); }catch(_){ }
-  }
+  const done=()=>{ try{ localStorage.setItem(LEGACY_DONE,"1"); }catch(_){ } };
+  if(!d||!d.ok||!d.id_token){ if(path==="/legacy"&&d&&d.why!=="busy") done(); return; }
+  try{ await accountQuietSignIn(d.id_token); }catch(_){ return; }
+  if(path==="/legacy"){ done(); toast("صار لك حساب في زاد الخير، تجده في «حسابي»"); }
 }
 
-export function loadViewer(){
-  try{ appState.viewer=JSON.parse(localStorage.getItem(vKey())||"null"); }catch(e){ appState.viewer=null; }
-}
-
-/* الرجوع إلى الرئيسية: من الشريط العلوي ومن أزرار الصفحات سواء */
+/* الرجوع إلى صفحة الختمات لا يغيّر الختمة النشطة: إن اختار القارئ «الختمات» لاحقًا رجع إليها. */
 export function goHome(){
-  clearInterval(appState.lkTimer); appState.lkTimer=null; appState.linking=false;
-  /* الرجوع إلى صفحة الختمات لا يغيّر الختمة النشطة. بذلك إذا عاد القارئ
-     لاحقًا إلى واجهة زاد الخير ثم اختار «الختمات الجماعية» يرجع إلى ختمته. */
   closeLayer();
-  zkReplaceHash("");appState.code="";appState.state=null;appState.viewer=null;appState.screen="home";render();
+  zkReplaceHash("");appState.code="";appState.peekId="";appState.state=null;appState.viewer=null;appState.screen="home";render();
   loadPublicKhatmahs(true);
 }
-

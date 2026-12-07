@@ -42,13 +42,14 @@ test("the «افتح زاد الخير» button carries the recipient's login to
   }
 });
 
-test("the app redeems ?login before opening the khatmah and removes it from the address",()=>{
+/* زر «افتح زاد الخير» في رسالة البوت: رابطه الشخصي يُدخل صاحبه حسابه، ويُحذف من العنوان قبل كل شيء. */
+test("a bot login token signs its owner into the account and leaves the address at once",()=>{
   const account=fs.readFileSync(path.join(root,"src/home/account.mjs"),"utf8");
   const boot=fs.readFileSync(path.join(root,"src/home/bootstrap.mjs"),"utf8");
   assert.match(account,/url\.searchParams\.delete\("login"\)/);
-  assert.match(account,/rpc\("redeem_login_link",\{p_token:token,p_device:deviceId\(\)\}\)/);
-  assert.ok(boot.indexOf("takeLoginToken()")<boot.indexOf("zkCaptureIncomingKhatmah();\n"),"token is taken before the hash is captured");
-  assert.match(boot,/zkLoginReady\.finally\(boot\)/);
+  assert.match(account,/telegram-idp\$\{path\}/);
+  assert.doesNotMatch(account+boot,/redeem_login_link/);
+  assert.ok(boot.indexOf("quietAccount(takeLoginToken())")<boot.indexOf("zkCaptureIncomingKhatmah();\n"),"the token is taken before the hash is captured");
 });
 
 /* «ادخل عبر تيليغرام»: البوت لا يُدخل أحدًا بمجرد فتح الرابط، بل يعرض الاسم وزر تأكيد. */
@@ -66,4 +67,12 @@ test("the bot names both the requested name and the account's own name when they
   assert.match(src,/if \(r\.wanted\)/);
   assert.match(src,/طُلب الدخول باسم «\$\{esc\(r\.wanted\)\}»، لكن حساب تيليغرام هذا مربوط باسم «\$\{esc\(r\.name\)\}»/);
   assert.match(src,/text: `ادخل باسم «\$\{r\.name\}»`/);
+});
+
+/* الواجهة تنادي الوظائف بجلسة الحساب (Authorization) والمفتاح العام (apikey)؛ فإن لم تأذن بهما
+   ترويسات CORS رفض المتصفح الطلب قبل أن يخرج، فلا تصل رسالة المشرف ولا يُنهى شيء. */
+test("browser-facing functions allow the account session headers through CORS",()=>{
+  const config=fs.readFileSync(path.join(root,"supabase/functions/_shared/config.ts"),"utf8");
+  const allowed=(config.match(/"Access-Control-Allow-Headers":\s*"([^"]+)"/)||[])[1]||"";
+  for(const h of ["content-type","apikey","authorization"]) assert.ok(allowed.split(/,\s*/).includes(h),h);
 });

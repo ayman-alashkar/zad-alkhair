@@ -59,6 +59,20 @@ async function appPage({ profile = PHONE, rpc = {}, storage = {}, realtime = () 
   return { page, errors, context };
 }
 
+/* الختمات بالحساب: جلسة حساب مكتمل على الجهاز، وحالة ختمة كما تعيدها khatmah_view.
+   me: عضوية صاحب الجلسة (null للزائر). */
+const ACCOUNT = { "zad:account": JSON.stringify({ access_token: "access", refresh_token: "refresh", expires_at: Math.floor(Date.now() / 1000) + 3600,
+  user_id: "u-me", first: "أنا", family: "", providers: ["custom:zad-telegram"], complete: true }) };
+function kstate({ me = "me", organizer = false, juz = () => ({ status: "free", ownerId: null }), roundNo = 1, members } = {}) {
+  return { code: "ABCD", title: "ختمتي", dedication: "", endDate: "2030-01-01", reminderHour: 20, reminderMinute: 0, accessType: "private",
+    organizerId: "org", roundNo,
+    members: members || [{ id: "me", name: "أنا", kind: "account", exempt: false, quiet: organizer ? false : null },
+      { id: "org", name: "المشرف", kind: "account", exempt: false, quiet: organizer ? false : null }],
+    juz: Array.from({ length: 30 }, (_, i) => juz(i)),
+    me: me ? { id: me, organizer, reminderHour: null, reminderMinute: null, exempt: false, nameCustom: false } : null };
+}
+const json = body => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+
 /* القارئ الحقيقي بصفحات المصحف وخطوطه المحلية (data/qcf-v4)، دون صوت أو بيانات خارجية. */
 async function readerPage({ profile = PHONE, theme = "light" } = {}) {
   return appPage({ profile, storage: { "zad:qcf4:theme": theme } });
@@ -388,20 +402,21 @@ test("a tall dialog's last button and a toast are not hidden by the bottom tabs"
   await context.close();
 });
 
-test("a khatmah card says «افتح الختمة» on a member's device and opens without a code", async () => {
+test("a khatmah card says «افتح الختمة» for one of my khatmahs and opens it without a code", async () => {
   const cards = [
     { publicId: "p-mine", title: "ختمتي", accessType: "private", participantCount: 5, reservedCount: 10, doneCount: 2, endDate: "2030-01-01" },
     { publicId: "p-other", title: "ختمة أخرى", accessType: "private", participantCount: 3, reservedCount: 4, doneCount: 1, endDate: "2030-01-01" }
   ];
-  /* سجل قديم بلا publicId: يُكمَل من get_state، ثم تتعرّف عليه البطاقة. */
   const { page, errors, context } = await appPage({
-    rpc: { list_active_khatmahs: cards, get_state: { publicId: "p-mine", code: "ABCD", title: "ختمتي", members: [], juz: [] } },
-    storage: { "zad:mine": JSON.stringify([{ code: "ABCD", name: "قارئ", title: "ختمتي", at: 1 }]) }
+    rpc: { list_active_khatmahs: cards, khatmah_mine: [{ code: "ABCD", publicId: "p-mine", title: "ختمتي", organizer: false, doneCount: 2, mine: [] }],
+      khatmah_view: kstate() },
+    storage: ACCOUNT
   });
   await page.goto(BASE + "/", { waitUntil: "load" });
   await page.click("#zk-launch-zad");
   await page.waitForFunction(() => document.querySelector('[data-khatmah-card="p-mine"]')?.textContent.includes("افتح الختمة"), null, { timeout: 5000 });
-  assert.equal((await page.textContent('[data-khatmah-card="p-other"]')).trim(), "أدخل الرمز");
+  assert.equal((await page.textContent('[data-khatmah-card="p-other"]')).trim(), "تصفّح الختمة");
+  assert.match(await page.textContent(".mine-strip"), /ختمتي/, "«ختماتي» comes from the account");
   await page.click('[data-khatmah-card="p-mine"]');
   await page.waitForFunction(() => location.hash === "#ABCD", null, { timeout: 3000 });
   assert.equal(await page.$("#card-code"), null, "no code prompt");
@@ -945,32 +960,28 @@ test("one reading mark moves between pages and the index keeps five recent visit
 });
 
 test("a member's khatmah tab opens from the saved state before the server answers", async () => {
-  const state = { publicId: "p", code: "ABCD", title: "ختمتي", endDate: "2030-01-01", accessType: "private", organizerId: "org", roundNo: 1,
-    members: [{ id: "me", name: "أنا", linked: true }, { id: "org", name: "المشرف", linked: true }],
-    juz: Array.from({ length: 30 }, (_, i) => ({ status: i < 7 ? "done" : "open", ownerId: i < 7 ? "org" : null })) };
+  const state = kstate({ juz: i => ({ status: i < 7 ? "done" : "free", ownerId: i < 7 ? "org" : null }) });
   const { page, errors, context } = await appPage({
-    storage: { "zad:last": "ABCD", "zad:viewer:ABCD": JSON.stringify({ id: "me", name: "أنا" }), "zad:khatmah-state-v1": JSON.stringify({ code: "ABCD", state }) }
+    storage: { ...ACCOUNT, "zad:last": "ABCD", "zad:khatmah-state-v2": JSON.stringify({ code: "ABCD", who: "u-me", state }) }
   });
   /* الخادم لا يجيب أبدًا: ما يظهر إنما هو من الحالة المحفوظة. */
-  await context.route(/\/rpc\/get_state/, () => {});
+  await context.route(/\/rpc\/khatmah_view/, () => {});
   await page.goto(BASE + "/", { waitUntil: "load" });
   await page.click("#zk-launch-zad");
   await page.waitForFunction(() => document.querySelectorAll("#app .cell").length >= 30, null, { timeout: 3000 });
+  assert.ok(await page.$(".myjuz"), "the member's card is drawn from the saved state");
   assert.deepEqual(errors, []);
   await context.close();
 });
 
 /* التفاعل الموحّد: زر يتصل بالخادم يُظهر الانتظار ويتعطّل حتى يرجع الرد، ولا يُرسل مرتين. */
 test("a khatmah button waits for the server with a spinner and cannot be pressed twice", async () => {
-  const state = { publicId: "p", code: "ABCD", title: "ختمتي", endDate: "2030-01-01", accessType: "private", organizerId: "org", roundNo: 1,
-    members: [{ id: "me", name: "أنا", linked: true }, { id: "org", name: "المشرف", linked: true }],
-    juz: Array.from({ length: 30 }, () => ({ status: "free", ownerId: null })) };
   const { page, errors, context } = await appPage({
-    storage: { "zad:last": "ABCD", "zad:viewer:ABCD": JSON.stringify({ id: "me", name: "أنا" }) },
-    rpc: { get_state: state, list_active_khatmahs: [] }
+    storage: { ...ACCOUNT, "zad:last": "ABCD" },
+    rpc: { khatmah_view: kstate(), list_active_khatmahs: [], khatmah_mine: [], my_channel: { channel: "telegram" } }
   });
   let claims = 0, answer;
-  await context.route(/\/rpc\/claim_juz/, route => { claims++; answer = () => route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' }); });
+  await context.route(/\/rpc\/khatmah_take/, route => { claims++; answer = () => route.fulfill(json({ ok: true })); });
   await page.goto(BASE + "/", { waitUntil: "load" });
   await page.click("#zk-launch-zad");
   await page.waitForFunction(() => document.querySelectorAll("#app .cell").length >= 30, null, { timeout: 3000 });
@@ -983,6 +994,145 @@ test("a khatmah button waits for the server with a spinner and cannot be pressed
   assert.equal(claims, 1, "a waiting button is not sent twice");
   answer();
   await page.waitForFunction(() => !document.querySelector('[data-act="take"][aria-busy]'));
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+/* الزائر يرى الختمة كاملة دون أي فعل، وشريط «انضم إلى الختمة». والجزء المتاح يدعوه إلى الانضمام،
+   والضغط يفتح شاشة الدخول بعنوان الختمة، ويُحفظ ما أراده (والجزء) ليُكمَل بعد الدخول. */
+test("a visitor sees the khatmah, a join bar, and joining starts with signing in under the khatmah's title", async () => {
+  const { page, errors, context } = await appPage({ rpc: { khatmah_view: kstate({ me: null }), list_active_khatmahs: [] } });
+  await page.goto(BASE + "/#ABCD", { waitUntil: "load" });
+  await page.waitForFunction(() => document.querySelectorAll("#app .cell").length >= 30, null, { timeout: 5000 });
+  assert.equal(await page.$(".myjuz"), null, "no member card for a visitor");
+  assert.ok(await page.isVisible("#btn-k-join"), "the join bar shows");
+  await page.click('#app .cell[data-i="2"]');
+  assert.equal(await page.$('[data-act="take"]'), null, "a visitor cannot take a part");
+  await page.click("#s-join");
+  await page.waitForSelector("#zc-tg");
+  assert.equal(await page.textContent("#zc-title"), "ختمتي");
+  assert.match(await page.textContent(".zc-sub"), /لتنضم إلى الختمة/);
+  const intent = await page.evaluate(() => JSON.parse(localStorage.getItem("zad:khatmah-intent")));
+  assert.deepEqual([intent.action, intent.code, intent.juz], ["join", "ABCD", 2]);
+  await page.click("#zc-back");
+  assert.equal(await page.evaluate(() => localStorage.getItem("zad:khatmah-intent")), null, "closing cancels what was wanted");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+/* صاحب حساب بلا قناة تذكير يُسأل عنها قبل الانضمام، وحين تكون له قناة ينضم بضغطة ويُفتح له
+   الجزء الذي اختاره. */
+test("a signed-in visitor picks a reminder channel if needed, then joins in one tap and gets the part chosen", async () => {
+  let channel = null, joined = false;
+  const { page, errors, context } = await appPage({ storage: ACCOUNT, rpc: { list_active_khatmahs: [], khatmah_mine: [] } });
+  await context.route(/\/rpc\/khatmah_view/, route => route.fulfill(json(kstate({ me: joined ? "me" : null }))));
+  await context.route(/\/rpc\/my_channel/, route => route.fulfill(json({ channel, telegram: !!channel, devices: 0, notify_via: "auto" })));
+  await context.route(/\/rpc\/khatmah_join/, route => { joined = true; route.fulfill(json({ ok: true, id: "me", joined: true })); });
+  await page.goto(BASE + "/#ABCD", { waitUntil: "load" });
+  await page.waitForSelector("#btn-k-join");
+  assert.equal(await page.$("#btn-k-signin"), null, "a signed-in visitor is not offered to sign in");
+  await page.click('#app .cell[data-i="5"]');
+  await page.click("#s-join");
+  await page.waitForSelector("#zc-g-tg");
+  assert.match(await page.textContent("#zc-body"), /كيف يصلك التذكير/);
+  assert.equal(joined, false, "no joining without a channel");
+  await page.click("#zc-back");
+  channel = "telegram";
+  await page.waitForTimeout(800);
+  await page.click('#app .cell[data-i="5"]');
+  await page.click("#s-join");
+  await page.waitForSelector('[data-act="take"]', { timeout: 5000 });
+  assert.equal(joined, true);
+  assert.match(await page.textContent(".sheet h3"), /٦/, "the part chosen before joining opens");
+  assert.equal(await page.$("#btn-k-join"), null, "the join bar is gone");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+/* الانتقال بلا خطوات: جهاز كان يدخل الختمة باسمه ينال حساب صاحبه في الخلفية، فتظهر الختمة بعضويته
+   مباشرة، ولا يُطلب منه شيء (ولا بياناته لمجرد إيجاد عضويته). ويُحاوَل مرة واحدة للجهاز. */
+test("a device that used to sign in by name gets its owner's account quietly and opens as a member", async () => {
+  const { page, errors, context } = await appPage({
+    storage: { "zad:device": "dev-old", "zad:viewer:ABCD": JSON.stringify({ id: "me", name: "أنا" }), "zad:last": "ABCD" },
+    rpc: { list_active_khatmahs: [], khatmah_mine: [], my_channel: { channel: "telegram" }, account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] } }
+  });
+  let legacy = 0;
+  await context.route(/\/functions\/v1\/telegram-idp\/legacy/, route => { legacy++; route.fulfill(json({ ok: true, id_token: "h.p.s" })); });
+  await context.route(/\/auth\/v1\/token/, route => route.fulfill(json({ access_token: "access", refresh_token: "refresh", expires_in: 3600, user: { id: "u-me" } })));
+  await context.route(/\/rpc\/account_me/, route => route.fulfill(json({ complete: false, first_name: "", family_name: "", providers: ["custom:zad-telegram"] })));
+  await context.route(/\/rpc\/khatmah_view/, route => route.fulfill(json(kstate({ me: route.request().headers().authorization === "Bearer access" ? "me" : null }))));
+  await page.goto(BASE + "/#ABCD", { waitUntil: "load" });
+  await page.waitForSelector(".myjuz", { timeout: 8000 });
+  assert.equal(legacy, 1);
+  assert.equal(await page.$("#btn-k-join, #btn-k-signin"), null, "no join bar for the member");
+  assert.equal(await page.isVisible("#zc-screen"), false, "no account screen, no details form");
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:account")).refresh_token), "refresh");
+  assert.equal(await page.evaluate(() => localStorage.getItem("zad:legacy-account")), "1", "tried once for this device");
+  assert.match(await page.textContent("#toast"), /صار لك حساب/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+/* زر «افتح زاد الخير» في رسالة البوت يُدخل صاحبه حسابه بضغطة، والرمز لا يبقى في العنوان. */
+test("the bot's «open» button signs its owner into the account in one tap", async () => {
+  const token = "ab".repeat(18);
+  const { page, errors, context } = await appPage({
+    rpc: { list_active_khatmahs: [], khatmah_mine: [], my_channel: { channel: "telegram" }, account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] },
+      account_me: { complete: true, first_name: "سالم", family_name: "العلي", providers: ["custom:zad-telegram"] } }
+  });
+  const links = [];
+  await context.route(/\/functions\/v1\/telegram-idp\/link/, route => { links.push(JSON.parse(route.request().postData())); route.fulfill(json({ ok: true, id_token: "h.p.s" })); });
+  await context.route(/\/auth\/v1\/token/, route => route.fulfill(json({ access_token: "access", refresh_token: "refresh", expires_in: 3600, user: { id: "u-me" } })));
+  await context.route(/\/rpc\/khatmah_view/, route => route.fulfill(json(kstate({ me: route.request().headers().authorization === "Bearer access" ? "me" : null }))));
+  await page.goto(`${BASE}/?login=${token}#ABCD`, { waitUntil: "load" });
+  await page.waitForSelector(".myjuz", { timeout: 8000 });
+  assert.deepEqual(links, [{ token }]);
+  assert.equal(new URL(page.url()).searchParams.has("login"), false, "the token is gone from the address");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+/* الختمة الخاصة تُتصفَّح من بطاقتها دون رمزها (دون أسماء أهلها)، والانضمام إليها برمزها. */
+test("a private khatmah card can be browsed without its code, and joining asks for the code", async () => {
+  const id = "11111111-2222-3333-4444-555555555555";
+  const peek = { ...kstate({ me: null }), code: undefined, members: [], memberCount: 7, organizerId: null,
+    juz: Array.from({ length: 30 }, (_, i) => ({ status: i < 3 ? "done" : i < 5 ? "taken" : "free", ownerId: null })) };
+  const { page, errors, context } = await appPage({ rpc: {
+    list_active_khatmahs: [{ publicId: id, title: "ختمة العائلة", accessType: "private", participantCount: 7, reservedCount: 5, doneCount: 3, endDate: "2030-01-01" }],
+    khatmah_peek: peek, khatmah_view: kstate({ me: null }) } });
+  await context.route(/\/rpc\/match_khatmah_code/, route => route.fulfill(json(JSON.parse(route.request().postData()).p_code === "ABCD")));
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  await page.click("#zk-launch-zad");
+  await page.click(`[data-khatmah-card="${id}"]`);
+  await page.waitForFunction(() => document.querySelectorAll("#app .cell").length >= 30, null, { timeout: 5000 });
+  assert.equal(await page.$("#card-code"), null, "browsing needs no code");
+  assert.match(await page.textContent('#app .cell[data-i="3"] .who'), /محجوز/, "no names, only the state");
+  assert.match(await page.textContent(".people-count"), /٧/);
+  await page.click("#btn-k-code");
+  await page.fill("#card-code", "ZZZZ");
+  await page.click("#card-go");
+  await page.waitForFunction(() => /ليس لهذه الختمة/.test(document.getElementById("toast").textContent));
+  await page.fill("#card-code", "ABCD");
+  await page.waitForTimeout(800);
+  await page.click("#card-go");
+  await page.waitForSelector("#zc-tg", { timeout: 5000 });
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:khatmah-intent")).code), "ABCD");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+/* سطر التذكير تحت «أجزاؤك»: متى وأين. ومن لا قناة له يرى تنبيهًا يدلّه على اختيارها. */
+test("the reminder line says when and where the reminder comes, and warns when it cannot", async () => {
+  let channel = { channel: "push", telegram: false, devices: 1, notify_via: "push" };
+  const { page, errors, context } = await appPage({ storage: { ...ACCOUNT, "zad:last": "ABCD" },
+    rpc: { khatmah_view: kstate(), list_active_khatmahs: [], khatmah_mine: [] } });
+  await context.route(/\/rpc\/my_channel/, route => route.fulfill(json(channel)));
+  await page.goto(BASE + "/#ABCD", { waitUntil: "load" });
+  await page.waitForFunction(() => /بإشعارات التطبيق/.test(document.querySelector(".kremind")?.textContent || ""), null, { timeout: 5000 });
+  assert.match(await page.textContent(".kremind"), /الساعة ٨:٠٠ مساءً/);
+  channel = { channel: null, telegram: false, devices: 0, notify_via: "auto" };
+  await page.reload({ waitUntil: "load" });
+  await page.waitForSelector(".kremind.warn #btn-channel", { timeout: 5000 });
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -1172,12 +1322,9 @@ test("a reload stays on the screen that is showing (home, khatmahs or prayer tim
 });
 
 test("with an active khatmah, a reload on home stays on home (the khatmah code is not left in the address)", async () => {
-  const state = { publicId: "p", code: "ABCD", title: "ختمتي", endDate: "2030-01-01", accessType: "private", organizerId: "org", roundNo: 1,
-    members: [{ id: "me", name: "أنا", linked: true }, { id: "org", name: "المشرف", linked: true }],
-    juz: Array.from({ length: 30 }, () => ({ status: "open", ownerId: null })) };
   const { page, errors, context } = await appPage({
-    rpc: { get_state: state, list_active_khatmahs: [] },
-    storage: { "zad:last": "ABCD", "zad:viewer:ABCD": JSON.stringify({ id: "me", name: "أنا" }) }
+    rpc: { khatmah_view: kstate(), list_active_khatmahs: [], khatmah_mine: [] },
+    storage: { ...ACCOUNT, "zad:last": "ABCD" }
   });
   await page.goto(BASE + "/", { waitUntil: "load" });
   await page.click("#zk-launch-zad");
@@ -1194,12 +1341,10 @@ test("with an active khatmah, a reload on home stays on home (the khatmah code i
 
 test("live sync: joins the khatmah's channel, and a «changed» signal refreshes home and the khatmah screen at once", async () => {
   let done = 7;
-  const state = () => ({ publicId: "p", code: "ABCD", title: "ختمتي", endDate: "2030-01-01", accessType: "private", organizerId: "org", roundNo: 1,
-    members: [{ id: "me", name: "أنا", linked: true }, { id: "org", name: "المشرف", linked: true }],
-    juz: Array.from({ length: 30 }, (_, i) => ({ status: i < done ? "done" : (i === 9 ? "taken" : "free"), ownerId: i < done ? "org" : (i === 9 ? "me" : null) })) });
+  const state = () => kstate({ juz: i => ({ status: i < done ? "done" : (i === 9 ? "taken" : "free"), ownerId: i < done ? "org" : (i === 9 ? "me" : null) }) });
   const sockets = [], joins = [];
   const { page, errors, context } = await appPage({
-    storage: { "zad:last": "ABCD", "zad:viewer:ABCD": JSON.stringify({ id: "me", name: "أنا" }) },
+    storage: { ...ACCOUNT, "zad:last": "ABCD" }, rpc: { khatmah_mine: [], my_channel: { channel: "telegram" } },
     realtime: ws => {
       sockets.push(ws);
       ws.onMessage(raw => {
@@ -1208,7 +1353,7 @@ test("live sync: joins the khatmah's channel, and a «changed» signal refreshes
       });
     }
   });
-  await context.route(/\/rpc\/get_state/, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state()) }));
+  await context.route(/\/rpc\/khatmah_view/, route => route.fulfill(json(state())));
   const signal = () => sockets.at(-1).send(JSON.stringify({ topic: "realtime:khatmah:ABCD", event: "broadcast", payload: { type: "broadcast", event: "changed", payload: { id: "x" } } }));
 
   await page.goto(BASE + "/", { waitUntil: "load" });
@@ -1236,79 +1381,53 @@ test("live sync: joins the khatmah's channel, and a «changed» signal refreshes
   await context.close();
 });
 
-/* منظّم دخل دون رمزه (برابط تيليغرام أو بعد مسح التخزين): أول فعل إشرافي يطلب الرمز فوق النافذة
-   المفتوحة، والرمز الخاطئ لا يُحفظ، والصحيح يُحفظ ويُرسل مع الرسالة. */
-test("an organizer without a saved code is asked for it once, over the open message dialog", async () => {
-  const state = { publicId: "p", code: "ABCD", title: "ختمتي", endDate: "2030-01-01", accessType: "private", organizerId: "org", roundNo: 1,
-    members: [{ id: "me", name: "أنا", linked: true }, { id: "org", name: "المشرف", linked: true }],
-    juz: Array.from({ length: 30 }, () => ({ status: "free", ownerId: null })) };
-  const { page, errors, context } = await appPage({
-    rpc: { get_state: state, list_active_khatmahs: [] },
-    storage: { "zad:last": "ABCD", "zad:viewer:ABCD": JSON.stringify({ id: "org", name: "المشرف" }) }
-  });
-  const signIns = [], sends = [];
-  await context.route(/\/rpc\/sign_in/, route => {
-    const body = JSON.parse(route.request().postData());
-    signIns.push(body);
-    const ok = body.p_org_code === "SECRET1";
-    return route.fulfill({ status: 200, contentType: "application/json",
-      body: JSON.stringify(ok ? { ok: true, id: "org", name: "المشرف", isOrganizer: true } : { ok: false, needCode: true }) });
-  });
-  await context.route(/\/functions\/v1\/send-message/, route => {
-    sends.push(JSON.parse(route.request().postData()));
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, sent: 2 }) });
-  });
-  await page.goto(BASE + "/", { waitUntil: "load" });
-  await page.click("#zk-launch-zad");
-  await page.waitForSelector("#btn-broadcast");
-  await page.click("#btn-broadcast");
-  await page.fill("#msg-text", "السلام عليكم");
-  await page.click("#msg-go");
-  await page.waitForSelector("#org-code-input");
-  await page.fill("#org-code-input", "WRONG1");
-  await page.click("[data-code-ok]");
-  await page.waitForFunction(() => document.getElementById("toast")?.textContent.includes("الرمز غير صحيح"), null, { timeout: 3000 });
-  assert.equal(await page.evaluate(() => localStorage.getItem("zad:orgcode:ABCD")), null);
-  assert.equal(await page.locator("#org-code-input").count(), 1, "the prompt stays after a wrong code");
-  await page.fill("#org-code-input", "SECRET1");
-  /* البيت يمنع الضغطة الثانية على الزر نفسه خلال ٧٠٠ ملّي ثانية (الضغطة المزدوجة العرضية). */
-  await page.waitForTimeout(800);
-  await page.click("[data-code-ok]");
-  await page.waitForSelector("#org-code-input", { state: "detached" });
-  assert.equal(await page.evaluate(() => localStorage.getItem("zad:orgcode:ABCD")), "SECRET1");
-  assert.equal(await page.inputValue("#msg-text"), "السلام عليكم", "the typed message is kept");
-  await page.click("[data-confirm-ok]");
-  for (let i = 0; i < 30 && !sends.length; i++) await page.waitForTimeout(100);
-  assert.equal(sends.length, 1);
-  assert.equal(sends[0].orgCode, "SECRET1");
-  assert.equal(signIns.length, 2);
-  assert.deepEqual(errors, []);
-  await context.close();
-});
-
 /* بدء ختمة جديدة لمجموعة كبيرة قد يتجاوز مهلة الرد بينما يتمّ في الخادم: الواجهة تتحقق من
    رقم الختمة بدل أن تقول «تعذّر الاتصال» وتبقى النافذة مفتوحة. */
 test("a new round that completes on the server after the response is lost is reported as started", async () => {
-  const base = { publicId: "p", code: "ABCD", title: "ختمتي", endDate: "2030-01-01", accessType: "private", organizerId: "org",
-    members: [{ id: "org", name: "المشرف", linked: true }],
-    juz: Array.from({ length: 30 }, () => ({ status: "free", ownerId: null })) };
   const { page, errors, context } = await appPage({
-    rpc: { list_active_khatmahs: [] },
-    storage: { "zad:last": "ABCD", "zad:viewer:ABCD": JSON.stringify({ id: "org", name: "المشرف" }), "zad:orgcode:ABCD": "SECRET1" }
+    rpc: { list_active_khatmahs: [], khatmah_mine: [], my_channel: { channel: "telegram" } },
+    storage: { ...ACCOUNT, "zad:last": "ABCD" }
   });
-  let started = false;
-  await context.route(/\/rpc\/get_state/, route => route.fulfill({ status: 200, contentType: "application/json",
-    body: JSON.stringify({ ok: true, ...base, roundNo: started ? 2 : 1 }) }));
-  await context.route(/\/functions\/v1\/announce/, route => { started = true; return route.abort("connectionreset"); });
+  let started = false, auth = "";
+  await context.route(/\/rpc\/khatmah_view/, route => route.fulfill(json(kstate({ me: "org", organizer: true, roundNo: started ? 2 : 1 }))));
+  await context.route(/\/functions\/v1\/announce/, route => { started = true; auth = route.request().headers().authorization; return route.abort("connectionreset"); });
   await page.goto(BASE + "/", { waitUntil: "load" });
   await page.click("#zk-launch-zad");
-  await page.waitForSelector("#btn-settings");
-  await page.click("#btn-settings");
+  await page.waitForSelector("#btn-manage");
+  await page.click("#btn-manage");
   await page.click("#s-next");
   await page.click("#d-go");
   await page.waitForFunction(() => document.getElementById("toast")?.textContent === "بدأت ختمة جديدة", null, { timeout: 5000 });
+  assert.equal(auth, "Bearer access", "the organizer is known by the account session");
   assert.equal(await page.locator("#d-go").count(), 0, "the date dialog is closed");
   assert.deepEqual(errors.filter(e => !/net::ERR|Failed to fetch/i.test(e)), []);
+  await context.close();
+});
+
+/* المشرف يُعرف من حسابه: الرسالة تخرج بجلسته، ولا رمز يُطلب ولا يُرسل. */
+test("an organizer's message goes out with the account session and no organizer code", async () => {
+  const { page, errors, context } = await appPage({
+    rpc: { list_active_khatmahs: [], khatmah_mine: [], my_channel: { channel: "telegram" }, khatmah_view: kstate({ me: "org", organizer: true }) },
+    storage: { ...ACCOUNT, "zad:last": "ABCD" }
+  });
+  const sends = [];
+  await context.route(/\/functions\/v1\/send-message/, route => {
+    sends.push({ body: JSON.parse(route.request().postData()), auth: route.request().headers().authorization });
+    return route.fulfill(json({ ok: true, sent: 1 }));
+  });
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  await page.click("#zk-launch-zad");
+  await page.waitForSelector("#btn-manage");
+  await page.click("#btn-manage");
+  await page.click("#s-msg");
+  await page.fill("#msg-text", "السلام عليكم");
+  await page.click("#msg-go");
+  await page.click("[data-confirm-ok]");
+  for (let i = 0; i < 30 && !sends.length; i++) await page.waitForTimeout(100);
+  assert.equal(sends.length, 1);
+  assert.deepEqual(sends[0].body, { code: "ABCD", to: null, text: "السلام عليكم" });
+  assert.equal(sends[0].auth, "Bearer access");
+  assert.deepEqual(errors, []);
   await context.close();
 });
 
@@ -1369,124 +1488,6 @@ test("switching surah with a timed reciter starts the new surah from its first a
   }
 });
 
-/* رابط الدخول من رسائل البوت: متصفح جديد تمامًا (كمتصفح تيليغرام الداخلي على الآيفون)
-   يفتح الزر، فيدخل الختمة باسم صاحب الرسالة دون أن يُسأل عن اسمه، ويُحذف الرمز من العنوان. */
-test("a bot login link opens the khatmah as its owner in a new browser, and leaves no token in the address", async () => {
-  const token = "0123456789abcdef0123456789abcdef0123";
-  const state = { publicId: "p", code: "ABCD", title: "ختمتي", endDate: "2030-01-01", accessType: "private", organizerId: "org", roundNo: 1,
-    members: [{ id: "me", name: "أنا", linked: true }, { id: "org", name: "المشرف", linked: true }],
-    juz: Array.from({ length: 30 }, (_, i) => ({ status: i === 9 ? "taken" : "free", ownerId: i === 9 ? "me" : null })) };
-  const redeemed = [];
-  const { page, errors, context } = await appPage({ rpc: { get_state: state } });
-  await context.route(/\/rpc\/redeem_login_link/, async route => {
-    redeemed.push(JSON.parse(route.request().postData()));
-    await new Promise(r => setTimeout(r, 300));
-    route.fulfill({ status: 200, contentType: "application/json",
-      body: JSON.stringify({ ok: true, memberships: [{ code: "ABCD", id: "me", name: "أنا" }] }) });
-  });
-  await page.goto(`${BASE}/?login=${token}#ABCD`, { waitUntil: "load" });
-  await page.waitForFunction(() => document.querySelectorAll("#app .cell").length >= 30, null, { timeout: 5000 });
-  assert.equal(redeemed.length, 1);
-  assert.equal(redeemed[0].p_token, token);
-  assert.ok(redeemed[0].p_device, "the browser's device id is sent");
-  assert.doesNotMatch(page.url(), /login=/, "the token is removed from the address");
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:viewer:ABCD")).id), "me");
-  assert.equal(await page.locator("#app .gate input").count(), 0, "no name prompt");
-  assert.deepEqual(errors, []);
-  await context.close();
-});
-
-test("an expired bot login link falls back to the usual name screen", async () => {
-  const state = { publicId: "p", code: "ABCD", title: "ختمتي", endDate: "2030-01-01", accessType: "private", organizerId: "org", roundNo: 1,
-    members: [{ id: "org", name: "المشرف", linked: true }],
-    juz: Array.from({ length: 30 }, () => ({ status: "free", ownerId: null })) };
-  const { page, errors, context } = await appPage({ rpc: { get_state: state, redeem_login_link: { ok: false } } });
-  await page.goto(`${BASE}/?login=${"f".repeat(36)}#ABCD`, { waitUntil: "load" });
-  await page.waitForFunction(() => document.querySelector("#app .gate input"), null, { timeout: 5000 });
-  assert.doesNotMatch(page.url(), /login=/);
-  assert.equal(await page.evaluate(() => localStorage.getItem("zad:viewer:ABCD")), null);
-  assert.deepEqual(errors, []);
-  await context.close();
-});
-
-/* «ادخل عبر تيليغرام»: عضو مربوط يفتح الختمة من متصفح جديد (رابط واتساب)، فيُرفض اسمه.
-   نافذة الرفض تعرض الدخول عبر تيليغرام، وبعد تأكيده في البوت يدخل الختمة باسمه. */
-test("a linked member whose name is taken in a new browser gets in through Telegram", async () => {
-  const nonce = "0123456789abcdef0123456789abcdef";
-  const state = { publicId: "p", code: "ABCD", title: "ختمتي", endDate: "2030-01-01", accessType: "private", organizerId: "org", roundNo: 1,
-    members: [{ id: "سالم", name: "سالم", linked: true }, { id: "org", name: "المشرف", linked: true }],
-    juz: Array.from({ length: 30 }, (_, i) => ({ status: i === 4 ? "taken" : "free", ownerId: i === 4 ? "سالم" : null })) };
-  let polls = 0;
-  const started = [];
-  const { page, errors, context } = await appPage({ rpc: { get_state: state, sign_in: { ok: false, taken: true, name: "سالم", linked: true } } });
-  await context.route(/\/rpc\/start_tg_login/, route => {
-    started.push(JSON.parse(route.request().postData()));
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(nonce) });
-  });
-  await context.route(/\/rpc\/finish_tg_login/, route => {
-    const body = JSON.parse(route.request().postData());
-    assert.equal(body.p_nonce, nonce);
-    polls++;
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(polls < 2
-      ? { ok: false, pending: true }
-      : { ok: true, memberships: [{ code: "ABCD", id: "سالم", name: "سالم" }] }) });
-  });
-  await page.goto(`${BASE}/#ABCD`, { waitUntil: "load" });
-  await page.waitForSelector("#f-name");
-  assert.equal(await page.locator("#btn-tg-login").count(), 1, "the name screen offers Telegram to returning members");
-  await page.fill("#f-name", "سالم");
-  await page.click("#btn-login");
-  await page.waitForSelector("#nt-tg");
-  await page.click("#nt-tg");
-  await page.waitForSelector("#tl-open");
-  assert.match(await page.getAttribute("#tl-open", "href"), new RegExp(`^https://t\\.me/ZadAlkhair_Bot\\?start=login_${nonce}$`));
-  assert.equal(started[0].p_code, "ABCD");
-  assert.equal(started[0].p_id, "سالم", "the requested name is sent with the request");
-  await page.waitForFunction(() => document.querySelectorAll("#app .cell").length >= 30, null, { timeout: 10000 });
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:viewer:ABCD")).id), "سالم");
-  assert.equal(await page.locator("#tl-open").count(), 0, "the waiting dialog closes");
-  assert.deepEqual(errors, []);
-  await context.close();
-});
-
-test("a taken name without Telegram still points to the organizer", async () => {
-  const state = { publicId: "p", code: "ABCD", title: "ختمتي", endDate: "2030-01-01", accessType: "private", organizerId: "org", roundNo: 1,
-    members: [{ id: "خالد", name: "خالد", linked: false, exempt: true }, { id: "org", name: "المشرف", linked: false }],
-    juz: Array.from({ length: 30 }, () => ({ status: "free", ownerId: null })) };
-  const { page, errors, context } = await appPage({ rpc: { get_state: state, sign_in: { ok: false, taken: true, name: "خالد", linked: false } } });
-  await page.goto(`${BASE}/#ABCD`, { waitUntil: "load" });
-  await page.waitForSelector("#f-name");
-  assert.equal(await page.locator("#btn-tg-login").count(), 0, "no Telegram link when nobody here is linked");
-  await page.fill("#f-name", "خالد");
-  await page.click("#btn-login");
-  await page.waitForSelector("#nt-ok");
-  assert.equal(await page.locator("#nt-tg").count(), 0);
-  assert.match(await page.locator("#layer .hint").innerText(), /المنظّم/);
-  assert.deepEqual(errors, []);
-  await context.close();
-});
-
-/* اسم أُقفل وصاحبه داخل الختمة من متصفح غير مسجّل: الفعل يُرفض، فتظهر نافذة
-   التأكيد عبر تيليغرام بدل رسالة خطأ. */
-test("an action refused on an unregistered browser offers the Telegram confirmation", async () => {
-  const state = { publicId: "p", code: "ABCD", title: "ختمتي", endDate: "2030-01-01", accessType: "private", organizerId: "org", roundNo: 1,
-    members: [{ id: "سالم", name: "سالم", linked: true }, { id: "org", name: "المشرف", linked: true }],
-    juz: Array.from({ length: 30 }, () => ({ status: "free", ownerId: null })) };
-  const { page, errors, context } = await appPage({
-    storage: { "zad:last": "ABCD", "zad:viewer:ABCD": JSON.stringify({ id: "سالم", name: "سالم" }) },
-    rpc: { get_state: state, claim_juz: { ok: false, error: "هذا الحساب مقفول على جهاز صاحبه" },
-           sign_in: { ok: false, taken: true, name: "سالم", linked: true } } });
-  await page.goto(`${BASE}/#ABCD`, { waitUntil: "load" });
-  await page.waitForFunction(() => document.querySelectorAll("#app .cell").length >= 30, null, { timeout: 5000 });
-  await page.click("#app .cell");
-  await page.click('[data-act="take"]');
-  await page.waitForSelector("#nt-tg");
-  assert.match(await page.locator("#layer .display").innerText(), /غير مسجَّل باسمك/);
-  assert.equal(await page.evaluate(() => document.getElementById("toast").classList.contains("show")), false, "no bare error toast");
-  assert.deepEqual(errors, []);
-  await context.close();
-});
-
 /* المصحف من زاد الخير نفسه (QCF V4)، والتجويد يبدّل مجموعة الألوان فقط: الكلمات وأحجامها لا تتغيّر. */
 test("the mushaf comes from Zad itself, and tajweed only switches the colour palette", async () => {
   const { page, errors, context } = await readerPage();
@@ -1522,24 +1523,6 @@ test("the mushaf comes from Zad itself, and tajweed only switches the colour pal
   }
 });
 
-/* على الآيفون قد تُعاد الصفحة عند الرجوع من تيليغرام: الطلب المعلّق يُستأنف بعد التحميل،
-   فيدخل المستخدم دون أن يضغط الزر من جديد. */
-test("a pending Telegram login resumes after the page reloads", async () => {
-  const nonce = "fedcba9876543210fedcba9876543210";
-  const state = { publicId: "p", code: "ABCD", title: "ختمتي", endDate: "2030-01-01", accessType: "private", organizerId: "org", roundNo: 1,
-    members: [{ id: "سالم", name: "سالم", linked: true }, { id: "org", name: "المشرف", linked: true }],
-    juz: Array.from({ length: 30 }, () => ({ status: "free", ownerId: null })) };
-  const { page, errors, context } = await appPage({
-    storage: { "zad:tglogin": JSON.stringify({ nonce, code: "ABCD", wanted: null, at: Date.now() - 60000 }) },
-    rpc: { get_state: state, finish_tg_login: { ok: true, memberships: [{ code: "ABCD", id: "سالم", name: "سالم" }] } } });
-  await page.goto(`${BASE}/#ABCD`, { waitUntil: "load" });
-  await page.waitForFunction(() => document.querySelectorAll("#app .cell").length >= 30, null, { timeout: 8000 });
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:viewer:ABCD")).id), "سالم");
-  assert.equal(await page.evaluate(() => localStorage.getItem("zad:tglogin")), null, "the pending request is cleared");
-  assert.deepEqual(errors, []);
-  await context.close();
-});
-
 /* «حسابي» في القائمة: الدخول بزر البوت ← رمز هوية من telegram-idp ← جلسة Supabase. الحساب الجديد
    يُسأل بياناته (الاسم مقترح من تيليغرام، وكل الخانات إلزامية)، ثم تظهر الشاشة باسمه وتُضاف
    ختماته، والخروج ينسى الجلسة، والرجوع يغلق الشاشة. */
@@ -1550,8 +1533,7 @@ test("my account signs in with Telegram, asks a new account its details, and sig
     account_tg_start: nonce,
     account_pull: { now: "2026-12-01T00:00:00Z", items: [] },
     account_push: { ok: true, items: [] },
-    get_state: { publicId: "p", code: "ABCD", title: "ختمة العائلة", endDate: "2030-01-01", accessType: "private", organizerId: "org", roundNo: 1,
-      members: [{ id: "سالم", name: "سالم", linked: true }], juz: Array.from({ length: 30 }, () => ({ status: "free", ownerId: null })) } } });
+    khatmah_mine: [{ code: "ABCD", publicId: "p", title: "ختمة العائلة", organizer: false, doneCount: 0, mine: [] }] } });
   const reply = (route, body) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   await context.route(/\/functions\/v1\/telegram-idp\/claim/, route => reply(route, ++claims < 2 ? { ok: false, pending: true }
     : { ok: true, id_token: "header.payload.sig", first: "Salem", last: "", memberships: [{ code: "ABCD", id: "سالم", name: "سالم" }] }));
@@ -1587,10 +1569,8 @@ test("my account signs in with Telegram, asks a new account its details, and sig
     "the leading zero and spaces are dropped and the country code added");
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:account")).refresh_token), "refresh");
   assert.equal(await page.evaluate(() => localStorage.getItem("zad:account-tg")), null, "the pending request is cleared");
-  /* ختماته: يدخلها هذا الجهاز باسمه، وتُضاف إلى «ختماتي»، وتصير الختمة النشطة. */
-  await page.waitForFunction(() => (localStorage.getItem("zad:mine") || "").includes("ختمة العائلة"));
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:viewer:ABCD")).id), "سالم");
-  assert.equal(await page.evaluate(() => localStorage.getItem("zad:last")), "ABCD");
+  /* ختماته من حسابه: أحدثها تصير الختمة النشطة على هذا الجهاز الجديد. */
+  await page.waitForFunction(() => localStorage.getItem("zad:last") === "ABCD", null, { timeout: 5000 });
   await page.click("#zc-out");
   await page.waitForFunction(() => !localStorage.getItem("zad:account"));
   assert.equal(outs, 1);
@@ -1746,24 +1726,6 @@ test("the account's reminders section shows the channel and offers this device's
     "the account list keeps its height in a short window");
   assert.deepEqual(on.errors, []);
   await on.context.close();
-});
-
-/* الاسم المحفوظ على الجهاز يتبع اسم العضو في الختمة كما يعرفه الخادم. */
-test("a member's saved name follows the server after the account name changes", async () => {
-  const state = { publicId: "p", code: "ABCD", title: "ختمتي", endDate: "2030-01-01", accessType: "private", organizerId: "org", roundNo: 1,
-    members: [{ id: "me", name: "سالم العلي", linked: true }, { id: "org", name: "المشرف", linked: true }],
-    juz: Array.from({ length: 30 }, () => ({ status: "free", ownerId: null })) };
-  const { page, errors, context } = await appPage({
-    storage: { "zad:last": "ABCD", "zad:viewer:ABCD": JSON.stringify({ id: "me", name: "سالم" }),
-      "zad:mine": JSON.stringify([{ code: "ABCD", name: "سالم", title: "ختمتي", publicId: "p", at: 1 }]) },
-    rpc: { get_state: state, list_active_khatmahs: [] }
-  });
-  await page.goto(BASE + "/", { waitUntil: "load" });
-  await page.click("#zk-launch-zad");
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem("zad:viewer:ABCD")).name === "سالم العلي", null, { timeout: 3000 });
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:mine"))[0].name), "سالم العلي");
-  assert.deepEqual(errors, []);
-  await context.close();
 });
 
 test("the Google link button covers its pill and every account button shows a press", async () => {

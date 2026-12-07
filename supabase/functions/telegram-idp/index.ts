@@ -49,18 +49,41 @@ export async function signToken(claims: Record<string, unknown>, key: Key) {
   return `${head}.${body}.${b64url(sig)}`;
 }
 
+type Names = { first?: string; last?: string; username?: string };
+async function idToken(chat: number | string, n: Names = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  const name = [n.first, n.last].filter(Boolean).join(" ");
+  return signToken({
+    iss: ISSUER, aud: CLIENT_ID, sub: String(chat), iat: now, exp: now + TOKEN_SECONDS,
+    ...(name ? { name } : {}), ...(n.username ? { preferred_username: n.username } : {}), ...(n.first ? { given_name: n.first } : {}), ...(n.last ? { family_name: n.last } : {}),
+  }, await signingKey());
+}
+async function body(req: Request): Promise<Record<string, string | undefined>> {
+  try { return await req.json(); } catch { return {}; }
+}
+
 async function claim(req: Request) {
-  let input: { nonce?: string; device?: string } = {};
-  try { input = await req.json(); } catch { /**/ }
+  const input = await body(req);
   const r = await rpc("account_tg_claim", { p_nonce: input.nonce ?? null, p_device: input.device ?? null });
   if (!r?.ok) return json({ ok: false, pending: !!r?.pending });
-  const now = Math.floor(Date.now() / 1000);
-  const name = [r.first, r.last].filter(Boolean).join(" ");
-  const token = await signToken({
-    iss: ISSUER, aud: CLIENT_ID, sub: String(r.chat), iat: now, exp: now + TOKEN_SECONDS,
-    ...(name ? { name } : {}), ...(r.username ? { preferred_username: r.username } : {}), ...(r.first ? { given_name: r.first } : {}), ...(r.last ? { family_name: r.last } : {}),
-  }, await signingKey());
-  return json({ ok: true, id_token: token, memberships: r.memberships ?? [] });
+  return json({ ok: true, id_token: await idToken(r.chat, r), memberships: r.memberships ?? [] });
+}
+
+/* الانتقال إلى الحساب بلا خطوات (فترة الانتقال وحدها): جهاز مسجّل على عضوية قديمة مربوطة
+   بتيليغرام ينال رمز هوية صاحبها، فيدخل حسابه أو يُنشأ له. why: none | shared | busy | invalid. */
+async function legacy(req: Request) {
+  const input = await body(req);
+  const r = await rpc("legacy_account_claim", { p_device: input.device ?? null });
+  if (!r?.ok) return json({ ok: false, why: r?.why ?? "none" });
+  return json({ ok: true, id_token: await idToken(r.chat) });
+}
+
+/* زر «افتح زاد الخير» في رسالة البوت يحمل رابط دخول شخصيًا: يُدخل صاحبه حسابه بضغطة. */
+async function link(req: Request) {
+  const input = await body(req);
+  const chat = await rpc("login_link_chat", { p_token: input.token ?? null });
+  if (!chat) return json({ ok: false });
+  return json({ ok: true, id_token: await idToken(chat) });
 }
 
 Deno.serve(async req => {
@@ -82,6 +105,8 @@ Deno.serve(async req => {
     }
     if (path === "/jwks") return json({ keys: (await rpc("idp_keys_public")) ?? [] }, 200, "public, max-age=600");
     if (path === "/claim" && req.method === "POST") return await claim(req);
+    if (path === "/legacy" && req.method === "POST") return await legacy(req);
+    if (path === "/link" && req.method === "POST") return await link(req);
     /* لا دخول بالتحويل عبر هذا المزوّد: الدخول بزر البوت ثم رمز الهوية وحده. */
     if (path === "/authorize" || path === "/token") return json({ error: "unsupported_flow" }, 400);
     return json({ error: "not_found" }, 404);

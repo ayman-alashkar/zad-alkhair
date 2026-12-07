@@ -1,22 +1,34 @@
-/* ===================== لوح الجزء ===================== */
+/* ===================== لوح الجزء ونوافذ العضو ===================== */
 import { act } from "./actions.mjs";
+import { goHome } from "./account.mjs";
 import { rpc, rpcFrom } from "./api.mjs";
 import { appState } from "./app-state.mjs";
 import { JUZ, MOTIV } from "./content.mjs";
-import { ar, esc, norm, plusDays } from "./format.mjs";
-import { cKey, deviceId, isOrganizer, memberOf, orgCode } from "./identity.mjs";
+import { ar, esc, fmtTime, norm, plusDays } from "./format.mjs";
+import { isOrganizer, memberOf } from "./identity.mjs";
 import { boot } from "./bootstrap-hooks.mjs";
+import { khatmahCall, khatmahError } from "./khatmah-api.mjs";
+import { startChannel, startJoin } from "./khatmah-join.mjs";
+import { openMyAccount } from "./my-account.mjs";
 import { assignDialog } from "./organizer.mjs";
+import { arCount } from "./prayer.mjs";
 import { readerLink } from "./reader-links.mjs";
-import { mineByPublicId, zkReplaceHash } from "./session.mjs";
+import { activeKhatmahForget, loadMine, mineForget, zkReplaceHash } from "./session.mjs";
+import { refresh } from "./state-sync.mjs";
 import { BOOK_ICON, closeLayer, modal, toast } from "./ui.mjs";
-import { render } from "./views.mjs";
+import { hourPicker, mineByPublicId, myReminderTime, render } from "./views.mjs";
 export function openSheet(i){
   appState.selected=i;
   const j=appState.state.juz[i];
-  const o=j.ownerId?memberOf(j.ownerId):null, mine=j.ownerId===appState.viewer.id;
+  const o=j.ownerId?memberOf(j.ownerId):null, mine=!!j.ownerId&&j.ownerId===(appState.viewer&&appState.viewer.id);
   let acts="", note="";
-  if(j.status==="free") acts=`<button class="btn green" data-act="take" data-i="${i}">احجز هذا الجزء</button>`
+  /* الزائر: الجزء المتاح يدعوه إلى الانضمام، ويُفتح له بعده مباشرة. */
+  if(!appState.viewer){
+    if(j.status==="free"){ note=appState.peekId?"انضم برمز الختمة لتحجز هذا الجزء.":"انضم إلى الختمة لتحجز هذا الجزء."; acts=`<button class="btn green" id="s-join" data-i="${i}">انضم واحجزه</button>`; }
+    else if(!o) note=j.status==="done"?"تمّت قراءة هذا الجزء.":"هذا الجزء محجوز.";
+    else note=j.status==="done"?`قرأه ${esc(o.name)}.`:`محجوز باسم ${esc(o.name)}.`;
+  }
+  else if(j.status==="free") acts=`<button class="btn green" data-act="take" data-i="${i}">احجز هذا الجزء</button>`
     + (isOrganizer()?`<button class="btn" id="s-assign" data-i="${i}">أسنده إلى مشارك</button>`:"");
   else if(mine&&j.status==="taken") acts=`<button class="btn gold" data-act="done" data-i="${i}">أتممت قراءته</button>
     <button class="btn quiet" data-act="free" data-i="${i}">تراجع عن الحجز</button>`;
@@ -53,67 +65,11 @@ export function openSheet(i){
     </div>`;
   document.getElementById("scrim").onclick=closeLayer;
   document.getElementById("s-close").onclick=closeLayer;
+  const sj=document.getElementById("s-join");
+  if(sj) sj.onclick=()=>{ closeLayer(); if(appState.peekId) askKhatmahCode(i); else startJoin(i); };
   const asg=document.getElementById("s-assign");
   if(asg) asg.onclick=()=>assignDialog(i);
   document.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>act(b.dataset.act,+b.dataset.i,b));
-}
-
-/* رمز المنظّم لأفعال الإشراف: المحفوظ في هذا المتصفح، وإلا يُطلب مرة واحدة.
-   null حين يلغي المنظّم، فيتوقف الفعل دون رسالة خطأ. */
-export async function organizerCode(){
-  return orgCode()||await askOrganizerCode();
-}
-
-/* رمز المنظّم لمن دخل دونه (برابط تيليغرام، أو بعد مسح تخزين المتصفح): يُطلب مرة واحدة
-   فوق النافذة المفتوحة، فلا يضيع ما كتبه المنظّم فيها، ويُحفظ بعد أن تقبله القاعدة. */
-function askOrganizerCode(){
-  return new Promise(resolve=>{
-    const host=document.createElement("div");
-    host.className="modal app-confirm-overlay";
-    host.setAttribute("role","presentation");
-    host.innerHTML=`<div class="frame app-confirm-card" role="dialog" aria-modal="true" aria-labelledby="org-code-title">
-      <div class="display" id="org-code-title" style="font-size:1.4rem">رمز المنظّم</div>
-      <p class="hint" style="margin:.7rem 0 .9rem;line-height:2">دخلت من هذا الجهاز دون رمز المنظّم. اكتبه مرة واحدة ليُحفظ هنا.</p>
-      <div class="field-row"><input id="org-code-input" class="field" type="password" autocomplete="off" placeholder="الرمز الذي اخترته"></div>
-      <div class="actions">
-        <button class="btn gold" data-code-ok>متابعة</button>
-        <button class="btn quiet" data-code-cancel>إلغاء</button>
-      </div>
-    </div>`;
-    document.body.appendChild(host);
-    const input=host.querySelector("#org-code-input");
-    const okBtn=host.querySelector("[data-code-ok]");
-    let settled=false,busy=false;
-    const done=value=>{
-      if(settled) return;
-      settled=true;
-      document.removeEventListener("keydown",onKey,true);
-      host.remove();
-      resolve(value);
-    };
-    const submit=async()=>{
-      if(busy) return;
-      const oc=norm(input.value);
-      if(!oc) return toast("أدخل الرمز");
-      busy=true;okBtn.disabled=true;
-      try{
-        const r=await rpcFrom(okBtn,"sign_in",{p_code:appState.code,p_id:appState.viewer.id,p_name:appState.viewer.name,
-          p_device:deviceId(),p_org_code:oc});
-        if(r&&r.ok){ localStorage.setItem(cKey(),oc); return done(oc); }
-        toast(r&&r.needCode?"الرمز غير صحيح":(r&&r.error)||"تعذّر التحقق");
-      }catch(e){ toast("تعذّر الاتصال"); }
-      finally{ busy=false;okBtn.disabled=false; }
-    };
-    const onKey=e=>{
-      if(e.key==="Escape"){e.preventDefault();done(null);}
-      else if(e.key==="Enter"&&e.target===input){e.preventDefault();submit();}
-    };
-    okBtn.onclick=submit;
-    host.querySelector("[data-code-cancel]").onclick=()=>done(null);
-    host.onclick=e=>{if(e.target===host)done(null);};
-    document.addEventListener("keydown",onKey,true);
-    requestAnimationFrame(()=>input.focus({preventScroll:true}));
-  });
 }
 
 export async function loadPublicKhatmahs(force=false){
@@ -142,6 +98,30 @@ export async function loadPublicKhatmahs(force=false){
   }
 }
 
+/* الختمة الخاصة المتصفَّحة: الانضمام برمزها. يُتحقق أن الرمز لها، ثم تُفتح برمزها ويبدأ الانضمام
+   (ومعه الجزء الذي اختاره إن اختار). */
+export function askKhatmahCode(juz=null){
+  const publicId=appState.peekId,title=appState.state&&appState.state.title||"";
+  modal(`<div class="display" style="font-size:1.35rem">${esc(title)}</div>
+    <p class="hint" style="margin:.55rem 0 1rem">اكتب رمز الختمة، أربعة محارف تأخذها من مشرفها.</p>
+    <div class="field-row"><input id="card-code" class="field codebox" maxlength="4" autocomplete="off" inputmode="text" placeholder="ABCD"></div>
+    <div class="actions"><button class="btn gold" id="card-go">انضم</button><button class="btn quiet" id="card-no">إلغاء</button></div>`);
+  const field=document.getElementById("card-code");
+  const go=async()=>{
+    const c=norm(field.value).toUpperCase();
+    if(c.length!==4) return toast("الرمز أربعة محارف");
+    let matches=false;
+    try{ matches=await rpcFrom(document.getElementById("card-go"),"match_khatmah_code",{p_public_id:publicId,p_code:c}); }
+    catch(e){ return toast("تعذّر التحقق من الرمز"); }
+    if(!matches) return toast("هذا الرمز ليس لهذه الختمة");
+    closeLayer(); zkReplaceHash(c); await boot(); startJoin(juz);
+  };
+  document.getElementById("card-go").onclick=go;
+  document.getElementById("card-no").onclick=closeLayer;
+  field.onkeydown=e=>{ if(e.key==="Enter") go(); };
+  field.focus();
+}
+
 export async function joinKhatmahCard(publicId){
   const item=appState.publicKhatmahs.find(k=>k.publicId===publicId);
   if(!item) return;
@@ -155,26 +135,8 @@ export async function joinKhatmahCard(publicId){
     if(!publicCode) return toast("لم تعد هذه الختمة متاحة");
     zkReplaceHash(String(publicCode).toUpperCase());boot();return;
   }
-  modal(`<div class="display" style="font-size:1.35rem">${esc(item.title)}</div>
-    <p class="hint" style="margin:.55rem 0 1rem">أدخل رمز هذه الختمة للانضمام إليها.</p>
-    <div class="field-row"><input id="card-code" class="field codebox" maxlength="4"
-      autocomplete="off" inputmode="text" placeholder="ABCD"></div>
-    <div class="actions"><button class="btn gold" id="card-go">انضمام</button>
-      <button class="btn quiet" id="card-no">إلغاء</button></div>`);
-  const field=document.getElementById("card-code");
-  const go=async()=>{
-    const c=norm(field.value).toUpperCase();
-    if(c.length!==4) return toast("الرمز أربعة محارف");
-    let matches=false;
-    try{matches=await rpcFrom(document.getElementById("card-go"),"match_khatmah_code",{p_public_id:publicId,p_code:c});}
-    catch(e){return toast("تعذّر التحقق من الرمز");}
-    if(!matches) return toast("هذا الرمز لا يخصّ الختمة المختارة");
-    closeLayer();zkReplaceHash(c);boot();
-  };
-  document.getElementById("card-go").onclick=go;
-  document.getElementById("card-no").onclick=closeLayer;
-  field.onkeydown=e=>{if(e.key==="Enter")go();};
-  field.focus();
+  /* الخاصة: تُتصفَّح دون رمزها، والانضمام إليها برمزها. */
+  zkReplaceHash("p:"+publicId); boot();
 }
 
 export async function historyDialog(){
@@ -182,9 +144,7 @@ export async function historyDialog(){
     <p class="hint" style="margin:.8rem 0">جارٍ جمع ما قرأت عبر دورات هذه الختمة…</p>`);
   let result;
   try{
-    result=await rpc("get_my_history",{
-      p_code:appState.code,p_id:appState.viewer.id,p_device:deviceId()
-    });
+    result=await khatmahCall("khatmah_history",{p_code:appState.code});
   }catch(e){
     modal(`<div class="display" style="font-size:1.35rem">سجلي في هذه الختمة</div>
       <p class="hint" style="margin:.8rem 0 1rem">تعذّر تحميل السجل الآن.</p>
@@ -194,7 +154,7 @@ export async function historyDialog(){
   }
   if(!result||!result.ok){
     modal(`<div class="display" style="font-size:1.35rem">سجلي في هذه الختمة</div>
-      <p class="hint" style="margin:.8rem 0 1rem">${esc(result&&result.error||"تعذّر تحميل السجل")}</p>
+      <p class="hint" style="margin:.8rem 0 1rem">${esc(khatmahError(result))}</p>
       <div class="actions"><button class="btn quiet" id="history-close">إغلاق</button></div>`);
     document.getElementById("history-close").onclick=closeLayer;return;
   }
@@ -217,4 +177,94 @@ export async function historyDialog(){
     <div class="history-rounds">${body}</div>
     <div class="actions"><button class="btn quiet" id="history-close">إغلاق</button></div>`);
   document.getElementById("history-close").onclick=closeLayer;
+}
+
+/* ===================== اسمي في الختمة =====================
+   اسم العضو اسمُ حسابه ويتبعه، إلا إن اختار هنا اسمًا لهذه الختمة وحدها. والفارغ يعيده إلى اسم حسابه. */
+export function renameDialog(){
+  const me=appState.viewer;if(!me) return;
+  const custom=!!(appState.state.me&&appState.state.me.nameCustom);
+  modal(`<div class="display" style="font-size:1.4rem">اسمك في هذه الختمة</div>
+    <p class="hint" style="margin:.6rem 0 1rem">يراه المشاركون بجانب أجزائك. ${custom?"اتركه فارغًا ليعود اسم حسابك.":"هو اسم حسابك، ولك أن تختار غيره لهذه الختمة وحدها."}</p>
+    <div class="field-row"><input id="rn-name" class="field" maxlength="80" value="${esc(me.name)}" autocomplete="off"></div>
+    <div class="actions"><button class="btn gold" id="rn-go">حفظ</button>
+      <button class="btn quiet" id="rn-no">إلغاء</button></div>`);
+  const field=document.getElementById("rn-name"),go=document.getElementById("rn-go");
+  document.getElementById("rn-no").onclick=closeLayer;
+  const save=async()=>{
+    const name=norm(field.value);
+    if(name===me.name) return closeLayer();
+    let r;
+    try{ r=await khatmahCall("khatmah_rename",{p_code:appState.code,p_mid:me.id,p_name:name},go); }
+    catch(e){ return toast(khatmahError(e)); }
+    if(!r||!r.ok) return toast(khatmahError(r));
+    closeLayer(); await refresh(); toast(name?"حُفظ اسمك في الختمة":"عاد اسم حسابك");
+  };
+  go.onclick=save;
+  field.onkeydown=e=>{ if(e.key==="Enter") save(); };
+  field.focus();field.select();
+}
+
+/* ===================== التذكير في الختمة =====================
+   وقت الختمة، أو وقت يختاره العضو لنفسه، أو بلا تذكير. وطريقة الوصول من «حسابي» لأنها لكل ختماته. */
+export function reminderDialog(){
+  const st=appState.state,me=st.me||{},ch=appState.channel;
+  const {h,m,own}=myReminderTime();
+  const mode=me.exempt?"off":own?"own":"default";
+  const opt=(val,label,sub="")=>`<label class="access-option"><input type="radio" name="rm-mode" value="${val}"${mode===val?" checked":""}>
+    <span class="access-option-body"><b>${label}</b>${sub?`<small>${sub}</small>`:""}</span></label>`;
+  const via=ch&&ch.channel?(ch.channel==="push"?"إشعارات التطبيق":"تيليغرام"):"";
+  modal(`<div class="display" style="font-size:1.4rem">التذكير في هذه الختمة</div>
+    <p class="hint" style="margin:.6rem 0 .9rem">يصلك مرة كل يوم ما دام لك جزء لم تُتمّه، بتوقيت بلدك.</p>
+    <div class="access-options rm-options">
+      ${opt("default",`وقت الختمة، ${fmtTime(st.reminderHour,st.reminderMinute??0)}`)}
+      ${opt("own","وقت أختاره")}
+      <div class="rm-own" id="rm-own"${mode==="own"?"":" hidden"}>${hourPicker("rm",own?h:st.reminderHour,own?m:0)}</div>
+      ${opt("off","بلا تذكير","تتابع أجزاءك من التطبيق")}
+    </div>
+    <p class="hint rm-via">${via?`يصلك على ${via}.`:"لم تختر بعد طريقة يصلك بها التذكير."}
+      <button class="kremind-btn" id="rm-via" type="button">${via?"غيّرها":"اختر"}</button></p>
+    <div class="actions"><button class="btn gold" id="rm-go">حفظ</button>
+      <button class="btn quiet" id="rm-no">إلغاء</button></div>`);
+  const pick=()=>document.querySelector('input[name="rm-mode"]:checked')?.value||"default";
+  document.querySelectorAll('input[name="rm-mode"]').forEach(x=>x.onchange=()=>{ document.getElementById("rm-own").hidden=pick()!=="own"; });
+  document.getElementById("rm-no").onclick=closeLayer;
+  document.getElementById("rm-via").onclick=()=>{ closeLayer(); if(via) openMyAccount(); else startChannel(); };
+  document.getElementById("rm-go").onclick=async e=>{
+    const v=pick();
+    const args={p_code:appState.code,p_wants:v!=="off",p_hour:null,p_minute:null};
+    if(v==="own"){ args.p_hour=+document.getElementById("rm-hour").value; args.p_minute=+document.getElementById("rm-min").value; }
+    let r;
+    try{ r=await khatmahCall("khatmah_my_reminder",args,e.currentTarget); }
+    catch(err){ return toast(khatmahError(err)); }
+    if(!r||!r.ok) return toast(khatmahError(r));
+    closeLayer(); await refresh(); toast(v==="off"?"لن يصلك تذكير في هذه الختمة":"حُفظ وقت التذكير");
+  };
+}
+
+/* ===================== مغادرة الختمة ===================== */
+export function leaveDialog(){
+  const mine=appState.state.juz.filter(j=>j.ownerId===appState.viewer.id);
+  const done=mine.filter(j=>j.status==="done").length;
+  const open=mine.length-done;
+  modal(`<div class="display" style="font-size:1.4rem">مغادرة الختمة</div>
+    <p class="hint" style="margin:.7rem 0 .9rem;line-height:2">
+      ستخرج من «${esc(appState.state.title)}» ويتوقّف تذكيرك فيها.</p>
+    ${open?`<p class="warnbox">${arCount(open,"جزء لم تُتمّه سيعود متاحًا","جزءان لم تُتمّهما سيعودان متاحين","أجزاء لم تُتمّها ستعود متاحة","جزءًا لم تُتمّها ستعود متاحة")} لغيرك.</p>`:""}
+    ${done?`<p class="hint" style="margin:0 0 .9rem">وما أتممتَه (${ar(done)} ${done===1?"جزء":"أجزاء"}) يبقى محسوبًا للختمة باسمك.</p>`:""}
+    <p class="hint" style="margin:0 0 1.1rem">ولك أن تعود متى شئت من رابطها، فتجد سجلّك كما تركته.</p>
+    <div class="actions">
+      <button class="btn danger" id="lv-go">غادر الختمة</button>
+      <button class="btn quiet spacer" id="lv-no">بقاء</button></div>`);
+  document.getElementById("lv-no").onclick=closeLayer;
+  document.getElementById("lv-go").onclick=async e=>{
+    let r;
+    try{ r=await khatmahCall("khatmah_leave",{p_code:appState.code},e.currentTarget); }
+    catch(err){ return toast(khatmahError(err)); }
+    if(!r||!r.ok) return toast(khatmahError(r));
+    mineForget(appState.code);
+    activeKhatmahForget(appState.code);
+    toast(r.freed?`غادرتَ الختمة، وتحرّرت ${ar(r.freed)} ${r.freed===1?"جزء":"أجزاء"}`:"غادرتَ الختمة");
+    goHome();
+  };
 }

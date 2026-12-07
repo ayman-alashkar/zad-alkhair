@@ -39,7 +39,7 @@ test("khatmah screens rely on the bottom tabs: no duplicate brand, Quran link or
   assert.doesNotMatch(home,/class="tb-brand"|class="tb-reader"/);
   // The old floating prayer button is gone from the source, not merely hidden.
   assert.doesNotMatch(read("src/home/prayer.mjs")+read("src/home/views.mjs"),/prayer-fab|btn-prayer/);
-  assert.match(read("src/home/views.mjs"),/data-home>صفحة الختمات<\/button>/);
+  assert.match(read("src/home/views.mjs"),/data-home>[^]*?<span>كل الختمات<\/span><\/button>/);
   assert.doesNotMatch(read("src/home/views.mjs"),/data-home>الصفحة الرئيسية</);
   // One pattern everywhere: the rosette, never the old hexagonal lattice on top.
   assert.match(read("src/home/styles.css"),/body::before\{inset:[^}]*zad-rosette\.svg/);
@@ -149,9 +149,3 @@ test("guide pages carry the home menu beside the theme button, sharing the insta
   assert.match(read("src/home/bootstrap.mjs"),/zkArmRootGuard\(\);\n\/\* «تعليمات»/);
 });
 
-test("name matching finds the same name written with or without diacritics and hamzas",async()=>{
-  const {nameScore,similarTo}=await import(path.join(root,"src/home/name-matching.mjs"));
-  assert.equal(nameScore("أيمن الأشقر","ايمن الاشقر"),1);
-  assert.deepEqual(similarTo("محمد",[{id:"a",name:"محمّد"},{id:"b",name:"سالم"}]).map(m=>m.id),["a"]);
-  assert.deepEqual(similarTo("خالد",[{id:"b",name:"سالم"}]),[]);
-});

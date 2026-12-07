@@ -1,15 +1,15 @@
 "use strict";
-/* رمز المشرف الجديد ستة محارف فأكثر، كما يفرض الخادم منذ ترحيل ٢٠٢٦١١٠٤.
-   رمز الختمة يبقى أربعة محارف. */
+/* رمز الختمة يبقى أربعة محارف، وهو في رابطها. ولا رمز للمشرف بعد الختمات بالحساب: المشرف
+   مالك الختمة يعرفه الخادم من جلسته، فلا يُطلب رمز ولا يُرسل. */
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const read=p=>fs.readFileSync(path.join(__dirname,"..",p),"utf8");
 
-test("organizer code needs six characters, matching the server",()=>{
-  const org=read("src/home/organizer.mjs");
-  assert.doesNotMatch(org,/nc\.length<4/);
-  assert.equal((org.match(/nc\.length<6/g)||[]).length,2);
-  assert.match(read("src/home/ui-bindings.mjs"),/oc\.length<6/);
+test("the khatmah code is four characters and no organizer code is asked for or sent",()=>{
+  assert.match(read("src/home/ui-bindings.mjs"),/c\.length!==4/);
+  for(const f of ["src/home/organizer.mjs","src/home/ui-bindings.mjs","src/home/dialogs.mjs","src/home/actions.mjs"]){
+    assert.doesNotMatch(read(f),/orgCode|p_org_code|organizerCode/,f);
+  }
 });

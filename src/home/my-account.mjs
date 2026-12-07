@@ -1,15 +1,12 @@
 /* «حسابي»: شاشة الحساب العام من قائمة «المزيد». الدخول بتيليغرام، والاسم والكنية،
    والخروج والحذف. الحساب للمزامنة فقط؛ كل شيء يعمل دونه.
-   الدخول مثل «ادخل عبر تيليغرام» في الختمات (telegram.mjs): طلب من القاعدة، ثم تأكيد
+   الدخول بتيليغرام: طلب من القاعدة، ثم تأكيد
    بزر في البوت، ثم سؤال القاعدة حتى يصل التأكيد. الطلب المعلّق يُحفظ ليُستأنف إن
    أعاد المتصفح تحميل الصفحة عند العودة من تيليغرام. */
 import { BOT_USERNAME, GOOGLE_CLIENT_ID } from "./config.mjs";
 import { TG_ICON, appConfirm, toast } from "./ui.mjs";
 import { rpc } from "./api.mjs";
 import { deviceId } from "./identity.mjs";
-import { storeMemberships } from "./account.mjs";
-import { activeKhatmahGet, activeKhatmahSet, mineAdd } from "./session.mjs";
-import { ztReadingRender } from "./today.mjs";
 import { esc } from "./format.mjs";
 import { zkArmRootGuard } from "./bootstrap-hooks.mjs";
 import { PHONE_CODES, guessCountry, joinPhone, splitPhone } from "./phone-codes.mjs";
@@ -55,6 +52,21 @@ function stopPolling(){
   }
 }
 
+/* ── الطريق إلى الختمة (khatmah-join.mjs) ──
+   الانضمام والإنشاء يستعملان هذه الشاشة لخطواتهما الناقصة (الدخول، والبيانات، وطريقة وصول
+   التذكير). حين تكتمل خطوة يُسأل readyHook: إن كان للختمة ما تكمله أخذت الشاشة منه، وإلا ظهرت
+   «حسابي» كالعادة. وإغلاق الشاشة بيد المستخدم يلغي ما كان يريده (closeHook). */
+let readyHook=()=>false,closeHook=()=>{},pendingHook=()=>false;
+export function onAccountReady(fn){ readyHook=fn; }
+export function onAccountClose(fn){ closeHook=fn; }
+export function onAccountPending(fn){ pendingHook=fn; }
+/* خطوة ناقصة بعنوان ما يريده المستخدم وسببه: signin أو profile أو channel. */
+export function accountStep(kind,ctx){
+  if(kind==="signin"){ const p=pendingGet(); return p?waitForTelegram(p):showSignedOut(ctx); }
+  if(kind==="profile") return editProfile(accountSession(),true);
+  return showChannelGate(ctx);
+}
+
 /* ── الشاشة ── */
 const screen=()=>document.getElementById("zc-screen");
 export function zcIsOpen(){ const s=screen(); return !!(s&&!s.hidden); }
@@ -72,6 +84,7 @@ export function zcClose(){
   stopPolling();
   s.hidden=true;
   document.body.classList.remove("zc-open");
+  closeHook();
   return true;
 }
 const on=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
@@ -86,6 +99,7 @@ async function signedIn(tokens){
   syncMenu();
   accountSyncReset();
   accountSyncNow();
+  accountChanged();
   return s;
 }
 
@@ -97,18 +111,18 @@ export function openMyAccount(){
   showSignedOut();
 }
 
-function showSignedOut(){
-  show("حسابي",`<div class="zc-hero">
+function showSignedOut(ctx=null){
+  show(ctx?ctx.title:"حسابي",`<div class="zc-hero">
       <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
-      <h3 class="zc-name">حسابك في زاد الخير</h3>
-      <p class="zc-sub">قراءتك وعلاماتك وتفضيلاتك معك على كل أجهزتك</p>
+      <h3 class="zc-name">${ctx?"ادخل بحسابك":"حسابك في زاد الخير"}</h3>
+      <p class="zc-sub">${ctx?esc(ctx.reason):"قراءتك وعلاماتك وتفضيلاتك معك على كل أجهزتك"}</p>
     </div>
     <button class="zc-tg" id="zc-tg" type="button">${TG_ICON}<span>ادخل عبر تيليغرام</span></button>
     <div class="zc-google-wrap">
       <span class="zc-google-face" aria-hidden="true">${GOOGLE_G}<span>ادخل بحساب Google</span></span>
       <div class="zc-google" id="zc-google" aria-label="ادخل بحساب Google"></div>
     </div>
-    <p class="zc-note">كل ميزات زاد الخير تعمل دون حساب، مجانًا ودون إعلانات.<br>والحساب يحفظ علاماتك وتظليلاتك وتعليقاتك وإعدادات المواقيت، فتجدها على كل أجهزتك ولا تُمحى إن غيّرت جهازك.</p>`);
+    <p class="zc-note">${ctx?"حساب واحد لكل ختماتك وتذكيراتك، تجده على كل أجهزتك.":"كل ميزات زاد الخير تعمل دون حساب، مجانًا ودون إعلانات.<br>والحساب يحفظ علاماتك وتظليلاتك وتعليقاتك وإعدادات المواقيت، فتجدها على كل أجهزتك ولا تُمحى إن غيّرت جهازك."}</p>`);
   on("zc-tg",e=>startTelegram(false,e.currentTarget));
   mountGoogle();
 }
@@ -187,7 +201,7 @@ async function finishGoogle(credential,nonce){
   /* العودة من نافذة Google تترك الصفحة على الهاتف فارغة أحيانًا حتى تُحدَّث، فتُحدَّث هي: الجلسة
      محفوظة، و?account يفتح «حسابي» بعد التحميل (نموذج البيانات إن كان الحساب جديدًا). */
   try{ sessionStorage.setItem("zad:account-welcome","1"); }catch(_){ }
-  location.replace(location.pathname+"?account");
+  location.replace(location.pathname+"?account"+location.hash);
 }
 
 async function startTelegram(link=false,button=null){
@@ -217,7 +231,7 @@ function waitForTelegram(p){
     </div>
     <a class="zc-tg" id="zc-open" href="${tgUrl(p.nonce)}" target="_blank" rel="noopener">${TG_ICON}<span>افتح تيليغرام</span></a>
     <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`);
-  on("zc-cancel",()=>{ stopPolling(); pendingClear(); if(p.link&&accountSession()) showAccount(accountSession()); else showSignedOut(); });
+  on("zc-cancel",()=>{ stopPolling(); pendingClear(); if(readyHook()) return; if(p.link&&accountSession()) showAccount(accountSession()); else showSignedOut(); });
   let checking=false;
   const check=async()=>{
     if(checking) return;
@@ -247,33 +261,27 @@ function waitForTelegram(p){
   check();
 }
 
-/* ختمات صاحب الحساب: يدخلها هذا الجهاز باسمه (storeMemberships)، وتُضاف إلى «ختماتي»، وإن لم
-   تكن على الجهاز ختمة مفتوحة صارت أولاها الختمة النشطة، فتظهر بطاقتها في الرئيسية ويفتحها
-   تبويب الختمات مباشرة. */
-async function adoptMemberships(list){
-  if(!Array.isArray(list)||!list.length) return;
-  storeMemberships(list);
-  const active=activeKhatmahGet();
-  const hasActive=!!(active&&localStorage.getItem("zad:viewer:"+active));
-  if(!hasActive) activeKhatmahSet(list[0].code,true);
-  await Promise.all(list.map(async m=>{
-    let st=null;
-    try{ st=await rpc("get_state",{p_code:m.code}); }catch(_){ }
-    mineAdd({code:m.code,name:m.name,title:st&&st.title||"",publicId:st&&st.publicId||null});
-  }));
-  try{ ztReadingRender(); }catch(_){ }
+/* دخول بلا شاشة برمز هوية تيليغرام أصدره الخادم (الانتقال من النظام القديم، أو زر رسالة البوت). */
+export async function accountQuietSignIn(idToken){
+  return signedIn(await accountSignInWithTelegram(idToken));
 }
+
+/* تغيّر صاحب الحساب على هذا الجهاز (دخل، أو ربط تيليغرام فالتحق بعضوياته القديمة، أو خرج):
+   يُعلَن حدثًا، فتتحدّث «ختماتي» والختمة المفتوحة وبطاقة «اليوم» دون أن تعرفها هذه الوحدة. */
+export const ACCOUNT_EVENT="zad:account-changed";
+const accountChanged=()=>{ try{ window.dispatchEvent(new Event(ACCOUNT_EVENT)); }catch(_){ } };
 
 /* رمز تيليغرام ← جلسة Supabase ← الملف. حساب جديد (لا ملف) يُسأل بياناته، والاسم مقترح من تيليغرام. */
 async function finish(r){
   let tokens;
   try{ tokens=await accountSignInWithTelegram(r.id_token); }
   catch(_){ showSignedOut(); return toast("تعذّر الدخول الآن، حاول بعد قليل"); }
-  adoptMemberships(r.memberships);
   const s=await signedIn(tokens);
+  /* دخل ليكمل أمرًا في ختمة: هي تقرّر ما يلزمه بعد الدخول (البيانات لا تُطلب لمجرد إيجاد عضويته). */
+  if(readyHook()) return toast("أهلًا بك");
   if(!s.complete) return editProfile({...s,first:s.first||r.first||"",family:s.family||r.last||""},true);
-  showAccount(s);
   toast("أهلًا بك");
+  showAccount(s);
 }
 
 /* ── ربط طريقة دخول ثانية: تيليغرام وGoogle في حساب واحد، فيُدخل بأيهما. ── */
@@ -284,11 +292,13 @@ function linkError(e){
 async function linkTelegram(r){
   try{ await accountLink(TELEGRAM_PROVIDER_ID,r.id_token); }
   catch(e){ showAccount(accountSession()); return linkError(e); }
-  adoptMemberships(r.memberships);
+  accountChanged();
   let me=null;
   try{ me=await accountRpc("account_me"); }catch(_){ }
-  showAccount(accountSave(null,me));
+  const s=accountSave(null,me);
   toast("رُبط تيليغرام بحسابك");
+  if(readyHook()) return;
+  showAccount(s);
 }
 async function linkGoogle(credential,nonce){
   googleAt=Date.now();
@@ -296,7 +306,7 @@ async function linkGoogle(credential,nonce){
   catch(e){ return linkError(e); }
   /* كما بعد الدخول بـGoogle: تُحدَّث الصفحة وتُفتح «حسابي». */
   try{ sessionStorage.setItem("zad:account-welcome","linked-google"); }catch(_){ }
-  location.replace(location.pathname+"?account");
+  location.replace(location.pathname+"?account"+location.hash);
 }
 
 /* بيانات الحساب: الاسم والكنية والميلاد والجنس والجنسية والهاتف، كلها إلزامية، والزر لا يعمل حتى تُملأ. */
@@ -417,8 +427,8 @@ async function fillReminders(){
   if(!ch||!document.body.contains(box)) return;
   const env=pushEnvironment();
   const here=await pushSubscribedHere();
-  /* من لم يربط تيليغرام فإشعارات التطبيق قناته، ولو لم يغيّر الاختيار. */
-  const push=ch.notify_via==="push"||!ch.telegram;
+  /* الخيار كما اختاره صاحبه. ومن اختار تيليغرام ولم يربطه يُقال له كيف يربطه. */
+  const push=ch.notify_via==="push";
   /* سطر صغير تحت الخيارين، كسطر اسم المستخدم في «طرق الدخول»: يقول ما يلزم للخيار المختار. */
   let line="";
   if(push){
@@ -426,7 +436,7 @@ async function fillReminders(){
     else if(env==="ask"||env==="granted") line='<button class="zc-n-link" id="zc-n-on" type="button">فعّل إشعارات التطبيق على هذا الجهاز</button>';
     else line=esc(DEVICE_NOTES[env]||"")+(env==="ios-browser"?' <a href="/install/">طريقة التثبيت</a>':"");
   }else if(!ch.telegram){
-    line="اربط حسابك بتيليغرام من «طرق الدخول» أدناه.";
+    line="اربط حسابك بتيليغرام أولًا: من «طرق الدخول» أدناه، اضغط «ربط» بجانب Telegram.";
   }
   const opt=(val,label,checked)=>`<label class="zc-seg-opt"><input type="radio" name="zc-via" value="${val}"${checked?" checked":""}><span>${label}</span></label>`;
   box.innerHTML=`<p class="zc-section">التذكيرات</p>
@@ -445,6 +455,44 @@ async function fillReminders(){
     fillReminders();
   });
 }
+/* ── طريقة وصول التذكير، قبل الانضمام إلى ختمة أو إنشائها ──
+   خياران بحسب الجهاز: إشعارات التطبيق، وتيليغرام (يُربط بالحساب نفسه فيصير قناته في كل ختماته).
+   الأسهل على الجهاز أولًا: على أندرويد والحاسب الإشعارات بضغطة، وعلى الآيفون في المتصفح أو في
+   متصفح داخلي تيليغرام، لأن الإشعارات تحتاج هناك إلى تثبيت التطبيق أو فتح المتصفح. وإذن
+   الإشعارات لا يُطلب إلا بضغطة هذا الزر. */
+const GATE_NOTES={
+  "in-app":"لتصلك إشعارات التطبيق افتح هذه الصفحة في المتصفح: من زر القائمة اختر «فتح في المتصفح».",
+  "ios-browser":"لتصلك إشعارات التطبيق على الآيفون ثبّت زاد الخير أولًا: اضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية»، وافتحه من هناك.",
+  unsupported:"هذا المتصفح لا يدعم الإشعارات.",
+  denied:"الإشعارات ممنوعة في هذا المتصفح. اسمح بها من إعدادات الموقع، ثم اضغط «أعد المحاولة»."
+};
+async function showChannelGate(ctx){
+  const env=pushEnvironment();
+  const push=await pushAvailable();
+  const ready=push&&(env==="ask"||env==="granted");
+  const tg=`<button class="zc-tg" id="zc-g-tg" type="button">${TG_ICON}<span>${ready?"تيليغرام بدلًا منها":"تيليغرام"}</span></button>`;
+  const on1=ready?`<button class="zt-btn zc-g-push" id="zc-g-push" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS.bell}</svg><span>فعّل إشعارات التطبيق</span></button>`:"";
+  const note=push&&!ready&&GATE_NOTES[env]?`<p class="zc-note zc-g-note">${esc(GATE_NOTES[env])}${env==="denied"?' <button class="zc-n-link" id="zc-g-retry" type="button">أعد المحاولة</button>':""}</p>`:"";
+  show(ctx.title,`<div class="zc-hero">
+      <span class="zc-icon zc-bell" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS.bell}</svg></span>
+      <h3 class="zc-name">كيف يصلك التذكير؟</h3>
+      <p class="zc-sub">${esc(ctx.reason)}</p>
+    </div>
+    ${on1}${tg}${note}
+    <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`);
+  on("zc-cancel",zcClose);
+  on("zc-g-tg",e=>startTelegram(true,e.currentTarget));
+  on("zc-g-retry",()=>showChannelGate(ctx));
+  on("zc-g-push",async e=>{
+    const done=holdBusy(e.currentTarget);
+    const r=await pushEnable();
+    done();
+    if(r.ok){ toast("فُعّلت إشعارات التطبيق"); if(!readyHook()) showChannelGate(ctx); return; }
+    if(r.reason==="denied") return showChannelGate(ctx);
+    if(r.reason!=="dismissed") toast("تعذّر التفعيل الآن، جرّب تيليغرام");
+  });
+}
+
 async function enableHere(button){
   const done=holdBusy(button);
   const r=await pushEnable();
@@ -511,7 +559,7 @@ async function refreshAccount(s){
   try{ me=await accountRpc("account_me"); }
   catch(e){
     /* الجلسة أُلغيت من جهاز آخر أو حُذف الحساب: accountRpc نسي الجلسة. */
-    if(!accountSession()){ accountSyncReset(); syncMenu(); if(document.getElementById("zc-out")){ showSignedOut(); toast("خرجت من حسابك على هذا الجهاز"); } }
+    if(!accountSession()){ accountSyncReset(); syncMenu(); accountChanged(); if(document.getElementById("zc-out")){ showSignedOut(); toast("خرجت من حسابك على هذا الجهاز"); } }
     return;
   }
   if(!me) return;
@@ -531,8 +579,10 @@ function editProfile(s,first=false,focus=true){
     let ok=false;
     try{ ok=await accountRpc("account_set_profile",{p_first:v.first,p_family:v.family,p_birth:v.birth,p_gender:v.gender,p_nationality:v.nationality,p_phone:v.phone}); }catch(_){ }
     if(!ok) return toast("تعذّر الحفظ الآن");
-    showAccount(accountSave(null,{first_name:v.first,family_name:v.family,birth_date:v.birth,gender:v.gender,nationality:v.nationality,phone:v.phone,complete:true,providers:s.providers}));
+    const saved=accountSave(null,{first_name:v.first,family_name:v.family,birth_date:v.birth,gender:v.gender,nationality:v.nationality,phone:v.phone,complete:true,providers:s.providers});
     toast("حُفظ");
+    if(readyHook()) return;
+    showAccount(saved);
   },focus);
 }
 
@@ -541,17 +591,30 @@ async function signOut(s,everywhere){
   /* لا تصل هذا الجهاز تذكيرات حساب خرج منه. ثم يخرج ولو تعذّر الاتصال: الجلسة تُنسى هنا. */
   await pushDisableHere();
   await accountSignOut(everywhere);
-  accountSyncReset(); syncMenu(); showSignedOut();
+  accountSyncReset(); syncMenu(); accountChanged(); showSignedOut();
   toast("خرجت من حسابك");
 }
 
 async function deleteAccount(s){
-  if(!await appConfirm("يُحذف حسابك وما حُفظ فيه نهائيًا. ختماتك لا تتأثر.",{title:"حذف الحساب",ok:"حذف",danger:true})) return;
+  /* ما يحدث لمشاركاته يُقال باسم ختماته: تنتهي، ويبقى ما أتمّه باسمه. */
+  let titles=[];
+  try{ const mine=await accountRpc("khatmah_mine"); titles=(Array.isArray(mine)?mine:[]).filter(k=>!k.organizer).map(k=>k.title); }catch(_){ }
+  const where=titles.length===1?`في ختمة «${titles[0]}»`:titles.length===2?`في ختمتَي «${titles[0]}» و«${titles[1]}»`:titles.length?`في ${titles.length} ختمات`:"";
+  const note=where?`يُحذف حسابك وما حُفظ فيه نهائيًا، وتنتهي مشاركتك ${where}: تعود الأجزاء التي لم تُتمّها متاحة لغيرك، وتبقى الأجزاء التي أتممت قراءتها مقرونة باسمك.`
+    :"يُحذف حسابك وما حُفظ فيه نهائيًا.";
+  if(!await appConfirm(note,{title:"حذف الحساب",ok:"حذف",danger:true})) return;
   let ok=false;
-  await pushDisableHere();
   try{ ok=await accountDelete(); }catch(_){ return toast("تعذّر الحذف الآن"); }
+  if(ok&&ok.owner){
+    const t=ok.owner;
+    const which=t.length===1?`ختمة «${t[0]}»`:t.length?`${t.length===2?"ختمتَي":"ختمات"} ${t.map(x=>`«${x}»`).join(" و")}`:"ختمة في زاد الخير";
+    return appConfirm(`أنت مشرف ${which}، وإدارتها تحتاج إلى حسابك.
+
+انقل الإشراف إلى مشارك آخر، أو أنهِ الختمة، من «إدارة الختمة». ثم تستطيع حذف حسابك.`,{title:"لا يُحذف حسابك الآن",ok:"حسنًا",cancel:"إغلاق"});
+  }
   if(!ok) return toast("تعذّر الحذف الآن");
-  await accountSignOut(false); accountSyncReset(); syncMenu(); showSignedOut();
+  await Promise.resolve(pushDisableHere()).catch(()=>{});
+  await accountSignOut(false); accountSyncReset(); syncMenu(); accountChanged(); showSignedOut();
   toast("حُذف الحساب");
 }
 
@@ -576,7 +639,7 @@ export function initMyAccount(){
   /* ?account: بعد الدخول بـGoogle (finishGoogle) تُفتح «حسابي» مباشرة. */
   if(new URLSearchParams(location.search).has("account")){
     history.replaceState(history.state,"",location.pathname+location.hash);
-    openMyAccount();
+    if(!pendingHook()) openMyAccount();
     let welcome=false;
     try{ welcome=sessionStorage.getItem("zad:account-welcome"); sessionStorage.removeItem("zad:account-welcome"); }catch(_){ }
     if(welcome==="linked-google") toast("رُبط Google بحسابك");
