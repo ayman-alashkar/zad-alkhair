@@ -12,7 +12,7 @@ Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service-key");
 const { appLink, codeFromUrl, navRows, readerLink } = await import("./links.ts");
 const { sendMessage } = await import("./telegram.ts");
 const { loginToken, rpc } = await import("./supabase.ts");
-const { ar, esc, JUZ } = await import("./text.ts");
+const { ar, esc, inboxText, JUZ } = await import("./text.ts");
 
 Deno.test("links: app, reader and the two message buttons", () => {
   assertEquals(appLink(), "https://zad-alkhair.net/");
@@ -184,4 +184,10 @@ Deno.test("deliver: an account's copy goes to the inbox in full, and Telegram st
     await deliver({ channel: "telegram", chatId: 9 }, () => Promise.resolve({ ok: true, blocked: false }), { title: "t", body: "b" }, "", { kind: "reminder", code: "abcd" });
     assertEquals(rpcs.length, 0);
   } finally { globalThis.fetch = real; }
+});
+
+Deno.test("inboxText: the Telegram message without its header, tags or Telegram-only question, links kept", () => {
+  const html = `🕌 <b>زاد الخير</b> — اليوم آخر يوم\n\nالسلام عليكم يا <b>سالم &amp; أهله</b>\n\n• الجزء ١٢\n  📖 من <a href="https://x.test/quran-read/?juz=12&amp;k=AB">هنا</a>\n\n\n\nآخر\n\nــــــ\nهل صادفت آية؟`;
+  assertEquals(inboxText(html, "ــــــ"),
+    "السلام عليكم يا سالم & أهله\n\n• الجزء ١٢\n  📖 من [[هنا|https://x.test/quran-read/?juz=12&k=AB]]\n\nآخر");
 });

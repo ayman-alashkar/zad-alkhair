@@ -1910,9 +1910,10 @@ body.zk-launch-open .kjoin{display:none}
 @media (prefers-reduced-motion:reduce){.zn-detail{animation:none}}
 .zn-icon-lg{width:54px;height:54px;border-radius:50% 50% 18px 18px}
 .zn-icon-lg svg{width:26px;height:26px}
-.zn-meta-detail{margin:4px 0 0;width:100%;flex-wrap:wrap;font-size:12.5px}
+.zn-meta-detail{margin:4px 0 0;width:100%;flex-direction:column;align-items:flex-start;gap:2px;font-size:12.5px}
+.zn-lead{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
 .zn-meta-detail .zn-time{margin-inline-start:0}
-.zn-meta-detail .zn-kind~.zn-time::before,.zn-meta-detail .zn-where~.zn-time::before{content:"·";margin-inline-end:6px;color:var(--zt-muted)}
+.zn-link{color:var(--zt-gold);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .zn-detail-title{margin:0;font-size:19px;font-weight:700;line-height:1.7;overflow-wrap:anywhere}
 .zn-detail-body{margin:0;font-size:15px;line-height:2;white-space:pre-line;overflow-wrap:anywhere}
 .zn-detail-actions{margin-top:4px}

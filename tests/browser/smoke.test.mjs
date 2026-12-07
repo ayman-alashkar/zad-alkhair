@@ -1845,7 +1845,8 @@ test("notifications: a red dot for news, short cards by day, a tap shows it in f
   const ID = n => `00000000-0000-4000-8000-00000000000${n}`;
   const items = [
     { id: ID(1), kind: "message", code: "abcdef", khatmahTitle: "ختمة العائلة", title: "ختمة العائلة", body: "السلام عليكم،\nنرجو إنهاء الأجزاء قبل الجمعة.", at: ago(5 * 60e3), read: false },
-    { id: ID(2), kind: "reminder", code: "abcdef", khatmahTitle: "ختمة العائلة", title: "جزؤك اليوم", body: "الجزء ١٢ ينتظرك.", at: ago(3 * 3600e3), read: true },
+    { id: ID(2), kind: "reminder", code: "abcdef", khatmahTitle: "ختمة العائلة", title: "تذكير بالجزء ١٢",
+      body: "السلام عليكم يا سالم\n\n• الجزء ١٢\n  📖 يمكنكم قراءة هذا الجزء من [[هنا|https://elsewhere.example/quran-read/?juz=12]]", at: ago(3 * 3600e3), read: true },
     { id: ID(3), kind: "ended", code: "zzzzzz", khatmahTitle: "ختمة رمضان", title: "انتهت ختمة رمضان", body: "شكرًا لكل من شارك.", at: ago(30 * 3600e3), read: true }
   ];
   const reads = [], deletes = [];
@@ -1888,6 +1889,14 @@ test("notifications: a red dot for news, short cards by day, a tap shows it in f
   assert.ok(reads.includes(ID(1)), "reading it marks it read");
   await app.page.click("#zn-back");
   await app.page.waitForSelector(".zn-card.zn-message:not(.is-new)");
+  /* التذكير بنصّ تيليغرام: البطاقة بلا علامات الرابط، والرابط في الإشعار كاملًا داخل التطبيق. */
+  assert.doesNotMatch(await app.page.innerText(".zn-card.zn-reminder .zn-text"), /\[\[|elsewhere/);
+  await app.page.click(".zn-card.zn-reminder");
+  await app.page.waitForSelector(".zn-detail .zn-link");
+  assert.equal(await app.page.getAttribute(".zn-detail .zn-link", "href"), "/quran-read/?juz=12", "links stay on this site");
+  await app.page.waitForTimeout(750); /* حماية الضغطة المزدوجة على زر الرجوع نفسه */
+  await app.page.click("#zn-back");
+  await app.page.waitForSelector(".zn-card.zn-reminder");
   /* «انتهت»: لا زر لفتح ختمة، والحذف يعيد إلى القائمة بدونها. */
   await app.page.click(".zn-card.zn-ended");
   await app.page.waitForSelector(".zn-detail");

@@ -1955,9 +1955,10 @@ body.zk-launch-open .kjoin{display:none}
 @media (prefers-reduced-motion:reduce){.zn-detail{animation:none}}
 .zn-icon-lg{width:54px;height:54px;border-radius:50% 50% 18px 18px}
 .zn-icon-lg svg{width:26px;height:26px}
-.zn-meta-detail{margin:4px 0 0;width:100%;flex-wrap:wrap;font-size:12.5px}
+.zn-meta-detail{margin:4px 0 0;width:100%;flex-direction:column;align-items:flex-start;gap:2px;font-size:12.5px}
+.zn-lead{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
 .zn-meta-detail .zn-time{margin-inline-start:0}
-.zn-meta-detail .zn-kind~.zn-time::before,.zn-meta-detail .zn-where~.zn-time::before{content:"·";margin-inline-end:6px;color:var(--zt-muted)}
+.zn-link{color:var(--zt-gold);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .zn-detail-title{margin:0;font-size:19px;font-weight:700;line-height:1.7;overflow-wrap:anywhere}
 .zn-detail-body{margin:0;font-size:15px;line-height:2;white-space:pre-line;overflow-wrap:anywhere}
 .zn-detail-actions{margin-top:4px}
@@ -7297,11 +7298,33 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     ended: '<circle cx="12" cy="12" r="8.5"/><path d="M9 12h6"/>',
     share: '<path d="M5 17.5V11a4 4 0 0 1 4-4M13 17.5V11a4 4 0 0 1 4-4"/><path d="M5 17.5h4v-4H5zM13 17.5h4v-4h-4z"/>'
   };
-  var KIND_LABEL = { reminder: "تذكير", done_part: "أتممت جزءًا", message: "", done_khatmah: "اكتملت الختمة", new_round: "ختمة جديدة", ended: "انتهت الختمة", share: "خاطرة" };
+  var KIND_LABEL = { reminder: "تذكير", done_part: "أتممت جزءًا", message: "", done_khatmah: "اكتملت الختمة", new_round: "ختمة جديدة", ended: "إلغاء ختمة", share: "خاطرة" };
   var titleOf2 = (n) => n.kind === "message" && n.khatmahTitle && n.title === n.khatmahTitle ? `رسالة من ختمة «${n.khatmahTitle}»` : n.title;
   var whereOf = (n) => n.khatmahTitle && !titleOf2(n).includes(n.khatmahTitle) ? n.khatmahTitle : "";
+  var LINK = /\[\[([^|\]]*)\|([^\]]*)\]\]/g;
+  var plain = (t) => String(t || "").replace(LINK, "$1");
+  function rich(t) {
+    let out = "", at = 0;
+    for (const m of String(t || "").matchAll(LINK)) {
+      out += esc(t.slice(at, m.index));
+      let href = "";
+      try {
+        const u = new URL(m[2], location.href);
+        href = u.pathname + u.search + u.hash;
+      } catch (_) {
+      }
+      out += href ? `<a class="zn-link" href="${esc(href)}">${esc(m[1])}</a>` : esc(m[1]);
+      at = m.index + m[0].length;
+    }
+    return out + esc(String(t || "").slice(at));
+  }
   var iconOf = (n) => `<svg viewBox="0 0 24 24">${ICON[n.kind] || ICON.reminder}</svg>`;
   function meta(n, long) {
+    if (long) {
+      const kind2 = KIND_LABEL[n.kind] || "", where2 = whereOf(n);
+      const lead2 = [kind2 && `<span class="zn-kind">${esc(kind2)}</span>`, where2 && `<span class="zn-where">${esc(where2)}</span>`].filter(Boolean).join('<span class="zn-sep" aria-hidden="true">·</span>');
+      return `${lead2 ? `<span class="zn-lead">${lead2}</span>` : ""}<time class="zn-time" datetime="${esc(n.at)}">${esc(`${dateOf(n.at)}، ${clock(n.at)}`)}</time>`;
+    }
     const where = whereOf(n);
     const kind = KIND_LABEL[n.kind] || "";
     const lead = [kind && `<span class="zn-kind">${esc(kind)}</span>`, where && `<span class="zn-where">${esc(where)}</span>`].filter(Boolean).join('<span class="zn-sep" aria-hidden="true">·</span>');
@@ -7314,7 +7337,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     <span class="zn-main">
       <span class="zn-meta">${meta(n, false)}</span>
       <span class="zn-title">${esc(titleOf2(n))}</span>
-      ${n.body ? `<span class="zn-text">${esc(n.body)}</span>` : ""}
+      ${n.body ? `<span class="zn-text">${esc(plain(n.body))}</span>` : ""}
     </span>
     ${n.read ? "" : '<span class="zn-new" aria-label="لم يُقرأ"></span>'}
   </button>`;
@@ -7408,7 +7431,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       <span class="zn-icon zn-icon-lg" aria-hidden="true">${iconOf(n)}</span>
       <p class="zn-meta zn-meta-detail">${meta(n, true)}</p>
       <h3 class="zn-detail-title">${esc(titleOf2(n))}</h3>
-      ${n.body ? `<p class="zn-detail-body">${esc(n.body)}</p>` : ""}
+      ${n.body ? `<p class="zn-detail-body">${rich(n.body)}</p>` : ""}
     </article>
     <div class="zt-actions zn-detail-actions">
       ${canOpen ? `<button class="zt-btn" id="zn-open" type="button">افتح الختمة</button>` : ""}

@@ -8,7 +8,7 @@ import { deliver, khatmahTopic } from "../_shared/deliver.ts";
 import { appLink, navRows, readerLink } from "../_shared/links.ts";
 import { loginToken, rpc } from "../_shared/supabase.ts";
 import { pause, sendMessage } from "../_shared/telegram.ts";
-import { ar, esc, JUZ } from "../_shared/text.ts";
+import { ar, esc, JUZ, inboxText } from "../_shared/text.ts";
 
 /* توقيت من لا توقيت له في حسابه (الأعضاء القدامى). */
 const APP_TIME_ZONE = Deno.env.get("APP_TIME_ZONE") ?? "Asia/Damascus";
@@ -197,7 +197,7 @@ Deno.serve(async (req) => {
     const text = group.daysLeft < 0 ? overdue(group)
       : group.daysLeft <= 1 ? lastDay(group) : daily(group);
     const result = await deliver(group, chat => send(chat, text, group.code), reminderPush(group), khatmahTopic(group.code),
-      { kind: "reminder", code: group.code, key: `reminder:${group.code}` });
+      { kind: "reminder", code: group.code, body: inboxText(text), key: `reminder:${group.code}` });
     if (result.ok) sent++;
     else if (result.permanent) blocked++;
     else failed++;

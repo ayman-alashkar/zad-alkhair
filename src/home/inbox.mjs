@@ -79,13 +79,34 @@ const ICON={
   ended:'<circle cx="12" cy="12" r="8.5"/><path d="M9 12h6"/>',
   share:'<path d="M5 17.5V11a4 4 0 0 1 4-4M13 17.5V11a4 4 0 0 1 4-4"/><path d="M5 17.5h4v-4H5zM13 17.5h4v-4h-4z"/>'
 };
-const KIND_LABEL={reminder:"تذكير",done_part:"أتممت جزءًا",message:"",done_khatmah:"اكتملت الختمة",new_round:"ختمة جديدة",ended:"انتهت الختمة",share:"خاطرة"};
+const KIND_LABEL={reminder:"تذكير",done_part:"أتممت جزءًا",message:"",done_khatmah:"اكتملت الختمة",new_round:"ختمة جديدة",ended:"إلغاء ختمة",share:"خاطرة"};
 /* رسالة المشرف عنوانها المحفوظ اسم ختمتها: تُعرض «رسالة من ختمة «…»». */
 const titleOf=n=>n.kind==="message"&&n.khatmahTitle&&n.title===n.khatmahTitle?`رسالة من ختمة «${n.khatmahTitle}»`:n.title;
 /* اسم الختمة في السطر الأعلى إلا إن كان في العنوان. */
 const whereOf=n=>n.khatmahTitle&&!titleOf(n).includes(n.khatmahTitle)?n.khatmahTitle:"";
+/* نصّ الإشعار: الروابط [[النص|الرابط]] (روابط المصحف في رسائل التذكير) تُفتح داخل التطبيق دائمًا:
+   يُؤخذ من الرابط مساره فقط على هذا الموقع. وفي البطاقة القصيرة يبقى نصّها وحده. */
+const LINK=/\[\[([^|\]]*)\|([^\]]*)\]\]/g;
+const plain=t=>String(t||"").replace(LINK,"$1");
+function rich(t){
+  let out="",at=0;
+  for(const m of String(t||"").matchAll(LINK)){
+    out+=esc(t.slice(at,m.index));
+    let href="";
+    try{ const u=new URL(m[2],location.href); href=u.pathname+u.search+u.hash; }catch(_){ }
+    out+=href?`<a class="zn-link" href="${esc(href)}">${esc(m[1])}</a>`:esc(m[1]);
+    at=m.index+m[0].length;
+  }
+  return out+esc(String(t||"").slice(at));
+}
 const iconOf=n=>`<svg viewBox="0 0 24 24">${ICON[n.kind]||ICON.reminder}</svg>`;
 function meta(n,long){
+  if(long){
+    const kind=KIND_LABEL[n.kind]||"",where=whereOf(n);
+    const lead=[kind&&`<span class="zn-kind">${esc(kind)}</span>`,where&&`<span class="zn-where">${esc(where)}</span>`].filter(Boolean)
+      .join('<span class="zn-sep" aria-hidden="true">·</span>');
+    return `${lead?`<span class="zn-lead">${lead}</span>`:""}<time class="zn-time" datetime="${esc(n.at)}">${esc(`${dateOf(n.at)}، ${clock(n.at)}`)}</time>`;
+  }
   const where=whereOf(n);
   const kind=KIND_LABEL[n.kind]||"";
   const lead=[kind&&`<span class="zn-kind">${esc(kind)}</span>`,where&&`<span class="zn-where">${esc(where)}</span>`].filter(Boolean)
@@ -99,7 +120,7 @@ function card(n){
     <span class="zn-main">
       <span class="zn-meta">${meta(n,false)}</span>
       <span class="zn-title">${esc(titleOf(n))}</span>
-      ${n.body?`<span class="zn-text">${esc(n.body)}</span>`:""}
+      ${n.body?`<span class="zn-text">${esc(plain(n.body))}</span>`:""}
     </span>
     ${n.read?"":'<span class="zn-new" aria-label="لم يُقرأ"></span>'}
   </button>`;
@@ -170,7 +191,7 @@ function paintDetail(){
       <span class="zn-icon zn-icon-lg" aria-hidden="true">${iconOf(n)}</span>
       <p class="zn-meta zn-meta-detail">${meta(n,true)}</p>
       <h3 class="zn-detail-title">${esc(titleOf(n))}</h3>
-      ${n.body?`<p class="zn-detail-body">${esc(n.body)}</p>`:""}
+      ${n.body?`<p class="zn-detail-body">${rich(n.body)}</p>`:""}
     </article>
     <div class="zt-actions zn-detail-actions">
       ${canOpen?`<button class="zt-btn" id="zn-open" type="button">افتح الختمة</button>`:""}
