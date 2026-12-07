@@ -1135,6 +1135,23 @@ test("an account deleted on another device signs this one out instead of asking 
   await context.close();
 });
 
+test("each account on a device sends its own time zone, so its reminder comes at its own hour", async () => {
+  const { page, errors, context } = await appPage({ storage: { ...ACCOUNT },
+    rpc: { account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] }, khatmah_mine: [], list_active_khatmahs: [] } });
+  const zones = [];
+  await context.route(/\/rpc\/account_time_zone/, route => { zones.push(JSON.parse(route.request().postData()).p_tz); route.fulfill(json(true)); });
+  /* حساب سابق على هذا الجهاز أرسل التوقيت نفسه (المفتاح القديم للجهاز كله) */
+  await context.addInitScript(() => localStorage.setItem("zad:account-zone", Intl.DateTimeFormat().resolvedOptions().timeZone));
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  await page.waitForFunction(() => !!localStorage.getItem("zad:account-zone:u-me"), null, { timeout: 5000 });
+  assert.equal(zones.length, 1, "this account's zone is sent");
+  await page.reload({ waitUntil: "load" });
+  await page.waitForTimeout(800);
+  assert.equal(zones.length, 1, "and only once");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 /* زر «افتح زاد الخير» في رسالة البوت يُدخل صاحبه حسابه بضغطة، والرمز لا يبقى في العنوان. */
 test("the bot's «open» button signs its owner into the account in one tap", async () => {
   const token = "ab".repeat(18);

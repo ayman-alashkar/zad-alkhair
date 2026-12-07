@@ -4770,6 +4770,7 @@ body.zk-launch-open .kjoin{display:none}
     accountSyncReset();
     accountSyncNow();
     accountChanged();
+    syncDevice();
     return s;
   }
   function openMyAccount() {
@@ -5278,15 +5279,16 @@ body.zk-launch-open .kjoin{display:none}
       zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
     } catch (_) {
     }
+    const key = `${ZONE_KEY}:${s.user_id}`;
     let saved = "";
     try {
-      saved = localStorage.getItem(ZONE_KEY) || "";
+      saved = localStorage.getItem(key) || "";
     } catch (_) {
     }
     if (!zone || zone === saved) return;
     accountRpc("account_time_zone", { p_tz: zone }).then((ok) => {
       if (ok) try {
-        localStorage.setItem(ZONE_KEY, zone);
+        localStorage.setItem(key, zone);
       } catch (_) {
       }
     }).catch(() => {
@@ -5379,6 +5381,7 @@ body.zk-launch-open .kjoin{display:none}
       }
       const saved = accountSave(null, { first_name: v.first, family_name: v.family, birth_date: v.birth, gender: v.gender, nationality: v.nationality, phone: v.phone, complete: true, providers: s.providers });
       toast("حُفظ");
+      syncDevice();
       if (readyHook()) return;
       showAccount(saved);
     }, focus);
