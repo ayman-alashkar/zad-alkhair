@@ -1652,9 +1652,13 @@ test("my account signs in with Telegram, asks a new account its details, and sig
   await page.waitForFunction(() => localStorage.getItem("zad:last") === "ABCD", null, { timeout: 5000 });
   await page.evaluate(() => Object.defineProperty(navigator, "credentials", { configurable: true,
     value: { preventSilentAccess: () => { window.__noSilent = true; return Promise.resolve(); } } }));
+  /* ما يخص صاحب الحساب على الجهاز يُمحى بالخروج، وإعدادات الجهاز تبقى */
+  await page.evaluate(() => { localStorage.setItem("zad:qcf4:page-bookmarks", "[5]"); localStorage.setItem("zad:hafiz-words", "{\"1:1:1\":1}"); localStorage.setItem("zad:qcf4:theme", "dark"); });
   await page.click("#zc-out");
   await page.waitForFunction(() => !localStorage.getItem("zad:account"));
   assert.equal(outs, 1);
+  assert.deepEqual(await page.evaluate(() => [localStorage.getItem("zad:qcf4:page-bookmarks"), localStorage.getItem("zad:hafiz-words"), localStorage.getItem("zad:qcf4:theme")]),
+    [null, null, "dark"], "a shared phone keeps nothing of the account that left it");
   await page.waitForFunction(() => window.__noSilent === true, null, { timeout: 2000 });
   await page.waitForSelector("#zc-tg");
   await page.goBack();

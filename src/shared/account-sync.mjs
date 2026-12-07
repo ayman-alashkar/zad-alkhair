@@ -149,6 +149,17 @@ function stateFor(session){
 const saveState=s=>{ try{ localStorage.setItem(STATE_KEY,JSON.stringify(s)); }catch(_){ } };
 export function accountSyncReset(){ try{ localStorage.removeItem(STATE_KEY); }catch(_){ } }
 
+/* الخروج من الحساب: ما يخص صاحبه (مواضع القراءة، وتقدّم الأجزاء، وآخر الزيارات، والعلامات، والتظليل،
+   ومفضلة التلاوة وآخرها) يُمحى من الجهاز، ويبقى في حسابه ويعود حين يدخل. فالهاتف الذي تتشاركه
+   العائلة لا يُدمج فيه ما لواحد في حساب من يدخل بعده. وتبقى إعدادات الجهاز (المظهر، والقارئ، والمدينة):
+   أول مزامنة لحساب آخر يغلب فيها ما في حسابه. */
+const PERSONAL_KEYS=["zad:qcf4:last-position","zad:juz-progress-v1","zad:qcf4:recent-visits","zad:qcf4:page-bookmarks",
+  "zad:hafiz-words","zad:listen:favorites-v1","zad:listen:last-v1"];
+export function accountSyncForget(){
+  for(const k of PERSONAL_KEYS) put(k,null);
+  accountSyncReset();
+}
+
 const call=(fn,body,keepalive=false)=>accountRpc(fn,body,{keepalive});
 
 /* ── دورة المزامنة ── */
