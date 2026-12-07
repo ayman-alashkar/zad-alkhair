@@ -1731,10 +1731,9 @@ test("the account's reminders section shows the channel and offers this device's
   await on.page.waitForSelector("#zc-notify:not([hidden])");
   const text = (await on.page.innerText("#zc-notify")).replace(/\s+/g, " ");
   assert.match(text, /التذكيرات/);
-  assert.match(text, /تصلك تذكيرات الختمات على تيليغرام/);
   assert.match(text, /أين تفضّل أن يصلك التذكير؟/);
   assert.equal(await on.page.isChecked('input[name="zc-via"][value="auto"]'), true, "Telegram is the default");
-  assert.equal(await on.page.locator("#zc-n-on, #zc-n-test").count(), 0, "nothing to enable or test while reminders go to Telegram");
+  assert.equal(await on.page.locator("#zc-notify .zc-n-line").count(), 0, "no extra line while reminders go to Telegram");
   /* يختار إشعارات التطبيق وهذا الجهاز غير مفعّل: يظهر زر تفعيلها عليه */
   await on.page.click('label:has(input[name="zc-via"][value="push"])');
   await on.page.waitForSelector("#zc-n-on");

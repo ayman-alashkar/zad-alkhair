@@ -1758,14 +1758,12 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 .zc-check svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .zc-unlink{flex:none;padding:4px 8px;border:0;background:transparent;color:var(--zt-muted);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .zc-method-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--zt-bg)}
-/* «التذكيرات»: سطر الحال جملة عربية تلتفّ، والاختيار بين القناتين تحت سؤاله. */
-#zc-notify .zc-method{padding-block:10px}
-#zc-notify .zc-method-text small{direction:rtl;white-space:normal;line-height:1.75}
-#zc-notify .zc-method-icon{color:var(--zt-gold)}
-#zc-notify .zc-via{flex-wrap:wrap;gap:8px}
+/* «التذكيرات»: السؤال، ثم الخياران، ثم سطر صغير بخط سطر اسم المستخدم في «طرق الدخول». */
+#zc-notify .zc-via{flex-wrap:wrap;gap:10px;padding-block:12px}
 #zc-notify .zc-via .zc-seg{flex:1 1 100%}
-#zc-notify .zc-n-note{margin:2px 6px 0;font-size:13.5px;line-height:1.8;color:var(--zt-muted)}
-#zc-notify .zc-n-note a{color:var(--zt-gold)}
+#zc-notify .zc-n-line{flex:1 1 100%;font-size:13px;line-height:1.8;color:var(--zt-muted)}
+#zc-notify .zc-n-line a,#zc-notify .zc-n-link{color:var(--zt-gold)}
+#zc-notify .zc-n-link{padding:0;border:0;background:none;font:inherit;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .zc-method-icon .tgicon{width:18px;height:18px}
 .zc-method-icon.tg{background:#2AABEE;color:#fff}
 .zc-method-icon.tg .tgicon{width:16px;height:16px}

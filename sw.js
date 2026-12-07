@@ -38,7 +38,7 @@ const OPTIONAL_SHELL=[
   "./fonts/alexandria-arabic-400-800.woff2","./fonts/alexandria-latin-400-800.woff2",
   "./fonts/amiri-arabic-400.woff2","./fonts/amiri-latin-400.woff2","./fonts/amiri-arabic-700.woff2","./fonts/amiri-latin-700.woff2",
   "./fonts/aref-ruqaa-arabic-400.woff2","./fonts/aref-ruqaa-arabic-700.woff2",
-  "./icons/icon-32.png","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-512-maskable.png","./icons/zad-mark.svg","./icons/zad-mark-reverse.svg","./icons/zad-rosette.svg","./icons/migration-ready-v115.svg"
+  "./icons/icon-32.png","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-512-maskable.png","./icons/zad-mark.svg","./icons/zad-mark-reverse.svg","./icons/zad-rosette.svg","./icons/migration-ready-v115.svg","./icons/badge-96.png"
 ];
 
 /* مصحف QCF V4 من زاد الخير نفسه: صفحاته (data/qcf-v4) وخط كل صفحة (fonts/qcf-v4) وخطّا العناوين
@@ -889,7 +889,8 @@ self.addEventListener("push",event=>{
     tag:typeof data.tag==="string"&&data.tag?data.tag:undefined,
     renotify:!!data.tag,
     icon:"./icons/icon-192.png",
-    badge:"./icons/icon-192.png",
+    /* أيقونة الزاوية: شكل بلون واحد على خلفية شفافة، وإلا رسمها أندرويد مربعًا مصمتًا. */
+    badge:"./icons/badge-96.png",
     lang:"ar",dir:"rtl",
     data:{url:typeof data.url==="string"?data.url:"./"}
   }));

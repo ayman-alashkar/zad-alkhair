@@ -50,15 +50,30 @@ async function publicKey(){
 export async function pushAvailable(){ return !!await publicKey(); }
 
 function ready(){
-  return Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(()=>no(new Error("sw")),10000))]);
+  return Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(()=>no(new Error("sw")),20000))]);
 }
-/* اشتراك المتصفح بمفتاح زاد الخير الحالي. إن تغيّر المفتاح يُلغى القديم ويُنشأ جديد. */
-async function browserSubscription(key){
-  const reg=await ready();
-  const current=await reg.pushManager.getSubscription();
-  if(current&&sameKey(current.options&&current.options.applicationServerKey,key)) return current;
-  if(current) await current.unsubscribe().catch(()=>{});
-  return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+/* اشتراك المتصفح بمفتاح زاد الخير الحالي. إن تغيّر المفتاح يُلغى القديم ويُنشأ جديد.
+   كروم على أندرويد قد يفشل في أول طلب وهو يسجّل لدى خدمة الإشعارات، فيُعاد حتى ثلاث مرات قبل
+   أن يُقال للمستخدم «تعذّر». ولا تجري محاولتان معًا (فتح التطبيق وزر التفعيل)، فلا يُنشأ اشتراكان. */
+let subscribing=null;
+function browserSubscription(key){
+  if(subscribing) return subscribing;
+  subscribing=(async()=>{
+    const reg=await ready();
+    const current=await reg.pushManager.getSubscription();
+    if(current&&sameKey(current.options&&current.options.applicationServerKey,key)) return current;
+    if(current) await current.unsubscribe().catch(()=>{});
+    for(let attempt=1;;attempt++){
+      try{ return await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key}); }
+      catch(e){
+        console.warn("push subscribe",attempt,e&&e.name,e&&e.message);
+        if(attempt>=3||(e&&e.name==="NotAllowedError")) throw e;
+        await wait(1500*attempt);
+      }
+    }
+  })().finally(()=>{ subscribing=null; });
+  return subscribing;
 }
 async function saveSubscription(sub){
   const j=sub.toJSON();
