@@ -39,5 +39,30 @@ begin
   if public.account_owned_khatmahs(uo) is distinct from 1 or public.account_owned_khatmahs(ua) is distinct from 0 then raise exception 'FAIL: owned count'; end if;
   if has_function_privilege('authenticated', 'public.account_owned_khatmahs(uuid)', 'execute') then raise exception 'FAIL: owned count exposed'; end if;
 
+  -- الانتقال بلا خطوات: جهاز مسجّل على عضوية مربوطة بتيليغرام
+  update public.members set device = 'dev-old', devices = array['dev-old', 'dev-2'] where khatmah_id = k and mid = 'old';
+  update public.members set devices = array['dev-shared'] where khatmah_id = k and mid in ('old', 'acc');
+  update public.members set tg_chat_id = 771001 where khatmah_id = k and mid = 'acc';
+  r := public.legacy_account_claim('dev-old');
+  if (r->>'chat')::bigint is distinct from 771003 then raise exception 'FAIL: legacy claim %', r; end if;
+  if public.legacy_account_claim('dev-shared')->>'why' is distinct from 'shared' then raise exception 'FAIL: a shared phone is not guessed'; end if;
+  if public.legacy_account_claim('nobody')->>'why' is distinct from 'none' then raise exception 'FAIL: unknown device'; end if;
+  perform public.legacy_account_claim('dev-old'); perform public.legacy_account_claim('dev-old'); perform public.legacy_account_claim('dev-old'); perform public.legacy_account_claim('dev-old');
+  if public.legacy_account_claim('dev-old')->>'why' is distinct from 'busy' then raise exception 'FAIL: rate limit'; end if;
+
+  -- رابط الدخول في رسالة البوت، ولمن انضم بحسابه أيضًا
+  update public.members set tg_chat_id = null where khatmah_id = k and mid = 'acc';
+  declare t text;
+  begin
+    t := public.issue_login_link(771001);
+    if t is null then raise exception 'FAIL: link for an account member'; end if;
+    if public.login_link_chat(t) is distinct from 771001 then raise exception 'FAIL: link chat'; end if;
+    if public.login_link_chat('0' || substr(t, 2)) is not null and substr(t, 1, 1) <> '0' then raise exception 'FAIL: wrong token'; end if;
+    if public.issue_login_link(888888) is not null then raise exception 'FAIL: link for a stranger'; end if;
+  end;
+  if has_function_privilege('anon', 'public.legacy_account_claim(text)', 'execute') or has_function_privilege('authenticated', 'public.login_link_chat(text)', 'execute') then
+    raise exception 'FAIL: server-only functions exposed';
+  end if;
+
   raise exception 'ALL_TESTS_PASSED';
 end $$;

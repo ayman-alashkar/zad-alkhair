@@ -3938,92 +3938,6 @@ body.zk-launch-open .kjoin{display:none}
   var zkShowLaunch = (...args) => bootstrap.zkShowLaunch(...args);
   var zkSyncSection = (...args) => bootstrap.zkSyncSection(...args);
 
-  // src/home/khatmah-api.mjs
-  var hasAccount = () => !!accountSession();
-  async function khatmahView(code) {
-    if (accountSession()) {
-      try {
-        return await accountRpc("khatmah_view", { p_code: code });
-      } catch (e) {
-        if (!(e && e.message === "signed-out")) throw e;
-      }
-    }
-    return rpc("khatmah_view", { p_code: code });
-  }
-  function khatmahCall(fn, args, button) {
-    const task = accountRpc(fn, args);
-    return button ? busy(button, task) : task;
-  }
-  var MESSAGES = {
-    not_signed_in: "ادخل بحسابك أولًا",
-    no_profile: "أكمل بياناتك في «حسابي» أولًا",
-    no_channel: "اختر طريقة يصلك بها التذكير أولًا",
-    not_found: "لم تعد هذه الختمة موجودة",
-    not_member: "انضم إلى الختمة أولًا",
-    not_owner: "هذا لمشرف الختمة وحده",
-    not_allowed: "لا يمكن هذا لهذا الجزء",
-    invalid: "تأكّد مما كتبت ثم حاول من جديد",
-    taken: "سبقك أحدهم إلى هذا الجزء، فاختر جزءًا آخر",
-    done: "تمّت قراءة هذا الجزء",
-    full: "اكتمل عدد المشاركين في هذه الختمة",
-    limit_day: "أنشأت خمس ختمات اليوم، فجرّب غدًا",
-    limit_active: "لك عشرون ختمة جارية، وهذا أقصى ما يُدار معًا",
-    owner_stays: "المشرف لا يغادر ختمته، فانقل الإشراف أولًا",
-    request_old: "بدأت ختمة جديدة من قبل"
-  };
-  function khatmahError(r) {
-    if (r && typeof r.error === "string") return MESSAGES[r.error] || "تعذّر التنفيذ الآن";
-    if (r instanceof Error && r.message === "signed-out") return MESSAGES.not_signed_in;
-    return "تعذّر الاتصال، حاول بعد قليل";
-  }
-  async function khatmahEdge(name, body, { timeout = 2e4 } = {}) {
-    const token = await accountToken();
-    if (!token) throw new Error("signed-out");
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeout);
-    try {
-      const r = await fetch(`${SB_URL}/functions/v1/${name}`, {
-        method: "POST",
-        signal: controller.signal,
-        headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + token },
-        body: JSON.stringify(body || {})
-      });
-      let data = null;
-      try {
-        data = await r.json();
-      } catch (_) {
-      }
-      if (!r.ok) {
-        const e = new Error(data && data.error || "HTTP " + r.status);
-        e.status = r.status;
-        e.data = data;
-        throw e;
-      }
-      return data;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  function edgeError(e) {
-    if (e && e.status >= 400 && e.status < 500) return khatmahError({ error: e.message });
-    return khatmahError(e);
-  }
-
-  // src/home/reading-progress.mjs
-  var ZT_JUZ_PROGRESS = "zad:juz-progress-v1";
-  function ztReadJson(key) {
-    try {
-      return JSON.parse(localStorage.getItem(key) || "null");
-    } catch (_) {
-      return null;
-    }
-  }
-  var ZT_ORDINALS = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر"];
-  function ztJuzOrder(k, n) {
-    const count = n === 2 ? "جزأين" : n <= 10 ? `${ar(n)} أجزاء` : `${ar(n)} جزءًا`;
-    return k <= 10 ? `جزؤك ${ZT_ORDINALS[k - 1]} من ${count}` : `جزؤك رقم ${ar(k)} من ${count}`;
-  }
-
   // src/home/phone-codes.mjs
   var PHONE_CODES = [
     ["SY", "سوريا", "963"],
@@ -4927,6 +4841,9 @@ body.zk-launch-open .kjoin{display:none}
     pollTimer = setInterval(check, 2500);
     check();
   }
+  async function accountQuietSignIn(idToken) {
+    return signedIn(await accountSignInWithTelegram(idToken));
+  }
   var ACCOUNT_EVENT = "zad:account-changed";
   var accountChanged = () => {
     try {
@@ -4943,9 +4860,9 @@ body.zk-launch-open .kjoin{display:none}
       return toast("تعذّر الدخول الآن، حاول بعد قليل");
     }
     const s = await signedIn(tokens);
+    if (readyHook()) return toast("أهلًا بك");
     if (!s.complete) return editProfile({ ...s, first: s.first || r.first || "", family: s.family || r.last || "" }, true);
     toast("أهلًا بك");
-    if (readyHook()) return;
     showAccount(s);
   }
   function linkError(e) {
@@ -5340,6 +5257,92 @@ body.zk-launch-open .kjoin{display:none}
     }
   }
 
+  // src/home/khatmah-api.mjs
+  var hasAccount = () => !!accountSession();
+  async function khatmahView(code) {
+    if (accountSession()) {
+      try {
+        return await accountRpc("khatmah_view", { p_code: code });
+      } catch (e) {
+        if (!(e && e.message === "signed-out")) throw e;
+      }
+    }
+    return rpc("khatmah_view", { p_code: code });
+  }
+  function khatmahCall(fn, args, button) {
+    const task = accountRpc(fn, args);
+    return button ? busy(button, task) : task;
+  }
+  var MESSAGES = {
+    not_signed_in: "ادخل بحسابك أولًا",
+    no_profile: "أكمل بياناتك في «حسابي» أولًا",
+    no_channel: "اختر طريقة يصلك بها التذكير أولًا",
+    not_found: "لم تعد هذه الختمة موجودة",
+    not_member: "انضم إلى الختمة أولًا",
+    not_owner: "هذا لمشرف الختمة وحده",
+    not_allowed: "لا يمكن هذا لهذا الجزء",
+    invalid: "تأكّد مما كتبت ثم حاول من جديد",
+    taken: "سبقك أحدهم إلى هذا الجزء، فاختر جزءًا آخر",
+    done: "تمّت قراءة هذا الجزء",
+    full: "اكتمل عدد المشاركين في هذه الختمة",
+    limit_day: "أنشأت خمس ختمات اليوم، فجرّب غدًا",
+    limit_active: "لك عشرون ختمة جارية، وهذا أقصى ما يُدار معًا",
+    owner_stays: "المشرف لا يغادر ختمته، فانقل الإشراف أولًا",
+    request_old: "بدأت ختمة جديدة من قبل"
+  };
+  function khatmahError(r) {
+    if (r && typeof r.error === "string") return MESSAGES[r.error] || "تعذّر التنفيذ الآن";
+    if (r instanceof Error && r.message === "signed-out") return MESSAGES.not_signed_in;
+    return "تعذّر الاتصال، حاول بعد قليل";
+  }
+  async function khatmahEdge(name, body, { timeout = 2e4 } = {}) {
+    const token = await accountToken();
+    if (!token) throw new Error("signed-out");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const r = await fetch(`${SB_URL}/functions/v1/${name}`, {
+        method: "POST",
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + token },
+        body: JSON.stringify(body || {})
+      });
+      let data = null;
+      try {
+        data = await r.json();
+      } catch (_) {
+      }
+      if (!r.ok) {
+        const e = new Error(data && data.error || "HTTP " + r.status);
+        e.status = r.status;
+        e.data = data;
+        throw e;
+      }
+      return data;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  function edgeError(e) {
+    if (e && e.status >= 400 && e.status < 500) return khatmahError({ error: e.message });
+    return khatmahError(e);
+  }
+
+  // src/home/reading-progress.mjs
+  var ZT_JUZ_PROGRESS = "zad:juz-progress-v1";
+  function ztReadJson(key) {
+    try {
+      return JSON.parse(localStorage.getItem(key) || "null");
+    } catch (_) {
+      return null;
+    }
+  }
+  var ZT_ORDINALS = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر"];
+  function ztJuzOrder(k, n) {
+    const count = n === 2 ? "جزأين" : n <= 10 ? `${ar(n)} أجزاء` : `${ar(n)} جزءًا`;
+    return k <= 10 ? `جزؤك ${ZT_ORDINALS[k - 1]} من ${count}` : `جزؤك رقم ${ar(k)} من ${count}`;
+  }
+
   // src/home/khatmah-join.mjs
   var KEY = "zad:khatmah-intent";
   var TTL = 15 * 60 * 1e3;
@@ -5416,7 +5419,7 @@ body.zk-launch-open .kjoin{display:none}
       const s = accountSession();
       const step = (kind) => accountStep(kind, { title: titleOf(it), reason: REASON[it.action] });
       if (!s) return step("signin");
-      if (!s.complete) return step("profile");
+      if (!s.complete && (it.action === "join" || it.action === "create")) return step("profile");
       if (it.action !== "signin") {
         let ch = null;
         try {
@@ -6958,13 +6961,60 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   }
 
   // src/home/account.mjs
-  function dropLoginToken() {
+  function takeLoginToken() {
     try {
       const url = new URL(location.href);
-      if (!url.searchParams.has("login")) return;
+      const token = url.searchParams.get("login");
+      if (token === null) return "";
       url.searchParams.delete("login");
       history.replaceState(history.state, "", url.href);
+      return /^[0-9a-f]{36}$/.test(token) ? token : "";
     } catch (_) {
+      return "";
+    }
+  }
+  var LEGACY_DONE = "zad:legacy-account";
+  function legacyCandidate() {
+    try {
+      if (localStorage.getItem(LEGACY_DONE) || !localStorage.getItem("zad:device")) return false;
+      for (let i = 0; i < localStorage.length; i++) if ((localStorage.key(i) || "").startsWith("zad:viewer:")) return true;
+    } catch (_) {
+    }
+    return false;
+  }
+  async function quietAccount(token) {
+    if (accountSession()) return;
+    const path = token ? "/link" : legacyCandidate() ? "/legacy" : "";
+    if (!path) return;
+    let d = null;
+    try {
+      const r = await fetch(`${SB_URL}/functions/v1/telegram-idp${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(token ? { token } : { device: deviceId() })
+      });
+      d = await r.json();
+    } catch (_) {
+      return;
+    }
+    const done = () => {
+      try {
+        localStorage.setItem(LEGACY_DONE, "1");
+      } catch (_) {
+      }
+    };
+    if (!d || !d.ok || !d.id_token) {
+      if (path === "/legacy" && d && d.why !== "busy") done();
+      return;
+    }
+    try {
+      await accountQuietSignIn(d.id_token);
+    } catch (_) {
+      return;
+    }
+    if (path === "/legacy") {
+      done();
+      toast("صار لك حساب في زاد الخير، تجده في «حسابي»");
     }
   }
   function goHome() {
@@ -8378,7 +8428,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   window.visualViewport?.addEventListener("resize", zkFitLaunch, { passive: true });
   window.visualViewport?.addEventListener("scroll", zkFitLaunch, { passive: true });
   window.addEventListener("online", outboxWake);
-  dropLoginToken();
+  var zkQuiet = quietAccount(takeLoginToken());
   initKhatmahJoin();
   initBindings();
   var zkIncomingKhatmah = zkCaptureIncomingKhatmah();
@@ -8405,7 +8455,9 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   }
   if (zkIncomingKhatmah || zkSection === "khatmahs") {
     zkHideLaunch2();
-    boot2();
+    appState.screen = "boot";
+    render();
+    Promise.race([zkQuiet, new Promise((r) => setTimeout(r, 6e3))]).finally(boot2);
   } else {
     zkShowLaunch2();
     if (zkSection === "prayer") ztSetView("prayer");

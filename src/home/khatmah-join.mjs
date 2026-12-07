@@ -65,7 +65,8 @@ export async function advance(){
     const s=accountSession();
     const step=(kind)=>accountStep(kind,{title:titleOf(it),reason:REASON[it.action]});
     if(!s) return step("signin");
-    if(!s.complete) return step("profile");
+    /* البيانات تلزم من ينضم إلى ختمة جديدة أو ينشئها، لا من يدخل فيجد عضويته القديمة. */
+    if(!s.complete&&(it.action==="join"||it.action==="create")) return step("profile");
     if(it.action!=="signin"){
       let ch=null;
       try{ ch=await accountRpc("my_channel"); }catch(_){ return toast("تعذّر الاتصال، حاول بعد قليل"); }

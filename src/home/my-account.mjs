@@ -261,6 +261,11 @@ function waitForTelegram(p){
   check();
 }
 
+/* دخول بلا شاشة برمز هوية تيليغرام أصدره الخادم (الانتقال من النظام القديم، أو زر رسالة البوت). */
+export async function accountQuietSignIn(idToken){
+  return signedIn(await accountSignInWithTelegram(idToken));
+}
+
 /* تغيّر صاحب الحساب على هذا الجهاز (دخل، أو ربط تيليغرام فالتحق بعضوياته القديمة، أو خرج):
    يُعلَن حدثًا، فتتحدّث «ختماتي» والختمة المفتوحة وبطاقة «اليوم» دون أن تعرفها هذه الوحدة. */
 export const ACCOUNT_EVENT="zad:account-changed";
@@ -272,9 +277,10 @@ async function finish(r){
   try{ tokens=await accountSignInWithTelegram(r.id_token); }
   catch(_){ showSignedOut(); return toast("تعذّر الدخول الآن، حاول بعد قليل"); }
   const s=await signedIn(tokens);
+  /* دخل ليكمل أمرًا في ختمة: هي تقرّر ما يلزمه بعد الدخول (البيانات لا تُطلب لمجرد إيجاد عضويته). */
+  if(readyHook()) return toast("أهلًا بك");
   if(!s.complete) return editProfile({...s,first:s.first||r.first||"",family:s.family||r.last||""},true);
   toast("أهلًا بك");
-  if(readyHook()) return;
   showAccount(s);
 }
 

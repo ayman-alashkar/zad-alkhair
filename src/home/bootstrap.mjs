@@ -1,5 +1,5 @@
 /* ===================== الإقلاع ===================== */
-import { dropLoginToken } from "./account.mjs";
+import { quietAccount, takeLoginToken } from "./account.mjs";
 import { handleTopMenuClick } from "./actions.mjs";
 import { zaBack, zaIsOpen } from "./adhkar.mjs";
 import { appState } from "./app-state.mjs";
@@ -217,7 +217,8 @@ window.visualViewport?.addEventListener("resize",zkFitLaunch,{passive:true});
 window.visualViewport?.addEventListener("scroll",zkFitLaunch,{passive:true});
 window.addEventListener("online",outboxWake);
 /* رمز الدخول يُقرأ ويُحذف من العنوان قبل أي شيء، ثم تنتظره الختمة عند الإقلاع. */
-dropLoginToken();
+/* الدخول بلا خطوات يسبق فتح الختمة (ست ثوانٍ على الأكثر)، فتظهر بعضوية صاحبها لا للزائر. */
+const zkQuiet=quietAccount(takeLoginToken());
 initKhatmahJoin();
 initBindings();
 const zkIncomingKhatmah=zkCaptureIncomingKhatmah();
@@ -247,7 +248,8 @@ function zkCountSurface(){
 }
 if(zkIncomingKhatmah||zkSection==="khatmahs"){
   zkHideLaunch();
-  boot();
+  appState.screen="boot"; render();
+  Promise.race([zkQuiet,new Promise(r=>setTimeout(r,6000))]).finally(boot);
 }
 else{zkShowLaunch();if(zkSection==="prayer")ztSetView("prayer")}
 installPress();

@@ -1049,6 +1049,49 @@ test("a signed-in visitor picks a reminder channel if needed, then joins in one 
   await context.close();
 });
 
+/* الانتقال بلا خطوات: جهاز كان يدخل الختمة باسمه ينال حساب صاحبه في الخلفية، فتظهر الختمة بعضويته
+   مباشرة، ولا يُطلب منه شيء (ولا بياناته لمجرد إيجاد عضويته). ويُحاوَل مرة واحدة للجهاز. */
+test("a device that used to sign in by name gets its owner's account quietly and opens as a member", async () => {
+  const { page, errors, context } = await appPage({
+    storage: { "zad:device": "dev-old", "zad:viewer:ABCD": JSON.stringify({ id: "me", name: "أنا" }), "zad:last": "ABCD" },
+    rpc: { list_active_khatmahs: [], khatmah_mine: [], my_channel: { channel: "telegram" }, account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] } }
+  });
+  let legacy = 0;
+  await context.route(/\/functions\/v1\/telegram-idp\/legacy/, route => { legacy++; route.fulfill(json({ ok: true, id_token: "h.p.s" })); });
+  await context.route(/\/auth\/v1\/token/, route => route.fulfill(json({ access_token: "access", refresh_token: "refresh", expires_in: 3600, user: { id: "u-me" } })));
+  await context.route(/\/rpc\/account_me/, route => route.fulfill(json({ complete: false, first_name: "", family_name: "", providers: ["custom:zad-telegram"] })));
+  await context.route(/\/rpc\/khatmah_view/, route => route.fulfill(json(kstate({ me: route.request().headers().authorization === "Bearer access" ? "me" : null }))));
+  await page.goto(BASE + "/#ABCD", { waitUntil: "load" });
+  await page.waitForSelector(".myjuz", { timeout: 8000 });
+  assert.equal(legacy, 1);
+  assert.equal(await page.$("#btn-k-join, #btn-k-signin"), null, "no join bar for the member");
+  assert.equal(await page.isVisible("#zc-screen"), false, "no account screen, no details form");
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:account")).refresh_token), "refresh");
+  assert.equal(await page.evaluate(() => localStorage.getItem("zad:legacy-account")), "1", "tried once for this device");
+  assert.match(await page.textContent("#toast"), /صار لك حساب/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+/* زر «افتح زاد الخير» في رسالة البوت يُدخل صاحبه حسابه بضغطة، والرمز لا يبقى في العنوان. */
+test("the bot's «open» button signs its owner into the account in one tap", async () => {
+  const token = "ab".repeat(18);
+  const { page, errors, context } = await appPage({
+    rpc: { list_active_khatmahs: [], khatmah_mine: [], my_channel: { channel: "telegram" }, account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] },
+      account_me: { complete: true, first_name: "سالم", family_name: "العلي", providers: ["custom:zad-telegram"] } }
+  });
+  const links = [];
+  await context.route(/\/functions\/v1\/telegram-idp\/link/, route => { links.push(JSON.parse(route.request().postData())); route.fulfill(json({ ok: true, id_token: "h.p.s" })); });
+  await context.route(/\/auth\/v1\/token/, route => route.fulfill(json({ access_token: "access", refresh_token: "refresh", expires_in: 3600, user: { id: "u-me" } })));
+  await context.route(/\/rpc\/khatmah_view/, route => route.fulfill(json(kstate({ me: route.request().headers().authorization === "Bearer access" ? "me" : null }))));
+  await page.goto(`${BASE}/?login=${token}#ABCD`, { waitUntil: "load" });
+  await page.waitForSelector(".myjuz", { timeout: 8000 });
+  assert.deepEqual(links, [{ token }]);
+  assert.equal(new URL(page.url()).searchParams.has("login"), false, "the token is gone from the address");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 /* سطر التذكير تحت «أجزاؤك»: متى وأين. ومن لا قناة له يرى تنبيهًا يدلّه على اختيارها. */
 test("the reminder line says when and where the reminder comes, and warns when it cannot", async () => {
   let channel = { channel: "push", telegram: false, devices: 1, notify_via: "push" };

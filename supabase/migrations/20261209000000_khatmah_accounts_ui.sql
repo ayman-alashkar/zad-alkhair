@@ -188,3 +188,88 @@ revoke all on function private.mid_by_chat from public, anon, authenticated, ser
 revoke all on function private.telegram_chats from public, anon, authenticated, service_role;
 revoke all on function public.account_owned_khatmahs from public, anon, authenticated, service_role;
 grant execute on function public.account_owned_khatmahs to service_role;
+
+-- ٤. الانتقال إلى الحساب بلا خطوات (فترة الانتقال وحدها، ويُحذف مع النظام القديم في الخطوة الأخيرة).
+--    الوظيفة telegram-idp تصدر بهما رمز هوية تيليغرام لصاحبه، فيدخل حسابه (أو يُنشأ له) دون أن يفتح البوت.
+--    الثقة هي نفسها التي عمل بها النظام القديم: معرّف الجهاز المسجّل على اسمه، أو رابط الدخول
+--    الشخصي في رسالة البوت.
+
+-- أ. جهاز مسجّل على عضوية مربوطة بتيليغرام: رقم تلك المحادثة. لا شيء إن كان الجهاز على أكثر من
+--    محادثة (هاتف يتشاركه أهل البيت)، فيدخل كل منهم بنفسه. خمس محاولات في الساعة للجهاز.
+create or replace function public.legacy_account_claim(p_device text)
+returns json
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_key text;
+  v_chats bigint[];
+begin
+  if p_device is null or p_device = '' or length(p_device) > 200 then
+    return json_build_object('ok', false, 'why', 'invalid');
+  end if;
+  v_key := left(md5(p_device), 12);
+  if (select count(*) from public.events e
+       where e.kind = 'legacy_claim' and e.device = v_key and e.at > now() - interval '1 hour') >= 5 then
+    return json_build_object('ok', false, 'why', 'busy');
+  end if;
+  select array_agg(distinct m.tg_chat_id) into v_chats
+    from public.members m
+   where m.left_at is null and m.tg_chat_id is not null
+     and (m.device = p_device or p_device = any (m.devices));
+  insert into public.events (kind, device, source)
+  values ('legacy_claim', v_key, case when v_chats is null then 'none' when cardinality(v_chats) > 1 then 'shared' else 'ok' end);
+  if v_chats is null then return json_build_object('ok', false, 'why', 'none'); end if;
+  if cardinality(v_chats) > 1 then return json_build_object('ok', false, 'why', 'shared'); end if;
+  return json_build_object('ok', true, 'chat', v_chats[1]);
+end;
+$function$;
+
+-- ب. رابط الدخول في زر «افتح زاد الخير» برسالة البوت: رقم محادثة صاحبه ما دام الرابط صالحًا.
+create or replace function public.login_link_chat(p_token text)
+returns bigint
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  l private.login_links%rowtype;
+begin
+  if p_token is null or p_token !~ '^[0-9a-f]{36}$' then return null; end if;
+  select * into l from private.login_links
+   where token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex') and expires_at > now()
+   for update;
+  if l.token_hash is null then return null; end if;
+  update private.login_links set uses = uses + 1, last_used_at = now() where token_hash = l.token_hash;
+  insert into public.events (kind, source) values ('login_link', 'account');
+  return l.tg_chat_id;
+end;
+$function$;
+
+-- والرابط يصدر أيضًا لصاحب حساب بتيليغرام انضم بحسابه (لا عضوية قديمة له).
+CREATE OR REPLACE FUNCTION public.issue_login_link(p_chat bigint)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_token text;
+begin
+  if p_chat is null then return null; end if;
+  if not exists (select 1 from public.members where tg_chat_id = p_chat and left_at is null)
+     and not exists (select 1 from auth.identities i where i.provider = 'custom:zad-telegram' and i.provider_id = p_chat::text) then
+    return null;
+  end if;
+  delete from private.login_links where expires_at < now() - interval '1 day';
+  v_token := encode(extensions.gen_random_bytes(18), 'hex');
+  insert into private.login_links (token_hash, tg_chat_id, expires_at)
+  values (encode(extensions.digest(v_token, 'sha256'), 'hex'), p_chat, now() + interval '7 days');
+  return v_token;
+end;
+$function$;
+
+revoke all on function public.legacy_account_claim from public, anon, authenticated, service_role;
+revoke all on function public.login_link_chat from public, anon, authenticated, service_role;
+grant execute on function public.legacy_account_claim, public.login_link_chat to service_role;
