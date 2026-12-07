@@ -974,6 +974,25 @@ test("a member's khatmah tab opens from the saved state before the server answer
   await context.close();
 });
 
+test("another account on the same device does not inherit the previous account's active khatmah", async () => {
+  const { page, errors, context } = await appPage({
+    storage: { ...ACCOUNT, "zad:last": "ABCD", "zad:khatmah-state-v2": JSON.stringify({ code: "ABCD", who: "u-old", state: kstate() }) },
+    rpc: { khatmah_view: kstate({ me: null }), khatmah_mine: [], list_active_khatmahs: [], account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] } }
+  });
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  /* ما حُفظ قبل حفظ صاحبه: تُصحّحه «ختماتي» من الخادم، فلا يُفتح بعدها */
+  await page.click("#zk-launch-zad");
+  await page.waitForFunction(() => !localStorage.getItem("zad:last"), null, { timeout: 5000 });
+  /* وما حُفظ مع صاحبه لا يُفتح لغيره، ولو قبل أن يجيب الخادم (فتح جديد للتطبيق) */
+  await page.evaluate(() => { sessionStorage.clear(); localStorage.setItem("zad:last", "ABCD"); localStorage.setItem("zad:last-owner", "u-old"); });
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  await page.click("#zk-launch-zad");
+  await page.waitForTimeout(800);
+  assert.equal(await page.locator("#app .cell").count(), 0, "the khatmahs page, not the other account's khatmah");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 /* التفاعل الموحّد: زر يتصل بالخادم يُظهر الانتظار ويتعطّل حتى يرجع الرد، ولا يُرسل مرتين. */
 test("a khatmah button waits for the server with a spinner and cannot be pressed twice", async () => {
   const { page, errors, context } = await appPage({
