@@ -1092,7 +1092,7 @@ html.zk-launch-open,body.zk-launch-open{width:100%;height:100%;overflow:hidden!i
 .zt-menu .zt-menu-install{background:var(--zt-gold-soft);color:var(--zt-gold);font-weight:700}
 .zt-menu .zt-menu-install[hidden]{display:none}
 .zt-menu button[hidden]{display:none}
-.zt-menu .zt-dot-inline{width:8px;height:8px}
+.zt-menu .zn-dot-inline{width:8px;height:8px}
 .zt-menu-sep{height:1px;margin:6px 12px;background:var(--zt-line)}
 .zt-menu-label{padding:4px 12px 2px;font-size:11px;color:var(--zt-muted)}
 
@@ -1867,10 +1867,10 @@ body.zk-launch-open .kjoin{display:none}
    بطاقة من روح التطبيق: عاجية بإطار ذهبي خفيف، وأيقونة في شمسة صغيرة، والعنوان بخط واضح، والنص
    كاملًا للرسائل والخواطر. غير المقروء دافئ بخط ذهبي على حافته ونقطة، والذي فُتح من الهاتف يتوهّج. */
 .zt-icon-btn{position:relative}
-.zt-dot{position:absolute;top:7px;inset-inline-end:7px;width:9px;height:9px;border-radius:50%;background:#D64545;
+.zn-dot{position:absolute;top:7px;inset-inline-end:7px;width:9px;height:9px;border-radius:50%;background:#D64545;
   box-shadow:0 0 0 2px var(--zt-surface)}
-.zt-dot[hidden]{display:none}
-.zt-dot-inline{position:static;margin-inline-start:auto;box-shadow:none}
+.zn-dot[hidden]{display:none}
+.zn-dot-inline{position:static;margin-inline-start:auto;box-shadow:none}
 .zn-body{gap:10px;padding-bottom:max(24px,env(safe-area-inset-bottom))}
 .zn-body>*{flex-shrink:0}
 .zn-tools{display:flex;justify-content:flex-end;padding:0 4px}

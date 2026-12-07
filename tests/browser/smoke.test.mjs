@@ -1861,6 +1861,8 @@ test("notifications: a red dot for news, cards by day, a tap opens the khatmah, 
   const guest = await open("/", { guest: true });
   await guest.page.waitForTimeout(400);
   assert.equal(await guest.page.isHidden("#zt-menu-dot"), true);
+  assert.equal(await guest.page.evaluate(() => getComputedStyle(document.querySelector("#zt-hijri + .zt-dot")).position), "static",
+    "the date separator keeps its own look");
   await guest.page.click("#zt-menu-btn");
   assert.equal(await guest.page.isHidden("#zt-inbox"), true, "the item needs an account");
   await guest.context.close();
