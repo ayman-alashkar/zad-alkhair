@@ -131,3 +131,22 @@ Deno.test("push: aes128gcm decrypts on the device side, and the VAPID header ver
   const valid = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, signer.publicKey, b64urlDecode(m[3]), te.encode(`${m[1]}.${m[2]}`));
   assertEquals(valid, true);
 });
+
+/* طريق التسليم: تيليغرام برقم المحادثة، والحظر يغلق التسليم؛ وطريق بلا هدف لا يُعاد. */
+const { deliver, khatmahTopic } = await import("./deliver.ts");
+
+Deno.test("deliver: Telegram by chat, permanent on a block, and no retry without a target", async () => {
+  const calls: number[] = [];
+  const ok = await deliver({ channel: "telegram", chatId: 42 }, chat => { calls.push(chat); return Promise.resolve({ ok: true, blocked: false }); },
+    { title: "t", body: "b" });
+  assertEquals(ok, { ok: true, permanent: false, error: undefined });
+  assertEquals(calls, [42]);
+  const noChat = await deliver({ channel: "telegram", chatId: null }, () => { throw new Error("must not send"); }, { title: "t", body: "b" });
+  assertEquals(noChat, { ok: false, permanent: true });
+  const noUser = await deliver({ channel: "push", userId: null }, () => { throw new Error("must not send"); }, { title: "t", body: "b" });
+  assertEquals(noUser, { ok: false, permanent: true });
+  const network = await deliver({ channel: "telegram", chatId: 7 }, () => Promise.reject(new Error("down")), { title: "t", body: "b" });
+  assertEquals(network.ok, false);
+  assertEquals(network.permanent, false);
+  assertEquals(khatmahTopic("87ve"), "khatmah-87VE");
+});

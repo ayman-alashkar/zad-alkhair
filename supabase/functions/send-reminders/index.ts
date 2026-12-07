@@ -1,14 +1,16 @@
 /* ============================================================
-   send-reminders — تستيقظ كل ساعة، فإذا حلّت ساعة التذكير
-   أرسلت لكل من فعّل التذكير وله جزء لم يُتمّه
+   send-reminders — يستيقظ دوريًّا، فإذا حلّت ساعة التذكير عند عضو (بتوقيت حسابه،
+   أو بتوقيت التطبيق لمن لا توقيت له) أُرسل إليه بقناته إن كان له جزء لم يُتمّه.
    ============================================================ */
 
 import { CRON_SECRET } from "../_shared/config.ts";
-import { navRows, readerLink } from "../_shared/links.ts";
+import { deliver, khatmahTopic } from "../_shared/deliver.ts";
+import { appLink, navRows, readerLink } from "../_shared/links.ts";
 import { loginToken, rpc } from "../_shared/supabase.ts";
 import { pause, sendMessage } from "../_shared/telegram.ts";
 import { ar, esc, JUZ } from "../_shared/text.ts";
 
+/* توقيت من لا توقيت له في حسابه (الأعضاء القدامى). */
 const APP_TIME_ZONE = Deno.env.get("APP_TIME_ZONE") ?? "Asia/Damascus";
 
 /* رسالة بزرّي «افتح زاد الخير» (على الختمة) و«افتح المصحف» */
@@ -50,7 +52,7 @@ const MOTIV=[
 ];
 
 type Group = {
-  deliveryId: string; chatId: number; name: string; juz: number[];
+  deliveryId: string; channel: string; chatId: number | null; userId: string | null; name: string; juz: number[];
   code: string; endDate: string; title: string;
   doneCount: number; freeCount: number; remaining: number; daysLeft: number;
 };
@@ -134,6 +136,24 @@ function overdue(g: Group) {
   return `🕌 <b>زاد الخير</b>\n\n${line} وباب الخير مفتوح، فما فات وقته عند الله شيء.\n\n${juzList(nums, g.code)}\n\n${quote(first - 1)}\n\nاقرأ اليوم ما تيسّر، ولو صفحة.`;
 }
 
+/* الإشعار القصير (إشعارات التطبيق). */
+function reminderPush(g: Group) {
+  const nums = g.juz;
+  const subject = nums.length === 1 ? `الجزء ${ar(nums[0])}`
+    : nums.length === 2 ? `الجزآن ${ar(nums[0])} و${ar(nums[1])}`
+    : `${ar(nums.length)} أجزاء`;
+  const waiting = nums.length === 1 ? "ما زال" : nums.length === 2 ? "ما زالا" : "ما تزال";
+  const title = g.daysLeft < 0 ? "مضى موعد الختمة"
+    : g.daysLeft <= 1 ? "اليوم آخر يوم في الختمة"
+    : nums.length === 1 ? `تذكير بالجزء ${ar(nums[0])}` : "تذكير بأجزائك";
+  return {
+    title,
+    body: `${subject} في «${g.title}» ${waiting} بانتظار الإتمام. اقرأ ما تيسّر، ولو صفحة.`,
+    url: appLink(g.code),
+    tag: khatmahTopic(g.code),
+  };
+}
+
 function localNow() {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: APP_TIME_ZONE,
@@ -163,11 +183,7 @@ Deno.serve(async (req) => {
   const now = localNow();
   let due: Group[];
   try {
-    due = await rpc("due_reminders", {
-      p_local_date: now.date,
-      p_hour: now.hour,
-      p_minute: now.minute,
-    });
+    due = await rpc("reminders_due", { p_zone: APP_TIME_ZONE });
   } catch {
     return Response.json({ ok: false, error: "تعذّر الاتصال بقاعدة البيانات" },
       { status: 503 });
@@ -180,18 +196,16 @@ Deno.serve(async (req) => {
     group.juz.sort((a, b) => a - b);
     const text = group.daysLeft < 0 ? overdue(group)
       : group.daysLeft <= 1 ? lastDay(group) : daily(group);
-    const result = await send(group.chatId, text, group.code);
+    const result = await deliver(group, chat => send(chat, text, group.code), reminderPush(group), khatmahTopic(group.code));
     if (result.ok) sent++;
-    else if (result.blocked) {
-      blocked++;
-      await rpc("unlink_by_chat", { p_chat: group.chatId }).catch(() => null);
-    } else failed++;
+    else if (result.permanent) blocked++;
+    else failed++;
 
     try {
       await rpc("notification_finish", {
         p_delivery: group.deliveryId,
         p_ok: result.ok,
-        p_permanent: result.blocked,
+        p_permanent: result.permanent,
       });
     } catch {
       failed++;
