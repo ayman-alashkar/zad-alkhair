@@ -2064,6 +2064,8 @@ body.zk-launch-open .kjoin{display:none}
     /* الختمة المفتوحة */
     code: "",
     /* رمزها، كما في #ABCD */
+    peekId: "",
+    /* أو معرّفها العام حين تُتصفَّح ختمة خاصة من بطاقتها دون رمزها (#p:<id>) */
     state: null,
     /* بياناتها كما أعادتها khatmah_view */
     viewer: null,
@@ -2498,7 +2500,11 @@ body.zk-launch-open .kjoin{display:none}
   }
 
   // src/home/session.mjs
-  var hashCode = () => (location.hash || "").replace(/^#/, "").trim().toUpperCase().slice(0, 4);
+  var hashPeek = () => {
+    const m = (location.hash || "").match(/^#p:([0-9a-f-]{36})$/i);
+    return m ? m[1].toLowerCase() : "";
+  };
+  var hashCode = () => hashPeek() ? "" : (location.hash || "").replace(/^#/, "").trim().toUpperCase().slice(0, 4);
   function zkReplaceHash(value = "") {
     try {
       const url = new URL(location.href);
@@ -5222,7 +5228,15 @@ body.zk-launch-open .kjoin{display:none}
     toast("خرجت من حسابك");
   }
   async function deleteAccount(s) {
-    if (!await appConfirm("يُحذف حسابك وما حُفظ فيه نهائيًا. وتبقى أجزاؤك في الختمات باسمك، يديرها مشرفها.", { title: "حذف الحساب", ok: "حذف", danger: true })) return;
+    let titles = [];
+    try {
+      const mine = await accountRpc("khatmah_mine");
+      titles = (Array.isArray(mine) ? mine : []).filter((k) => !k.organizer).map((k) => k.title);
+    } catch (_) {
+    }
+    const where = titles.length === 1 ? `في ختمة «${titles[0]}»` : titles.length === 2 ? `في ختمتَي «${titles[0]}» و«${titles[1]}»` : titles.length ? `في ${titles.length} ختمات` : "";
+    const note = where ? `يُحذف حسابك وما حُفظ فيه نهائيًا، وتنتهي مشاركتك ${where}: تعود الأجزاء التي لم تُتمّها متاحة لغيرك، وتبقى الأجزاء التي أتممت قراءتها مقرونة باسمك.` : "يُحذف حسابك وما حُفظ فيه نهائيًا.";
+    if (!await appConfirm(note, { title: "حذف الحساب", ok: "حذف", danger: true })) return;
     let ok = false;
     try {
       ok = await accountDelete();
@@ -5586,6 +5600,7 @@ body.zk-launch-open .kjoin{display:none}
       render();
     };
     if ($("btn-k-join")) $("btn-k-join").onclick = () => startJoin();
+    if ($("btn-k-code")) $("btn-k-code").onclick = () => askKhatmahCode();
     if ($("btn-k-signin")) $("btn-k-signin").onclick = () => startSignIn();
     if ($("btn-remind")) $("btn-remind").onclick = reminderDialog;
     if ($("btn-channel")) $("btn-channel").onclick = () => startChannel();
@@ -5760,7 +5775,7 @@ body.zk-launch-open .kjoin{display:none}
       const done = Number(k.doneCount) || 0, reserved = Number(k.reservedCount) || 0;
       const people = Number(k.participantCount) || 0, overdue = daysLeft(k.endDate) < 0;
       const isPublic = accessType === "public";
-      const label = mineByPublicId(k.publicId) ? "افتح الختمة" : isPublic ? "شاهد وانضم" : "أدخل الرمز";
+      const label = mineByPublicId(k.publicId) ? "افتح الختمة" : isPublic ? "شاهد وانضم" : "تصفّح الختمة";
       return `<article class="khatmah-card">
       ${cardShamsa(done, reserved)}
       <div class="card-khatmah-body">
@@ -5988,6 +6003,9 @@ body.zk-launch-open .kjoin{display:none}
     }
   };
   function joinBar() {
+    if (appState.peekId) return `<div class="kjoin" role="region" aria-label="الانضمام">
+      <button class="btn gold wide" id="btn-k-code">انضم برمز الختمة</button>
+      <p class="kjoin-sub">ختمة خاصة: الانضمام برمزها، تأخذه من مشرفها</p></div>`;
     if (!hasAccount() && legacyMember()) return `<div class="kjoin" role="region" aria-label="الانضمام">
       <button class="btn gold wide" id="btn-k-signin">ادخل بحسابك لتكمل</button>
       <p class="kjoin-sub">تجد أجزاءك وسجلّك كما تركتها</p></div>`;
@@ -6022,7 +6040,7 @@ body.zk-launch-open .kjoin{display:none}
       return `<button class="cell ${cls}${mine}" data-i="${i}" style="animation-delay:${i * 14}ms" aria-label="الجزء ${i + 1}">
       <span class="num">${ar(i + 1)}</span>
       <span class="range">${JUZ[i]}</span>
-      <span class="who">${o ? esc(o.name) : j.status === "done" ? "مقروء" : "متاح"}</span></button>`;
+      <span class="who">${o ? esc(o.name) : j.status === "done" ? "مقروء" : j.status === "taken" ? "محجوز" : "متاح"}</span></button>`;
     }).join("");
     const sortedMembers = [...st.members || []].sort((a, b) => norm(a.name).localeCompare(norm(b.name), "ar", { sensitivity: "base" }));
     const roster = sortedMembers.map((m) => {
@@ -6062,15 +6080,15 @@ body.zk-launch-open .kjoin{display:none}
 
     <details class="people-panel" id="people-panel"${appState.peopleOpen ? " open" : ""}>
       <summary class="sec-head"><h2 class="sec">المشاركون</h2>
-        <span class="people-count">${ar((st.members || []).length)}</span>
+        <span class="people-count">${ar(st.memberCount ?? (st.members || []).length)}</span>
         <svg class="people-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-      <div class="frame roster-list">${roster}</div>
+      <div class="frame roster-list">${appState.peekId ? '<p class="hint roster-note">أسماء المشاركين يراها أهل الختمة.</p>' : roster}</div>
     </details>
   </div>
 
   <div class="toolbar">
     <button class="btn quiet k-back" data-home><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><span>كل الختمات</span></button>
-    <button class="btn" id="btn-share">${member ? "ادعُ إلى الختمة" : "شارك الختمة"}</button>
+    ${appState.peekId ? "" : `<button class="btn" id="btn-share">${member ? "ادعُ إلى الختمة" : "شارك الختمة"}</button>`}
     ${org ? '<button class="btn gold" id="btn-manage">إدارة الختمة</button>' : ""}
   </div>
   </div>${member ? "" : joinBar()}`;
@@ -6101,6 +6119,7 @@ body.zk-launch-open .kjoin{display:none}
   }
   var refreshSeq = 0;
   async function refresh2(silent = false) {
+    if (appState.peekId) return refreshPeek(silent);
     const requestedCode = appState.code;
     if (!requestedCode) return false;
     const seq = ++refreshSeq;
@@ -6127,6 +6146,22 @@ body.zk-launch-open .kjoin{display:none}
     if (appState.viewer && appState.channel === void 0) loadChannel();
     if (appState.viewer) mineRemember();
     khatmahStateSave();
+    if (!silent) render();
+    return true;
+  }
+  async function refreshPeek(silent) {
+    const id = appState.peekId;
+    let next;
+    try {
+      next = await rpc("khatmah_peek", { p_public_id: id });
+    } catch (e) {
+      if (!silent && appState.peekId === id) toast("تعذّر الاتصال بقاعدة البيانات");
+      return false;
+    }
+    if (appState.peekId !== id) return false;
+    appState.state = next;
+    appState.viewer = null;
+    appState.screen = next ? "main" : "notfound";
     if (!silent) render();
     return true;
   }
@@ -6705,9 +6740,10 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     let acts = "", note = "";
     if (!appState.viewer) {
       if (j.status === "free") {
-        note = "انضم إلى الختمة لتحجز هذا الجزء.";
+        note = appState.peekId ? "انضم برمز الختمة لتحجز هذا الجزء." : "انضم إلى الختمة لتحجز هذا الجزء.";
         acts = `<button class="btn green" id="s-join" data-i="${i}">انضم واحجزه</button>`;
-      } else note = j.status === "done" ? `قرأه ${esc(o ? o.name : "أحد المشاركين")}.` : `محجوز باسم ${esc(o ? o.name : "—")}.`;
+      } else if (!o) note = j.status === "done" ? "تمّت قراءة هذا الجزء." : "هذا الجزء محجوز.";
+      else note = j.status === "done" ? `قرأه ${esc(o.name)}.` : `محجوز باسم ${esc(o.name)}.`;
     } else if (j.status === "free") acts = `<button class="btn green" data-act="take" data-i="${i}">احجز هذا الجزء</button>` + (isOrganizer() ? `<button class="btn" id="s-assign" data-i="${i}">أسنده إلى مشارك</button>` : "");
     else if (mine && j.status === "taken") acts = `<button class="btn gold" data-act="done" data-i="${i}">أتممت قراءته</button>
     <button class="btn quiet" data-act="free" data-i="${i}">تراجع عن الحجز</button>`;
@@ -6746,7 +6782,8 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     const sj = document.getElementById("s-join");
     if (sj) sj.onclick = () => {
       closeLayer();
-      startJoin(i);
+      if (appState.peekId) askKhatmahCode(i);
+      else startJoin(i);
     };
     const asg = document.getElementById("s-assign");
     if (asg) asg.onclick = () => assignDialog(i);
@@ -6776,6 +6813,35 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       if (appState.screen === "home") render();
     }
   }
+  function askKhatmahCode(juz = null) {
+    const publicId = appState.peekId, title = appState.state && appState.state.title || "";
+    modal(`<div class="display" style="font-size:1.35rem">${esc(title)}</div>
+    <p class="hint" style="margin:.55rem 0 1rem">اكتب رمز الختمة، أربعة محارف تأخذها من مشرفها.</p>
+    <div class="field-row"><input id="card-code" class="field codebox" maxlength="4" autocomplete="off" inputmode="text" placeholder="ABCD"></div>
+    <div class="actions"><button class="btn gold" id="card-go">انضم</button><button class="btn quiet" id="card-no">إلغاء</button></div>`);
+    const field = document.getElementById("card-code");
+    const go = async () => {
+      const c = norm(field.value).toUpperCase();
+      if (c.length !== 4) return toast("الرمز أربعة محارف");
+      let matches = false;
+      try {
+        matches = await rpcFrom(document.getElementById("card-go"), "match_khatmah_code", { p_public_id: publicId, p_code: c });
+      } catch (e) {
+        return toast("تعذّر التحقق من الرمز");
+      }
+      if (!matches) return toast("هذا الرمز ليس لهذه الختمة");
+      closeLayer();
+      zkReplaceHash(c);
+      await boot();
+      startJoin(juz);
+    };
+    document.getElementById("card-go").onclick = go;
+    document.getElementById("card-no").onclick = closeLayer;
+    field.onkeydown = (e) => {
+      if (e.key === "Enter") go();
+    };
+    field.focus();
+  }
   async function joinKhatmahCard(publicId) {
     const item = appState.publicKhatmahs.find((k) => k.publicId === publicId);
     if (!item) return;
@@ -6798,33 +6864,8 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       boot();
       return;
     }
-    modal(`<div class="display" style="font-size:1.35rem">${esc(item.title)}</div>
-    <p class="hint" style="margin:.55rem 0 1rem">أدخل رمز هذه الختمة لتفتحها.</p>
-    <div class="field-row"><input id="card-code" class="field codebox" maxlength="4"
-      autocomplete="off" inputmode="text" placeholder="ABCD"></div>
-    <div class="actions"><button class="btn gold" id="card-go">افتح</button>
-      <button class="btn quiet" id="card-no">إلغاء</button></div>`);
-    const field = document.getElementById("card-code");
-    const go = async () => {
-      const c = norm(field.value).toUpperCase();
-      if (c.length !== 4) return toast("الرمز أربعة محارف");
-      let matches = false;
-      try {
-        matches = await rpcFrom(document.getElementById("card-go"), "match_khatmah_code", { p_public_id: publicId, p_code: c });
-      } catch (e) {
-        return toast("تعذّر التحقق من الرمز");
-      }
-      if (!matches) return toast("هذا الرمز لا يخصّ الختمة المختارة");
-      closeLayer();
-      zkReplaceHash(c);
-      boot();
-    };
-    document.getElementById("card-go").onclick = go;
-    document.getElementById("card-no").onclick = closeLayer;
-    field.onkeydown = (e) => {
-      if (e.key === "Enter") go();
-    };
-    field.focus();
+    zkReplaceHash("p:" + publicId);
+    boot();
   }
   async function historyDialog() {
     modal(`<div class="display" style="font-size:1.4rem">سجلي في هذه الختمة</div>
@@ -7035,6 +7076,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     closeLayer();
     zkReplaceHash("");
     appState.code = "";
+    appState.peekId = "";
     appState.state = null;
     appState.viewer = null;
     appState.screen = "home";
@@ -8179,8 +8221,17 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       if (changed && (appState.screen === "home" || appState.screen === "main")) render();
     });
     appState.code = hashCode();
+    appState.peekId = hashPeek();
     appState.channel = void 0;
     closeLayer();
+    if (appState.peekId) {
+      appState.state = null;
+      appState.viewer = null;
+      appState.screen = "boot";
+      render();
+      await refresh2();
+      return;
+    }
     if (!appState.code) {
       const active = activeKhatmahGet();
       if (active) {

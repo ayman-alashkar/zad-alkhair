@@ -39,6 +39,21 @@ begin
   if public.account_owned_khatmahs(uo)::text is distinct from '["ختمة"]' or json_array_length(public.account_owned_khatmahs(ua)) is distinct from 0 then raise exception 'FAIL: owned titles'; end if;
   if has_function_privilege('authenticated', 'public.account_owned_khatmahs(uuid)', 'execute') then raise exception 'FAIL: owned count exposed'; end if;
 
+  -- تصفّح الخاصة دون رمزها ولا أسماء أعضائها
+  r := public.khatmah_peek(k::text);
+  if r->>'title' is distinct from 'ختمة' or (r::jsonb) ? 'code' or json_array_length(r->'members') <> 0
+     or (r->>'memberCount')::int <> 3 or (r->'juz'->0->>'ownerId') is not null or r->'juz'->0->>'status' is distinct from 'taken' then
+    raise exception 'FAIL: peek %', r;
+  end if;
+  if public.khatmah_peek('00000000-0000-0000-0000-000000000000') is not null then raise exception 'FAIL: peek of nothing'; end if;
+
+  -- حذف حساب المشارك: تتحرّر أجزاؤه غير المكتملة، ويبقى المكتمل باسمه
+  update public.juz set status = 'done', done_at = now() where khatmah_id = k and number = 1;
+  if public.account_release_parts(ua) <> 1 then raise exception 'FAIL: released parts'; end if;
+  if (select owner_id from public.juz where khatmah_id = k and number = 1) is distinct from 'acc'
+     or (select status from public.juz where khatmah_id = k and number = 2) <> 'free' then raise exception 'FAIL: kept the done part'; end if;
+  update public.juz set status = 'taken', done_at = null, owner_id = 'acc' where khatmah_id = k and number in (1, 2);
+
   -- الانتقال بلا خطوات: جهاز مسجّل على عضوية مربوطة بتيليغرام
   update public.members set device = 'dev-old', devices = array['dev-old', 'dev-2'] where khatmah_id = k and mid = 'old';
   update public.members set devices = array['dev-shared'] where khatmah_id = k and mid in ('old', 'acc');

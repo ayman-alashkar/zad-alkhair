@@ -415,7 +415,7 @@ test("a khatmah card says «افتح الختمة» for one of my khatmahs and o
   await page.goto(BASE + "/", { waitUntil: "load" });
   await page.click("#zk-launch-zad");
   await page.waitForFunction(() => document.querySelector('[data-khatmah-card="p-mine"]')?.textContent.includes("افتح الختمة"), null, { timeout: 5000 });
-  assert.equal((await page.textContent('[data-khatmah-card="p-other"]')).trim(), "أدخل الرمز");
+  assert.equal((await page.textContent('[data-khatmah-card="p-other"]')).trim(), "تصفّح الختمة");
   assert.match(await page.textContent(".mine-strip"), /ختمتي/, "«ختماتي» comes from the account");
   await page.click('[data-khatmah-card="p-mine"]');
   await page.waitForFunction(() => location.hash === "#ABCD", null, { timeout: 3000 });
@@ -1088,6 +1088,35 @@ test("the bot's «open» button signs its owner into the account in one tap", as
   await page.waitForSelector(".myjuz", { timeout: 8000 });
   assert.deepEqual(links, [{ token }]);
   assert.equal(new URL(page.url()).searchParams.has("login"), false, "the token is gone from the address");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+/* الختمة الخاصة تُتصفَّح من بطاقتها دون رمزها (دون أسماء أهلها)، والانضمام إليها برمزها. */
+test("a private khatmah card can be browsed without its code, and joining asks for the code", async () => {
+  const id = "11111111-2222-3333-4444-555555555555";
+  const peek = { ...kstate({ me: null }), code: undefined, members: [], memberCount: 7, organizerId: null,
+    juz: Array.from({ length: 30 }, (_, i) => ({ status: i < 3 ? "done" : i < 5 ? "taken" : "free", ownerId: null })) };
+  const { page, errors, context } = await appPage({ rpc: {
+    list_active_khatmahs: [{ publicId: id, title: "ختمة العائلة", accessType: "private", participantCount: 7, reservedCount: 5, doneCount: 3, endDate: "2030-01-01" }],
+    khatmah_peek: peek, khatmah_view: kstate({ me: null }) } });
+  await context.route(/\/rpc\/match_khatmah_code/, route => route.fulfill(json(JSON.parse(route.request().postData()).p_code === "ABCD")));
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  await page.click("#zk-launch-zad");
+  await page.click(`[data-khatmah-card="${id}"]`);
+  await page.waitForFunction(() => document.querySelectorAll("#app .cell").length >= 30, null, { timeout: 5000 });
+  assert.equal(await page.$("#card-code"), null, "browsing needs no code");
+  assert.match(await page.textContent('#app .cell[data-i="3"] .who'), /محجوز/, "no names, only the state");
+  assert.match(await page.textContent(".people-count"), /٧/);
+  await page.click("#btn-k-code");
+  await page.fill("#card-code", "ZZZZ");
+  await page.click("#card-go");
+  await page.waitForFunction(() => /ليس لهذه الختمة/.test(document.getElementById("toast").textContent));
+  await page.fill("#card-code", "ABCD");
+  await page.waitForTimeout(800);
+  await page.click("#card-go");
+  await page.waitForSelector("#zc-tg", { timeout: 5000 });
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:khatmah-intent")).code), "ABCD");
   assert.deepEqual(errors, []);
   await context.close();
 });

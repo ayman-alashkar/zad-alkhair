@@ -24,8 +24,9 @@ export function openSheet(i){
   let acts="", note="";
   /* الزائر: الجزء المتاح يدعوه إلى الانضمام، ويُفتح له بعده مباشرة. */
   if(!appState.viewer){
-    if(j.status==="free"){ note="انضم إلى الختمة لتحجز هذا الجزء."; acts=`<button class="btn green" id="s-join" data-i="${i}">انضم واحجزه</button>`; }
-    else note=j.status==="done"?`قرأه ${esc(o?o.name:"أحد المشاركين")}.`:`محجوز باسم ${esc(o?o.name:"—")}.`;
+    if(j.status==="free"){ note=appState.peekId?"انضم برمز الختمة لتحجز هذا الجزء.":"انضم إلى الختمة لتحجز هذا الجزء."; acts=`<button class="btn green" id="s-join" data-i="${i}">انضم واحجزه</button>`; }
+    else if(!o) note=j.status==="done"?"تمّت قراءة هذا الجزء.":"هذا الجزء محجوز.";
+    else note=j.status==="done"?`قرأه ${esc(o.name)}.`:`محجوز باسم ${esc(o.name)}.`;
   }
   else if(j.status==="free") acts=`<button class="btn green" data-act="take" data-i="${i}">احجز هذا الجزء</button>`
     + (isOrganizer()?`<button class="btn" id="s-assign" data-i="${i}">أسنده إلى مشارك</button>`:"");
@@ -65,7 +66,7 @@ export function openSheet(i){
   document.getElementById("scrim").onclick=closeLayer;
   document.getElementById("s-close").onclick=closeLayer;
   const sj=document.getElementById("s-join");
-  if(sj) sj.onclick=()=>{ closeLayer(); startJoin(i); };
+  if(sj) sj.onclick=()=>{ closeLayer(); if(appState.peekId) askKhatmahCode(i); else startJoin(i); };
   const asg=document.getElementById("s-assign");
   if(asg) asg.onclick=()=>assignDialog(i);
   document.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>act(b.dataset.act,+b.dataset.i,b));
@@ -97,6 +98,30 @@ export async function loadPublicKhatmahs(force=false){
   }
 }
 
+/* الختمة الخاصة المتصفَّحة: الانضمام برمزها. يُتحقق أن الرمز لها، ثم تُفتح برمزها ويبدأ الانضمام
+   (ومعه الجزء الذي اختاره إن اختار). */
+export function askKhatmahCode(juz=null){
+  const publicId=appState.peekId,title=appState.state&&appState.state.title||"";
+  modal(`<div class="display" style="font-size:1.35rem">${esc(title)}</div>
+    <p class="hint" style="margin:.55rem 0 1rem">اكتب رمز الختمة، أربعة محارف تأخذها من مشرفها.</p>
+    <div class="field-row"><input id="card-code" class="field codebox" maxlength="4" autocomplete="off" inputmode="text" placeholder="ABCD"></div>
+    <div class="actions"><button class="btn gold" id="card-go">انضم</button><button class="btn quiet" id="card-no">إلغاء</button></div>`);
+  const field=document.getElementById("card-code");
+  const go=async()=>{
+    const c=norm(field.value).toUpperCase();
+    if(c.length!==4) return toast("الرمز أربعة محارف");
+    let matches=false;
+    try{ matches=await rpcFrom(document.getElementById("card-go"),"match_khatmah_code",{p_public_id:publicId,p_code:c}); }
+    catch(e){ return toast("تعذّر التحقق من الرمز"); }
+    if(!matches) return toast("هذا الرمز ليس لهذه الختمة");
+    closeLayer(); zkReplaceHash(c); await boot(); startJoin(juz);
+  };
+  document.getElementById("card-go").onclick=go;
+  document.getElementById("card-no").onclick=closeLayer;
+  field.onkeydown=e=>{ if(e.key==="Enter") go(); };
+  field.focus();
+}
+
 export async function joinKhatmahCard(publicId){
   const item=appState.publicKhatmahs.find(k=>k.publicId===publicId);
   if(!item) return;
@@ -110,26 +135,8 @@ export async function joinKhatmahCard(publicId){
     if(!publicCode) return toast("لم تعد هذه الختمة متاحة");
     zkReplaceHash(String(publicCode).toUpperCase());boot();return;
   }
-  modal(`<div class="display" style="font-size:1.35rem">${esc(item.title)}</div>
-    <p class="hint" style="margin:.55rem 0 1rem">أدخل رمز هذه الختمة لتفتحها.</p>
-    <div class="field-row"><input id="card-code" class="field codebox" maxlength="4"
-      autocomplete="off" inputmode="text" placeholder="ABCD"></div>
-    <div class="actions"><button class="btn gold" id="card-go">افتح</button>
-      <button class="btn quiet" id="card-no">إلغاء</button></div>`);
-  const field=document.getElementById("card-code");
-  const go=async()=>{
-    const c=norm(field.value).toUpperCase();
-    if(c.length!==4) return toast("الرمز أربعة محارف");
-    let matches=false;
-    try{matches=await rpcFrom(document.getElementById("card-go"),"match_khatmah_code",{p_public_id:publicId,p_code:c});}
-    catch(e){return toast("تعذّر التحقق من الرمز");}
-    if(!matches) return toast("هذا الرمز لا يخصّ الختمة المختارة");
-    closeLayer();zkReplaceHash(c);boot();
-  };
-  document.getElementById("card-go").onclick=go;
-  document.getElementById("card-no").onclick=closeLayer;
-  field.onkeydown=e=>{if(e.key==="Enter")go();};
-  field.focus();
+  /* الخاصة: تُتصفَّح دون رمزها، والانضمام إليها برمزها. */
+  zkReplaceHash("p:"+publicId); boot();
 }
 
 export async function historyDialog(){

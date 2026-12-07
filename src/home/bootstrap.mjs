@@ -14,7 +14,7 @@ import { zlEnsure, zlHealthy } from "./live-sync.mjs";
 import { flushOutbox, outboxWake } from "./notification-outbox.mjs";
 import { helpDialog } from "./organizer.mjs";
 import { readerLink } from "./reader-links.mjs";
-import { activeKhatmahGet, activeKhatmahSet, hashCode, loadMine, zkReplaceHash } from "./session.mjs";
+import { activeKhatmahGet, activeKhatmahSet, hashCode, hashPeek, loadMine, zkReplaceHash } from "./session.mjs";
 import { khatmahStateSaved, refresh, viewerFrom } from "./state-sync.mjs";
 import { ztNavigateAfterTab, ztOnLaunchChange, ztReadingRender, ztSetView, ztView } from "./today.mjs";
 import { closeLayer, toast } from "./ui.mjs";
@@ -29,8 +29,10 @@ async function boot(){
   flushOutbox();
   loadMine().then(changed=>{ if(changed&&(appState.screen==="home"||appState.screen==="main")) render(); });
   appState.code=hashCode();
+  appState.peekId=hashPeek();
   appState.channel=undefined;
   closeLayer();
+  if(appState.peekId){ appState.state=null;appState.viewer=null;appState.screen="boot";render();await refresh();return; }
 
   if(!appState.code){
     /* تبويب الختمات يفتح الختمة النشطة على الجهاز إن وُجدت، وإلا صفحة الختمات. */

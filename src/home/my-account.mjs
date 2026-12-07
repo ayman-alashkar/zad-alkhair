@@ -596,7 +596,13 @@ async function signOut(s,everywhere){
 }
 
 async function deleteAccount(s){
-  if(!await appConfirm("يُحذف حسابك وما حُفظ فيه نهائيًا. وتبقى أجزاؤك في الختمات باسمك، يديرها مشرفها.",{title:"حذف الحساب",ok:"حذف",danger:true})) return;
+  /* ما يحدث لمشاركاته يُقال باسم ختماته: تنتهي، ويبقى ما أتمّه باسمه. */
+  let titles=[];
+  try{ const mine=await accountRpc("khatmah_mine"); titles=(Array.isArray(mine)?mine:[]).filter(k=>!k.organizer).map(k=>k.title); }catch(_){ }
+  const where=titles.length===1?`في ختمة «${titles[0]}»`:titles.length===2?`في ختمتَي «${titles[0]}» و«${titles[1]}»`:titles.length?`في ${titles.length} ختمات`:"";
+  const note=where?`يُحذف حسابك وما حُفظ فيه نهائيًا، وتنتهي مشاركتك ${where}: تعود الأجزاء التي لم تُتمّها متاحة لغيرك، وتبقى الأجزاء التي أتممت قراءتها مقرونة باسمك.`
+    :"يُحذف حسابك وما حُفظ فيه نهائيًا.";
+  if(!await appConfirm(note,{title:"حذف الحساب",ok:"حذف",danger:true})) return;
   let ok=false;
   try{ ok=await accountDelete(); }catch(_){ return toast("تعذّر الحذف الآن"); }
   if(ok&&ok.owner){

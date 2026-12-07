@@ -2,7 +2,7 @@
 import { goHome } from "./account.mjs";
 import { act, copyLink, shareText } from "./actions.mjs";
 import { appState } from "./app-state.mjs";
-import { joinKhatmahCard, openSheet, reminderDialog } from "./dialogs.mjs";
+import { askKhatmahCode, joinKhatmahCard, openSheet, reminderDialog } from "./dialogs.mjs";
 import { ar, fmtG, fmtH, norm } from "./format.mjs";
 import { deadlineDialog, zTick } from "./khatmah-deadline.mjs";
 import { boot } from "./bootstrap-hooks.mjs";
@@ -88,6 +88,7 @@ export function bind(){
   if($("btn-enter")) $("btn-enter").onclick=()=>{ appState.screen="main"; render(); };
 
   if($("btn-k-join")) $("btn-k-join").onclick=()=>startJoin();
+  if($("btn-k-code")) $("btn-k-code").onclick=()=>askKhatmahCode();
   if($("btn-k-signin")) $("btn-k-signin").onclick=()=>startSignIn();
   if($("btn-remind")) $("btn-remind").onclick=reminderDialog;
   if($("btn-channel")) $("btn-channel").onclick=()=>startChannel();

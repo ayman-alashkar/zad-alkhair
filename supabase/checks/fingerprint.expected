@@ -38,6 +38,7 @@ function public.account_notify_via(p_via text) f048cb27a907b420c7299ec206817451
 function public.account_owned_khatmahs(p_uid uuid) b1d058e0a2ef7d5f19ecbab1fdac3686
 function public.account_pull(p_since timestamp with time zone) dbab91a115d5b0f7adac4c5b53c2ca2d
 function public.account_push(p_items jsonb) a529fabb2d98b4765afbdf52bc31492e
+function public.account_release_parts(p_uid uuid) b6e0a1408c2232c2d51d07c0f5298391
 function public.account_set_profile(p_first text, p_family text, p_birth date, p_gender text, p_nationality text, p_phone text) ce0662645b1148dd22952cbf1f6100bd
 function public.account_tg_claim(p_nonce text, p_device text) 0fa7cee018aa0e69b173fbacfaf19451
 function public.account_tg_confirm(p_nonce text, p_chat bigint, p_first text, p_last text, p_confirm boolean, p_username text) 5d6355ae456cc3df99e57f8f6cc24a96
@@ -79,6 +80,7 @@ function public.khatmah_message_targets(p_uid uuid, p_code text, p_to text) fe9c
 function public.khatmah_mine() 14d2b3eac1996e3968e45096400e0f1d
 function public.khatmah_my_reminder(p_code text, p_wants boolean, p_hour integer, p_minute integer) c36abaa053ea1fb143064c4df0639f78
 function public.khatmah_new_round(p_uid uuid, p_code text, p_end date, p_request text) 635860e4b0cae8b4f304a11675ef56c0
+function public.khatmah_peek(p_public_id text) 6ad46ccefb2c7636da39d7298125bacd
 function public.khatmah_release(p_code text, p_num integer) dd86d3bff933fe17e89763cb72dd9dfa
 function public.khatmah_remove(p_code text, p_mid text) 36bc4d31916ebd8ea376fab16a730526
 function public.khatmah_rename(p_code text, p_mid text, p_name text) 33b5ec014739c1131e6b421b5c0c41f5

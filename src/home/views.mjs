@@ -165,7 +165,7 @@ function khatmahCardsGroup(accessType,title,note){
     const done=Number(k.doneCount)||0,reserved=Number(k.reservedCount)||0;
     const people=Number(k.participantCount)||0,overdue=daysLeft(k.endDate)<0;
     const isPublic=accessType==="public";
-    const label=mineByPublicId(k.publicId)?"افتح الختمة":isPublic?"شاهد وانضم":"أدخل الرمز";
+    const label=mineByPublicId(k.publicId)?"افتح الختمة":isPublic?"شاهد وانضم":"تصفّح الختمة";
     return `<article class="khatmah-card">
       ${cardShamsa(done,reserved)}
       <div class="card-khatmah-body">
@@ -399,6 +399,9 @@ function viewShare(){
 /* من يفتح الرابط بلا عضوية: عضو قديم كان يدخل باسمه من هذا الجهاز، أم زائر. */
 const legacyMember=()=>{ try{ return !!localStorage.getItem("zad:viewer:"+appState.code); }catch(_){ return false; } };
 function joinBar(){
+  if(appState.peekId) return `<div class="kjoin" role="region" aria-label="الانضمام">
+      <button class="btn gold wide" id="btn-k-code">انضم برمز الختمة</button>
+      <p class="kjoin-sub">ختمة خاصة: الانضمام برمزها، تأخذه من مشرفها</p></div>`;
   if(!hasAccount()&&legacyMember()) return `<div class="kjoin" role="region" aria-label="الانضمام">
       <button class="btn gold wide" id="btn-k-signin">ادخل بحسابك لتكمل</button>
       <p class="kjoin-sub">تجد أجزاءك وسجلّك كما تركتها</p></div>`;
@@ -438,7 +441,7 @@ function viewMain(){
     return `<button class="cell ${cls}${mine}" data-i="${i}" style="animation-delay:${i*14}ms" aria-label="الجزء ${i+1}">
       <span class="num">${ar(i+1)}</span>
       <span class="range">${JUZ[i]}</span>
-      <span class="who">${o?esc(o.name):(j.status==="done"?"مقروء":"متاح")}</span></button>`;
+      <span class="who">${o?esc(o.name):j.status==="done"?"مقروء":j.status==="taken"?"محجوز":"متاح"}</span></button>`;
   }).join("");
 
   const sortedMembers=[...(st.members||[])].sort((a,b)=>
@@ -484,15 +487,15 @@ function viewMain(){
 
     <details class="people-panel" id="people-panel"${appState.peopleOpen?" open":""}>
       <summary class="sec-head"><h2 class="sec">المشاركون</h2>
-        <span class="people-count">${ar((st.members||[]).length)}</span>
+        <span class="people-count">${ar(st.memberCount??(st.members||[]).length)}</span>
         <svg class="people-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-      <div class="frame roster-list">${roster}</div>
+      <div class="frame roster-list">${appState.peekId?'<p class="hint roster-note">أسماء المشاركين يراها أهل الختمة.</p>':roster}</div>
     </details>
   </div>
 
   <div class="toolbar">
     <button class="btn quiet k-back" data-home><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><span>كل الختمات</span></button>
-    <button class="btn" id="btn-share">${member?"ادعُ إلى الختمة":"شارك الختمة"}</button>
+    ${appState.peekId?"":`<button class="btn" id="btn-share">${member?"ادعُ إلى الختمة":"شارك الختمة"}</button>`}
     ${org?'<button class="btn gold" id="btn-manage">إدارة الختمة</button>':""}
   </div>
   </div>${member?"":joinBar()}`;

@@ -4,6 +4,7 @@
 export const appState = {
   /* الختمة المفتوحة */
   code: "",          /* رمزها، كما في #ABCD */
+  peekId: "",        /* أو معرّفها العام حين تُتصفَّح ختمة خاصة من بطاقتها دون رمزها (#p:<id>) */
   state: null,       /* بياناتها كما أعادتها khatmah_view */
   viewer: null,      /* عضوية صاحب الحساب فيها {id, name}، أو null للزائر */
   selected: null,    /* الجزء المحدد في الحوار */

@@ -3,6 +3,7 @@
    الخادم عضويته (me). المشاهد (appState.viewer) هو عضويته في الختمة، لا شيء محفوظ في الجهاز. */
 import { accountRpc, accountSession } from "../shared/account-session.mjs";
 import { appState } from "./app-state.mjs";
+import { rpc } from "./api.mjs";
 import { khatmahView } from "./khatmah-api.mjs";
 import { activeKhatmahForget, mineForget, mineRemember } from "./session.mjs";
 import { toast } from "./ui.mjs";
@@ -18,6 +19,7 @@ export function viewerFrom(state){
 
 let refreshSeq=0;
 export async function refresh(silent=false){
+  if(appState.peekId) return refreshPeek(silent);
   const requestedCode=appState.code;
   if(!requestedCode) return false;
   const seq=++refreshSeq;
@@ -39,6 +41,19 @@ export async function refresh(silent=false){
   if(appState.viewer&&appState.channel===undefined) loadChannel();
   if(appState.viewer) mineRemember();
   khatmahStateSave();
+  if(!silent) render();
+  return true;
+}
+
+/* ختمة خاصة تُتصفَّح من بطاقتها: تقدّمها وأجزاؤها دون رمزها ولا أسماء أعضائها (khatmah_peek). */
+async function refreshPeek(silent){
+  const id=appState.peekId;
+  let next;
+  try{ next=await rpc("khatmah_peek",{p_public_id:id}); }
+  catch(e){ if(!silent&&appState.peekId===id) toast("تعذّر الاتصال بقاعدة البيانات"); return false; }
+  if(appState.peekId!==id) return false;
+  appState.state=next; appState.viewer=null;
+  appState.screen=next?"main":"notfound";
   if(!silent) render();
   return true;
 }

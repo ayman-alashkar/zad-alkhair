@@ -53,6 +53,6 @@ export async function quietAccount(token){
 /* الرجوع إلى صفحة الختمات لا يغيّر الختمة النشطة: إن اختار القارئ «الختمات» لاحقًا رجع إليها. */
 export function goHome(){
   closeLayer();
-  zkReplaceHash("");appState.code="";appState.state=null;appState.viewer=null;appState.screen="home";render();
+  zkReplaceHash("");appState.code="";appState.peekId="";appState.state=null;appState.viewer=null;appState.screen="home";render();
   loadPublicKhatmahs(true);
 }

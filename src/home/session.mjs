@@ -4,7 +4,9 @@
 import { accountRpc, accountSession } from "../shared/account-session.mjs";
 import { appState } from "./app-state.mjs";
 
-export const hashCode=()=>(location.hash||"").replace(/^#/,"").trim().toUpperCase().slice(0,4);
+/* تصفّح ختمة خاصة من بطاقتها دون رمزها: #p:<المعرّف العام>. */
+export const hashPeek=()=>{ const m=(location.hash||"").match(/^#p:([0-9a-f-]{36})$/i); return m?m[1].toLowerCase():""; };
+export const hashCode=()=>hashPeek()?"":(location.hash||"").replace(/^#/,"").trim().toUpperCase().slice(0,4);
 
 export function zkReplaceHash(value=""){
   try{

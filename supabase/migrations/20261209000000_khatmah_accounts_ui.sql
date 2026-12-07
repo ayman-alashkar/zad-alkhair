@@ -273,3 +273,56 @@ $function$;
 revoke all on function public.legacy_account_claim from public, anon, authenticated, service_role;
 revoke all on function public.login_link_chat from public, anon, authenticated, service_role;
 grant execute on function public.legacy_account_claim, public.login_link_chat to service_role;
+
+-- ٥. تصفّح الختمة الخاصة من بطاقتها دون رمزها: تقدّمها وأجزاؤها، دون رمزها (فالانضمام يحتاجه)
+--    ودون أسماء أعضائها (خصوصية أهل الختمة). العامة تُفتح برمزها كما كانت (open_public_khatmah).
+create or replace function public.khatmah_peek(p_public_id text)
+returns json
+language sql
+stable
+security definer
+set search_path to ''
+as $function$
+  select json_build_object(
+    'publicId', k.id::text,
+    'title', k.title,
+    'dedication', k.dedication,
+    'endDate', k.end_date,
+    'reminderHour', k.reminder_hour,
+    'reminderMinute', k.reminder_minute,
+    'roundNo', k.round_no,
+    'accessType', k.access_type,
+    'organizerId', null,
+    'memberCount', (select count(*) from public.members m where m.khatmah_id = k.id and m.left_at is null),
+    'members', '[]'::json,
+    'juz', coalesce((select json_agg(json_build_object('number', j.number, 'ownerId', null, 'status', j.status) order by j.number)
+                       from public.juz j where j.khatmah_id = k.id), '[]'::json),
+    'me', null)
+    from public.khatmah k
+   where k.id::text = p_public_id
+   limit 1;
+$function$;
+
+-- ٦. حذف حساب مشارك: تتحرّر أجزاؤه التي لم يُتمّها، ويبقى ما أتمّه باسمه في الختمة (يصير اسمًا
+--    يديره المشرف). يستدعيها account-delete قبل الحذف.
+create or replace function public.account_release_parts(p_uid uuid)
+returns integer
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_freed integer;
+begin
+  update public.juz j set owner_id = null, status = 'free', done_at = null
+    from public.members m
+   where m.user_id = p_uid and j.khatmah_id = m.khatmah_id and j.owner_id = m.mid and j.status = 'taken';
+  get diagnostics v_freed = row_count;
+  return v_freed;
+end;
+$function$;
+
+revoke all on function public.khatmah_peek from public, anon, authenticated, service_role;
+revoke all on function public.account_release_parts from public, anon, authenticated, service_role;
+grant execute on function public.khatmah_peek to anon, authenticated;
+grant execute on function public.account_release_parts to service_role;
