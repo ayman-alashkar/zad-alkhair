@@ -196,7 +196,8 @@ Deno.serve(async (req) => {
     group.juz.sort((a, b) => a - b);
     const text = group.daysLeft < 0 ? overdue(group)
       : group.daysLeft <= 1 ? lastDay(group) : daily(group);
-    const result = await deliver(group, chat => send(chat, text, group.code), reminderPush(group), khatmahTopic(group.code));
+    const result = await deliver(group, chat => send(chat, text, group.code), reminderPush(group), khatmahTopic(group.code),
+      { kind: "reminder", code: group.code, key: `reminder:${group.code}` });
     if (result.ok) sent++;
     else if (result.permanent) blocked++;
     else failed++;

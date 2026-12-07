@@ -95,7 +95,8 @@ Deno.serve(async (req) => {
   };
   type Chat = { channel: string; chatId: number | null; userId: string | null };
   await eachConcurrently<Chat>(target.chats ?? [], SEND_LANES, async (chat) => {
-    const result = await deliver(chat, c => send(c, text, code), push);
+    /* في صفحة الإشعارات الرسالة كاملة، لا مقطوعة كإشعار الهاتف. */
+    const result = await deliver(chat, c => send(c, text, code), push, "", { kind: "message", code, body: safeMessage });
     if (result.ok) sent++;
     else if (result.permanent) blocked++;
     else failed++;

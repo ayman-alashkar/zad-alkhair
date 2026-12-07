@@ -906,6 +906,9 @@ self.addEventListener("notificationclick",event=>{
     const open=windows.find(w=>new URL(w.url).origin===target.origin);
     if(open){
       await open.focus();
+      /* الصفحة الرئيسية مفتوحة وإشعار من «الإشعارات»: تفتحه في مكانه دون إعادة تحميل (inbox.mjs). */
+      const inbox=target.searchParams.get("inbox");
+      if(inbox&&new URL(open.url).pathname===target.pathname){ open.postMessage({type:"zad:open-inbox",id:inbox}); return; }
       if(open.url!==target.href&&"navigate" in open) await open.navigate(target.href).catch(()=>{});
       return;
     }

@@ -8,6 +8,7 @@ import { loadPublicKhatmahs } from "./dialogs.mjs";
 import { zwClose, zwIsOpen } from "./friday-wird.mjs";
 import { ACCOUNT_EVENT, initMyAccount, zcBusy, zcClose, zcIsOpen } from "./my-account.mjs";
 import { initKhatmahJoin, resumeIntent } from "./khatmah-join.mjs";
+import { inboxRefreshDot, initInbox, znClose, znIsOpen } from "./inbox.mjs";
 import { initBindings } from "./ui-bindings.mjs";
 import { zLoop } from "./khatmah-deadline.mjs";
 import { zlEnsure, zlHealthy } from "./live-sync.mjs";
@@ -53,6 +54,7 @@ async function boot(){
 /* دخل صاحب الحساب أو خرج أو ربط تيليغرام: «ختماتي» والختمة المفتوحة من الخادم من جديد. */
 window.addEventListener(ACCOUNT_EVENT,()=>{
   appState.mine=null; appState.channel=undefined;
+  inboxRefreshDot();
   loadMine().then(()=>{ if(appState.screen==="home") render(); try{ ztReadingRender(); }catch(_){ } });
   if(appState.code&&appState.screen==="main") refresh(true).then(ok=>{ if(ok) render(); });
 });
@@ -181,6 +183,7 @@ function zkRootBack(){
   /* العودة من نافذة Google قد تصل رجوعًا إلى الصفحة: لا يُغلق «حسابي» ولا يُخرج من الرئيسية به. */
   if(zcIsOpen()&&zcBusy()){zkArmRootGuard();return}
   if(typeof zwIsOpen==="function"&&zwIsOpen()){zwClose();zkArmRootGuard();return}
+  if(znIsOpen()&&!document.getElementById("layer")?.innerHTML){znClose();zkArmRootGuard();return}
   if(typeof zaIsOpen==="function"&&zaIsOpen()){zaBack();zkArmRootGuard();return}
   if(zcIsOpen()&&!document.getElementById("layer")?.innerHTML&&!document.querySelector(".app-confirm-overlay")){zcClose();zkArmRootGuard();return}
   if(document.getElementById("layer")?.innerHTML){closeLayer();zkArmRootGuard();return}
@@ -256,6 +259,7 @@ if(zkIncomingKhatmah||zkSection==="khatmahs"){
 else{zkShowLaunch();if(zkSection==="prayer")ztSetView("prayer")}
 installPress();
 initMyAccount();
+initInbox();
 initAccountSync();
 zkArmRootGuard();
 /* «تعليمات» من قائمة صفحات الدليل تفتح الرئيسية بـ?help: تُعرض التعليمات ويُحذف المعامل. */

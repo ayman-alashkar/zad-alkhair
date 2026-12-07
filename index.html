@@ -1136,6 +1136,8 @@ html.zk-launch-open,body.zk-launch-open{width:100%;height:100%;overflow:hidden!i
 .zt-menu svg{width:20px;height:20px;flex:none;fill:none;stroke:var(--zt-gold);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .zt-menu .zt-menu-install{background:var(--zt-gold-soft);color:var(--zt-gold);font-weight:700}
 .zt-menu .zt-menu-install[hidden]{display:none}
+.zt-menu button[hidden]{display:none}
+.zt-menu .zn-dot-inline{width:8px;height:8px}
 .zt-menu-sep{height:1px;margin:6px 12px;background:var(--zt-line)}
 .zt-menu-label{padding:4px 12px 2px;font-size:11px;color:var(--zt-muted)}
 
@@ -1905,6 +1907,57 @@ body.zk-launch-open .kjoin{display:none}
 .zc-via-head .zc-chev{width:16px;height:16px;fill:none;stroke:var(--zt-muted);stroke-width:2;transform:rotate(-90deg);transition:transform .18s ease}
 .zc-via-head[aria-expanded="true"] .zc-chev{transform:rotate(90deg)}
 .zc-via.is-idle .zc-seg-opt input:checked+span{background:transparent;color:var(--zt-ink);font-weight:600;box-shadow:inset 0 0 0 1.5px var(--zt-gold)}
+
+/* ═══ «الإشعارات» ═══
+   بطاقة من روح التطبيق: عاجية بإطار ذهبي خفيف، وأيقونة في شمسة صغيرة، والعنوان بخط واضح، والنص
+   كاملًا للرسائل والخواطر. غير المقروء دافئ بخط ذهبي على حافته ونقطة، والذي فُتح من الهاتف يتوهّج. */
+.zt-icon-btn{position:relative}
+.zn-dot{position:absolute;top:7px;inset-inline-end:7px;width:9px;height:9px;border-radius:50%;background:#D64545;
+  box-shadow:0 0 0 2px var(--zt-surface)}
+.zn-dot[hidden]{display:none}
+.zn-dot-inline{position:static;margin-inline-start:auto;box-shadow:none}
+.zn-body{gap:10px;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+.zn-body>*{flex-shrink:0}
+.zn-tools{display:flex;justify-content:flex-end;padding:0 4px}
+.zn-all{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid var(--zt-line);border-radius:999px;
+  background:var(--zt-surface);color:var(--zt-gold);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.zn-all:hover{background:var(--zt-gold-soft)}
+.zn-list{display:flex;flex-direction:column;gap:10px}
+.zn-day{margin:10px 6px 0;font-family:"Aref Ruqaa",serif;font-weight:700;font-size:17px;color:var(--zt-gold)}
+.zn-day:first-child{margin-top:0}
+.zn-card{position:relative;display:flex;align-items:flex-start;gap:12px;width:100%;padding:14px 14px 14px 16px;border:1px solid var(--zt-line);
+  border-radius:20px;background:var(--zt-surface);color:var(--zt-ink);font:inherit;text-align:start;cursor:pointer;overflow:hidden;
+  box-shadow:0 14px 30px -26px var(--zt-shadow,rgba(0,0,0,.4))}
+.zn-card.is-new{background:linear-gradient(135deg,rgba(228,201,128,.16),transparent 70%),var(--zt-surface);border-color:rgba(197,154,74,.42)}
+.zn-card.is-new::before{content:"";position:absolute;inset-block:12px;inset-inline-start:0;width:3px;border-radius:0 3px 3px 0;background:linear-gradient(#E4C980,#C59A4A)}
+.zn-card.is-focus{animation:znGlow 1.6s ease 2}
+@keyframes znGlow{0%,100%{box-shadow:0 0 0 0 rgba(197,154,74,0)}50%{box-shadow:0 0 0 4px rgba(197,154,74,.35)}}
+@media (prefers-reduced-motion:reduce){.zn-card.is-focus{animation:none;box-shadow:0 0 0 3px rgba(197,154,74,.35)}}
+.zn-icon{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50% 50% 14px 14px;
+  background:linear-gradient(145deg,rgba(228,201,128,.28),rgba(197,154,74,.14));border:1px solid rgba(197,154,74,.35)}
+.zn-icon svg{width:21px;height:21px;fill:none;stroke:var(--zt-gold);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.zn-done_khatmah .zn-icon{background:linear-gradient(145deg,#E4C980,#C59A4A);border-color:transparent}
+.zn-done_khatmah .zn-icon svg{stroke:#173E35}
+.zn-ended .zn-icon{background:var(--zt-track);border-color:var(--zt-line)}
+.zn-ended .zn-icon svg{stroke:var(--zt-muted)}
+.zn-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.zn-meta{display:flex;align-items:center;gap:6px;min-width:0;font-size:11.5px;color:var(--zt-muted)}
+.zn-kind{font-weight:700;color:var(--zt-gold);white-space:nowrap}
+.zn-where{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zn-time{margin-inline-start:auto;flex:none;white-space:nowrap}
+.zn-title{font-size:15px;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
+.zn-text{font-size:13.5px;line-height:1.85;color:var(--zt-muted);overflow-wrap:anywhere}
+.zn-text:not(.is-full){display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.zn-text.is-full{white-space:pre-line;color:var(--zt-ink)}
+.zn-new{flex:none;align-self:center;width:8px;height:8px;border-radius:50%;background:#C59A4A}
+.zn-skeleton{min-height:86px;cursor:default;background:linear-gradient(90deg,var(--zt-surface),var(--zt-gold-soft),var(--zt-surface));background-size:200% 100%;animation:znShimmer 1.2s linear infinite}
+@keyframes znShimmer{to{background-position:-200% 0}}
+.zn-more{align-self:center}
+.zn-empty{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:12vh;padding:0 24px;text-align:center;color:var(--zt-muted)}
+.zn-empty h3{margin:0;font-family:"Aref Ruqaa",serif;font-weight:700;font-size:24px;color:var(--zt-ink)}
+.zn-empty p{margin:0;font-size:13.5px;line-height:1.9}
+.zn-empty-icon{display:grid;place-items:center;width:72px;height:72px;border-radius:50% 50% 22px 22px;background:var(--zt-gold-soft);border:1px solid var(--zt-line)}
+.zn-empty-icon svg{width:34px;height:34px;fill:none;stroke:var(--zt-gold);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 </style>
 
 
@@ -1936,6 +1989,7 @@ body.zk-launch-open .kjoin{display:none}
           <div class="zt-menu-wrap">
             <button class="zt-icon-btn" id="zt-menu-btn" type="button" aria-label="المزيد" aria-haspopup="menu" aria-expanded="false" aria-controls="zt-menu">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M10 17h10"/></svg>
+              <i class="zn-dot" id="zt-menu-dot" aria-hidden="true" hidden></i>
             </button>
             <div class="zt-menu" id="zt-menu" role="menu" aria-label="المزيد" hidden>
               <a class="zk-launch-install zt-menu-install" id="zk-launch-install" href="install/" role="menuitem" hidden>
@@ -1945,6 +1999,11 @@ body.zk-launch-open .kjoin{display:none}
               <button type="button" role="menuitem" id="zt-account">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/></svg>
                 <span>حسابي</span>
+              </button>
+              <button type="button" role="menuitem" id="zt-inbox" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
+                <span>الإشعارات</span>
+                <i class="zn-dot zn-dot-inline" id="zt-inbox-dot" aria-hidden="true" hidden></i>
               </button>
               <div class="zt-menu-label">دليل زاد الخير</div>
               <a href="/quran-index/" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v15M3 4c4-1 6 0 9 2 3-2 5-3 9-2v15c-4-1-6 0-9 2-3-2-5-3-9-2Z"/></svg><span>الفهرس والقراء</span></a>
@@ -2008,6 +2067,18 @@ body.zk-launch-open .kjoin{display:none}
     </div>
   </header>
   <div class="za-body zc-body" id="zc-body"></div>
+</section>
+
+<!-- «الإشعارات» (inbox.mjs): ما وصل صاحب الحساب من الختمات. ترأسها كترأس «حسابي». -->
+<section class="zw-screen za-screen zn-screen" id="zn-screen" aria-label="الإشعارات" hidden>
+  <div class="zt-pattern" aria-hidden="true"></div>
+  <header class="zp-head za-head">
+    <h2>الإشعارات</h2>
+    <div class="zt-tools">
+      <button class="zt-icon-btn" id="zn-back" type="button" aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+    </div>
+  </header>
+  <div class="za-body zn-body" id="zn-body"></div>
 </section>
 
 <!-- شاشة العدّ لـ«وردك اليوم» (friday-wird.js): تتبع الوضع النهاري والليلي، فوق الشريط السفلي. -->
@@ -3491,13 +3562,13 @@ body.zk-launch-open .kjoin{display:none}
     return `${values2.year}-${values2.month}-${values2.day}`;
   }
   var dateForZone = (date, tz) => /* @__PURE__ */ new Date(dateISOInZone(date || /* @__PURE__ */ new Date(), tz) + "T12:00:00");
-  function ptTimes(cfg, when) {
+  function ptTimes(cfg, when2) {
     const adhan2 = globalThis.adhan;
     const p = adhan2.CalculationMethod[cfg.method]();
     p.madhab = adhan2.Madhab[cfg.madhab === "Hanafi" ? "Hanafi" : "Shafi"];
     return new adhan2.PrayerTimes(
       new adhan2.Coordinates(cfg.lat, cfg.lng),
-      dateForZone(when, cfg.tz),
+      dateForZone(when2, cfg.tz),
       p
     );
   }
@@ -3573,37 +3644,37 @@ body.zk-launch-open .kjoin{display:none}
         ${cur ? '<button class="btn quiet" id="pt-del">أزل المواقيت</button>' : ""}
         <button class="btn quiet spacer" id="pt-cancel">إلغاء</button>
       </div>`);
-      const $ = (id) => document.getElementById(id);
-      $("pt-land").onchange = (e) => {
+      const $2 = (id) => document.getElementById(id);
+      $2("pt-land").onchange = (e) => {
         li = +e.target.value;
         ci = 0;
         if (!touched) method = PT_LANDS[li][2];
         adv = document.querySelector(".ptadv").open;
         draw();
       };
-      $("pt-city").onchange = (e) => {
+      $2("pt-city").onchange = (e) => {
         ci = +e.target.value;
       };
-      $("pt-madhab").onchange = (e) => {
+      $2("pt-madhab").onchange = (e) => {
         madhab = e.target.value;
       };
-      $("pt-method").onchange = (e) => {
+      $2("pt-method").onchange = (e) => {
         method = e.target.value;
         touched = method !== PT_LANDS[li][2];
-        $("pt-method-hint").textContent = ptMethodHint(PT_LANDS[li], method);
+        $2("pt-method-hint").textContent = ptMethodHint(PT_LANDS[li], method);
       };
-      $("pt-ok").onclick = () => {
+      $2("pt-ok").onclick = () => {
         const L2 = PT_LANDS[li], c = L2[3][ci];
         ptSave({ land: L2[0], city: c[0], lat: c[1], lng: c[2], tz: c[3] || L2[1], method, madhab });
         settingsChanged();
         closeLayer();
       };
-      if ($("pt-del")) $("pt-del").onclick = () => {
+      if ($2("pt-del")) $2("pt-del").onclick = () => {
         localStorage.removeItem(PT_KEY);
         closeLayer();
         settingsChanged();
       };
-      $("pt-cancel").onclick = closeLayer;
+      $2("pt-cancel").onclick = closeLayer;
     };
     draw();
   }
@@ -4367,11 +4438,11 @@ body.zk-launch-open .kjoin{display:none}
   }
   async function pushPlan(session, state, plan, now, keepalive) {
     for (let round = 0; plan.length && round < 3; round++) {
-      const items = plan.map(({ g, remote }) => ({ key: g.key, value: state.groups[g.key].map, base: remote.at }));
-      let res = await call("account_push", { p_items: items }, keepalive);
+      const items2 = plan.map(({ g, remote }) => ({ key: g.key, value: state.groups[g.key].map, base: remote.at }));
+      let res = await call("account_push", { p_items: items2 }, keepalive);
       if (res && res.ok === false) {
         res = { ok: true, items: [] };
-        for (const item of items) {
+        for (const item of items2) {
           const one = await call("account_push", { p_items: [item] }, keepalive).catch(() => null);
           if (one && one.ok) res.items.push(...one.items);
         }
@@ -5567,39 +5638,39 @@ body.zk-launch-open .kjoin{display:none}
     });
   }
   function bind() {
-    const $ = (id) => document.getElementById(id);
-    if ($("cd-hms")) zTick();
-    if ($("deadline-trigger")) $("deadline-trigger").onclick = deadlineDialog;
+    const $2 = (id) => document.getElementById(id);
+    if ($2("cd-hms")) zTick();
+    if ($2("deadline-trigger")) $2("deadline-trigger").onclick = deadlineDialog;
     document.querySelectorAll("[data-mine]").forEach((b) => b.onclick = () => {
       zkReplaceHash(b.dataset.mine);
       boot();
     });
-    if ($("btn-new")) $("btn-new").onclick = () => startCreate();
+    if ($2("btn-new")) $2("btn-new").onclick = () => startCreate();
     document.querySelectorAll("[data-khatmah-card]").forEach((button) => button.onclick = () => joinKhatmahCard(button.dataset.khatmahCard));
     document.querySelectorAll("[data-home]").forEach((b) => b.onclick = goHome);
-    if ($("btn-join")) {
+    if ($2("btn-join")) {
       const go = () => {
-        const c = norm($("f-join").value).toUpperCase();
+        const c = norm($2("f-join").value).toUpperCase();
         if (c.length !== 4) return toast("الرمز أربعة محارف");
         zkReplaceHash(c);
         boot();
       };
-      $("btn-join").onclick = go;
-      $("f-join").onkeydown = (e) => {
+      $2("btn-join").onclick = go;
+      $2("f-join").onkeydown = (e) => {
         if (e.key === "Enter") go();
       };
     }
-    if ($("f-end")) {
+    if ($2("f-end")) {
       const u = () => {
-        $("p-fend").textContent = $("f-end").value ? `${fmtG($("f-end").value)}، ${fmtH($("f-end").value)}` : "";
+        $2("p-fend").textContent = $2("f-end").value ? `${fmtG($2("f-end").value)}، ${fmtH($2("f-end").value)}` : "";
       };
-      $("f-end").oninput = u;
+      $2("f-end").oninput = u;
       u();
     }
-    if ($("btn-create")) $("btn-create").onclick = async () => {
-      const title = norm($("f-title").value), end = $("f-end").value;
+    if ($2("btn-create")) $2("btn-create").onclick = async () => {
+      const title = norm($2("f-title").value), end = $2("f-end").value;
       if (!title) {
-        $("f-title").focus();
+        $2("f-title").focus();
         return toast("اكتب اسم الختمة");
       }
       if (!end) return toast("اختر تاريخ الانتهاء");
@@ -5607,12 +5678,12 @@ body.zk-launch-open .kjoin{display:none}
       try {
         r = await khatmahCall("khatmah_create", {
           p_title: title,
-          p_dedication: norm($("f-ded").value),
+          p_dedication: norm($2("f-ded").value),
           p_end: end,
-          p_hour: +$("f-hour").value,
-          p_minute: +$("f-min").value,
+          p_hour: +$2("f-hour").value,
+          p_minute: +$2("f-min").value,
           p_access: document.querySelector('input[name="f-access"]:checked')?.value || "private"
-        }, $("btn-create"));
+        }, $2("btn-create"));
       } catch (e) {
         return toast(khatmahError(e));
       }
@@ -5626,18 +5697,18 @@ body.zk-launch-open .kjoin{display:none}
       appState.screen = "share";
       render();
     };
-    if ($("btn-copy")) $("btn-copy").onclick = copyLink;
-    if ($("btn-native-share")) $("btn-native-share").onclick = () => navigator.share({ title: appState.state ? appState.state.title : "زاد الخير", url: linkFor(appState.code) }).catch(() => {
+    if ($2("btn-copy")) $2("btn-copy").onclick = copyLink;
+    if ($2("btn-native-share")) $2("btn-native-share").onclick = () => navigator.share({ title: appState.state ? appState.state.title : "زاد الخير", url: linkFor(appState.code) }).catch(() => {
     });
-    if ($("btn-enter")) $("btn-enter").onclick = () => {
+    if ($2("btn-enter")) $2("btn-enter").onclick = () => {
       appState.screen = "main";
       render();
     };
-    if ($("btn-k-join")) $("btn-k-join").onclick = () => startJoin();
-    if ($("btn-k-code")) $("btn-k-code").onclick = () => askKhatmahCode();
-    if ($("btn-k-signin")) $("btn-k-signin").onclick = () => startSignIn();
-    if ($("btn-remind")) $("btn-remind").onclick = reminderDialog;
-    if ($("btn-channel")) $("btn-channel").onclick = () => startChannel();
+    if ($2("btn-k-join")) $2("btn-k-join").onclick = () => startJoin();
+    if ($2("btn-k-code")) $2("btn-k-code").onclick = () => askKhatmahCode();
+    if ($2("btn-k-signin")) $2("btn-k-signin").onclick = () => startSignIn();
+    if ($2("btn-remind")) $2("btn-remind").onclick = reminderDialog;
+    if ($2("btn-channel")) $2("btn-channel").onclick = () => startChannel();
     document.querySelectorAll(".cell").forEach((el) => el.onclick = () => openSheet(+el.dataset.i));
     document.querySelectorAll("[data-sheet]").forEach((el) => el.onclick = () => openSheet(+el.dataset.sheet));
     document.querySelectorAll("[data-complete]").forEach((b) => b.onclick = async () => {
@@ -5647,17 +5718,17 @@ body.zk-launch-open .kjoin{display:none}
     });
     document.querySelectorAll("[data-jf]").forEach((b) => b.onclick = () => {
       appState.juzFilter = b.dataset.jf;
-      $("juz-grid")?.classList.toggle("only-free", appState.juzFilter === "free");
+      $2("juz-grid")?.classList.toggle("only-free", appState.juzFilter === "free");
       document.querySelectorAll("[data-jf]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.jf === appState.juzFilter)));
     });
-    if ($("people-panel")) $("people-panel").ontoggle = (e) => {
+    if ($2("people-panel")) $2("people-panel").ontoggle = (e) => {
       appState.peopleOpen = e.target.open;
     };
     document.querySelectorAll("[data-member]").forEach((b) => b.onclick = () => memberDialog(b.dataset.member));
-    if ($("btn-share")) $("btn-share").onclick = shareText;
-    if ($("btn-manage")) $("btn-manage").onclick = manageScreen;
-    if ($("btn-next")) $("btn-next").onclick = newRoundDialog;
-    if ($("btn-extend")) $("btn-extend").onclick = extendDialog;
+    if ($2("btn-share")) $2("btn-share").onclick = shareText;
+    if ($2("btn-manage")) $2("btn-manage").onclick = manageScreen;
+    if ($2("btn-next")) $2("btn-next").onclick = newRoundDialog;
+    if ($2("btn-extend")) $2("btn-extend").onclick = extendDialog;
   }
 
   // src/home/views.mjs
@@ -5804,8 +5875,8 @@ body.zk-launch-open .kjoin{display:none}
   </section>`;
   }
   function khatmahCardsGroup(accessType, title, note) {
-    const items = appState.publicKhatmahs.filter((k) => (k.accessType === "public" ? "public" : "private") === accessType);
-    const cards = items.length ? `<div class="khatmah-cards">${items.map((k) => {
+    const items2 = appState.publicKhatmahs.filter((k) => (k.accessType === "public" ? "public" : "private") === accessType);
+    const cards = items2.length ? `<div class="khatmah-cards">${items2.map((k) => {
       const done = Number(k.doneCount) || 0, reserved = Number(k.reservedCount) || 0;
       const people = Number(k.participantCount) || 0, overdue = daysLeft(k.endDate) < 0;
       const isPublic = accessType === "public";
@@ -6448,21 +6519,21 @@ body.zk-launch-open .kjoin{display:none}
       <button class="mact danger" id="s-del"><b>أنهِ الختمة</b><span>تُحذف نهائيًا، ويُبلَّغ المشاركون</span></button>
     </section>
     <div class="actions"><button class="btn quiet" id="s-close">إغلاق</button></div>`, "mg-modal");
-    const $ = (id) => document.getElementById(id);
+    const $2 = (id) => document.getElementById(id);
     const upd = () => {
-      $("p-end").textContent = $("s-end").value ? `${fmtG($("s-end").value)}، ${fmtH($("s-end").value)}` : "";
+      $2("p-end").textContent = $2("s-end").value ? `${fmtG($2("s-end").value)}، ${fmtH($2("s-end").value)}` : "";
     };
-    $("s-end").oninput = upd;
+    $2("s-end").oninput = upd;
     upd();
-    $("s-close").onclick = closeLayer;
-    $("s-save").onclick = async (e) => {
-      if (!$("s-end").value) return toast("اختر تاريخ الانتهاء");
+    $2("s-close").onclick = closeLayer;
+    $2("s-save").onclick = async (e) => {
+      if (!$2("s-end").value) return toast("اختر تاريخ الانتهاء");
       const r = await call2("khatmah_settings", {
-        p_title: norm($("s-title").value),
-        p_dedication: norm($("s-ded").value),
-        p_end: $("s-end").value,
-        p_hour: +$("s-hour").value,
-        p_minute: +$("s-min").value,
+        p_title: norm($2("s-title").value),
+        p_dedication: norm($2("s-ded").value),
+        p_end: $2("s-end").value,
+        p_hour: +$2("s-hour").value,
+        p_minute: +$2("s-min").value,
         p_access: document.querySelector('input[name="s-access"]:checked')?.value || "private"
       }, e.currentTarget);
       if (!r) return;
@@ -6472,22 +6543,22 @@ body.zk-launch-open .kjoin{display:none}
       toast("حُفظت الإعدادات");
     };
     const add = async () => {
-      const nm = norm($("s-name").value);
+      const nm = norm($2("s-name").value);
       if (!nm) return toast("اكتب الاسم");
-      const r = await call2("khatmah_add_name", { p_name: nm }, $("s-add"));
+      const r = await call2("khatmah_add_name", { p_name: nm }, $2("s-add"));
       if (!r) return;
-      $("s-name").value = "";
+      $2("s-name").value = "";
       await refresh2();
       toast(`أُضيف «${r.name}»`);
     };
-    $("s-add").onclick = add;
-    $("s-name").onkeydown = (e) => {
+    $2("s-add").onclick = add;
+    $2("s-name").onkeydown = (e) => {
       if (e.key === "Enter") add();
     };
-    $("s-msg").onclick = () => messageDialog(null, "");
-    $("s-next").onclick = newRoundDialog;
-    $("s-transfer").onclick = transferDialog;
-    $("s-del").onclick = endKhatmah;
+    $2("s-msg").onclick = () => messageDialog(null, "");
+    $2("s-next").onclick = newRoundDialog;
+    $2("s-transfer").onclick = transferDialog;
+    $2("s-del").onclick = endKhatmah;
   }
   function datePicker(title, note, okLabel, onOk, back) {
     modal(`<div class="display" style="font-size:1.4rem">${title}</div>
@@ -7118,6 +7189,253 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     loadPublicKhatmahs(true);
   }
 
+  // src/home/inbox.mjs
+  var SEEN_KEY = "zad:inbox-seen";
+  var $ = (id) => document.getElementById(id);
+  var screen2 = () => $("zn-screen");
+  var znIsOpen = () => {
+    const s = screen2();
+    return !!(s && !s.hidden);
+  };
+  var unread = 0;
+  async function inboxRefreshDot() {
+    const item = $("zt-inbox");
+    if (!accountSession()) {
+      unread = 0;
+      if (item) item.hidden = true;
+      paintDot(false, false);
+      return;
+    }
+    if (item) item.hidden = false;
+    let r = null;
+    try {
+      r = await accountRpc("inbox_unread");
+    } catch (_) {
+      return;
+    }
+    unread = Number(r && r.count) || 0;
+    let seen = "";
+    try {
+      seen = localStorage.getItem(SEEN_KEY) || "";
+    } catch (_) {
+    }
+    const fresh = unread > 0 && (!seen || r.latest && new Date(r.latest) > new Date(seen));
+    paintDot(fresh, unread > 0);
+  }
+  function paintDot(onMenu, onItem) {
+    const d = $("zt-menu-dot"), i = $("zt-inbox-dot"), btn = $("zt-menu-btn");
+    if (d) d.hidden = !onMenu;
+    if (i) i.hidden = !onItem;
+    if (btn) btn.setAttribute("aria-label", onMenu ? "المزيد، فيه إشعارات جديدة" : "المزيد");
+  }
+  function when(iso) {
+    const t = new Date(iso), diff = (Date.now() - t) / 1e3;
+    if (diff < 60) return "الآن";
+    const m = Math.round(diff / 60);
+    if (m < 60) return m === 1 ? "قبل دقيقة" : m === 2 ? "قبل دقيقتين" : m <= 10 ? `قبل ${ar(m)} دقائق` : `قبل ${ar(m)} دقيقة`;
+    const h = Math.round(m / 60);
+    if (h < 24) return h === 1 ? "قبل ساعة" : h === 2 ? "قبل ساعتين" : h <= 10 ? `قبل ${ar(h)} ساعات` : `قبل ${ar(h)} ساعة`;
+    try {
+      return ar(t.toLocaleTimeString("ar", { hour: "numeric", minute: "2-digit", numberingSystem: "latn" }));
+    } catch (_) {
+      return "";
+    }
+  }
+  function dayOf(iso) {
+    const d = new Date(iso), today2 = /* @__PURE__ */ new Date();
+    today2.setHours(0, 0, 0, 0);
+    const day = new Date(d);
+    day.setHours(0, 0, 0, 0);
+    const n = Math.round((today2 - day) / 864e5);
+    if (n <= 0) return "اليوم";
+    if (n === 1) return "أمس";
+    if (n < 7) return "هذا الأسبوع";
+    return "أقدم";
+  }
+  function dateOf(iso) {
+    try {
+      return new Date(iso).toLocaleDateString("ar", { weekday: "long", day: "numeric", month: "long" });
+    } catch (_) {
+      return "";
+    }
+  }
+  var ICON = {
+    reminder: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    message: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/>',
+    done_khatmah: '<path d="M12 2.8l2.2 2.4 3.2-.4.4 3.2 2.4 2.2-2.4 2.2-.4 3.2-3.2-.4L12 17.6l-2.2-2.4-3.2.4-.4-3.2L3.8 10.2l2.4-2.2.4-3.2 3.2.4Z"/><path d="m9.2 10.4 2 2 3.8-4"/>',
+    new_round: '<path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4"/>',
+    ended: '<circle cx="12" cy="12" r="8.5"/><path d="M9 12h6"/>',
+    share: '<path d="M5 17.5V11a4 4 0 0 1 4-4M13 17.5V11a4 4 0 0 1 4-4"/><path d="M5 17.5h4v-4H5zM13 17.5h4v-4h-4z"/>'
+  };
+  var KIND_LABEL = { reminder: "تذكير", message: "رسالة من المشرف", done_khatmah: "اكتملت الختمة", new_round: "ختمة جديدة", ended: "انتهت الختمة", share: "خاطرة" };
+  function card(n, focus) {
+    const full = n.kind === "message" || n.kind === "share";
+    const where = n.khatmahTitle && n.khatmahTitle !== n.title ? n.khatmahTitle : "";
+    return `<button class="zn-card${n.read ? "" : " is-new"}${n.id === focus ? " is-focus" : ""} zn-${esc(n.kind)}" type="button" data-id="${esc(n.id)}" data-code="${esc(n.code || "")}" data-kind="${esc(n.kind)}">
+    <span class="zn-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[n.kind] || ICON.reminder}</svg></span>
+    <span class="zn-main">
+      <span class="zn-meta"><span class="zn-kind">${esc(KIND_LABEL[n.kind] || "")}</span>${where ? `<span class="zn-sep" aria-hidden="true">·</span><span class="zn-where">${esc(where)}</span>` : ""}
+        <time class="zn-time" datetime="${esc(n.at)}" title="${esc(dateOf(n.at))}">${esc(when(n.at))}</time></span>
+      <span class="zn-title">${esc(n.title)}</span>
+      ${n.body ? `<span class="zn-text${full ? " is-full" : ""}">${esc(n.body)}</span>` : ""}
+    </span>
+    ${n.read ? "" : '<span class="zn-new" aria-label="لم يُقرأ"></span>'}
+  </button>`;
+  }
+  var items = [];
+  var more = false;
+  var focusId = null;
+  function paint() {
+    const body = $("zn-body");
+    if (!body) return;
+    if (!items.length) {
+      body.innerHTML = `<div class="zn-empty">
+        <span class="zn-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON.reminder}</svg></span>
+        <h3>لا إشعارات بعد</h3>
+        <p>حين تنضم إلى ختمة تجد هنا تذكيراتك ورسائل مشرفها وأخبارها، ولو مسحتها من هاتفك.</p></div>`;
+      return;
+    }
+    let html = "", group = "";
+    for (const n of items) {
+      const g = dayOf(n.at);
+      if (g !== group) {
+        html += `<h3 class="zn-day">${g}</h3>`;
+        group = g;
+      }
+      html += card(n, focusId);
+    }
+    const anyNew = items.some((n) => !n.read);
+    body.innerHTML = `${anyNew ? '<div class="zn-tools"><button class="zn-all" id="zn-all" type="button">علّم الكل مقروءًا</button></div>' : ""}
+    <div class="zn-list">${html}</div>
+    ${more ? '<button class="zc-cancel zn-more" id="zn-more" type="button">إشعارات أقدم</button>' : ""}`;
+    body.querySelectorAll(".zn-card").forEach((b) => b.onclick = () => openItem(b));
+    const all = $("zn-all");
+    if (all) all.onclick = async () => {
+      const done = holdBusy(all);
+      try {
+        await accountRpc("inbox_read", { p_id: null });
+        items = items.map((n) => ({ ...n, read: true }));
+      } catch (_) {
+        toast("تعذّر الآن، حاول بعد قليل");
+      }
+      done();
+      paint();
+      inboxRefreshDot();
+    };
+    const m = $("zn-more");
+    if (m) m.onclick = async () => {
+      const done = holdBusy(m);
+      try {
+        const r = await accountRpc("inbox_list", { p_before: items[items.length - 1].at });
+        const next = Array.isArray(r && r.items) ? r.items : [];
+        items = items.concat(next);
+        more = next.length === 50;
+      } catch (_) {
+        toast("تعذّر الآن، حاول بعد قليل");
+      }
+      done();
+      paint();
+    };
+    if (focusId) requestAnimationFrame(() => body.querySelector(".zn-card.is-focus")?.scrollIntoView({ block: "center", behavior: "smooth" }));
+  }
+  async function openItem(b) {
+    const id = b.dataset.id, code = b.dataset.code, kind = b.dataset.kind;
+    const n = items.find((x) => x.id === id);
+    if (n && !n.read) {
+      n.read = true;
+      accountRpc("inbox_read", { p_id: id }).then(() => inboxRefreshDot()).catch(() => {
+      });
+    }
+    if (kind === "ended" || !code) {
+      paint();
+      return;
+    }
+    znClose();
+    zkHideLaunch();
+    zkReplaceHash(code);
+    appState.peekId = "";
+    boot();
+  }
+  async function openInbox(focus = null) {
+    const s = screen2();
+    if (!s) return;
+    if (!accountSession()) return;
+    focusId = focus;
+    if (s.hidden) {
+      s.hidden = false;
+      document.body.classList.add("zn-open");
+      zkArmRootGuard();
+    }
+    $("zn-body").innerHTML = '<div class="zn-list">' + '<div class="zn-card zn-skeleton" aria-hidden="true"></div>'.repeat(3) + "</div>";
+    let r = null;
+    try {
+      r = await accountRpc("inbox_list");
+    } catch (_) {
+    }
+    if (!znIsOpen()) return;
+    if (!r) {
+      $("zn-body").innerHTML = '<p class="zc-note">تعذّر تحميل الإشعارات الآن.</p>';
+      return;
+    }
+    items = Array.isArray(r.items) ? r.items : [];
+    more = items.length === 50;
+    try {
+      localStorage.setItem(SEEN_KEY, (/* @__PURE__ */ new Date()).toISOString());
+    } catch (_) {
+    }
+    if (focus) {
+      const n = items.find((x) => x.id === focus);
+      if (n && !n.read) {
+        n.read = true;
+        accountRpc("inbox_read", { p_id: focus }).catch(() => {
+        });
+      }
+    }
+    paint();
+    inboxRefreshDot();
+  }
+  function znClose() {
+    const s = screen2();
+    if (!s || s.hidden) return false;
+    s.hidden = true;
+    document.body.classList.remove("zn-open");
+    focusId = null;
+    return true;
+  }
+  function takeInboxParam() {
+    try {
+      const url = new URL(location.href);
+      const id = url.searchParams.get("inbox");
+      if (id === null) return "";
+      url.searchParams.delete("inbox");
+      history.replaceState(history.state, "", url.href);
+      return /^[0-9a-f-]{36}$/i.test(id) ? id.toLowerCase() : "";
+    } catch (_) {
+      return "";
+    }
+  }
+  function initInbox() {
+    $("zt-inbox")?.addEventListener("click", () => {
+      $("zt-menu").hidden = true;
+      $("zt-menu-btn")?.setAttribute("aria-expanded", "false");
+      openInbox();
+    });
+    $("zn-back")?.addEventListener("click", znClose);
+    navigator.serviceWorker?.addEventListener("message", (e) => {
+      const d = e.data;
+      if (d && d.type === "zad:open-inbox" && /^[0-9a-f-]{36}$/i.test(String(d.id))) openInbox(String(d.id).toLowerCase());
+    });
+    const focus = takeInboxParam();
+    if (focus) openInbox(focus);
+    inboxRefreshDot();
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") inboxRefreshDot();
+    });
+    setInterval(() => {
+      if (document.visibilityState === "visible") inboxRefreshDot();
+    }, 5 * 60 * 1e3);
+  }
+
   // src/home/adhkar.mjs
   var ZA_KEY = "zad:adhkar-v1";
   var ZA_INDEX = ["morning", "evening", "prayer", "sleep", "waking"];
@@ -7188,9 +7506,9 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     }
   }
   function zaLoad(section, prayer) {
-    const key = zaKey(section, prayer), items = zaItems(section, prayer), saved = zaAll()[section];
-    const counts = saved && saved.key === key && Array.isArray(saved.counts) && saved.counts.length === items.length ? saved.counts.map((n, i) => Math.max(0, Math.min(items[i].count, Number(n) || 0))) : items.map(() => 0);
-    return { key, items, counts };
+    const key = zaKey(section, prayer), items2 = zaItems(section, prayer), saved = zaAll()[section];
+    const counts = saved && saved.key === key && Array.isArray(saved.counts) && saved.counts.length === items2.length ? saved.counts.map((n, i) => Math.max(0, Math.min(items2[i].count, Number(n) || 0))) : items2.map(() => 0);
+    return { key, items: items2, counts };
   }
   function zaSave(section, st) {
     const all = zaAll();
@@ -7244,10 +7562,10 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     return !!document.getElementById("za-screen") && !document.getElementById("za-screen").hidden;
   }
   function zaShow() {
-    const screen2 = document.getElementById("za-screen");
-    if (!screen2) return false;
-    if (screen2.hidden) {
-      screen2.hidden = false;
+    const screen3 = document.getElementById("za-screen");
+    if (!screen3) return false;
+    if (screen3.hidden) {
+      screen3.hidden = false;
       document.body.classList.add("za-open");
       zkArmRootGuard();
       zkCountSurface();
@@ -7255,10 +7573,10 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     return true;
   }
   function zaClose() {
-    const screen2 = document.getElementById("za-screen");
-    if (!screen2 || screen2.hidden) return false;
+    const screen3 = document.getElementById("za-screen");
+    if (!screen3 || screen3.hidden) return false;
     clearTimeout(zaAdvance);
-    screen2.hidden = true;
+    screen3.hidden = true;
     zaView = null;
     document.body.classList.remove("za-open");
     zaCardRender();
@@ -7588,18 +7906,18 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   }
   function zwOpen(i) {
     zwActive = Math.max(0, Math.min(ZW_ITEMS.length - 1, Number(i) || 0));
-    const screen2 = document.getElementById("zw-screen");
-    if (!screen2) return;
-    screen2.hidden = false;
+    const screen3 = document.getElementById("zw-screen");
+    if (!screen3) return;
+    screen3.hidden = false;
     document.body.classList.add("zw-open");
     zwPaint();
     zkArmRootGuard();
     document.getElementById("zw-tap")?.focus({ preventScroll: true });
   }
   function zwClose() {
-    const screen2 = document.getElementById("zw-screen");
-    if (!screen2 || screen2.hidden) return false;
-    screen2.hidden = true;
+    const screen3 = document.getElementById("zw-screen");
+    if (!screen3 || screen3.hidden) return false;
+    screen3.hidden = true;
     document.body.classList.remove("zw-open");
     zaOnWirdClose();
     return true;
@@ -7739,7 +8057,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       current = ptCurrent(cfg);
     } catch (_) {
     }
-    const items = ZT_PRAYERS.map((k) => {
+    const items2 = ZT_PRAYERS.map((k) => {
       const cls = k === next.key ? "is-next" : k === current ? "is-now" : "";
       return `<li class="${cls}">${k === current ? '<span class="zt-now">الآن</span>' : ""}<span>${ptName(k, today2[k], cfg.tz)}</span><span class="t"><bdi>${ptFmt(today2[k], cfg.tz, false)}</bdi></span></li>`;
     }).join("");
@@ -7756,7 +8074,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
         <div class="zt-countdown" id="zt-countdown"></div>
       </div>
     </div>
-    <ol class="zt-prayers${current ? " has-now" : ""}">${items}</ol>${adhkarLink}`;
+    <ol class="zt-prayers${current ? " has-now" : ""}">${items2}</ol>${adhkarLink}`;
     host.onclick = null;
     host.querySelector("[data-za-prayer]")?.addEventListener("click", (event) => zaOpen("prayer", { direct: true, prayer: event.currentTarget.dataset.zaPrayer }));
     ztPrayerTick();
@@ -7803,7 +8121,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       <div class="zt-ring-label"><b>${ztArabic(summary.groupDone)}</b><small>من ${ztArabic(30)}</small></div><span class="zt-ring-cap">أُتمّ</span></div>`;
       const where = summary.title ? `«${esc(summary.title)}»` : "ختمتك";
       if (pending.length) {
-        const j = pending[0].n, more = summary.mine.length > 1 ? `<span class="zt-sub zt-order">${ztJuzOrder(summary.mine.filter((x) => x.done).length + 1, summary.mine.length)}</span>` : "";
+        const j = pending[0].n, more2 = summary.mine.length > 1 ? `<span class="zt-sub zt-order">${ztJuzOrder(summary.mine.filter((x) => x.done).length + 1, summary.mine.length)}</span>` : "";
         const [first, last2] = JUZ_PAGES[j - 1], total = last2 - first + 1;
         const reached = Number((ztReadJson(ZT_JUZ_PROGRESS) || {})[summary.code]?.[j]);
         const started = reached >= first && reached <= last2;
@@ -7817,7 +8135,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
         <div class="zt-card-row"><div class="zt-card-text">
           <span class="zt-eyebrow">جزؤك في ${summary.title && !/^\s*(ال)?ختم/.test(summary.title) ? "ختمة " : ""}${where}</span>
           <span class="zt-title">الجزء ${ztArabic(j)}</span>
-          <span class="zt-sub">${esc(JUZ[j - 1] || "")}</span>${more}
+          <span class="zt-sub">${esc(JUZ[j - 1] || "")}</span>${more2}
         </div>${ring}</div>
         ${progress}
         <div class="zt-actions">
@@ -8301,6 +8619,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   window.addEventListener(ACCOUNT_EVENT, () => {
     appState.mine = null;
     appState.channel = void 0;
+    inboxRefreshDot();
     loadMine().then(() => {
       if (appState.screen === "home") render();
       try {
@@ -8458,6 +8777,11 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       zkArmRootGuard2();
       return;
     }
+    if (znIsOpen() && !document.getElementById("layer")?.innerHTML) {
+      znClose();
+      zkArmRootGuard2();
+      return;
+    }
     if (typeof zaIsOpen === "function" && zaIsOpen()) {
       zaBack();
       zkArmRootGuard2();
@@ -8563,6 +8887,7 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   }
   installPress();
   initMyAccount();
+  initInbox();
   initAccountSync();
   zkArmRootGuard2();
   (function zkOpenHelpFromLink() {

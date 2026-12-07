@@ -19,6 +19,7 @@ import "./prayer-screen.mjs";
 import "./khatmah-deadline.mjs";
 import "./account.mjs";
 import "./my-account.mjs";
+import "./inbox.mjs";
 import "./khatmah-api.mjs";
 import "./khatmah-join.mjs";
 import "./state-sync.mjs";

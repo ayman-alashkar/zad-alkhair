@@ -163,3 +163,25 @@ Deno.test("sessionUser: only a valid user session yields an id", async () => {
   if (await sessionUser(req("Bearer anon"), denied) !== null) throw new Error("rejected token");
   if (await sessionUser(req("Bearer t"), down) !== null) throw new Error("network failure");
 });
+
+Deno.test("deliver: an account's copy goes to the inbox in full, and Telegram still gets its message", async () => {
+  const rpcs: Array<{ fn: string; body: Record<string, unknown> }> = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = ((url: string, init?: RequestInit) => {
+    const fn = String(url).split("/rpc/")[1];
+    rpcs.push({ fn, body: JSON.parse(String(init?.body ?? "{}")) });
+    return Promise.resolve(new Response(JSON.stringify(fn === "inbox_add" ? "11111111-2222-3333-4444-555555555555" : null)));
+  }) as typeof fetch;
+  try {
+    const sent: number[] = [];
+    await deliver({ channel: "telegram", chatId: 9, userId: "u-1" }, chat => { sent.push(chat); return Promise.resolve({ ok: true, blocked: false }); },
+      { title: "ختمة", body: "مقطوع…" }, "", { kind: "message", code: "abcd", body: "الرسالة كاملة" });
+    assertEquals(sent, [9]);
+    assertEquals(rpcs[0].fn, "inbox_add");
+    assertEquals([rpcs[0].body.p_uid, rpcs[0].body.p_kind, rpcs[0].body.p_title, rpcs[0].body.p_body], ["u-1", "message", "ختمة", "الرسالة كاملة"]);
+    /* عضو قديم بلا حساب: لا نسخة. */
+    rpcs.length = 0;
+    await deliver({ channel: "telegram", chatId: 9 }, () => Promise.resolve({ ok: true, blocked: false }), { title: "t", body: "b" }, "", { kind: "reminder", code: "abcd" });
+    assertEquals(rpcs.length, 0);
+  } finally { globalThis.fetch = real; }
+});
