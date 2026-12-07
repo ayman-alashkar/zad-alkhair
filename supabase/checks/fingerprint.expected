@@ -9,17 +9,25 @@ function private.broadcast_khatmah_change() 6f334352a085ea6b2cd735523d704b94
 function private.capture_khatmah_completion() 2c44ca91e1b52e8a43b395a168f34302
 function private.channel_of(p_uid uuid) 1357ebf8fba757e84d96ba3aec4061da
 function private.dispatch_completion_notifications() 13c763da32ea4f7cad93c99cbc984f37
+function private.end_khatmah(p_khatmah uuid) f1e55d0d80f20b1d603814ae2c0207e7
 function private.hash_organizer_code(p_code text) 4c2d675395f31c9659e11b9b95f97b17
+function private.juz_mark(p_khatmah uuid, p_num integer, p_done boolean) fa0eed4ed0c3b605c5d043689909c15a
 function private.khatmah_live_send(p_topic text) 17ff63fc3fb291891e33523035e4118e
 function private.member_route(p_khatmah uuid, p_mid text) 889083143fba9e65e31e7d8385348407
+function private.member_routes(p_khatmah uuid, p_mid text) 83f5f69b3fb409c3955321304663ad98
 function private.memberships_of(p_chat bigint) 41b03aeccfba60b385e1fa484df79626
 function private.merge_member_rows(p_khatmah uuid, p_from text, p_into text) d7d6a6009f9bee61fcba4d8f15be41d8
+function private.my_membership(p_khatmah uuid, p_uid uuid) 76f6833744c742e3ace194988a1ae2e1
+function private.new_mid() e8dd0d4206ab428193b4503f7bb9ff22
 function private.organizer_code_ok(p_khatmah_id uuid, p_org_code text, p_device text) 6ab18189d3da972e74570df384a39e68
 function private.route_delivery() 0a52c593a21cc389b9018cd248cc1f85
+function private.sealed_organizer_code() 2dffeeddb205a2517f7f393e4d23bc8d
+function private.start_round(p_khatmah uuid, p_end date, p_request text) f559ee50f1c94916c5da5e52c90b28d8
 function private.sync_member_names() 024b5cd7368edaafb7b0ea8864275ca6
 function private.telegram_chat_of(p_uid uuid) 35c09d652535d97e24c9a81538157a9d
 function private.usage_feature_cap(k text) 670fc1903379e30996b22d20d5cf2b72
 function private.usage_merge_features(a jsonb, b jsonb) 9e0dd40d9069c9adcdfc59630a07fd77
+function private.valid_end_date(p_end date) de64ac0f4feed2350e745adddd221f5a
 function public._member_device_ok(p_khatmah_id uuid, p_member_id text, p_device text) 3e057fe74a52070db207f7f1f3f5122d
 function public._organizer_device_ok(p_khatmah_id uuid, p_org_code text, p_device text) 1b850a56dce786070fbf4d57d1fef970
 function public.account_me() a6e349427b1aad8a8db34e4a94f6a7c3
@@ -42,7 +50,7 @@ function public.claim_completion_notifications() fd2dece7958668ceb3f5ac7b29f4344
 function public.claim_juz(p_code text, p_id text, p_num integer, p_device text) f55095f82f8fe305c77bf68384b33d9c
 function public.confirm_tg_login(p_nonce text, p_chat bigint, p_confirm boolean) c2b44cd1f169041b1587a11484f7fdad
 function public.create_khatmah(p_title text, p_dedication text, p_end date, p_hour integer, p_minute integer, p_org_id text, p_org_name text, p_org_code text, p_device text, p_access_type text) 8ae56573cc9352c003662233d6f9e975
-function public.delete_khatmah(p_code text, p_org_code text, p_device text) c98c3b0c7733f265cd708ad8a14ddf44
+function public.delete_khatmah(p_code text, p_org_code text, p_device text) 899c4c73490252ce8711cfce89c64ce3
 function public.due_reminders(p_local_date date, p_hour integer, p_minute integer) d01ebcb916dfc01686aa0b9c24dd2382
 function public.events_purge() fdc0bd8b32d603efa3c9f86d18d735c3
 function public.finish_tg_login(p_nonce text, p_device text) 73f8cf5bd2aa9ac5917f75ab74104d49
@@ -53,7 +61,27 @@ function public.idp_key_add(p_kid text, p_private jsonb, p_public jsonb) 9b9cff9
 function public.idp_key_current() ba2144cb9a8c23e6097e8d280ed7cfed
 function public.idp_keys_public() 3623e9e442e77a2bf2272b077030b4cf
 function public.issue_login_link(p_chat bigint) d29089bd51085074dc2dcf3571e1a730
+function public.khatmah_add_name(p_code text, p_name text) 114bc44bd19807eb196daff498e2493c
+function public.khatmah_assign(p_code text, p_num integer, p_mid text) 354404100669223d964b74f6626a3951
+function public.khatmah_create(p_title text, p_dedication text, p_end date, p_hour integer, p_minute integer, p_access text) bdcbe206fd31be418948591069b3ffa3
+function public.khatmah_done(p_code text, p_num integer, p_done boolean) 8f7f496e9285dfe0383304163285281c
 function public.khatmah_done_info(p_code text) f3f67be44ba816844cf2134723214dba
+function public.khatmah_end(p_uid uuid, p_code text) 3cc44ff7097bfd30d95db0847b65d78f
+function public.khatmah_history(p_code text) 02726032e69ae65a1d01c30ec324a477
+function public.khatmah_join(p_code text) 5a6f59b70b44f56767e2a73d4f9c46dd
+function public.khatmah_leave(p_code text) 25b7b4a1dd9815295fae226b49250345
+function public.khatmah_merge(p_code text, p_from text, p_into text) bb46f529adcf9b849cf9e6f74920beac
+function public.khatmah_message_targets(p_uid uuid, p_code text, p_to text) fe9c4a7d293b1e26055a704ebd65b151
+function public.khatmah_mine() 2268ce23a3696774bea1342e10aff3aa
+function public.khatmah_my_reminder(p_code text, p_wants boolean, p_hour integer, p_minute integer) c36abaa053ea1fb143064c4df0639f78
+function public.khatmah_new_round(p_uid uuid, p_code text, p_end date, p_request text) 635860e4b0cae8b4f304a11675ef56c0
+function public.khatmah_release(p_code text, p_num integer) dd86d3bff933fe17e89763cb72dd9dfa
+function public.khatmah_remove(p_code text, p_mid text) 36bc4d31916ebd8ea376fab16a730526
+function public.khatmah_rename(p_code text, p_mid text, p_name text) 33b5ec014739c1131e6b421b5c0c41f5
+function public.khatmah_settings(p_code text, p_title text, p_dedication text, p_end date, p_hour integer, p_minute integer, p_access text) 80895f94bffd163eed28b5a954c0f587
+function public.khatmah_take(p_code text, p_num integer) 233c5efb38510bb1e8c2c7ea4cc39e69
+function public.khatmah_transfer(p_code text, p_mid text) 776e4dfc7798ace2152ef00eb577705b
+function public.khatmah_view(p_code text) 38f92785d92cbfeeae6c838d3154d696
 function public.leave_khatmah(p_code text, p_id text, p_device text) f4be18b22a37e8a9fa65fb2602b86372
 function public.link_telegram(p_code text, p_chat bigint) 4ddd29338437c07e51f9ad936f5f6977
 function public.list_active_khatmahs() 22b168ce82739fcf641dfc558f09f996
@@ -62,10 +90,10 @@ function public.make_link_code(p_code text, p_id text, p_device text) 07c54e446e
 function public.match_khatmah_code(p_public_id text, p_code text) c1f2ca15fd2293dbed575ec4e8e3b7b9
 function public.merge_members(p_code text, p_org_code text, p_from text, p_to text, p_device text) 2aa1f6f6f60ff0156cf7acd115da8ae4
 function public.my_channel() 9f3875ac54f3f31a2752d460ad313c65
-function public.new_round_info(p_code text, p_org_code text, p_end date, p_device text, p_request text) 3cfe0ca76be9240800a905f88130104c
+function public.new_round_info(p_code text, p_org_code text, p_end date, p_device text, p_request text) 4d16c8998c1f532b7ee30924ad935c63
 function public.notification_finish(p_delivery uuid, p_ok boolean, p_permanent boolean) 377ab624f5dee567ee8198e990d227fa
 function public.open_public_khatmah(p_public_id text) 1c4c79bb99225d3fd6f5ed2f5f1258f8
-function public.purge_abandoned() df32df3722333352e611ae08f8e46b60
+function public.purge_abandoned() 22dcdfd01d3dff7056d16fb2d4695e29
 function public.push_result(p_id uuid, p_ok boolean, p_gone boolean) 27b3887fa848bd2b9d788ab19b082657
 function public.push_subscribe(p_endpoint text, p_p256dh text, p_auth text, p_ua text) 6acea43b13a3f13b0263eb9df3b62ccf
 function public.push_targets(p_uid uuid) cc71b26903eddaad78062cdca50a4a46
@@ -88,11 +116,11 @@ function public.share_draft(p_chat bigint, p_text text) 8ecf855dfb16551156d431eb
 function public.share_open(p_chat bigint, p_code text, p_juz integer) 2eff657707f8f1d7a0fd998ac399c8bf
 function public.share_purge() 6a17229be97d48c50a40b70258d6e8b7
 function public.share_submit(p_chat bigint) 32fa492b1c391ccc2cc4171d619acff6
-function public.sign_in(p_code text, p_id text, p_name text, p_device text, p_org_code text) 0b5ba8d6f3a0b782c1f5400a156a775f
+function public.sign_in(p_code text, p_id text, p_name text, p_device text, p_org_code text) cd1f3c71c9cfba2449482850121aac3f
 function public.start_tg_login(p_device text, p_code text, p_id text) 092322fd15b293593e74ea902ae06dca
 function public.submit_content_report(p_device text, p_section text, p_location text, p_page integer, p_word integer, p_surah integer, p_ayah integer, p_riwaya text, p_excerpt text, p_note text) 83ec3693cd8e7dfb77a3f2d70a90ade2
 function public.take_content_report(p_id uuid) 72fe6443dd8c72a3c9281a18ca3157de
-function public.transfer_organizer(p_code text, p_org_code text, p_device text, p_to text, p_new_code text) e3011aebc47710e20db9636b11d839a2
+function public.transfer_organizer(p_code text, p_org_code text, p_device text, p_to text, p_new_code text) 527ae3b0c562f09b1d24de95b50dc8f2
 function public.unlink_by_chat(p_chat bigint) ecd0cce3b537c58e85f02b514ac99056
 function public.unlink_telegram(p_code text, p_id text) 5a890ee52a0d2067d20e89d2e91330b4
 function public.update_settings(p_code text, p_org_code text, p_title text, p_dedication text, p_end date, p_hour integer, p_minute integer, p_device text, p_access_type text) 61c2e7476b31549a5128749f4634cd87

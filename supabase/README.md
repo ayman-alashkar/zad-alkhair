@@ -55,6 +55,17 @@
 - **دوال المتصفح** (لـ`authenticated` وحدها، والمستخدم من رمز الجلسة): `account_me` و`account_set_profile` و`account_pull` و`account_push`.
 - الاختبارات في `tests/20261203_accounts_supabase.sql` و`tests/20261203_telegram_idp.sql`. والقاعدة المحلية تحتاج جدول `auth.users` (في `ZAD_DB_PRE`).
 
+### الختمات بالحساب، الخطوة ٥: دوال الختمة بالحساب (٨ ديسمبر ٢٠٢٦)
+
+الترحيل `20261208000000_khatmah_account_functions.sql` واختباره `tests/20261208_khatmah_account_functions.sql`. تعمل بجانب الدوال القديمة حتى الخطوة الأخيرة، والواجهة تنتقل إليها في الخطوة السادسة.
+
+- **الهوية من الجلسة:** كل دالة تأخذ المستخدم من `private.account_uid()`. والأخطاء رموز ثابتة (`not_signed_in` و`no_profile` و`no_channel` و`not_member` و`not_owner` و`not_allowed` و`taken` و`full` و`limit_day` و`limit_active` و`owner_stays`…) تترجمها الواجهة.
+- **المشرف هو المالك** (`khatmah.owner_id`). الختمة الجديدة تُختم برمز مشرف لا يعرفه أحد (`private.sealed_organizer_code`)، فلا تفتحها الدوال القديمة.
+- **للمتصفح:** `khatmah_view` (للزائر أيضًا، ولا تعيد من الملف الشخصي إلا الاسم)، و`khatmah_mine` و`khatmah_history`، و`khatmah_create` و`khatmah_join` (يشترطان الملف الشخصي وقناة تذكير)، و`khatmah_leave`، و`khatmah_take` و`khatmah_release` و`khatmah_done` (صاحب الجزء، والمشرف لأي جزء)، و`khatmah_my_reminder`، و`khatmah_rename` (العضو لنفسه، والمشرف للأسماء التي يديرها)، و`khatmah_settings` و`khatmah_add_name` و`khatmah_assign` و`khatmah_merge` و`khatmah_remove` و`khatmah_transfer` (إلى عضو له حساب).
+- **للخادم وحده:** `khatmah_new_round` و`khatmah_end` و`khatmah_message_targets`، تستدعيها `announce` و`cancel-khatmah` و`send-message` بعد التحقق من الجلسة (`functions/_shared/session.ts`). وتبقى هذه الوظائف تقبل رمز المشرف القديم.
+- **الحدود:** خمس ختمات جديدة للحساب في اليوم، وعشرون ختمة نشطة يملكها، و٣٠٠ عضو للختمة، و٨٠ محرفًا للاسم.
+- **تعديلات على القديم:** `sign_in` لا تعطي عضوية لها حساب لجهاز آخر بالاسم، و`transfer_organizer` تنقل الملكية أيضًا، و`purge_abandoned` لا تحذف ختمة فيها عضو بحساب، و`delete_khatmah` تُبلغ الأعضاء بقنواتهم (كانت لتيليغرام وحده). و`new_round_info` تشارك `khatmah_new_round` منطقها (`private.start_round`).
+
 ### الختمات بالحساب، الخطوة ٤: طريق التسليم الموحّد (٧ ديسمبر ٢٠٢٦)
 
 الترحيل `20261207100000_unified_delivery.sql` واختباره `tests/20261207_unified_delivery.sql`، ومن جهة الوظائف `functions/_shared/deliver.ts`.

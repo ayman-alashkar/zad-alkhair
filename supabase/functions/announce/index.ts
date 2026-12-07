@@ -7,6 +7,7 @@ import { CORS } from "../_shared/config.ts";
 import { donePush, doneText } from "../_shared/completion.ts";
 import { deliver, khatmahTopic } from "../_shared/deliver.ts";
 import { appLink, navRows } from "../_shared/links.ts";
+import { sessionUser } from "../_shared/session.ts";
 import { loginToken, rpc } from "../_shared/supabase.ts";
 import { eachConcurrently, pause, SEND_LANES, sendMessage } from "../_shared/telegram.ts";
 import { esc, fmtDate } from "../_shared/text.ts";
@@ -53,16 +54,31 @@ Deno.serve(async (req) => {
     return Response.json({ ok: false, error: "بيانات ناقصة" },
       { status: 400, headers: CORS });
   }
+  /* بدء دورة: صاحب الحساب المالك (الجلسة)، أو المشرف القديم برمزه وجهازه. */
+  const legacy = !!body.orgCode;
   if (body.kind === "round" &&
-      (!body.orgCode || !body.device || !body.end || !body.requestId)) {
+      (!body.end || !body.requestId || (legacy && !body.device))) {
     return Response.json({ ok: false, error: "بيانات ناقصة" },
       { status: 400, headers: CORS });
+  }
+
+  const uid = body.kind === "round" && !legacy ? await sessionUser(req) : null;
+  if (body.kind === "round" && !legacy && !uid) {
+    return Response.json({ ok: false, error: "not_signed_in" },
+      { status: 401, headers: CORS });
   }
 
   let result;
   try {
     result = body.kind === "done"
       ? await rpc("khatmah_done_info", { p_code: body.code })
+      : uid
+      ? await rpc("khatmah_new_round", {
+        p_uid: uid,
+        p_code: body.code,
+        p_end: body.end,
+        p_request: body.requestId,
+      })
       : await rpc("new_round_info", {
         p_code: body.code,
         p_org_code: body.orgCode,
