@@ -1114,6 +1114,27 @@ test("a device signed in to an account stays signed out after leaving it: no qui
   await context.close();
 });
 
+test("an account deleted on another device signs this one out instead of asking for its details", async () => {
+  /* المزامنة: account_pull يقول gone فتُنسى الجلسة */
+  const sync = await appPage({ storage: { ...ACCOUNT }, rpc: { account_pull: { gone: true }, khatmah_mine: [], list_active_khatmahs: [] } });
+  await sync.page.goto(BASE + "/", { waitUntil: "load" });
+  await sync.page.waitForFunction(() => !localStorage.getItem("zad:account"), null, { timeout: 6000 });
+  assert.deepEqual(sync.errors, []);
+  await sync.context.close();
+  /* «حسابي»: account_me يقول gone فيظهر الخروج لا نموذج البيانات */
+  const { page, errors, context } = await appPage({ storage: { ...ACCOUNT },
+    rpc: { account_me: { gone: true }, account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] }, khatmah_mine: [], list_active_khatmahs: [] } });
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  await page.click("#zt-menu-btn");
+  await page.click("#zt-account");
+  await page.waitForFunction(() => !localStorage.getItem("zad:account"), null, { timeout: 6000 });
+  await page.waitForSelector("#zc-tg");
+  assert.equal(await page.locator("#zc-screen input").count(), 0, "no details form for an account that no longer exists");
+  assert.match(await page.textContent("#toast"), /حُذف هذا الحساب/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 /* زر «افتح زاد الخير» في رسالة البوت يُدخل صاحبه حسابه بضغطة، والرمز لا يبقى في العنوان. */
 test("the bot's «open» button signs its owner into the account in one tap", async () => {
   const token = "ab".repeat(18);

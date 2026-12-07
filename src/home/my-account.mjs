@@ -10,7 +10,7 @@ import { deviceId } from "./identity.mjs";
 import { esc } from "./format.mjs";
 import { zkArmRootGuard } from "./bootstrap-hooks.mjs";
 import { PHONE_CODES, guessCountry, joinPhone, splitPhone } from "./phone-codes.mjs";
-import { SB_URL, accountDelete, accountRpc, accountSave, accountSession, TELEGRAM_PROVIDER_ID, accountLink, accountSignInWithGoogle, accountSignInWithTelegram, accountSignOut, accountToken, accountUnlink, accountUser } from "../shared/account-session.mjs";
+import { GONE_EVENT, accountClear, SB_URL, accountDelete, accountRpc, accountSave, accountSession, TELEGRAM_PROVIDER_ID, accountLink, accountSignInWithGoogle, accountSignInWithTelegram, accountSignOut, accountToken, accountUnlink, accountUser } from "../shared/account-session.mjs";
 import { accountSyncNow, accountSyncReset } from "../shared/account-sync.mjs";
 import { holdBusy, pressFx } from "../shared/press.mjs";
 import { pushAvailable, pushDisableHere, pushEnable, pushEnvironment, pushSubscribedHere, pushSync, pushTest } from "../shared/push.mjs";
@@ -123,7 +123,7 @@ function showSignedOut(ctx=null){
       <span class="zc-google-face" aria-hidden="true">${GOOGLE_G}<span>ادخل بحساب Google</span></span>
       <div class="zc-google" id="zc-google" aria-label="ادخل بحساب Google"></div>
     </div>
-    <p class="zc-note">${ctx?"حساب واحد لكل ختماتك وتذكيراتك، تجده على كل أجهزتك.":"كل ميزات زاد الخير تعمل دون حساب، مجانًا ودون إعلانات.<br>والحساب يحفظ علاماتك وتظليلاتك وتعليقاتك وإعدادات المواقيت، فتجدها على كل أجهزتك ولا تُمحى إن غيّرت جهازك."}</p>`);
+    <p class="zc-note">${ctx?"حساب واحد لكل ختماتك وتذكيراتك، تجده على كل أجهزتك.":"زاد الخير مجاني ودون إعلانات، وكل ميزاته تعمل دون حساب إلا الختمات الجماعية.<br>والحساب يتيح لك المشاركة في الختمات الجماعية وإنشاءها وإدارتها، ويحفظ علاماتك وتظليلاتك وتعليقاتك وإعدادات المواقيت، فتجدها على كل أجهزتك ولا تُمحى إن غيّرت جهازك."}</p>`);
   on("zc-tg",e=>startTelegram(false,e.currentTarget));
   mountGoogle();
 }
@@ -574,6 +574,15 @@ async function unlinkMethod(s,provider,button){
   showAccount(accountSave(null,me));
   toast(`فُك ربط ${name}`);
 }
+/* حُذف الحساب من جهاز آخر (account_me يقول gone): يخرج هذا الجهاز منه فورًا، ولا تُطلب بيانات لحساب
+   لم يعد موجودًا. */
+function accountGone(){
+  accountClear(); accountSyncReset(); syncMenu(); accountChanged();
+  if(zcIsOpen()) showSignedOut();
+  toast("حُذف هذا الحساب، فخرجتَ منه على هذا الجهاز");
+}
+window.addEventListener(GONE_EVENT,accountGone);
+
 /* الاسم قد يُعدَّل من جهاز آخر، والجلسة قد تُلغى منه: يُسأل الخادم عند كل فتح. */
 async function refreshAccount(s){
   let me;
@@ -584,6 +593,7 @@ async function refreshAccount(s){
     return;
   }
   if(!me) return;
+  if(me.gone) return accountGone();
   const here=!!document.getElementById("zc-out");
   if(me.first_name!==s.first||me.family_name!==s.family||String(me.providers)!==String(s.providers)
      ||(me.birth_date||"")!==s.birth||(me.gender||"")!==s.gender||(me.nationality||"")!==s.nationality||(me.phone||"")!==s.phone||me.complete!==s.complete){
@@ -599,7 +609,13 @@ function editProfile(s,first=false,focus=true){
   bindProfileForm(async v=>{
     let ok=false;
     try{ ok=await accountRpc("account_set_profile",{p_first:v.first,p_family:v.family,p_birth:v.birth,p_gender:v.gender,p_nationality:v.nationality,p_phone:v.phone}); }catch(_){ }
-    if(!ok) return toast("تعذّر الحفظ الآن");
+    if(!ok){
+      /* قد يكون الحساب حُذف من جهاز آخر: يخرج منه بدل أن يبقى عالقًا في البيانات. */
+      let me=null;
+      try{ me=await accountRpc("account_me"); }catch(_){ }
+      if(me&&me.gone) return accountGone();
+      return toast("تعذّر الحفظ الآن");
+    }
     const saved=accountSave(null,{first_name:v.first,family_name:v.family,birth_date:v.birth,gender:v.gender,nationality:v.nationality,phone:v.phone,complete:true,providers:s.providers});
     toast("حُفظ");
     if(readyHook()) return;
