@@ -9,7 +9,7 @@ import { appLink } from "../_shared/links.ts";
 import { sessionUser } from "../_shared/session.ts";
 import { rpc } from "../_shared/supabase.ts";
 import { eachConcurrently, pause, SEND_LANES, sendMessage } from "../_shared/telegram.ts";
-import { esc } from "../_shared/text.ts";
+import { esc, inboxText } from "../_shared/text.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
   type Chat = { channel: string; chatId: number | null; userId: string | null };
   await eachConcurrently<Chat>(result.chats ?? [], SEND_LANES, async (chat) => {
     if ((await deliver(chat, c => sendMessage(c, text), push, "",
-      { kind: "ended", code: String(body.code), key: `ended:${String(body.code).toUpperCase()}` })).ok) notified++;
+      { kind: "ended", code: String(body.code), body: inboxText(text), key: `ended:${String(body.code).toUpperCase()}` })).ok) notified++;
     else failed++;
     await pause(60);
   });

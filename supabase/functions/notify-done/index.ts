@@ -8,7 +8,7 @@ import { deliver } from "../_shared/deliver.ts";
 import { appLink } from "../_shared/links.ts";
 import { rpc } from "../_shared/supabase.ts";
 import { sendMessage } from "../_shared/telegram.ts";
-import { ar, esc, JUZ } from "../_shared/text.ts";
+import { ar, esc, JUZ, inboxText } from "../_shared/text.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -88,7 +88,7 @@ Deno.serve(async (req) => {
     body: `أتممت الجزء ${ar(num)} — ${JUZ[num - 1]}.${left}`,
     url: appLink(body.code),
     tag: `done-${body.code}-${num}`,
-  }, "", { kind: "done_part", code: body.code, key: `delivery:${delivery.deliveryId}` });
+  }, "", { kind: "done_part", code: body.code, body: inboxText(text, "ــــــ"), key: `delivery:${delivery.deliveryId}` });
 
   try {
     await rpc("notification_finish", {

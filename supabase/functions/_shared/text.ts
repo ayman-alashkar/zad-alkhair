@@ -45,3 +45,16 @@ export const JUZ = [
   "فصلت ٤٧ – الجاثية ٣٧", "الأحقاف ١ – الذاريات ٣٠", "الذاريات ٣١ – الحديد ٢٩", "المجادلة ١ – التحريم ١٢",
   "الملك ١ – المرسلات ٥٠", "النبأ ١ – الناس ٦",
 ];
+
+/* نصّ رسالة تيليغرام كما يُحفظ في صفحة «الإشعارات»: بلا تنسيق، وبلا سطر «🕌 زاد الخير» الأول (الصفحة
+   في التطبيق نفسه)، والروابط [[النص|الرابط]] تصير في الصفحة روابط داخل التطبيق.
+   cut: ما بعده لا يُنقل (سؤال الخاطرة وزرّاه لا يعملان إلا في تيليغرام). */
+export function inboxText(html: string, cut?: string) {
+  let text = String(html ?? "");
+  if (cut && text.includes(cut)) text = text.slice(0, text.indexOf(cut));
+  text = text.replace(/^🕌[^\n]*\n+/, "")
+    .replace(/<a\s+href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, (_, href, label) => `[[${label.replace(/<[^>]+>/g, "")}|${href}]]`)
+    .replace(/<[^>]+>/g, "")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  return text.replace(/\n{3,}/g, "\n\n").trim();
+}

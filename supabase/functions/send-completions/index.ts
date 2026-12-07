@@ -3,6 +3,7 @@
    (وتستدعيه القاعدة فور الاكتمال)، فيرسل ما حُجز في notification_deliveries.
    ============================================================ */
 
+import { inboxText } from "../_shared/text.ts";
 import { CRON_SECRET } from "../_shared/config.ts";
 import { donePush, doneText } from "../_shared/completion.ts";
 import { deliver } from "../_shared/deliver.ts";
@@ -28,7 +29,7 @@ Deno.serve(async (req) => {
   let sent=0, blocked=0, failed=0;
   for (const job of jobs ?? []) {
     const result = await deliver(job, chat => send(chat, doneText(job), job.code), donePush(job, job.code), "",
-      { kind: "done_khatmah", code: job.code, key: `delivery:${job.deliveryId}` });
+      { kind: "done_khatmah", code: job.code, body: inboxText(doneText(job)), key: `delivery:${job.deliveryId}` });
     if (result.ok) sent++;
     else if (result.permanent) blocked++;
     else failed++;

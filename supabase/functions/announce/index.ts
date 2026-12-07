@@ -10,7 +10,7 @@ import { appLink, navRows } from "../_shared/links.ts";
 import { sessionUser } from "../_shared/session.ts";
 import { loginToken, rpc } from "../_shared/supabase.ts";
 import { eachConcurrently, pause, SEND_LANES, sendMessage } from "../_shared/telegram.ts";
-import { esc, fmtDate } from "../_shared/text.ts";
+import { esc, fmtDate, inboxText } from "../_shared/text.ts";
 
 /* رسالة بزرّي «افتح زاد الخير» (على الختمة) و«افتح المصحف» */
 async function send(chat: number, text: string, code?: string) {
@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
       ? doneText(result)
       : roundText(result, chat.name);
     const delivery = await deliver(chat, c => send(c, text, code), push, khatmahTopic(code),
-      { kind: body.kind === "done" ? "done_khatmah" : "new_round", code, key: `delivery:${chat.deliveryId}` });
+      { kind: body.kind === "done" ? "done_khatmah" : "new_round", code, body: inboxText(text), key: `delivery:${chat.deliveryId}` });
     if (delivery.ok) sent++;
     else if (delivery.permanent) blocked++;
     else failed++;
