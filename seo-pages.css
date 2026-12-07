@@ -47,6 +47,7 @@ html[data-theme=dark] .install-panel{background:#0A2B26;box-shadow:0 22px 50px -
 .share-status{align-self:center;font-size:12px;color:var(--muted)}
 .install-guide{margin:22px 0 4px;padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--raised);max-width:560px}
 .install-guide .ip-title{font-size:15px}
+.sources h3{font:600 14px/1.9 Alexandria,sans-serif;color:var(--ink);margin:18px 0 6px}.sources ol{list-style-type:arabic-indic;margin:0;padding-inline-start:24px;font-size:13px;line-height:2.1;color:var(--ink)}.sources li{margin:0 0 4px}.sources li::marker{color:var(--gold)}.sources p{font-size:13px;color:var(--muted);margin:16px 0 0}
 @media(hover:hover){.guide-install:hover,.ip-device:hover{background:var(--selected);border-color:var(--gold)}.ip-close:hover{color:var(--ink);background:var(--selected)}}
 @media(max-width:400px){.guide-install{padding:0 11px;font-size:11px}.head-tools{gap:6px}}
 /* مع زر القائمة لا يتسع العرض الضيق لنص «حمّل التطبيق»: تبقى أيقونته وحدها، واسمه في aria-label. */
