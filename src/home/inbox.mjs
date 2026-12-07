@@ -1,7 +1,8 @@
 /* «الإشعارات»: كل ما وصل صاحب الحساب من الختمات (التذكيرات، ورسائل المشرف، واكتمال الختمة،
    والدورة الجديدة، وإنهاء الختمة، والخواطر)، بنصّه الكامل، في شاشة من «المزيد».
    النمط المعروف: نقطة حمراء على زر «المزيد» حين يصل جديد لم تُفتح الشاشة بعده، وغير المقروء مميَّز
-   حتى يُضغط. والضغط على إشعار يفتح ختمته. وإشعار التطبيق يفتح هذه الشاشة عليه (?inbox=<المعرّف>).
+   حتى يُضغط. القائمة بطاقات قصيرة، والضغط على بطاقة يعرض الإشعار كاملًا مع زرّي «افتح الختمة»
+   و«احذف». وإشعار التطبيق يفتحه مباشرة (?inbox=<المعرّف>).
    ما يُحفظ وكيف: supabase/migrations/20261210000000_notifications_inbox.sql. */
 import { accountRpc, accountSession } from "../shared/account-session.mjs";
 import { holdBusy } from "../shared/press.mjs";
@@ -9,7 +10,7 @@ import { appState } from "./app-state.mjs";
 import { boot, zkArmRootGuard, zkHideLaunch } from "./bootstrap-hooks.mjs";
 import { ar, esc } from "./format.mjs";
 import { zkReplaceHash } from "./session.mjs";
-import { toast } from "./ui.mjs";
+import { appConfirm, toast } from "./ui.mjs";
 
 const SEEN_KEY="zad:inbox-seen";
 const $=id=>document.getElementById(id);
@@ -50,7 +51,10 @@ function when(iso){
   if(m<60) return m===1?"قبل دقيقة":m===2?"قبل دقيقتين":m<=10?`قبل ${ar(m)} دقائق`:`قبل ${ar(m)} دقيقة`;
   const h=Math.round(m/60);
   if(h<24) return h===1?"قبل ساعة":h===2?"قبل ساعتين":h<=10?`قبل ${ar(h)} ساعات`:`قبل ${ar(h)} ساعة`;
-  try{ return ar(t.toLocaleTimeString("ar",{hour:"numeric",minute:"2-digit",numberingSystem:"latn"})); }catch(_){ return ""; }
+  return clock(iso);
+}
+function clock(iso){
+  try{ return ar(new Date(iso).toLocaleTimeString("ar",{hour:"numeric",minute:"2-digit",numberingSystem:"latn"})); }catch(_){ return ""; }
 }
 function dayOf(iso){
   const d=new Date(iso),today=new Date();today.setHours(0,0,0,0);
@@ -62,7 +66,7 @@ function dayOf(iso){
   return "أقدم";
 }
 function dateOf(iso){
-  try{ return new Date(iso).toLocaleDateString("ar",{weekday:"long",day:"numeric",month:"long"}); }catch(_){ return ""; }
+  try{ return ar(new Date(iso).toLocaleDateString("ar",{weekday:"long",day:"numeric",month:"long",numberingSystem:"latn"})); }catch(_){ return ""; }
 }
 
 /* ── البطاقة ── */
@@ -75,28 +79,42 @@ const ICON={
   ended:'<circle cx="12" cy="12" r="8.5"/><path d="M9 12h6"/>',
   share:'<path d="M5 17.5V11a4 4 0 0 1 4-4M13 17.5V11a4 4 0 0 1 4-4"/><path d="M5 17.5h4v-4H5zM13 17.5h4v-4h-4z"/>'
 };
-const KIND_LABEL={reminder:"تذكير",done_part:"أتممت جزءًا",message:"رسالة من المشرف",done_khatmah:"اكتملت الختمة",new_round:"ختمة جديدة",ended:"انتهت الختمة",share:"خاطرة"};
-function card(n,focus){
-  const full=n.kind==="message"||n.kind==="share";
-  /* رسالة المشرف عنوانها اسم الختمة: لا يتكرّر في السطر الأعلى. */
-  const where=n.khatmahTitle&&n.khatmahTitle!==n.title?n.khatmahTitle:"";
-  return `<button class="zn-card${n.read?"":" is-new"}${n.id===focus?" is-focus":""} zn-${esc(n.kind)}" type="button" data-id="${esc(n.id)}" data-code="${esc(n.code||"")}" data-kind="${esc(n.kind)}">
-    <span class="zn-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[n.kind]||ICON.reminder}</svg></span>
+const KIND_LABEL={reminder:"تذكير",done_part:"أتممت جزءًا",message:"",done_khatmah:"اكتملت الختمة",new_round:"ختمة جديدة",ended:"انتهت الختمة",share:"خاطرة"};
+/* رسالة المشرف عنوانها المحفوظ اسم ختمتها: تُعرض «رسالة من ختمة «…»». */
+const titleOf=n=>n.kind==="message"&&n.khatmahTitle&&n.title===n.khatmahTitle?`رسالة من ختمة «${n.khatmahTitle}»`:n.title;
+/* اسم الختمة في السطر الأعلى إلا إن كان في العنوان. */
+const whereOf=n=>n.khatmahTitle&&!titleOf(n).includes(n.khatmahTitle)?n.khatmahTitle:"";
+const iconOf=n=>`<svg viewBox="0 0 24 24">${ICON[n.kind]||ICON.reminder}</svg>`;
+function meta(n,long){
+  const where=whereOf(n);
+  const kind=KIND_LABEL[n.kind]||"";
+  const lead=[kind&&`<span class="zn-kind">${esc(kind)}</span>`,where&&`<span class="zn-where">${esc(where)}</span>`].filter(Boolean)
+    .join('<span class="zn-sep" aria-hidden="true">·</span>');
+  return `${lead}
+    <time class="zn-time" datetime="${esc(n.at)}">${esc(long?`${dateOf(n.at)}، ${clock(n.at)}`:when(n.at))}</time>`;
+}
+function card(n){
+  return `<button class="zn-card${n.read?"":" is-new"} zn-${esc(n.kind)}" type="button" data-id="${esc(n.id)}">
+    <span class="zn-icon" aria-hidden="true">${iconOf(n)}</span>
     <span class="zn-main">
-      <span class="zn-meta"><span class="zn-kind">${esc(KIND_LABEL[n.kind]||"")}</span>${where?`<span class="zn-sep" aria-hidden="true">·</span><span class="zn-where">${esc(where)}</span>`:""}
-        <time class="zn-time" datetime="${esc(n.at)}" title="${esc(dateOf(n.at))}">${esc(when(n.at))}</time></span>
-      <span class="zn-title">${esc(n.title)}</span>
-      ${n.body?`<span class="zn-text${full?" is-full":""}">${esc(n.body)}</span>`:""}
+      <span class="zn-meta">${meta(n,false)}</span>
+      <span class="zn-title">${esc(titleOf(n))}</span>
+      ${n.body?`<span class="zn-text">${esc(n.body)}</span>`:""}
     </span>
     ${n.read?"":'<span class="zn-new" aria-label="لم يُقرأ"></span>'}
   </button>`;
 }
 
-/* ── الشاشة ── */
-let items=[],more=false,focusId=null;
-function paint(){
+/* ── الشاشة: القائمة، ثم الإشعار كاملًا ── */
+let items=[],more=false,detailId=null,listTop=0;
+const failed=()=>toast("تعذّر الآن، حاول بعد قليل");
+
+function paint(){ detailId?paintDetail():paintList(); }
+
+function paintList(){
   const body=$("zn-body");
   if(!body) return;
+  $("zn-title").textContent="الإشعارات";
   if(!items.length){
     body.innerHTML=`<div class="zn-empty">
         <span class="zn-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON.reminder}</svg></span>
@@ -108,18 +126,25 @@ function paint(){
   for(const n of items){
     const g=dayOf(n.at);
     if(g!==group){ html+=`<h3 class="zn-day">${g}</h3>`; group=g; }
-    html+=card(n,focusId);
+    html+=card(n);
   }
   const anyNew=items.some(n=>!n.read);
-  body.innerHTML=`${anyNew?'<div class="zn-tools"><button class="zn-all" id="zn-all" type="button">علّم الكل مقروءًا</button></div>':""}
+  body.innerHTML=`<div class="zn-tools">
+      ${anyNew?'<button class="zn-all" id="zn-all" type="button">علّم الكل مقروءًا</button>':""}
+      <button class="zn-all is-quiet" id="zn-clear" type="button">احذف الكل</button></div>
     <div class="zn-list">${html}</div>
     ${more?'<button class="zc-cancel zn-more" id="zn-more" type="button">إشعارات أقدم</button>':""}`;
-  body.querySelectorAll(".zn-card").forEach(b=>b.onclick=()=>openItem(b));
+  body.querySelectorAll(".zn-card").forEach(b=>b.onclick=()=>openDetail(b.dataset.id));
   const all=$("zn-all");
   if(all) all.onclick=async()=>{
     const done=holdBusy(all);
-    try{ await accountRpc("inbox_read",{p_id:null}); items=items.map(n=>({...n,read:true})); }catch(_){ toast("تعذّر الآن، حاول بعد قليل"); }
+    try{ await accountRpc("inbox_read",{p_id:null}); items=items.map(n=>({...n,read:true})); }catch(_){ failed(); }
     done(); paint(); inboxRefreshDot();
+  };
+  $("zn-clear").onclick=async()=>{
+    if(!await appConfirm("تُحذف كل الإشعارات من هذه الصفحة على كل أجهزتك.",{title:"حذف الإشعارات",ok:"احذف الكل",danger:true})) return;
+    try{ await accountRpc("inbox_delete",{p_id:null}); items=[]; more=false; }catch(_){ failed(); }
+    paint(); inboxRefreshDot();
   };
   const m=$("zn-more");
   if(m) m.onclick=async()=>{
@@ -128,34 +153,73 @@ function paint(){
       const r=await accountRpc("inbox_list",{p_before:items[items.length-1].at});
       const next=Array.isArray(r&&r.items)?r.items:[];
       items=items.concat(next); more=next.length===50;
-    }catch(_){ toast("تعذّر الآن، حاول بعد قليل"); }
+    }catch(_){ failed(); }
     done(); paint();
   };
-  if(focusId) requestAnimationFrame(()=>body.querySelector(".zn-card.is-focus")?.scrollIntoView({block:"center",behavior:"smooth"}));
+  body.scrollTop=listTop;
 }
 
-/* الضغط على إشعار: يُعلَّم مقروءًا ويُفتح ما يخصّه (ختمته)، إلا ختمة انتهت فلا شيء يُفتح. */
-async function openItem(b){
-  const id=b.dataset.id,code=b.dataset.code,kind=b.dataset.kind;
+/* الإشعار كاملًا: عنوانه ونصّه ووقته، وزرّا «افتح الختمة» (إلا ختمة انتهت) و«احذف». */
+function paintDetail(){
+  const body=$("zn-body"),n=items.find(x=>x.id===detailId);
+  if(!body) return;
+  if(!n){ detailId=null; return paintList(); }
+  $("zn-title").textContent="الإشعار";
+  const canOpen=n.code&&n.kind!=="ended";
+  body.innerHTML=`<article class="zn-detail zn-${esc(n.kind)}">
+      <span class="zn-icon zn-icon-lg" aria-hidden="true">${iconOf(n)}</span>
+      <p class="zn-meta zn-meta-detail">${meta(n,true)}</p>
+      <h3 class="zn-detail-title">${esc(titleOf(n))}</h3>
+      ${n.body?`<p class="zn-detail-body">${esc(n.body)}</p>`:""}
+    </article>
+    <div class="zt-actions zn-detail-actions">
+      ${canOpen?`<button class="zt-btn" id="zn-open" type="button">افتح الختمة</button>`:""}
+      <button class="zt-btn quiet zn-del" id="zn-del" type="button">احذف</button>
+    </div>`;
+  body.scrollTop=0;
+  const open=$("zn-open");
+  if(open) open.onclick=()=>{
+    znClose();
+    zkHideLaunch();
+    zkReplaceHash(n.code);
+    appState.peekId="";
+    boot();
+  };
+  $("zn-del").onclick=async()=>{
+    const done=holdBusy($("zn-del"));
+    try{ await accountRpc("inbox_delete",{p_id:n.id}); }catch(_){ done(); return failed(); }
+    items=items.filter(x=>x.id!==n.id);
+    detailId=null; paint(); inboxRefreshDot();
+    toast("حُذف الإشعار");
+  };
+}
+
+function openDetail(id){
   const n=items.find(x=>x.id===id);
-  if(n&&!n.read){
+  if(!n) return;
+  const body=$("zn-body");
+  if(!detailId&&body) listTop=body.scrollTop;
+  detailId=id;
+  if(!n.read){
     n.read=true;
     accountRpc("inbox_read",{p_id:id}).then(()=>inboxRefreshDot()).catch(()=>{});
   }
-  if(kind==="ended"||!code){ paint(); return; }
-  znClose();
-  zkHideLaunch();
-  zkReplaceHash(code);
-  appState.peekId="";
-  boot();
+  paint();
+}
+
+/* رجوع: من الإشعار إلى القائمة، ومن القائمة يُغلق. */
+export function znBack(){
+  if(detailId){ detailId=null; paint(); return true; }
+  return znClose();
 }
 
 export async function openInbox(focus=null){
   const s=screen();
   if(!s) return;
   if(!accountSession()) return;
-  focusId=focus;
+  detailId=null; listTop=0;
   if(s.hidden){ s.hidden=false; document.body.classList.add("zn-open"); zkArmRootGuard(); }
+  $("zn-title").textContent="الإشعارات";
   $("zn-body").innerHTML='<div class="zn-list">'+'<div class="zn-card zn-skeleton" aria-hidden="true"></div>'.repeat(3)+"</div>";
   let r=null;
   try{ r=await accountRpc("inbox_list"); }catch(_){ }
@@ -164,12 +228,9 @@ export async function openInbox(focus=null){
   items=Array.isArray(r.items)?r.items:[];
   more=items.length===50;
   try{ localStorage.setItem(SEEN_KEY,new Date().toISOString()); }catch(_){ }
-  /* الإشعار الذي فُتح من الهاتف قد قُرئ بفتحه. */
-  if(focus){
-    const n=items.find(x=>x.id===focus);
-    if(n&&!n.read){ n.read=true; accountRpc("inbox_read",{p_id:focus}).catch(()=>{}); }
-  }
-  paint();
+  /* إشعار التطبيق يُفتح كاملًا، والرجوع منه إلى القائمة. */
+  if(focus&&items.some(x=>x.id===focus)) openDetail(focus);
+  else paint();
   inboxRefreshDot();
 }
 
@@ -178,7 +239,7 @@ export function znClose(){
   if(!s||s.hidden) return false;
   s.hidden=true;
   document.body.classList.remove("zn-open");
-  focusId=null;
+  detailId=null;
   return true;
 }
 
@@ -200,7 +261,7 @@ export function initInbox(){
     $("zt-menu-btn")?.setAttribute("aria-expanded","false");
     openInbox();
   });
-  $("zn-back")?.addEventListener("click",znClose);
+  $("zn-back")?.addEventListener("click",znBack);
   navigator.serviceWorker?.addEventListener("message",e=>{
     const d=e.data;
     if(d&&d.type==="zad:open-inbox"&&/^[0-9a-f-]{36}$/i.test(String(d.id))) openInbox(String(d.id).toLowerCase());
