@@ -1764,6 +1764,8 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 #zc-notify .zc-method-icon{color:var(--zt-gold)}
 #zc-notify .zc-via{flex-wrap:wrap;gap:8px}
 #zc-notify .zc-via .zc-seg{flex:1 1 100%}
+#zc-notify .zc-n-note{margin:2px 6px 0;font-size:13.5px;line-height:1.8;color:var(--zt-muted)}
+#zc-notify .zc-n-note a{color:var(--zt-gold)}
 .zc-method-icon .tgicon{width:18px;height:18px}
 .zc-method-icon.tg{background:#2AABEE;color:#fff}
 .zc-method-icon.tg .tgicon{width:16px;height:16px}

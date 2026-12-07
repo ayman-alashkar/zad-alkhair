@@ -104,12 +104,14 @@ export async function sendPush(sub: PushSubscriptionRow, message: PushMessage,
   }
 }
 
-/* إرسال إلى كل أجهزة الشخص، وتسجيل نتيجة كل جهاز (المنتهي يُحذف). يعيد عدد ما وصل. */
-export async function pushToUser(uid: string, message: PushMessage, options?: { ttl?: number; topic?: string }): Promise<number> {
+/* إرسال إلى كل أجهزة الشخص (أو جهاز واحد منها بـendpoint)، وتسجيل نتيجة كل جهاز (المنتهي يُحذف). يعيد عدد ما وصل. */
+export async function pushToUser(uid: string, message: PushMessage,
+  options?: { ttl?: number; topic?: string; endpoint?: string }): Promise<number> {
   if (!pushReady()) return 0;
-  const targets = await rpc("push_targets", { p_uid: uid }) as PushSubscriptionRow[];
+  const targets = (await rpc("push_targets", { p_uid: uid }) as PushSubscriptionRow[] ?? [])
+    .filter(t => !options?.endpoint || t.endpoint === options.endpoint);
   let delivered = 0;
-  for (const sub of targets ?? []) {
+  for (const sub of targets) {
     const r = await sendPush(sub, message, options);
     if (r.ok) delivered++;
     else console.error("push", r.status, new URL(sub.endpoint).host);

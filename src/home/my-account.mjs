@@ -27,9 +27,7 @@ const ICONS={
   out:`<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/>`,
   outAll:`<rect x="3" y="4" width="13" height="10" rx="2"/><path d="M8 18h3M17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V9"/>`,
   trash:`<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>`,
-  bell:`<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>`,
-  /* هاتف عليه نقطة إشعار: «إشعارات هذا الجهاز»، غير رمز «الخروج من كل الأجهزة». */
-  phoneDot:`<rect x="6" y="3" width="11" height="18" rx="2.5"/><path d="M10 18h3"/><circle cx="18" cy="5.5" r="2.5" fill="currentColor" stroke="none"/>`
+  bell:`<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>`
 };
 const GOOGLE_ICON='<svg class="tgicon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3zM12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22zM6.4 14a6 6 0 0 1 0-3.9V7.5H3.1a10 10 0 0 0 0 9zM12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5L6.4 10C7.2 7.8 9.4 6 12 6z"/></svg>';
 const GOOGLE_G='<svg class="tgicon" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.6l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.2-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
@@ -402,10 +400,11 @@ function signInMethods(s){
       ${line("google",GOOGLE_G,"","Google",googleLink)}
     </div></div>`;
 }
-/* «التذكيرات»: أين تصل تذكيرات الختمات، وتفعيل إشعارات هذا الجهاز، والاختيار لمن له القناتان
-   (تيليغرام وإشعارات التطبيق)، وإشعار تجريبي. القسم كله مخفي حتى تُضبط مفاتيح الإشعارات في الخادم. */
+/* «التذكيرات»: أين تصل تذكيرات الختمات، وإشعار تجريبي لهذا الجهاز، والاختيار بين تيليغرام وإشعارات
+   التطبيق لمن ربط تيليغرام، وزر تفعيلها على هذا الجهاز حين يحتاجه. القسم كله مخفي حتى تُضبط مفاتيح
+   الإشعارات في الخادم. */
 const lineIcon=d=>`<svg class="tgicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const BELL=lineIcon(ICONS.bell), DEVICE=lineIcon(ICONS.phoneDot);
+const BELL=lineIcon(ICONS.bell);
 const DEVICE_NOTES={
   "in-app":"افتح زاد الخير في المتصفح لتفعيل الإشعارات، فهذا المتصفح الداخلي لا يدعمها.",
   "ios-browser":"على الآيفون تصل الإشعارات بعد تثبيت زاد الخير: زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية».",
@@ -420,36 +419,34 @@ async function fillReminders(){
   if(!ch||!document.body.contains(box)) return;
   const env=pushEnvironment();
   const here=await pushSubscribedHere();
-  /* ١. أين تصل التذكيرات الآن */
-  const where=ch.channel==="telegram"?"تصلك تذكيرات الختمات على تيليغرام."
-    :ch.channel==="push"?"تصلك تذكيرات الختمات في إشعارات التطبيق."
-    :"لا تصلك تذكيرات الختمات بعد.";
-  const whereNote=ch.channel?"":"فعّل إشعارات هذا الجهاز، أو اربط حسابك بتيليغرام.";
-  /* ٢. حال هذا الجهاز */
-  const canEnable=!here&&(env==="ask"||env==="granted");
-  const deviceNote=here?"مفعّلة":DEVICE_NOTES[env]||"غير مفعّلة";
-  const deviceAction=canEnable?'<button class="zc-pill" id="zc-n-on" type="button">فعّلها</button>'
-    :env==="ios-browser"&&!here?'<a class="zc-pill" href="/install/">ثبّت التطبيق</a>':"";
-  /* ٣. الاختيار، لمن له القناتان */
-  const both=ch.telegram&&ch.devices>0;
-  const opt=(val,label)=>`<label class="zc-seg-opt"><input type="radio" name="zc-via" value="${val}"${ch.notify_via===val?" checked":""}><span>${label}</span></label>`;
+  /* أين تصل الآن: كما يقرّرها الخادم (اختيار إشعارات التطبيق بلا أي جهاز مفعّل يبقى على تيليغرام). */
+  const where=ch.channel==="telegram"?"تصلك تذكيرات الختمات على تيليغرام"
+    :ch.channel==="push"?"تصلك تذكيرات الختمات في إشعارات التطبيق"
+    :"لا تصلك تذكيرات الختمات بعد";
+  /* الاختيار لمن ربط تيليغرام وحده؛ ومن لم يربطه فإشعارات التطبيق قناته الوحيدة. */
+  const wantsPush=!ch.telegram||ch.notify_via==="push";
+  const canEnable=env==="ask"||env==="granted";
+  const enableRow=wantsPush&&!here
+    ?(canEnable?row("zc-n-on","bell","فعّل إشعارات التطبيق على هذا الجهاز")
+      :`<p class="zc-n-note">${esc(DEVICE_NOTES[env]||"")}${env==="ios-browser"?' <a href="/install/">طريقة التثبيت</a>':""}</p>`)
+    :"";
+  const opt=(val,label)=>`<label class="zc-seg-opt"><input type="radio" name="zc-via" value="${val}"${(ch.notify_via==="push")===(val==="push")?" checked":""}><span>${label}</span></label>`;
   box.innerHTML=`<p class="zc-section">التذكيرات</p>
     <div class="zc-list">
-      <div class="zc-method"><span class="zc-method-icon">${BELL}</span>
-        <span class="zc-method-text"><b>${where}</b>${whereNote?`<small>${whereNote}</small>`:""}</span></div>
-      <div class="zc-method"><span class="zc-method-icon">${DEVICE}</span>
-        <span class="zc-method-text"><b>إشعارات هذا الجهاز</b><small>${esc(deviceNote)}</small></span>${deviceAction}</div>
-      ${both?`<div class="zc-method zc-via"><span class="zc-method-text"><b>أين تصلك التذكيرات؟</b></span>
+      <div class="zc-method"><span class="zc-method-icon">${BELL}</span><span class="zc-method-text"><b>${where}</b></span></div>
+      ${here?row("zc-n-test","bell","أرسل إشعارًا تجريبيًا لهذا الجهاز"):""}
+      ${ch.telegram?`<div class="zc-method zc-via"><span class="zc-method-text"><b>أين تفضّل أن يصلك التذكير؟</b></span>
         <div class="zc-seg">${opt("auto","تيليغرام")}${opt("push","إشعارات التطبيق")}</div></div>`:""}
+      ${enableRow.startsWith("<p")?"":enableRow}
     </div>
-    ${ch.devices>0?`<div class="zc-list">${row("zc-n-test","bell","جرّب إشعارات التطبيق")}</div>`:""}`;
+    ${enableRow.startsWith("<p")?enableRow:""}`;
   box.hidden=false;
   on("zc-n-on",e=>enableHere(e.currentTarget));
   on("zc-n-test",e=>sendTest(e.currentTarget));
   box.querySelectorAll('input[name="zc-via"]').forEach(input=>input.onchange=async()=>{
     let ok=false;
     try{ ok=await accountRpc("account_notify_via",{p_via:input.value}); }catch(_){ }
-    toast(ok?(input.value==="push"?"ستصلك التذكيرات في إشعارات التطبيق":"ستصلك التذكيرات على تيليغرام"):"تعذّر الحفظ الآن");
+    if(!ok) toast("تعذّر الحفظ الآن");
     fillReminders();
   });
 }
@@ -457,7 +454,7 @@ async function enableHere(button){
   const done=holdBusy(button);
   const r=await pushEnable();
   done();
-  if(r.ok) toast("فُعّلت إشعارات هذا الجهاز");
+  if(r.ok) toast("فُعّلت إشعارات التطبيق على هذا الجهاز");
   else if(r.reason==="denied") toast("لم يُسمح بالإشعارات");
   else if(r.reason!=="dismissed") toast("تعذّر التفعيل الآن");
   fillReminders();
@@ -466,7 +463,7 @@ async function sendTest(button){
   const done=holdBusy(button);
   const ok=await pushTest();
   done();
-  toast(ok?"أُرسل إشعار التجربة إلى أجهزتك، وسيصل بعد لحظات":"تعذّر الإرسال الآن");
+  toast(ok?"أُرسل الإشعار، وسيصل إلى هذا الجهاز بعد لحظات":"تعذّر الإرسال الآن");
 }
 /* عند فتح التطبيق بحساب مكتمل: يُجدَّد اشتراك هذا الجهاز إن كان مفعّلًا، ويُحفظ توقيته لموعد التذكير. */
 const ZONE_KEY="zad:account-zone";

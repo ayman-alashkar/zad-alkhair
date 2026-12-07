@@ -1696,11 +1696,13 @@ test("jumping from the index records the place left in recent visits", async () 
 test("the account's reminders section shows the channel and offers this device's notifications once push is set up", async () => {
   const session = JSON.stringify({ access_token: "access", refresh_token: "refresh", expires_at: Math.floor(Date.now() / 1000) + 3600,
     user_id: "u-1", first: "سالم", family: "العلي", providers: ["custom:zad-telegram"], complete: true });
+  let via = "auto";
   const open = async publicKey => {
     const app = await appPage({ storage: { "zad:account": session }, rpc: {
-      account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] }, account_time_zone: true,
-      my_channel: { channel: "telegram", telegram: true, devices: 0, notify_via: "auto" } } });
+      account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] }, account_time_zone: true } });
     const reply = (route, body) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    await app.context.route(/\/rpc\/my_channel/, route => reply(route, { channel: "telegram", telegram: true, devices: 0, notify_via: via }));
+    await app.context.route(/\/rpc\/account_notify_via/, route => { via = JSON.parse(route.request().postData()).p_via; return reply(route, true); });
     await app.context.route(/\/rpc\/account_me/, route => reply(route, { complete: true, first_name: "سالم", family_name: "العلي", birth_date: "1990-01-01",
       gender: "m", nationality: "SY", phone: "+963944000111", providers: ["custom:zad-telegram"] }));
     await app.context.route(/\/functions\/v1\/push-config/, route => reply(route, { publicKey }));
@@ -1730,9 +1732,14 @@ test("the account's reminders section shows the channel and offers this device's
   const text = (await on.page.innerText("#zc-notify")).replace(/\s+/g, " ");
   assert.match(text, /التذكيرات/);
   assert.match(text, /تصلك تذكيرات الختمات على تيليغرام/);
-  assert.match(text, /إشعارات هذا الجهاز/);
-  assert.equal(await on.page.isVisible("#zc-n-on"), true, "offers to turn on this device's notifications");
-  assert.equal(await on.page.locator('input[name="zc-via"]').count(), 0, "no channel choice without app notifications on any device");
+  assert.match(text, /أين تفضّل أن يصلك التذكير؟/);
+  assert.equal(await on.page.isChecked('input[name="zc-via"][value="auto"]'), true, "Telegram is the default");
+  assert.equal(await on.page.locator("#zc-n-on, #zc-n-test").count(), 0, "nothing to enable or test while reminders go to Telegram");
+  /* يختار إشعارات التطبيق وهذا الجهاز غير مفعّل: يظهر زر تفعيلها عليه */
+  await on.page.click('label:has(input[name="zc-via"][value="push"])');
+  await on.page.waitForSelector("#zc-n-on");
+  assert.equal(via, "push", "the choice is saved");
+  assert.match(await on.page.innerText("#zc-n-on"), /فعّل إشعارات التطبيق على هذا الجهاز/);
   /* نافذة قصيرة: لا تنضغط قوائم «حسابي» لتتّسع، بل تتمرّر الصفحة. */
   await on.page.setViewportSize({ width: 390, height: 520 });
   await on.page.waitForTimeout(200);
