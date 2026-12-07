@@ -607,11 +607,19 @@ function editProfile(s,first=false,focus=true){
   },focus);
 }
 
+/* بعد الخروج لا يُدخله المتصفح بحساب Google وحده: Chrome يعيد الدخول تلقائيًا لمن دخل قبلًا (FedCM)
+   ما لم يُطلب منه غير ذلك. هذا ما توصي به Google عند الخروج (disableAutoSelect). */
+function noSilentGoogle(){
+  try{ Promise.resolve(navigator.credentials?.preventSilentAccess?.()).catch(()=>{}); }catch(_){ }
+  try{ window.google?.accounts?.id?.disableAutoSelect(); }catch(_){ }
+}
+
 async function signOut(s,everywhere){
   if(everywhere&&!await appConfirm("ستخرج من حسابك على كل أجهزتك.",{title:"الخروج من كل الأجهزة",ok:"خروج"})) return;
   /* لا تصل هذا الجهاز تذكيرات حساب خرج منه. ثم يخرج ولو تعذّر الاتصال: الجلسة تُنسى هنا. */
   await pushDisableHere();
   await accountSignOut(everywhere);
+  noSilentGoogle();
   accountSyncReset(); syncMenu(); accountChanged(); showSignedOut();
   toast("خرجت من حسابك");
 }
@@ -635,7 +643,7 @@ async function deleteAccount(s){
   }
   if(!ok) return toast("تعذّر الحذف الآن");
   await Promise.resolve(pushDisableHere()).catch(()=>{});
-  await accountSignOut(false); accountSyncReset(); syncMenu(); accountChanged(); showSignedOut();
+  await accountSignOut(false); noSilentGoogle(); accountSyncReset(); syncMenu(); accountChanged(); showSignedOut();
   toast("حُذف الحساب");
 }
 
