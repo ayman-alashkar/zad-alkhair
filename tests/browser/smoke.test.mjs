@@ -1729,9 +1729,15 @@ test("the account's reminders section shows the channel and offers this device's
   await on.page.waitForSelector("#zc-notify:not([hidden])");
   const text = (await on.page.innerText("#zc-notify")).replace(/\s+/g, " ");
   assert.match(text, /التذكيرات/);
-  assert.match(text, /تصلك على تيليغرام/);
+  assert.match(text, /تصلك تذكيرات الختمات على تيليغرام/);
+  assert.match(text, /إشعارات هذا الجهاز/);
   assert.equal(await on.page.isVisible("#zc-n-on"), true, "offers to turn on this device's notifications");
   assert.equal(await on.page.locator('input[name="zc-via"]').count(), 0, "no channel choice without app notifications on any device");
+  /* نافذة قصيرة: لا تنضغط قوائم «حسابي» لتتّسع، بل تتمرّر الصفحة. */
+  await on.page.setViewportSize({ width: 390, height: 520 });
+  await on.page.waitForTimeout(200);
+  assert.ok(await on.page.evaluate(() => document.getElementById("zc-rename").getBoundingClientRect().height) >= 44,
+    "the account list keeps its height in a short window");
   assert.deepEqual(on.errors, []);
   await on.context.close();
 });
