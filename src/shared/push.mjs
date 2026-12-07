@@ -83,17 +83,24 @@ async function saveSubscription(sub){
 
 /* بضغطة المستخدم: يطلب الإذن، ويشترك، ويحفظ الاشتراك في الحساب.
    reason: denied (رفض) أو dismissed (أغلق السؤال) أو unavailable أو failed. */
+/* فشل التفعيل: تُرسل المرحلة ونوع الخطأ فقط إلى الخادم (push_failure)، ليُعرف السبب. */
+function reportFailure(stage,e){
+  const error=e?`${e.name||"Error"}: ${String(e.message||"").slice(0,200)}`:"";
+  accountRpc("push_failure",{p_stage:stage,p_error:error}).catch(()=>{});
+}
 export async function pushEnable(){
   const env=pushEnvironment();
   if(env!=="ask"&&env!=="granted") return {ok:false,reason:env};
   const key=await publicKey();
-  if(!key) return {ok:false,reason:"unavailable"};
+  if(!key){ reportFailure("key",null); return {ok:false,reason:"unavailable"}; }
   const permission=await Notification.requestPermission();
   if(permission!=="granted") return {ok:false,reason:permission==="denied"?"denied":"dismissed"};
-  try{
-    await saveSubscription(await browserSubscription(keyBytes(key)));
-    return {ok:true};
-  }catch(_){ return {ok:false,reason:"failed"}; }
+  let sub;
+  try{ sub=await browserSubscription(keyBytes(key)); }
+  catch(e){ reportFailure(e&&e.message==="sw"?"worker":"subscribe",e); return {ok:false,reason:"failed"}; }
+  try{ await saveSubscription(sub); }
+  catch(e){ reportFailure("save",e); return {ok:false,reason:"failed"}; }
+  return {ok:true};
 }
 
 /* عند فتح التطبيق: إن كان الإذن قائمًا يُجدَّد الاشتراك في الحساب مرة في اليوم، أو فورًا إن تغيّر. */

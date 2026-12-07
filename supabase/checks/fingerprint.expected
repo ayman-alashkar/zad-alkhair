@@ -108,6 +108,7 @@ function public.new_round_info(p_code text, p_org_code text, p_end date, p_devic
 function public.notification_finish(p_delivery uuid, p_ok boolean, p_permanent boolean) 377ab624f5dee567ee8198e990d227fa
 function public.open_public_khatmah(p_public_id text) 1c4c79bb99225d3fd6f5ed2f5f1258f8
 function public.purge_abandoned() 22dcdfd01d3dff7056d16fb2d4695e29
+function public.push_failure(p_stage text, p_error text) 6d4ecf5b9641371b715d46a5c4c3f61d
 function public.push_result(p_id uuid, p_ok boolean, p_gone boolean) 27b3887fa848bd2b9d788ab19b082657
 function public.push_subscribe(p_endpoint text, p_p256dh text, p_auth text, p_ua text) 6acea43b13a3f13b0263eb9df3b62ccf
 function public.push_targets(p_uid uuid) cc71b26903eddaad78062cdca50a4a46
