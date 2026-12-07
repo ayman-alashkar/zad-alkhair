@@ -4437,6 +4437,19 @@ body.zk-launch-open .kjoin{display:none}
     } catch (_) {
     }
   }
+  var PERSONAL_KEYS = [
+    "zad:qcf4:last-position",
+    "zad:juz-progress-v1",
+    "zad:qcf4:recent-visits",
+    "zad:qcf4:page-bookmarks",
+    "zad:hafiz-words",
+    "zad:listen:favorites-v1",
+    "zad:listen:last-v1"
+  ];
+  function accountSyncForget() {
+    for (const k of PERSONAL_KEYS) put(k, null);
+    accountSyncReset();
+  }
   var call = (fn, body, keepalive = false) => accountRpc(fn, body, { keepalive });
   var running = null;
   var lastRun = 0;
@@ -5330,7 +5343,7 @@ body.zk-launch-open .kjoin{display:none}
   }
   function accountGone() {
     accountClear();
-    accountSyncReset();
+    accountSyncForget();
     syncMenu();
     accountChanged();
     if (zcIsOpen()) showSignedOut();
@@ -5343,7 +5356,7 @@ body.zk-launch-open .kjoin{display:none}
       me = await accountRpc("account_me");
     } catch (e) {
       if (!accountSession()) {
-        accountSyncReset();
+        accountSyncForget();
         syncMenu();
         accountChanged();
         if (document.getElementById("zc-out")) {
@@ -5400,13 +5413,15 @@ body.zk-launch-open .kjoin{display:none}
   async function signOut(s, everywhere) {
     if (everywhere && !await appConfirm("ستخرج من حسابك على كل أجهزتك.", { title: "الخروج من كل الأجهزة", ok: "خروج" })) return;
     await pushDisableHere();
+    await Promise.race([accountSyncNow(), new Promise((r) => setTimeout(r, 4e3))]).catch(() => {
+    });
     await accountSignOut(everywhere);
     noSilentGoogle();
-    accountSyncReset();
+    accountSyncForget();
     syncMenu();
     accountChanged();
     showSignedOut();
-    toast("خرجت من حسابك");
+    toast("خرجت من حسابك، وعلاماتك وتظليلاتك محفوظة فيه حتى تعود");
   }
   async function deleteAccount(s) {
     let titles = [];
@@ -5436,7 +5451,7 @@ body.zk-launch-open .kjoin{display:none}
     });
     await accountSignOut(false);
     noSilentGoogle();
-    accountSyncReset();
+    accountSyncForget();
     syncMenu();
     accountChanged();
     showSignedOut();

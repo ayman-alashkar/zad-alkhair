@@ -11,7 +11,7 @@ import { esc } from "./format.mjs";
 import { zkArmRootGuard } from "./bootstrap-hooks.mjs";
 import { PHONE_CODES, guessCountry, joinPhone, splitPhone } from "./phone-codes.mjs";
 import { GONE_EVENT, accountClear, SB_URL, accountDelete, accountRpc, accountSave, accountSession, TELEGRAM_PROVIDER_ID, accountLink, accountSignInWithGoogle, accountSignInWithTelegram, accountSignOut, accountToken, accountUnlink, accountUser } from "../shared/account-session.mjs";
-import { accountSyncNow, accountSyncReset } from "../shared/account-sync.mjs";
+import { accountSyncForget, accountSyncNow, accountSyncReset } from "../shared/account-sync.mjs";
 import { holdBusy, pressFx } from "../shared/press.mjs";
 import { pushAvailable, pushDisableHere, pushEnable, pushEnvironment, pushSubscribedHere, pushSync, pushTest } from "../shared/push.mjs";
 
@@ -581,7 +581,7 @@ async function unlinkMethod(s,provider,button){
 /* حُذف الحساب من جهاز آخر (account_me يقول gone): يخرج هذا الجهاز منه فورًا، ولا تُطلب بيانات لحساب
    لم يعد موجودًا. */
 function accountGone(){
-  accountClear(); accountSyncReset(); syncMenu(); accountChanged();
+  accountClear(); accountSyncForget(); syncMenu(); accountChanged();
   if(zcIsOpen()) showSignedOut();
   toast("حُذف هذا الحساب، فخرجتَ منه على هذا الجهاز");
 }
@@ -593,7 +593,7 @@ async function refreshAccount(s){
   try{ me=await accountRpc("account_me"); }
   catch(e){
     /* الجلسة أُلغيت من جهاز آخر أو حُذف الحساب: accountRpc نسي الجلسة. */
-    if(!accountSession()){ accountSyncReset(); syncMenu(); accountChanged(); if(document.getElementById("zc-out")){ showSignedOut(); toast("خرجت من حسابك على هذا الجهاز"); } }
+    if(!accountSession()){ accountSyncForget(); syncMenu(); accountChanged(); if(document.getElementById("zc-out")){ showSignedOut(); toast("خرجت من حسابك على هذا الجهاز"); } }
     return;
   }
   if(!me) return;
@@ -639,10 +639,12 @@ async function signOut(s,everywhere){
   if(everywhere&&!await appConfirm("ستخرج من حسابك على كل أجهزتك.",{title:"الخروج من كل الأجهزة",ok:"خروج"})) return;
   /* لا تصل هذا الجهاز تذكيرات حساب خرج منه. ثم يخرج ولو تعذّر الاتصال: الجلسة تُنسى هنا. */
   await pushDisableHere();
+  /* ما تغيّر على الجهاز يُرفع إلى الحساب أولًا (أربع ثوانٍ على الأكثر)، ثم يُمحى منه. */
+  await Promise.race([accountSyncNow(),new Promise(r=>setTimeout(r,4000))]).catch(()=>{});
   await accountSignOut(everywhere);
   noSilentGoogle();
-  accountSyncReset(); syncMenu(); accountChanged(); showSignedOut();
-  toast("خرجت من حسابك");
+  accountSyncForget(); syncMenu(); accountChanged(); showSignedOut();
+  toast("خرجت من حسابك، وعلاماتك وتظليلاتك محفوظة فيه حتى تعود");
 }
 
 async function deleteAccount(s){
@@ -664,7 +666,7 @@ async function deleteAccount(s){
   }
   if(!ok) return toast("تعذّر الحذف الآن");
   await Promise.resolve(pushDisableHere()).catch(()=>{});
-  await accountSignOut(false); noSilentGoogle(); accountSyncReset(); syncMenu(); accountChanged(); showSignedOut();
+  await accountSignOut(false); noSilentGoogle(); accountSyncForget(); syncMenu(); accountChanged(); showSignedOut();
   toast("حُذف الحساب");
 }
 
