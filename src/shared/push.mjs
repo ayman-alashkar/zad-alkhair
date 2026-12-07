@@ -117,10 +117,13 @@ export async function pushSubscribedHere(){
   }catch(_){ return false; }
 }
 
-/* إشعار تجريبي إلى كل أجهزة الحساب. */
+/* إشعار تجريبي إلى هذا الجهاز وحده. */
 export async function pushTest(){
   try{
-    const r=await accountFunction("push-test");
+    const reg=await navigator.serviceWorker.getRegistration();
+    const sub=reg&&await reg.pushManager.getSubscription();
+    if(!sub) return false;
+    const r=await accountFunction("push-test",{endpoint:sub.endpoint});
     if(!r||!r.ok) return false;
     return !!(await r.json()).ok;
   }catch(_){ return false; }

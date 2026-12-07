@@ -1,4 +1,5 @@
-/* إشعار تجريبي إلى كل أجهزة صاحب الحساب، من زر «أرسل إشعارًا تجريبيًا» في «حسابي».
+/* إشعار تجريبي إلى الجهاز الذي ضُغط منه «أرسل إشعارًا تجريبيًا لهذا الجهاز» في «حسابي»
+   (endpoint اشتراكه في الطلب، ولا يُرسل إلا إلى أجهزة صاحب الجلسة).
    يتحقق من جلسته (رمز Supabase في Authorization) كما تفعل account-delete. */
 import { SB_KEY, SB_URL } from "../_shared/config.ts";
 import { pushReady, pushToUser } from "../_shared/push.ts";
@@ -21,11 +22,13 @@ Deno.serve(async req => {
   if (!me.ok) return json({ ok: false }, 401);
   const { id } = await me.json();
   if (!id) return json({ ok: false }, 401);
+  const { endpoint } = await req.json().catch(() => ({})) as { endpoint?: string };
+  if (typeof endpoint !== "string" || !endpoint.startsWith("https://")) return json({ ok: false }, 400);
   const delivered = await pushToUser(id, {
     title: "زاد الخير",
-    body: "هكذا تصلك تذكيرات الختمة على هذا الجهاز.",
+    body: "هكذا تصلك تذكيرات الختمات على هذا الجهاز.",
     url: "/",
     tag: "test",
-  }, { ttl: 600 });
+  }, { ttl: 600, endpoint });
   return json({ ok: delivered > 0, delivered });
 });
