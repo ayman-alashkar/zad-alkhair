@@ -33,10 +33,10 @@ function private.usage_merge_features(a jsonb, b jsonb) 9e0dd40d9069c9adcdfc5963
 function private.valid_end_date(p_end date) de64ac0f4feed2350e745adddd221f5a
 function public._member_device_ok(p_khatmah_id uuid, p_member_id text, p_device text) 3e057fe74a52070db207f7f1f3f5122d
 function public._organizer_device_ok(p_khatmah_id uuid, p_org_code text, p_device text) 1b850a56dce786070fbf4d57d1fef970
-function public.account_me() a6e349427b1aad8a8db34e4a94f6a7c3
+function public.account_me() fa25308064129b302bd10b90bcdd3a54
 function public.account_notify_via(p_via text) f048cb27a907b420c7299ec206817451
 function public.account_owned_khatmahs(p_uid uuid) b1d058e0a2ef7d5f19ecbab1fdac3686
-function public.account_pull(p_since timestamp with time zone) dbab91a115d5b0f7adac4c5b53c2ca2d
+function public.account_pull(p_since timestamp with time zone) 75968e08a08748ffa3d8222d3f599271
 function public.account_push(p_items jsonb) a529fabb2d98b4765afbdf52bc31492e
 function public.account_release_parts(p_uid uuid) b6e0a1408c2232c2d51d07c0f5298391
 function public.account_set_profile(p_first text, p_family text, p_birth date, p_gender text, p_nationality text, p_phone text) ce0662645b1148dd22952cbf1f6100bd

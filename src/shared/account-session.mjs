@@ -33,6 +33,8 @@ export function accountSave(tokens,me){
   try{ localStorage.setItem(ACCOUNT_KEY,JSON.stringify(s)); }catch(_){ }
   return s;
 }
+/* حُذف الحساب من جهاز آخر: تعلنه المزامنة، فتخرج «حسابي» منه وتقول ذلك. */
+export const GONE_EVENT="zad:account-gone";
 export function accountClear(){
   try{ localStorage.removeItem(ACCOUNT_KEY); }catch(_){ }
   try{ window.dispatchEvent(new StorageEvent("storage",{key:ACCOUNT_KEY,storageArea:localStorage})); }catch(_){ }

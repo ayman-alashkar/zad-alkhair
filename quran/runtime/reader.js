@@ -8438,6 +8438,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     }
     return s;
   }
+  var GONE_EVENT = "zad:account-gone";
   function accountClear() {
     try {
       localStorage.removeItem(ACCOUNT_KEY);
@@ -8724,6 +8725,14 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const state = stateFor(session), now = Date.now();
     const pulled = await call("account_pull", { p_since: state.since }, keepalive);
     if (!pulled) return false;
+    if (pulled.gone) {
+      accountClear();
+      try {
+        window.dispatchEvent(new Event(GONE_EVENT));
+      } catch (_) {
+      }
+      return false;
+    }
     const remoteOf = {};
     for (const it of pulled.items || []) if (isObj(it.value)) remoteOf[it.key] = { map: it.value, at: it.updated_at };
     const plan = [];

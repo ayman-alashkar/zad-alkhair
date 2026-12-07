@@ -9,7 +9,7 @@
    بند null يحذفه من الأجهزة الأخرى ولا يعود. وعند التعارض يغلب الأحدث في كل بند وحده،
    إلا تقدّم الأجزاء فيغلب الأبعد.
    ما يكتبه الدمج على الجهاز يُعلَن بحدث storage، فتتحدّث الواجهات التي تستمع له. */
-import { accountRpc, accountSession } from "./account-session.mjs";
+import { GONE_EVENT, accountClear, accountRpc, accountSession } from "./account-session.mjs";
 
 const STATE_KEY="zad:account-sync";
 const EVERY_MS=30000;
@@ -165,6 +165,8 @@ async function syncOnce({keepalive=false}={}){
   /* بلا جلسة صالحة (خروج من كل الأجهزة، أو حذف الحساب) يرمي accountRpc، فلا مزامنة. */
   const pulled=await call("account_pull",{p_since:state.since},keepalive);
   if(!pulled) return false;
+  /* حُذف الحساب من جهاز آخر: تُنسى الجلسة هنا، وتعلن «حسابي» ذلك (GONE_EVENT). */
+  if(pulled.gone){ accountClear(); try{ window.dispatchEvent(new Event(GONE_EVENT)); }catch(_){ } return false; }
   const remoteOf={};
   for(const it of pulled.items||[]) if(isObj(it.value)) remoteOf[it.key]={map:it.value,at:it.updated_at};
   const plan=[];
