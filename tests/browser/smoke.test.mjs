@@ -1073,6 +1073,28 @@ test("a device that used to sign in by name gets its owner's account quietly and
   await context.close();
 });
 
+test("a device signed in to an account stays signed out after leaving it: no quiet sign-in by an old name on it", async () => {
+  const session = JSON.stringify({ access_token: "access", refresh_token: "refresh", expires_at: Math.floor(Date.now() / 1000) + 3600,
+    user_id: "u-1", first: "سالم", family: "العلي", providers: ["google"], complete: true });
+  const { page, errors, context } = await appPage({
+    storage: { "zad:device": "dev-old", "zad:viewer:ABCD": JSON.stringify({ id: "x", name: "غيري" }), "zad:account": session },
+    rpc: { list_active_khatmahs: [], khatmah_mine: [], account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] } }
+  });
+  let legacy = 0;
+  await context.route(/\/functions\/v1\/telegram-idp\/legacy/, route => { legacy++; route.fulfill(json({ ok: true, id_token: "h.p.s" })); });
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  await page.waitForFunction(() => localStorage.getItem("zad:legacy-account") === "1");
+  /* خرج (الجلسة نُسيت)، ثم أُغلق التطبيق وفُتح */
+  await page.addInitScript(() => { if (sessionStorage.getItem("t:out")) localStorage.removeItem("zad:account"); });
+  await page.evaluate(() => { sessionStorage.setItem("t:out", "1"); localStorage.removeItem("zad:account"); });
+  await page.reload({ waitUntil: "load" });
+  await page.waitForTimeout(1200);
+  assert.equal(legacy, 0, "the old name on this device does not sign anyone in");
+  assert.equal(await page.evaluate(() => localStorage.getItem("zad:account")), null);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 /* زر «افتح زاد الخير» في رسالة البوت يُدخل صاحبه حسابه بضغطة، والرمز لا يبقى في العنوان. */
 test("the bot's «open» button signs its owner into the account in one tap", async () => {
   const token = "ab".repeat(18);

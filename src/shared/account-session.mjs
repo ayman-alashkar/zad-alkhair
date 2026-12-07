@@ -22,6 +22,9 @@ export function accountSave(tokens,me){
     s.access_token=tokens.access_token;s.refresh_token=tokens.refresh_token;
     s.expires_at=Number(tokens.expires_at)||Math.floor(Date.now()/1000)+Number(tokens.expires_in||3600);
     if(tokens.user&&tokens.user.id) s.user_id=tokens.user.id;
+    /* جهاز دخل صاحبه حسابًا لا يُنقل بعدها صامتًا بعضوية قديمة عليه (quietAccount في home/account.mjs):
+       الخروج منه خروج، ولا يُدخله أحدًا بعده. */
+    try{ localStorage.setItem("zad:legacy-account","1"); }catch(_){ }
   }
   if(me){
     Object.assign(s,{first:me.first_name||"",family:me.family_name||"",providers:me.providers||[],
