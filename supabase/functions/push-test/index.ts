@@ -24,7 +24,7 @@ Deno.serve(async req => {
   if (!id) return json({ ok: false }, 401);
   const { endpoint } = await req.json().catch(() => ({})) as { endpoint?: string };
   if (typeof endpoint !== "string" || !endpoint.startsWith("https://")) return json({ ok: false }, 400);
-  const delivered = await pushToUser(id, {
+  const { delivered } = await pushToUser(id, {
     title: "زاد الخير",
     body: "هكذا تصلك تذكيرات الختمات على هذا الجهاز.",
     url: "/",

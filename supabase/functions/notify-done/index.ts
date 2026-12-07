@@ -4,6 +4,8 @@
    ============================================================ */
 
 import { CORS } from "../_shared/config.ts";
+import { deliver } from "../_shared/deliver.ts";
+import { appLink } from "../_shared/links.ts";
 import { rpc } from "../_shared/supabase.ts";
 import { sendMessage } from "../_shared/telegram.ts";
 import { ar, esc, JUZ } from "../_shared/text.ts";
@@ -44,7 +46,7 @@ Deno.serve(async (req) => {
       headers: { ...CORS, "Retry-After": "900" },
     });
   }
-  if (delivery?.skip || !delivery?.deliveryId || !delivery?.chatId) {
+  if (delivery?.skip || !delivery?.deliveryId) {
     return Response.json({ ok: true, skipped: true }, { headers: CORS });
   }
 
@@ -74,27 +76,33 @@ Deno.serve(async (req) => {
 ــــــ
 هل صادفت في هذا الجزء آية أو معنًى ترك فيك أثرًا جميلًا، ووددتَ لو أن كل من يتدارسون القرآن معك في هذه الختمة على دراية به؟`;
 
-  const result = await sendMessage(delivery.chatId, text, [[
+  /* الإشعار القصير: الشكر وما بقي عليه، دون سؤال المشاركة (زرّاه في تيليغرام وحده). */
+  const left = mine.length === 1 ? ` وبقي عليك الجزء ${ar(mine[0])}.`
+    : mine.length === 2 ? ` وبقي عليك الجزءان ${ar(mine[0])} و${ar(mine[1])}.`
+    : mine.length > 2 ? ` وبقي عليك ${ar(mine.length)} أجزاء.` : "";
+  const result = await deliver(delivery, chat => sendMessage(chat, text, [[
     { text: "نعم", callback_data: `ask:${body.code}:${num}` },
     { text: "ليس الآن", callback_data: `not:${body.code}` },
-  ]]);
+  ]]), {
+    title: "تقبّل الله منك",
+    body: `أتممت الجزء ${ar(num)} — ${JUZ[num - 1]}.${left}`,
+    url: appLink(body.code),
+    tag: `done-${body.code}-${num}`,
+  });
 
   try {
-    if (result.blocked) {
-      await rpc("unlink_by_chat", { p_chat: delivery.chatId }).catch(() => null);
-    }
     await rpc("notification_finish", {
       p_delivery: delivery.deliveryId,
       p_ok: result.ok,
-      p_permanent: result.blocked,
+      p_permanent: result.permanent,
     });
   } catch {
     return Response.json({ ok: false, error: "تعذّر تثبيت التسليم" },
       { status: 503, headers: CORS });
   }
 
-  if (result.ok || result.blocked) {
-    return Response.json({ ok: true, blocked: result.blocked }, { headers: CORS });
+  if (result.ok || result.permanent) {
+    return Response.json({ ok: true, blocked: result.permanent }, { headers: CORS });
   }
   return Response.json({ ok: false, error: result.error ?? "تعذّر الإرسال" },
     { status: 503, headers: CORS });

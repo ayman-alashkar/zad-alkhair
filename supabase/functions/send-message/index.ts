@@ -5,7 +5,8 @@
    ============================================================ */
 
 import { CORS } from "../_shared/config.ts";
-import { navRows } from "../_shared/links.ts";
+import { deliver, khatmahTopic } from "../_shared/deliver.ts";
+import { appLink, navRows } from "../_shared/links.ts";
 import { loginToken, rpc } from "../_shared/supabase.ts";
 import { eachConcurrently, pause, SEND_LANES, sendMessage } from "../_shared/telegram.ts";
 import { esc } from "../_shared/text.ts";
@@ -76,17 +77,18 @@ Deno.serve(async (req) => {
   /* كل مشارك يكلف نحو ثانية (رابط الدخول ثم تيليغرام)، والواجهة تنتظر الرد، فيُرسل
      إلى عدة مشاركين معًا بدل واحد بعد واحد. أربعة مسارات تبقى بعيدة عن حدود تيليغرام. */
   const code = body.code;
-  await eachConcurrently<{ chatId: number }>(target.chats ?? [], SEND_LANES, async (chat) => {
-    const result = await send(chat.chatId, text, code);
+  const push = {
+    title: String(target.title ?? "زاد الخير"),
+    body: message.length > 240 ? `${message.slice(0, 240)}…` : message,
+    url: appLink(code),
+    tag: `message-${khatmahTopic(code)}`,
+  };
+  type Chat = { channel: string; chatId: number | null; userId: string | null };
+  await eachConcurrently<Chat>(target.chats ?? [], SEND_LANES, async (chat) => {
+    const result = await deliver(chat, c => send(c, text, code), push);
     if (result.ok) sent++;
-    else if (result.blocked) {
-      blocked++;
-      try {
-        await rpc("unlink_by_chat", { p_chat: chat.chatId });
-      } catch {
-        /* لا يفشل الإرسال كله بسبب تنظيف الربط. */
-      }
-    } else failed++;
+    else if (result.permanent) blocked++;
+    else failed++;
     await pause(60);
   });
 

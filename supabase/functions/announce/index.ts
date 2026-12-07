@@ -4,8 +4,9 @@
    ============================================================ */
 
 import { CORS } from "../_shared/config.ts";
-import { doneText } from "../_shared/completion.ts";
-import { navRows } from "../_shared/links.ts";
+import { donePush, doneText } from "../_shared/completion.ts";
+import { deliver, khatmahTopic } from "../_shared/deliver.ts";
+import { appLink, navRows } from "../_shared/links.ts";
 import { loginToken, rpc } from "../_shared/supabase.ts";
 import { eachConcurrently, pause, SEND_LANES, sendMessage } from "../_shared/telegram.ts";
 import { esc, fmtDate } from "../_shared/text.ts";
@@ -94,23 +95,28 @@ Deno.serve(async (req) => {
 
   /* كل مشارك يكلف نحو ثانية (رابط الدخول ثم تيليغرام ثم تسجيل التسليم)، والواجهة تنتظر
      الرد عند بدء ختمة جديدة، فيُرسل إلى عدة مشاركين معًا. أربعة مسارات تبقى بعيدة عن حدود تيليغرام. */
-  type Chat = { chatId: number; name: string; deliveryId: string };
+  type Chat = { channel: string; chatId: number | null; userId: string | null; name: string; deliveryId: string };
+  const code = body.code;
+  const push = body.kind === "done" ? donePush(result, code) : {
+    title: `بدأت ختمة جديدة: ${result.title ?? ""}`,
+    body: "الأجزاء الثلاثون متاحة الآن، فبادر واحجز جزءك.",
+    url: appLink(code),
+    tag: khatmahTopic(code),
+  };
   await eachConcurrently<Chat>(result.chats ?? [], SEND_LANES, async (chat) => {
     const text = body.kind === "done"
       ? doneText(result)
       : roundText(result, chat.name);
-    const delivery = await send(chat.chatId, text, body.code);
+    const delivery = await deliver(chat, c => send(c, text, code), push, khatmahTopic(code));
     if (delivery.ok) sent++;
-    else if (delivery.blocked) {
-      blocked++;
-      await rpc("unlink_by_chat", { p_chat: chat.chatId }).catch(() => null);
-    } else failed++;
+    else if (delivery.permanent) blocked++;
+    else failed++;
 
     try {
       await rpc("notification_finish", {
         p_delivery: chat.deliveryId,
         p_ok: delivery.ok,
-        p_permanent: delivery.blocked,
+        p_permanent: delivery.permanent,
       });
     } catch {
       failed++;

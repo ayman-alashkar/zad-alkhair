@@ -1,4 +1,5 @@
 /* رسالة اكتمال الختمة: تُرسلها announce (من الواجهة) وsend-completions (من الطابور). */
+import { appLink } from "./links.ts";
 import { ar, esc } from "./text.ts";
 
 export type DoneInfo = {
@@ -7,7 +8,7 @@ export type DoneInfo = {
   dedication?: string;
 };
 
-export function doneText(result: DoneInfo) {
+function facts(result: DoneInfo) {
   const readers = Number(result.readers ?? 0);
   const who = readers === 1 ? "ختم واحد منّا"
     : readers === 2 ? "ختم اثنان منّا"
@@ -16,6 +17,17 @@ export function doneText(result: DoneInfo) {
   const days = countDays === 1 ? "في يوم واحد"
     : countDays === 2 ? "في يومين"
     : `في ${ar(countDays)} أيام`;
+  return { who, days };
+}
+
+/* الإشعار القصير لاكتمال الختمة (إشعارات التطبيق). */
+export function donePush(result: DoneInfo, code: string) {
+  const { who, days } = facts(result);
+  return { title: "تمّت الختمة والحمد لله", body: `${who} كلام الله ${days}. تقبّل الله منّا ومنكم.`, url: appLink(code), tag: `done-${code}` };
+}
+
+export function doneText(result: DoneInfo) {
+  const { who, days } = facts(result);
   const dedication = result.dedication
     ? `، على نية: ${esc(result.dedication)}`
     : "";
