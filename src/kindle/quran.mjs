@@ -68,7 +68,7 @@ function headerSurah(data, li) {
 async function render(p) {
   page = Math.max(1, Math.min(TOTAL, p));
   save("page", page);
-  history.replaceState(null, "", "?page=" + page);
+  history.replaceState({ p: page }, "", "?page=" + page);
   addPageFont(page);
   const [data] = await Promise.all([getJson("/data/qcf-v4/pages/" + pad3(page) + ".json"), loadIndex()]);
   const host = $("mushaf");
@@ -101,11 +101,26 @@ async function render(p) {
   });
   host.innerHTML = html;
   host.className = "mushaf" + (data.lines.length < 15 ? " opening" : "");
+  /* القياس بعد وصول خطوط الصفحة، وإلا قيس عرض المحارف قبل أن تُرسم فخرجت الأسطر أعرض من الشاشة. */
+  host.style.visibility = "hidden";
+  await fontsReady(page);
+  if (Number(history.state && history.state.p || page) !== page) return;
   fit();
+  host.style.visibility = "";
   prefetch(page + 1);
 }
 
 /* حجم الخط: أكبر حجم تتسع فيه أطول الأسطر عرضًا، والأسطر الخمسة عشر ارتفاعًا. */
+function fontsReady(p) {
+  if (!document.fonts || !document.fonts.load) return new Promise(r => setTimeout(r, 1500));
+  const wait = Promise.all([
+    document.fonts.load('40px "' + fontFamily(p) + '"', "\uFC41"),
+    document.fonts.load('40px "QUL_SurahHeader"', "\uFC45"),
+    document.fonts.load('40px "QCF4_Hafs_01"', "\uFC41"),
+  ]).catch(() => null);
+  return Promise.race([wait, new Promise(r => setTimeout(r, 8000))]);
+}
+
 function fit() {
   const host = $("mushaf");
   host.style.fontSize = "40px";
@@ -118,9 +133,15 @@ function fit() {
   }
   host.classList.remove("measure");
   /* الأسطر الخمسة عشر بارتفاع السطر العادي على الأقل، فلا تكبر الصفحات القصيرة أكثر من غيرها. */
-  tall = Math.max(tall, 15 * 40 * 1.5);
-  const w = host.clientWidth, h = host.clientHeight;
-  host.style.fontSize = Math.floor(Math.min(40 * w / widest, 40 * h * 0.97 / tall)) + "px";
+  tall = Math.max(tall, 15 * 40 * 1.42);
+  host.style.paddingLeft = host.style.paddingRight = "";
+  const w = host.clientWidth - 56, h = host.clientHeight - 12;
+  const size = Math.floor(Math.min(40 * w / widest, 40 * h * 0.97 / tall));
+  host.style.fontSize = size + "px";
+  /* إن حدّ الارتفاعُ الحجمَ صار السطر أقصر من الشاشة: يُضيَّق عرض الصفحة إلى طول السطر نفسه،
+     فلا تتباعد الكلمات كما في صفحات السور القصيرة. */
+  const side = Math.max(0, (w - widest * size / 40) / 2) + 28;
+  host.style.paddingLeft = host.style.paddingRight = side + "px";
 }
 
 function prefetch(p) {
