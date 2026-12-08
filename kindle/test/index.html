@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>فحص كيندل · زاد الخير</title>
+<!-- صفحة فحص لمتصفح Kindle Scribe: تكشف ما يدعمه قبل بناء نسخة كيندل.
+     مستقلة تمامًا عن التطبيق: لا تحمّل ملفاته ولا Service Worker، وشيفرتها ES5 فقط.
+     صورة الصفحة يولّدها scripts/build-kindle-test-image.cjs. -->
+<style>
+@font-face{font-family:"QCF3";src:url("/fonts/qcf-v4/p3.woff2") format("woff2")}
+body{margin:0;padding:24px;background:#fff;color:#000;font-family:serif;font-size:20px;line-height:1.6}
+h1{font-size:30px;margin:0 0 8px}
+h2{font-size:24px;margin:32px 0 8px;border-bottom:2px solid #000}
+p{margin:6px 0}
+table{border-collapse:collapse;width:100%}
+td{border:1px solid #000;padding:6px 10px;vertical-align:top}
+td.k{width:42%}
+td.v{direction:ltr;text-align:left;word-break:break-all;font-family:monospace;font-size:17px}
+.ok{font-weight:bold}
+img{display:block;width:100%;height:auto;border:1px solid #000}
+.page{border:1px solid #000;padding:4% 5%}
+.line{display:flex;justify-content:space-between;font-family:"QCF3",serif;font-size:4.6vw;line-height:1.75}
+button{font-size:22px;padding:14px 28px;border:2px solid #000;background:#fff;color:#000}
+#summary{font-family:monospace;direction:ltr;text-align:left;font-size:18px;border:2px dashed #000;padding:10px;word-break:break-all}
+</style>
+</head>
+<body>
+<h1>فحص كيندل</h1>
+<p id="js">جافاسكربت: <b>لا يعمل</b> (إن بقيت هذه الجملة فالمتصفح لم يشغّل الشيفرة).</p>
+<p>صوّر هذه الصفحة كلها وأرسل الصور. لالتقاط الشاشة في كيندل: المس زاويتين متقابلتين من الشاشة معًا.</p>
+
+<h2>١. الملخص</h2>
+<div id="summary">…</div>
+
+<h2>٢. التفاصيل</h2>
+<table id="results"><tr><td class="k">…</td><td class="v">…</td></tr></table>
+
+<h2>٣. النقر</h2>
+<p><button id="tap" type="button">اضغط هنا</button> <span id="taps">لم تضغط بعد</span></p>
+
+<h2>٤. صورة صفحة جاهزة</h2>
+<p>الصفحة ٣ صورةً رمادية بدقة الشاشة (1860×2480). هل الحروف والتشكيل واضحة؟</p>
+<img src="page-003.png" alt="صفحة ٣ من المصحف" width="1860" height="2480">
+
+<h2>٥. الصفحة نفسها بالخط مباشرة</h2>
+<p>الصفحة ٣ مكتوبة بخط QCF V4 دون صور. إن ظهرت رموز غريبة أو مربعات فالخط لم يُحمَّل.</p>
+<div class="page">
+<div class="line"><span>ﱁ</span><span>ﱂ</span><span>ﱃ</span><span>ﱄ</span><span>ﱅ</span><span>ﱆ</span><span>ﱇ</span><span>ﱈ</span><span>ﱉ</span></div>
+<div class="line"><span>ﱊ</span><span>ﱋ</span><span>ﱌ</span><span>ﱍ</span><span>ﱎ</span><span>ﱏ</span><span>ﱐ</span><span>ﱑ</span><span>ﱒﱓ</span><span>ﱔ</span></div>
+<div class="line"><span>ﱕ</span><span>ﱖﱗ</span><span>ﱘ</span><span>ﱙ</span><span>ﱚ</span><span>ﱛ</span><span>ﱜ</span><span>ﱝ</span></div>
+<div class="line"><span>ﱞ</span><span>ﱟ</span><span>ﱠ</span><span>ﱡ</span><span>ﱢ</span><span>ﱣ</span><span>ﱤ</span><span>ﱥ</span><span>ﱦ</span><span>ﱧ</span></div>
+<div class="line"><span>ﱨ</span><span>ﱩ</span><span>ﱪ</span><span>ﱫ</span><span>ﱬ</span><span>ﱭ</span><span>ﱮ</span><span>ﱯ</span></div>
+<div class="line"><span>ﱰ</span><span>ﱱ</span><span>ﱲ</span><span>ﱳ</span><span>ﱴ</span><span>ﱵ</span><span>ﱶ</span><span>ﱷ</span><span>ﱸﱹ</span></div>
+<div class="line"><span>ﱺ</span><span>ﱻ</span><span>ﱼ</span><span>ﱽ</span><span>ﱾ</span><span>ﱿ</span><span>ﲀ</span><span>ﲁ</span><span>ﲂ</span><span>ﲃ</span></div>
+<div class="line"><span>ﲄ</span><span>ﲅ</span><span>ﲆ</span><span>ﲇ</span><span>ﲈ</span><span>ﲉ</span><span>ﲊ</span><span>ﲋ</span><span>ﲌ</span><span>ﲍ</span><span>ﲎ</span></div>
+<div class="line"><span>ﲏ</span><span>ﲐ</span><span>ﲑ</span><span>ﲒ</span><span>ﲓ</span><span>ﲔ</span><span>ﲕ</span><span>ﲖ</span><span>ﲗ</span></div>
+<div class="line"><span>ﲘ</span><span>ﲙ</span><span>ﲚ</span><span>ﲛ</span><span>ﲜ</span><span>ﲝ</span><span>ﲞ</span><span>ﲟ</span><span>ﲠﲡ</span></div>
+<div class="line"><span>ﲢ</span><span>ﲣ</span><span>ﲤ</span><span>ﲥ</span><span>ﲦ</span><span>ﲧ</span><span>ﲨ</span><span>ﲩ</span><span>ﲪ</span><span>ﲫ</span></div>
+<div class="line"><span>ﲬ</span><span>ﲭ</span><span>ﲮ</span><span>ﲯ</span><span>ﲰ</span><span>ﲱ</span><span>ﲲ</span><span>ﲳ</span><span>ﲴ</span><span>ﲵ</span></div>
+<div class="line"><span>ﲶ</span><span>ﲷ</span><span>ﲸ</span><span>ﲹ</span><span>ﲺ</span><span>ﲻ</span><span>ﲼ</span><span>ﲽ</span><span>ﲾ</span></div>
+<div class="line"><span>ﲿ</span><span>ﳀ</span><span>ﳁ</span><span>ﳂ</span><span>ﳃ</span><span>ﳄ</span><span>ﳅ</span><span>ﳆ</span></div>
+<div class="line"><span>ﳇ</span><span>ﳈ</span><span>ﳉ</span><span>ﳊ</span><span>ﳋ</span><span>ﳌ</span><span>ﳍ</span><span>ﳎ</span></div>
+</div>
+<p id="fontState">حالة الخط: …</p>
+
+<script type="module">window.zadModules = true;</script>
+<script>
+(function () {
+  var rows = [];
+  var short = [];
+  function add(label, value, code) {
+    rows.push([label, String(value)]);
+    if (code) short.push(code + "=" + (value === true ? 1 : value === false ? 0 : value));
+  }
+  function test(fn) { try { return !!fn(); } catch (e) { return false; } }
+  function syntax(src) { try { new Function(src); return true; } catch (e) { return false; } }
+  function cssOk(prop, val) {
+    return test(function () { return window.CSS && CSS.supports && CSS.supports(prop, val); });
+  }
+
+  document.getElementById("js").innerHTML = "جافاسكربت: <b>يعمل</b>";
+
+  add("المتصفح (User Agent)", navigator.userAgent);
+  add("الشاشة", screen.width + "×" + screen.height, "scr");
+  add("نافذة العرض", window.innerWidth + "×" + window.innerHeight, "vp");
+  add("كثافة البكسل (devicePixelRatio)", window.devicePixelRatio || 1, "dpr");
+  add("الكوكيز", navigator.cookieEnabled === true, "ck");
+  add("localStorage", test(function () {
+    localStorage.setItem("zad-kindle-test", "1");
+    var ok = localStorage.getItem("zad-kindle-test") === "1";
+    localStorage.removeItem("zad-kindle-test");
+    return ok;
+  }), "ls");
+  add("IndexedDB", test(function () { return window.indexedDB; }), "idb");
+  add("Service Worker مدعوم", test(function () { return "serviceWorker" in navigator; }), "sw");
+  add("Service Worker يتحكم بالصفحة الآن", test(function () { return navigator.serviceWorker.controller; }), "swc");
+  add("XMLHttpRequest", test(function () { return window.XMLHttpRequest; }), "xhr");
+  add("fetch", test(function () { return window.fetch; }), "fe");
+  add("Promise", test(function () { return window.Promise; }), "pr");
+  add("ES2015 (let، دوال السهم، class)", syntax("let a=()=>1;class B{}"), "es6");
+  add("async/await", syntax("async function f(){await 1}"), "aw");
+  add("ES2020 (?. و ??)", syntax("var a={};a?.b??1"), "es20");
+  add("وحدات ES (script type=module)", window.zadModules === true, "mod");
+  add("CSS flex", cssOk("display", "flex"), "flex");
+  add("CSS grid", cssOk("display", "grid"), "grid");
+  add("متغيرات CSS", cssOk("--a", "0"), "cv");
+  add("font-palette (ألوان الخط)", cssOk("font-palette", "dark"), "fp");
+  add("document.fonts", test(function () { return document.fonts; }), "fonts");
+  add("المنطقة الزمنية", test(function () { return Intl.DateTimeFormat().resolvedOptions().timeZone; })
+    ? Intl.DateTimeFormat().resolvedOptions().timeZone : "غير معروفة", "tz");
+  add("التقويم الهجري في المتصفح (أم القرى)", test(function () {
+    return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { month: "long" }).resolvedOptions().calendar === "islamic-umalqura";
+  }), "hij");
+  add("تشغيل mp3", test(function () { return document.createElement("audio").canPlayType("audio/mpeg"); }), "mp3");
+  add("اللمس (touch events)", test(function () { return "ontouchstart" in window; }), "touch");
+  add("الإشعارات", test(function () { return window.Notification; }), "ntf");
+
+  var table = document.getElementById("results");
+  table.innerHTML = "";
+  for (var i = 0; i < rows.length; i++) {
+    var tr = document.createElement("tr");
+    var k = document.createElement("td");
+    var v = document.createElement("td");
+    k.className = "k";
+    v.className = "v";
+    k.appendChild(document.createTextNode(rows[i][0]));
+    v.appendChild(document.createTextNode(rows[i][1]));
+    tr.appendChild(k);
+    tr.appendChild(v);
+    table.appendChild(tr);
+  }
+  function summary() { document.getElementById("summary").innerHTML = short.join(" "); }
+  summary();
+
+  var taps = 0;
+  document.getElementById("tap").onclick = function () {
+    taps++;
+    document.getElementById("taps").innerHTML = "ضغطت " + taps + " مرة";
+  };
+
+  /* هل حُمِّل خط الصفحة؟ document.fonts إن وُجد، وإلا مقارنة عرض النص بالخط الاحتياطي. */
+  var state = document.getElementById("fontState");
+  function done(ok) {
+    state.innerHTML = "حالة الخط: <b>" + (ok ? "حُمِّل" : "لم يُحمَّل") + "</b>";
+    short.push("qcf=" + (ok ? 1 : 0));
+    summary();
+  }
+  if (document.fonts && document.fonts.load) {
+    document.fonts.load('40px "QCF3"').then(function (list) { done(list.length > 0); }, function () { done(false); });
+  } else {
+    setTimeout(function () {
+      var probe = document.createElement("span");
+      probe.style.fontSize = "40px";
+      probe.style.fontFamily = "serif";
+      probe.innerHTML = document.querySelector(".line span").innerHTML;
+      document.body.appendChild(probe);
+      var w1 = probe.offsetWidth;
+      probe.style.fontFamily = '"QCF3", serif';
+      var w2 = probe.offsetWidth;
+      document.body.removeChild(probe);
+      done(w1 !== w2);
+    }, 3000);
+  }
+})();
+</script>
+</body>
+</html>
