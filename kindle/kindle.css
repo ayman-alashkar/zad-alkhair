@@ -1,0 +1,65 @@
+/* مصحف كيندل: أبيض وأسود، بلا حركة ولا ظلال، وأهداف نقر كبيرة.
+   متصفح كيندل نسخة من Chrome 80: لا inset ولا gap في flex (جاءا بعده)، فالمواضع والمسافات بالخصائص القديمة. */
+@font-face{font-family:"Amiri";src:url("/fonts/amiri-arabic-400.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"Amiri";src:url("/fonts/amiri-arabic-700.woff2") format("woff2");font-weight:700}
+@font-face{font-family:"QCF4_Hafs_01";src:url("/fonts/qcf4/QCF4_Hafs_01_W.woff2") format("woff2");font-display:block}
+@font-face{font-family:"QUL_SurahHeader";src:url("/fonts/qul/QCF_SurahHeader_COLOR-Regular.ttf") format("truetype");font-display:block}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;padding:0;background:#fff;color:#000;height:100%;overflow:hidden}
+body{font-family:"Amiri",serif;font-size:22px;line-height:1.7}
+button,input{font:inherit;color:#000}
+
+/* الصفحة: تملأ الشاشة كلها، بلا تمرير */
+#page{position:fixed;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}
+.bar{display:flex;justify-content:space-between;font-size:18px;padding:6px 28px 0;line-height:1.4}
+.mushaf{flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:6px 28px;overflow:hidden;direction:rtl}
+.mushaf.opening{justify-content:center}
+.mushaf .line{display:flex;justify-content:space-between;white-space:nowrap;line-height:1.42}
+.mushaf.opening .line{margin:.12em 0}
+.mushaf .line.short,.mushaf .line.center{justify-content:center}
+.mushaf .line.short span,.mushaf .line.center span{margin:0 .06em}
+.mushaf .line.header{font-family:"QUL_SurahHeader";font-size:3.4em;line-height:.44}
+.mushaf.measure{display:block}
+.mushaf.measure .line{display:block;width:-webkit-max-content;width:max-content}
+.mushaf .w{cursor:pointer}
+.mushaf .w.sel{text-decoration:underline}
+.mushaf .msg{font-family:"Amiri",serif;font-size:22px;text-align:center;margin:auto}
+.foot{display:flex;justify-content:space-between;align-items:center;padding:4px 20px 10px;border-top:1px solid #000}
+.foot button{background:#fff;border:2px solid #000;border-radius:10px;padding:6px 18px;font-size:21px;line-height:1.4;min-width:150px}
+.foot button.page-no{border-style:dashed;min-width:0}
+.foot button:disabled{visibility:hidden}
+
+/* القائمة والبطاقة: تغطيان الصفحة */
+#menu,#card{position:fixed;top:0;right:0;bottom:0;left:0;background:#fff;padding:20px 28px 12px;z-index:10;display:flex;flex-direction:column}
+.scroll{flex:1;overflow-y:auto;min-height:0}
+.pager{display:flex;justify-content:space-between;border-top:2px solid #000;padding-top:10px;margin-top:8px}
+.pager button{background:#fff;border:2px solid #000;border-radius:10px;padding:6px 22px;font-size:21px;min-width:150px}
+.tabs{display:flex;flex-wrap:wrap;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:14px}
+.tabs button{background:#fff;border:2px solid #000;border-radius:8px;padding:6px 14px;font-size:19px;line-height:1.5;margin:0 0 8px 8px}
+.tabs button.on{background:#000;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);grid-gap:8px}
+.grid button{background:#fff;border:1px solid #000;border-radius:8px;padding:8px;font-size:20px;text-align:right}
+.goto{display:flex;align-items:flex-end}
+.goto label{flex:1;margin-left:12px}
+.goto input{display:block;width:100%;font-size:26px;padding:8px;border:2px solid #000;border-radius:8px;margin-top:4px}
+.goto button{border:2px solid #000;background:#fff;border-radius:8px;padding:10px 24px;font-size:22px}
+.card-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px}
+.card-head button{border:2px solid #000;background:#fff;border-radius:8px;padding:6px 16px;font-size:19px;margin-right:12px}
+.card-word{font-size:40px;line-height:1.5}
+.card-ref{font-size:19px}
+.card-body{font-size:22px;line-height:1.9}
+.card-body p{margin:8px 0}
+.card-body h3{font-size:22px;margin:22px 0 6px}
+.card-body .none{font-style:italic}
+.card-body .note{font-size:19px}
+.card-body .source{font-size:17px;margin-top:24px;border-top:1px solid #000;padding-top:8px}
+.chips{display:flex;flex-wrap:wrap;margin-bottom:6px}
+.chips button{background:#fff;border:1px solid #000;border-radius:20px;padding:4px 14px;font-size:18px;margin:0 0 8px 8px}
+.chips button.on{background:#000;color:#fff}
+.occ{border-bottom:2px solid #000;padding:6px 0 12px;margin-bottom:12px}
+.occ-row{display:block;width:100%;text-align:right;background:#fff;border:1px solid #000;border-radius:8px;padding:8px 12px;margin:8px 0}
+.occ-row.here{border-width:3px}
+.occ-text{display:block;font-size:22px}
+.occ-ref{display:block;font-size:17px}
