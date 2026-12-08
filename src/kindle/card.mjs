@@ -1,6 +1,6 @@
 /* بطاقة الكلمة في مصحف كيندل: الأقسام نفسها التي في القارئ وبياناتها (src/reader/card/data.mjs)،
    عدا القراءات والاستماع. تُفتح بنقرة على الكلمة، وتملأ الشاشة. */
-import { $, ar, esc } from "./common.mjs";
+import { $, ar, esc, PAGER, bindPager, updatePager } from "./common.mjs";
 import { SURAH_NAMES } from "../home/quran-map.mjs";
 import { wordLayers, tafsirRecord, ayahIrab, nuzool, fawaed, surahGoals, mutashabihatFor, TAFSIRS } from "../reader/card/data.mjs";
 
@@ -83,10 +83,11 @@ async function draw() {
       <div><div class="card-word">${esc(L ? L.text : "")}</div><div class="card-ref">${esc(ref(ctx.surah, ctx.ayah))}</div></div>
       <button type="button" data-close>إغلاق</button></div>
     <div class="tabs">${SECTIONS.map(s => `<button type="button" data-sec="${s[0]}"${s[0] === section ? ' class="on"' : ""}>${s[1]}</button>`).join("")}</div>
-    <div class="card-body" id="card-body"><p class="none">…</p></div>`;
+    <div class="card-body scroll" id="card-body"><p class="none">…</p></div>${PAGER}`;
+  updatePager(box);
   const want = section;
   const html = await body();
-  if (want === section && cardOpen()) $("card-body").innerHTML = html;
+  if (want === section && cardOpen()) { $("card-body").innerHTML = html; updatePager(box); }
 }
 
 function onClick(e) {
@@ -105,7 +106,7 @@ function onClick(e) {
 export function openCard(c) {
   ctx = c;
   const box = $("card");
-  if (!box.dataset.bound) { box.addEventListener("click", onClick); box.dataset.bound = "1"; }
+  if (!box.dataset.bound) { box.addEventListener("click", onClick); bindPager(box); box.dataset.bound = "1"; }
   box.hidden = false;
   draw();
 }

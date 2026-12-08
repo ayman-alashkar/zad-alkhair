@@ -1,5 +1,5 @@
 "use strict";
-/* يبني ملفات JavaScript لنسخة كيندل (kindle/*.js) من src/kindle/.
+/* يبني ملف JavaScript لمصحف كيندل (kindle/app.js) من src/kindle/.
    متصفح Kindle Scribe نسخة من Chrome 80 لكنها لا تفهم ?. ولا ??، فيحوّل esbuild الشيفرة إلى مستوى Chrome 79.
    --check: يتأكد أن الملفات المنشورة مطابقة للمصادر دون أن يكتبها. */
 const fs = require("node:fs");
@@ -7,11 +7,11 @@ const path = require("node:path");
 const esbuild = require("esbuild");
 const root = path.resolve(__dirname, "..");
 const check = process.argv.includes("--check");
-const ENTRIES = { home: "initHome", quran: "initQuran", adhkar: "initAdhkar", khatmah: "initKhatmah" };
+const ENTRIES = { app: ["quran", "initQuran"] };
 let stale = false;
-for (const [name, init] of Object.entries(ENTRIES)) {
+for (const [name, [file, init]] of Object.entries(ENTRIES)) {
   const result = esbuild.buildSync({
-    stdin: { contents: `import { ${init} } from "./${name}.mjs";\n${init}();\n`, resolveDir: path.join(root, "src/kindle"), sourcefile: name + ".js", loader: "js" },
+    stdin: { contents: `import { ${init} } from "./${file}.mjs";\n${init}();\n`, resolveDir: path.join(root, "src/kindle"), sourcefile: name + ".js", loader: "js" },
     bundle: true, format: "iife", target: "chrome79", charset: "utf8", minify: true,
     legalComments: "none", write: false, logLevel: "silent",
     define: { __MUSHAF_VERSION__: '"kindle"' },

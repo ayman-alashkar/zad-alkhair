@@ -14,7 +14,7 @@ function datesChanged(){ datesChangedHandler(); }
 const ZP_DAY=864e5;
 const ZP_ADJ_KEY="zad:hijri-adjust";
 const ZP_OFFICIAL_KEY="zad:hijri-official-v1";
-const ZP_OFFICIAL_URL="/data/hijri-adjustments.json";
+const ZP_OFFICIAL_URL="data/hijri-adjustments.json";
 const ZP_MONTHS=["محرم","صفر","ربيع الأول","ربيع الآخر","جمادى الأولى","جمادى الآخرة","رجب","شعبان","رمضان","شوال","ذو القعدة","ذو الحجة"];
 /* المناسبات: [الشهر، اليوم، الاسم، آخر يوم إن كانت أيامًا، ليلة؟]
    الليلة تبدأ بمغرب اليوم الذي قبلها، فتُعلَّم على ذلك اليوم: ليلة النصف من شعبان مساء ١٤ شعبان. */

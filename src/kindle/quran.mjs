@@ -1,7 +1,7 @@
 /* مصحف كيندل: صفحة QCF V4 تملأ الشاشة، بخط الصفحة نفسه الذي يستعمله القارئ.
    النقر على كلمة يفتح بطاقتها (card.mjs). الشريط السفلي فيه «السابقة» و«التالية»، ورقم الصفحة
    يفتح الفهرس، فلكل زر عمل واحد ظاهر. آخر صفحة تُحفظ على الجهاز. */
-import { $, ar, esc, getJson, load, pad3, save } from "./common.mjs";
+import { $, ar, esc, getJson, load, pad3, save, PAGER, bindPager, updatePager } from "./common.mjs";
 import { SURAH_NAMES, SURAH_START_PAGES, JUZ_PAGES, surahForPage } from "../home/quran-map.mjs";
 import { SURAH_HEADER_GLYPHS } from "../reader/reader-config.mjs";
 import { openCard, closeCard, cardOpen } from "./card.mjs";
@@ -142,7 +142,6 @@ function openMenu(view) {
     <button type="button" data-view="surahs"${view === "surahs" ? ' class="on"' : ""}>السور</button>
     <button type="button" data-view="juz"${view === "juz" ? ' class="on"' : ""}>الأجزاء</button>
     <button type="button" data-view="page"${view === "page" ? ' class="on"' : ""}>صفحة</button>
-    <a href="/kindle/" class="tab-link">الرئيسية</a>
     <button type="button" data-close>إغلاق</button></div>`;
   let body = "";
   if (view === "surahs") {
@@ -156,7 +155,8 @@ function openMenu(view) {
       <input id="goto-n" type="number" min="1" max="604" inputmode="numeric" value="${page}"></label>
       <button type="submit">اذهب</button></form>`;
   }
-  box.innerHTML = tabs + `<div class="menu-body">${body}</div>`;
+  box.innerHTML = tabs + `<div class="scroll">${body}</div>` + PAGER;
+  updatePager(box);
   const form = $("goto");
   if (form) form.onsubmit = e => { e.preventDefault(); closeMenu(); render(Number($("goto-n").value) || page); };
 }
@@ -193,6 +193,7 @@ export function initQuran() {
   $("prev").onclick = () => render(page - 1);
   $("foot-page").onclick = () => openMenu("surahs");
   $("menu").addEventListener("click", onMenuClick);
+  bindPager($("menu"));
   document.addEventListener("keydown", e => {
     if (e.key === "ArrowLeft") render(page + 1);
     if (e.key === "ArrowRight") render(page - 1);

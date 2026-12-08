@@ -4,25 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>زاد الخير · كيندل</title>
+<title>زاد الخير · مصحف كيندل</title>
+<!-- مصحف كيندل: مستقل عن التطبيق، بلا Service Worker. مصادره في src/kindle/، وkindle/app.js يبنيه scripts/build-kindle.cjs. -->
 <link rel="stylesheet" href="/kindle/kindle.css">
 </head>
-<body>
-<!-- نسخة كيندل: مستقلة عن التطبيق، بلا Service Worker. مصادرها في src/kindle/، وملفات JS يبنيها scripts/build-kindle.cjs. -->
-<h1>زاد الخير</h1>
-<p class="date"><b id="date-h"></b><span id="date-g"></span></p>
-
-<h2>مواقيت الصلاة</h2>
-<div id="prayer"></div>
-
-<h2>القرآن الكريم</h2>
-<div class="home-nav">
-  <a class="btn wide" id="continue" hidden href="/kindle/quran/"></a>
-  <a class="btn wide" href="/kindle/quran/?page=1">المصحف من أوله</a>
-  <a class="btn wide" href="/kindle/adhkar/">الأذكار</a>
-  <a class="btn wide" href="/kindle/khatmah/">الختمات</a>
+<body class="quran">
+<div id="page">
+  <div class="bar"><span id="head-surah"></span><span id="head-juz"></span></div>
+  <div id="mushaf" class="mushaf"></div>
+  <div class="foot">
+    <button type="button" id="prev">→ السابقة</button>
+    <button type="button" id="foot-page" class="page-no"></button>
+    <button type="button" id="next">التالية ←</button>
+  </div>
 </div>
-<script src="/vendor/adhan-4.4.4.umd.min.js"></script>
-<script src="/kindle/home.js"></script>
+<div id="menu" hidden></div>
+<div id="card" hidden></div>
+<script src="/kindle/app.js"></script>
 </body>
 </html>
