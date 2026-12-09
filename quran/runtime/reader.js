@@ -29,8 +29,15 @@
       return false;
     }
   })();
+  var ZU_HOST = (() => {
+    try {
+      return /^((www\.)?zad-alkhair\.net|localhost|127\.0\.0\.1)$/.test(location.hostname);
+    } catch (_) {
+      return false;
+    }
+  })();
   function zuOff() {
-    if (ZU_BOT) return true;
+    if (ZU_BOT || !ZU_HOST) return true;
     try {
       return localStorage.getItem(ZU_OFF) === "1";
     } catch (_) {

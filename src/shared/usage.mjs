@@ -34,7 +34,10 @@ const ZU_BOT=(()=>{
   try{return navigator.webdriver===true||/bot|crawl|spider|slurp|headless|lighthouse|pagespeed|inspectiontool/i.test(navigator.userAgent||"")}
   catch(_){return false}
 })();
-function zuOff(){if(ZU_BOT)return true;try{return localStorage.getItem(ZU_OFF)==="1"}catch(_){return true}}
+/* لا يُعدّ إلا الموقع نفسه (وlocalhost للاختبارات): روابط المعاينة (pages.dev) نطاقات أخرى، لكل منها
+   تخزين مستقل لا يصله ?nostats، فكان كل رابط معاينة يُعدّ جهازًا جديدًا. */
+const ZU_HOST=(()=>{try{return /^((www\.)?zad-alkhair\.net|localhost|127\.0\.0\.1)$/.test(location.hostname)}catch(_){return false}})();
+function zuOff(){if(ZU_BOT||!ZU_HOST)return true;try{return localStorage.getItem(ZU_OFF)==="1"}catch(_){return true}}
 
 /* اليوم بتوقيت مكة (UTC+3، ولا توقيت صيفي فيه)، ليوافق أغلب المستخدمين والتقويم الهجري. */
 export function zuDay(t=Date.now()){return new Date(t+3*3600*1000).toISOString().slice(0,10)}
