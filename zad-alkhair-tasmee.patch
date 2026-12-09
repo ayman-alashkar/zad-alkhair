@@ -172,15 +172,19 @@ index 287c64c2..1bf481bd 100644
 +.ts-foot{font-size:10.5px;opacity:.68;display:flex;justify-content:space-between;gap:6px}
 diff --git a/src/reader/tasmee/engine.mjs b/src/reader/tasmee/engine.mjs
 new file mode 100644
-index 00000000..a84e3544
+index 00000000..08b4d64c
 --- /dev/null
 +++ b/src/reader/tasmee/engine.mjs
-@@ -0,0 +1,5 @@
+@@ -0,0 +1,9 @@
 +/* نقطة التحميل الكسول لمحرّك التسميع (Tilawa v2).
 +   يُجمع هذا الملف وحده في quran/runtime/tasmee-engine.mjs فلا يُحمَّل منه حرف واحد
 +   إلا حين يضغط القارئ زر «تسميع». الصوت يبقى على جهاز المستخدم ولا يُرفع لأي خادم. */
++import * as ort from "onnxruntime-web/all";
 +export { createTilawa, prepareMicrophone } from "@tilawa/core/web";
 +export { MicrophoneError } from "@tilawa/core";
++export const ORT_WASM_PATHS = ort.env.versions?.web
++  ? `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ort.env.versions.web}/dist/`
++  : undefined;
 diff --git a/src/reader/tasmee/helpers.mjs b/src/reader/tasmee/helpers.mjs
 new file mode 100644
 index 00000000..95c41925
@@ -260,10 +264,10 @@ index 00000000..95c41925
 +}
 diff --git a/src/reader/tasmee/index.mjs b/src/reader/tasmee/index.mjs
 new file mode 100644
-index 00000000..cb949a24
+index 00000000..986f436a
 --- /dev/null
 +++ b/src/reader/tasmee/index.mjs
-@@ -0,0 +1,460 @@
+@@ -0,0 +1,462 @@
 +/* ميزة التسميع الصوتي المعزولة (Tilawa v2).
 +   - لا تُحمّل أي ملفات من Tilawa أو ONNX إلا عند ضغط زر «تسميع».
 +   - لا تغيّر بنية المصحف أو خطوطه؛ تضيف أصنافًا بصرية مؤقتة فقط وتزيلها كاملةً عند الإغلاق.
@@ -629,6 +633,7 @@ index 00000000..cb949a24
 +        setProgress(0.05, true);
 +        tilawaInstance = await mod.createTilawa({
 +          tier: "auto",
++          wasmPaths: mod.ORT_WASM_PATHS,
 +          signal: ctl.signal,
 +          onProgress: p => {
 +            if (ctl.signal.aborted) return;
@@ -672,6 +677,7 @@ index 00000000..cb949a24
 +      loadAbort = null;
 +      await stopListening();
 +      if (err?.name !== "AbortError") {
++        console.error("tasmee error:", err);
 +        setStatus(microphoneErrorMessage(err), "err");
 +      }
 +    }
