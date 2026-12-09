@@ -1,0 +1,771 @@
+diff --git a/_headers b/_headers
+index c90c2a60..83424dd8 100644
+--- a/_headers
++++ b/_headers
+@@ -1,11 +1,11 @@
+-# رؤوس أمان لكل الصفحات. التطبيق لا يُضمَّن في إطار، ولا يستعمل الكاميرا أو الميكروفون
++# رؤوس أمان لكل الصفحات. التطبيق لا يُضمَّن في إطار، ولا يستعمل الكاميرا أو الموقع؛ الميكروفون لميزة التسميع المحلية فقط
+ # أو الموقع أو الدفع؛ المشاركة والنسخ (web-share وclipboard-write) يبقيان مسموحين له.
+ /*
+   X-Content-Type-Options: nosniff
+   X-Frame-Options: DENY
+   Content-Security-Policy: frame-ancestors 'none'
+   Referrer-Policy: strict-origin-when-cross-origin
+-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), web-share=(self), clipboard-write=(self)
++  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=(), web-share=(self), clipboard-write=(self)
+   Strict-Transport-Security: max-age=31536000
+ 
+ /sw.js
+diff --git a/package.json b/package.json
+index b2d34318..51381bd9 100644
+--- a/package.json
++++ b/package.json
+@@ -18,6 +18,8 @@
+     "test:browser": "node --test tests/browser/*.test.mjs"
+   },
+   "devDependencies": {
+-    "esbuild": "0.28.2"
++    "@tilawa/core": "^2.1.0",
++    "esbuild": "0.28.2",
++    "onnxruntime-web": "^1.31.1"
+   }
+ }
+diff --git a/scripts/build-app.cjs b/scripts/build-app.cjs
+index de6da8e0..c6aded89 100644
+--- a/scripts/build-app.cjs
++++ b/scripts/build-app.cjs
+@@ -35,13 +35,30 @@ function appSources(dir) {
+ /* esbuild يضمّ إلى الملف الموحّد ما يستورده من وحدات (import)، في دالة مغلقة (iife): لا يبقى منه
+    اسم عام على الصفحة. لا تحويل للصياغة ولا تصغير؛ يعيد esbuild تنسيق الشيفرة ويحذف التعليقات،
+    فالمصدر الذي يُعدَّل هو src/. */
++
++/* حزمة محرك التسميع (Tilawa v2): تُبنى كملف ESM مستقل وتُحمَّل كسولًا عند الضغط على «تسميع» فقط. */
++let tasmeeEngineCache = null;
++function buildTasmeeEngine() {
++  if (tasmeeEngineCache) return tasmeeEngineCache;
++  const entry = path.join(root, "src/reader/tasmee/engine.mjs");
++  const result = esbuild.buildSync({
++    entryPoints: [entry],
++    bundle: true, format: "esm", target: "es2022", charset: "utf8",
++    minify: true, legalComments: "none", write: false, logLevel: "silent",
++  });
++  const code = result.outputFiles[0].text;
++  const version = createHash("sha256").update(code).digest("hex").slice(0, 12);
++  tasmeeEngineCache = { code, version };
++  return tasmeeEngineCache;
++}
++
+ function bundle(dir, source) {
+   const result = esbuild.buildSync({
+     stdin: { contents: source, resolveDir: dir, sourcefile: "app.js", loader: "js" },
+     bundle: true, format: "iife", target: "esnext", charset: "utf8",
+     legalComments: "inline", write: false, logLevel: "silent",
+     /* نسخة المصحف (بصمة بياناته وخطوطه) تحل محل __MUSHAF_VERSION__ في src/reader/reader-config.mjs. */
+-    define: { __MUSHAF_VERSION__: JSON.stringify(mushafVersion()) },
++    define: { __MUSHAF_VERSION__: JSON.stringify(mushafVersion()), __TASMEE_ENGINE_VERSION__: JSON.stringify(buildTasmeeEngine().version) },
+   });
+   return result.outputFiles[0].text;
+ }
+@@ -92,6 +109,7 @@ for (const name of ["home", "reader"]) {
+   const assets = "/quran/runtime/reader";
+   write("quran/runtime/reader.css", css);
+   write("quran/runtime/reader.js", js);
++  write("quran/runtime/tasmee-engine.mjs", buildTasmeeEngine().code);
+   const directTemplate = template
+     .replace(`<style>${cssMarker}</style>`, `<link rel="stylesheet" href="${assets}.css?v=${version}">`)
+     .replace(`<script>${jsMarker}</script>`, `<script src="${assets}.js?v=${version}"></script>`);
+diff --git a/src/reader/app.js b/src/reader/app.js
+index 9e5d00b5..197bac0d 100644
+--- a/src/reader/app.js
++++ b/src/reader/app.js
+@@ -71,6 +71,7 @@ import { initAppearance } from "./appearance.mjs";
+ import { initOffline } from "./offline.mjs";
+ import { initBootstrap } from "./bootstrap.mjs";
+ import { initAccountSync } from "../shared/account-sync.mjs";
++import { initTasmee } from "./tasmee/index.mjs";
+ 
+ initState();
+ initMushaf();
+@@ -88,3 +89,4 @@ initAppearance();
+ initOffline();
+ initBootstrap();
+ initAccountSync();
++initTasmee();
+diff --git a/src/reader/index.html b/src/reader/index.html
+index a31b4e99..5059fc79 100644
+--- a/src/reader/index.html
++++ b/src/reader/index.html
+@@ -47,6 +47,7 @@
+   <div class="reader-context" id="readerContext" role="status" aria-live="polite" aria-atomic="true"></div>
+   <div class="top-actions">
+     <button type="button" class="iconbtn tj-btn" id="tajweedBtn" aria-label="ألوان التجويد" aria-pressed="false" hidden>تجويد</button>
++    <button type="button" class="iconbtn ts-btn" id="tasmeeBtn" aria-label="التسميع الصوتي" title="التسميع الصوتي" aria-pressed="false" hidden>تسميع</button>
+     <button type="button" class="iconbtn" id="themeBtn" aria-label="تفعيل الوضع الليلي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.4A8.6 8.6 0 0 1 8.6 3.8a8.8 8.8 0 1 0 11.6 11.6Z"/></svg></button>
+     <button type="button" class="iconbtn" id="readerSearchBtn" aria-label="البحث" title="البحث"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></button>
+     <button type="button" class="iconbtn zad-return-btn" id="backBtn" aria-label="الصفحة الرئيسية" title="الصفحة الرئيسية"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path d="M11 6h4.5a4.5 4.5 0 1 1 0 9H4"/><path d="M7 12s-3 2.21-3 3s3 3 3 3"/></g></svg></button>
+diff --git a/src/reader/styles.css b/src/reader/styles.css
+index 287c64c2..1bf481bd 100644
+--- a/src/reader/styles.css
++++ b/src/reader/styles.css
+@@ -2928,3 +2928,62 @@ html[data-theme="dark"] .op-del{color:#F2A49E}
+ .zl-handle{width:26px;height:44px;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--zl-muted,#8a8a8a);cursor:grab;touch-action:none}
+ .zl-handle svg{width:20px;height:20px;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;fill:none}
+ .zl-row.dragging{background:color-mix(in srgb,var(--zl-gold,#C59A4A) 14%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.12);position:relative;z-index:2}
++
++/* ---------- التسميع الصوتي المعزول (src/reader/tasmee/) ---------- */
++.iconbtn.ts-btn{width:50px;padding:0;font:700 14px/1 "Aref Ruqaa",serif;letter-spacing:0}
++html .topbar .iconbtn.ts-btn.active{background:#082D29!important;border-color:#082D29;color:#FFF9EA;box-shadow:0 10px 22px -16px rgba(8,45,41,.50)}
++html[data-theme="dark"] .topbar .iconbtn.ts-btn.active{background:#E4C980!important;border-color:#E4C980;color:#19332C;box-shadow:0 10px 22px -16px rgba(228,201,128,.40)}
++
++/* وضع إخفاء الآيات: يبهت الكلمات غير المتلوّة دون المساس بخطوط QCF أو ألوانها */
++.page.ts-mask .word:not(.end){opacity:.065;transition:opacity .18s ease,background-color .18s ease}
++.page.ts-mask .word:not(.end).ts-revealed,
++.page.ts-mask .word:not(.end).ts-peek,
++.page.ts-mask .word:not(.end).ts-current,
++.page.ts-mask .word:not(.end).ts-mistake{opacity:1}
++.word.ts-current{background:color-mix(in srgb,var(--gold,#C6A253) 26%,transparent);border-radius:6px}
++.word.ts-mistake{background:rgba(196,48,43,.18);border-bottom:2px solid #C4302B;border-radius:5px}
++html[data-theme="dark"] .word.ts-mistake{background:rgba(255,107,107,.22);border-bottom-color:#FF8080}
++
++.tasmee-dock{
++  position:fixed;inset-inline:12px;bottom:max(12px,env(safe-area-inset-bottom));
++  max-width:460px;margin:0 auto;z-index:65;direction:rtl;
++  background:var(--chrome-bg,rgba(255,249,234,.96));color:var(--chrome-text,#082D29);
++  border:1px solid var(--border,rgba(8,45,41,.16));border-radius:18px;
++  padding:12px 14px 10px;box-shadow:0 18px 42px -16px rgba(0,0,0,.35);
++  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
++  display:none;flex-direction:column;gap:8px;
++  font-family:Alexandria,system-ui,sans-serif;
++}
++.tasmee-dock.show{display:flex}
++.ts-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
++.ts-title-wrap{display:flex;align-items:center;gap:8px;min-width:0}
++.ts-dot{width:9px;height:9px;border-radius:50%;background:var(--gold,#C6A253);transition:transform .08s linear;flex:none}
++.tasmee-dock:has(.ts-mic-btn.recording) .ts-dot{background:#1FA855}
++.ts-title{font-size:13.5px;font-weight:700}
++.ts-mistakes{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(196,48,43,.14);color:#A82420}
++html[data-theme="dark"] .ts-mistakes{background:rgba(255,107,107,.2);color:#FFB3B3}
++.ts-close{border:0;background:transparent;color:inherit;font-size:15px;width:28px;height:28px;border-radius:999px;cursor:pointer;display:grid;place-items:center}
++.ts-close:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
++.ts-status{font-size:12px;line-height:1.45;opacity:.9}
++.ts-status[data-tone="ok"]{color:#0E6B47}
++html[data-theme="dark"] .ts-status[data-tone="ok"]{color:#7CE0A6}
++.ts-status[data-tone="warn"]{color:#9A6700}
++html[data-theme="dark"] .ts-status[data-tone="warn"]{color:#F5C869}
++.ts-status[data-tone="err"]{color:#B42318}
++html[data-theme="dark"] .ts-status[data-tone="err"]{color:#FF9494}
++.ts-progress{height:5px;border-radius:999px;background:color-mix(in srgb,currentColor 12%,transparent);overflow:hidden}
++.ts-progress-fill{display:block;height:100%;width:0;background:var(--gold,#C6A253);transition:width .18s ease}
++.ts-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
++.ts-btn-main{
++  display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;border:0;cursor:pointer;
++  background:#082D29;color:#FFF9EA;font:700 12.5px/1 Alexandria,system-ui,sans-serif;
++}
++html[data-theme="dark"] .ts-btn-main{background:#E4C980;color:#19332C}
++.ts-btn-main.recording{background:#B42318;color:#FFF}
++.ts-btn-main svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
++.ts-chip{
++  padding:7px 11px;border-radius:999px;border:1px solid var(--border,rgba(8,45,41,.2));
++  background:transparent;color:inherit;font:600 11.5px/1 Alexandria,system-ui,sans-serif;cursor:pointer;
++}
++.ts-chip.active{background:color-mix(in srgb,var(--gold,#C6A253) 22%,transparent);border-color:color-mix(in srgb,var(--gold,#C6A253) 60%,transparent)}
++.ts-foot{font-size:10.5px;opacity:.68;display:flex;justify-content:space-between;gap:6px}
+diff --git a/src/reader/tasmee/engine.mjs b/src/reader/tasmee/engine.mjs
+new file mode 100644
+index 00000000..a84e3544
+--- /dev/null
++++ b/src/reader/tasmee/engine.mjs
+@@ -0,0 +1,5 @@
++/* نقطة التحميل الكسول لمحرّك التسميع (Tilawa v2).
++   يُجمع هذا الملف وحده في quran/runtime/tasmee-engine.mjs فلا يُحمَّل منه حرف واحد
++   إلا حين يضغط القارئ زر «تسميع». الصوت يبقى على جهاز المستخدم ولا يُرفع لأي خادم. */
++export { createTilawa, prepareMicrophone } from "@tilawa/core/web";
++export { MicrophoneError } from "@tilawa/core";
+diff --git a/src/reader/tasmee/helpers.mjs b/src/reader/tasmee/helpers.mjs
+new file mode 100644
+index 00000000..95c41925
+--- /dev/null
++++ b/src/reader/tasmee/helpers.mjs
+@@ -0,0 +1,71 @@
++/* دوال مساعدة نقية لميزة التسميع، بلا اعتماد على DOM لتسهيل اختبارها مباشرةً. */
++
++const ERROR_LABELS = {
++  wrong_word: "كلمة مختلفة",
++  omitted_word: "كلمة ساقطة",
++  added_word: "كلمة زائدة",
++  skipped_passage: "مقطع متجاوز",
++};
++
++export function errorClassLabel(errorClass) {
++  return ERROR_LABELS[errorClass] || "تنبيه حفظ";
++}
++
++export function wordRefKey(ref) {
++  if (!ref || !ref.surah || !ref.ayah || !ref.word) return "";
++  return `${ref.surah}:${ref.ayah}:${ref.word}`;
++}
++
++export function compareWordRef(a, b) {
++  if (a.surah !== b.surah) return a.surah - b.surah;
++  if (a.ayah !== b.ayah) return a.ayah - b.ayah;
++  return a.word - b.word;
++}
++
++/**
++ * يستخرج نطاق مقطع الحفظ (سورة واحدة من آية إلى آية) من مفاتيح الآيات الظاهرة في الصفحة.
++ * يعيد null إذا كانت الصفحة تضم أكثر من سورة أو لا تحتوي على آيات صالحة، ليُستخدم التسميع الحر.
++ */
++export function pagePassageFromAyahs(ayahKeys) {
++  let surah = null;
++  let fromAyah = Infinity;
++  let toAyah = 0;
++  for (const key of ayahKeys || []) {
++    const [sRaw, aRaw] = String(key || "").split(":");
++    const s = Number(sRaw);
++    const a = Number(aRaw);
++    if (!Number.isInteger(s) || !Number.isInteger(a) || s < 1 || a < 1) continue;
++    if (surah === null) surah = s;
++    else if (surah !== s) return null;
++    if (a < fromAyah) fromAyah = a;
++    if (a > toAyah) toAyah = a;
++  }
++  if (surah === null || !toAyah || fromAyah > toAyah) return null;
++  return { surah, fromAyah, toAyah };
++}
++
++export function loadStageLabel(stage) {
++  if (stage === "reference") return "تجهيز الفهرس الصوتي للقرآن";
++  if (stage === "model") return "تنزيل نموذج التسميع (يُحفظ للعمل دون اتصال)";
++  if (stage === "init" || stage === "warmup") return "تهيئة محرك التسميع على جهازك";
++  return "تجهيز محرك التسميع";
++}
++
++export function microphoneErrorMessage(err) {
++  if (!err) return "تعذّر تشغيل التسميع الصوتي.";
++  if (err.name === "AbortError") return "تم إلغاء تجهيز التسميع.";
++  const reason = err.reason || err.code || "";
++  if (reason === "denied" || err.name === "NotAllowedError") {
++    return "تم رفض إذن الميكروفون. اسمح للموقع باستخدام الميكروفون من إعدادات المتصفح ثم أعد المحاولة.";
++  }
++  if (reason === "unavailable" || err.name === "NotFoundError") {
++    return "لم يُعثر على ميكروفون متاح على هذا الجهاز.";
++  }
++  if (reason === "insecure-context") {
++    return "يتطلب التسميع الصوتي اتصالًا آمنًا (HTTPS).";
++  }
++  if (typeof navigator !== "undefined" && navigator.onLine === false) {
++    return "يتطلب التسميع اتصالًا بالإنترنت في المرة الأولى لتنزيل النموذج، ثم يعمل دون اتصال.";
++  }
++  return "تعذّر تشغيل محرك التسميع. تحقق من الاتصال وأعد المحاولة.";
++}
+diff --git a/src/reader/tasmee/index.mjs b/src/reader/tasmee/index.mjs
+new file mode 100644
+index 00000000..cb949a24
+--- /dev/null
++++ b/src/reader/tasmee/index.mjs
+@@ -0,0 +1,460 @@
++/* ميزة التسميع الصوتي المعزولة (Tilawa v2).
++   - لا تُحمّل أي ملفات من Tilawa أو ONNX إلا عند ضغط زر «تسميع».
++   - لا تغيّر بنية المصحف أو خطوطه؛ تضيف أصنافًا بصرية مؤقتة فقط وتزيلها كاملةً عند الإغلاق.
++   - الصوت يبقى على جهاز المستخدم بالكامل (On-device). */
++import { ensurePage, getVersePage, showToast } from "../mushaf.mjs";
++import { reading } from "../reader-state.mjs";
++import { updatePage } from "../reading-tools.mjs";
++import { riwaya } from "../riwaya.mjs";
++import { ar } from "../util.mjs";
++import {
++  compareWordRef,
++  errorClassLabel,
++  loadStageLabel,
++  microphoneErrorMessage,
++  pagePassageFromAyahs,
++  wordRefKey,
++} from "./helpers.mjs";
++
++const ENGINE_URL = `/quran/runtime/tasmee-engine.mjs?v=${__TASMEE_ENGINE_VERSION__}`;
++
++let engineModulePromise = null;
++let tilawaInstance = null;
++
++function loadEngineModule() {
++  if (!engineModulePromise) {
++    engineModulePromise = import(/* @vite-ignore */ ENGINE_URL).catch(err => {
++      engineModulePromise = null;
++      throw err;
++    });
++  }
++  return engineModulePromise;
++}
++
++/** يجمع عناصر كلمات كل آية على الصفحة بالترتيب (باستثناء فواصل الآيات .end). */
++function pageWordGroups(pageRoot) {
++  const byAyah = new Map();
++  if (!pageRoot) return byAyah;
++  for (const el of pageRoot.querySelectorAll(".word:not(.end)[data-ayah]")) {
++    const key = el.dataset.ayah;
++    if (!key) continue;
++    let list = byAyah.get(key);
++    if (!list) { list = []; byAyah.set(key, list); }
++    const gi = el.dataset.gi;
++    const prev = list[list.length - 1];
++    if (gi && prev && prev.gi === gi) {
++      prev.els.push(el);
++    } else {
++      list.push({ gi: gi || null, els: [el] });
++    }
++  }
++  return byAyah;
++}
++
++function activePageRoot() {
++  return document.querySelector(`.page[data-page="${reading.currentPage}"]`);
++}
++
++function wordElementsForRef(pageRoot, ref) {
++  if (!pageRoot || !ref) return [];
++  const groups = pageWordGroups(pageRoot).get(`${ref.surah}:${ref.ayah}`);
++  if (!groups) return [];
++  const entry = groups[ref.word - 1];
++  return entry ? entry.els : [];
++}
++
++function pageAyahKeys(pageRoot) {
++  if (!pageRoot) return [];
++  const seen = new Set();
++  for (const el of pageRoot.querySelectorAll(".word:not(.end)[data-ayah]")) {
++    if (el.dataset.ayah) seen.add(el.dataset.ayah);
++  }
++  return [...seen];
++}
++
++export function initTasmee() {
++  const btn = document.getElementById("tasmeeBtn");
++  if (!btn) return;
++
++  let dock = null;
++  let open = false;
++  let listening = false;
++  let maskEnabled = true;
++  let freeMode = false;
++  let activeSession = null;
++  let activeMic = null;
++  let unsubSession = null;
++  let loadAbort = null;
++  let wakeLock = null;
++  let lastCursorRef = null;
++  let pageSwitchPending = false;
++  const revealedKeys = new Set();
++  const mistakeMap = new Map(); // id -> { ref, errorClass }
++
++  function syncBtnVisibility() {
++    const isHafs = riwaya() === "hafs";
++    btn.hidden = !isHafs;
++    if (!isHafs && open) closeTasmee();
++  }
++
++  async function acquireWakeLock() {
++    try {
++      if ("wakeLock" in navigator && !wakeLock) {
++        wakeLock = await navigator.wakeLock.request("screen");
++        wakeLock.addEventListener("release", () => { wakeLock = null; }, { once: true });
++      }
++    } catch (_) {}
++  }
++
++  function releaseWakeLock() {
++    const wl = wakeLock;
++    wakeLock = null;
++    if (wl) wl.release().catch(() => {});
++  }
++
++  function clearPageMarks() {
++    document.querySelectorAll(".page.ts-mask").forEach(p => p.classList.remove("ts-mask"));
++    document.querySelectorAll(".word.ts-revealed,.word.ts-current,.word.ts-mistake,.word.ts-peek").forEach(w => {
++      w.classList.remove("ts-revealed", "ts-current", "ts-mistake", "ts-peek");
++    });
++  }
++
++  function applyMarksToCurrentPage() {
++    const root = activePageRoot();
++    if (!root) return;
++    document.querySelectorAll(".page.ts-mask").forEach(p => {
++      if (p !== root) p.classList.remove("ts-mask");
++    });
++    root.classList.toggle("ts-mask", open && maskEnabled);
++
++    const groups = pageWordGroups(root);
++    const mistakeKeys = new Set();
++    for (const m of mistakeMap.values()) {
++      const k = wordRefKey(m.ref);
++      if (k) mistakeKeys.add(k);
++    }
++    const currentKey = wordRefKey(lastCursorRef);
++
++    for (const [ayahKey, list] of groups.entries()) {
++      const [s, a] = ayahKey.split(":").map(Number);
++      for (let idx = 0; idx < list.length; idx++) {
++        const ref = { surah: s, ayah: a, word: idx + 1 };
++        const key = `${s}:${a}:${idx + 1}`;
++        const isCurrent = key === currentKey;
++        const isRevealed = revealedKeys.has(key) || (lastCursorRef && compareWordRef(ref, lastCursorRef) <= 0);
++        const isMistake = mistakeKeys.has(key);
++        for (const el of list[idx].els) {
++          el.classList.toggle("ts-revealed", !!isRevealed);
++          el.classList.toggle("ts-current", isCurrent);
++          el.classList.toggle("ts-mistake", isMistake);
++        }
++      }
++    }
++  }
++
++  function setStatus(text, tone = "") {
++    if (!dock) return;
++    const el = dock.querySelector(".ts-status");
++    if (!el) return;
++    el.textContent = text;
++    el.dataset.tone = tone;
++  }
++
++  function setProgress(fraction, visible) {
++    if (!dock) return;
++    const wrap = dock.querySelector(".ts-progress");
++    const fill = dock.querySelector(".ts-progress-fill");
++    if (!wrap || !fill) return;
++    wrap.hidden = !visible;
++    const pct = Math.max(0, Math.min(100, Math.round((fraction || 0) * 100)));
++    fill.style.width = `${pct}%`;
++  }
++
++  function updateMistakeBadge() {
++    if (!dock) return;
++    const badge = dock.querySelector(".ts-mistakes");
++    if (!badge) return;
++    const count = mistakeMap.size;
++    badge.hidden = count === 0;
++    badge.textContent = count === 1 ? "تنبيه واحد" : `${ar(count)} تنبيهات`;
++  }
++
++  function updateControls() {
++    if (!dock) return;
++    const toggleBtn = dock.querySelector(".ts-mic-btn");
++    const maskBtn = dock.querySelector(".ts-mask-btn");
++    const modeBtn = dock.querySelector(".ts-mode-btn");
++    if (toggleBtn) {
++      toggleBtn.classList.toggle("recording", listening);
++      toggleBtn.setAttribute("aria-pressed", String(listening));
++      toggleBtn.querySelector("span").textContent = listening ? "إيقاف" : "ابدأ التسميع";
++    }
++    if (maskBtn) {
++      maskBtn.classList.toggle("active", maskEnabled);
++      maskBtn.setAttribute("aria-pressed", String(maskEnabled));
++    }
++    if (modeBtn) {
++      modeBtn.textContent = freeMode ? "تلاوة حرة" : "تسميع الصفحة";
++      modeBtn.classList.toggle("active", freeMode);
++    }
++    btn.classList.toggle("active", open);
++    btn.setAttribute("aria-pressed", String(open));
++  }
++
++  function buildDock() {
++    if (dock) return dock;
++    const el = document.createElement("section");
++    el.className = "tasmee-dock";
++    el.setAttribute("aria-label", "التسميع الصوتي");
++    el.innerHTML = `
++      <div class="ts-top">
++        <div class="ts-title-wrap">
++          <span class="ts-dot" aria-hidden="true"></span>
++          <strong class="ts-title">التسميع الصوتي</strong>
++          <span class="ts-mistakes" hidden></span>
++        </div>
++        <button type="button" class="ts-close" aria-label="إغلاق التسميع">✕</button>
++      </div>
++      <div class="ts-status" role="status" aria-live="polite">اضغط «ابدأ التسميع» واتلُ بصوتك (برواية حفص)</div>
++      <div class="ts-progress" hidden><i class="ts-progress-fill"></i></div>
++      <div class="ts-actions">
++        <button type="button" class="ts-btn-main ts-mic-btn" aria-pressed="false">
++          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 1 0-7 0v5A3.5 3.5 0 0 0 12 15Zm6-3.5a6 6 0 0 1-12 0M12 17.5V21m-3.5 0h7"/></svg>
++          <span>ابدأ التسميع</span>
++        </button>
++        <button type="button" class="ts-chip ts-mask-btn active" aria-pressed="true" title="إخفاء الآيات وكشفها أثناء التلاوة">إخفاء الآيات</button>
++        <button type="button" class="ts-chip ts-mode-btn" title="التبديل بين تسميع الصفحة الحالية والتلاوة الحرة">تسميع الصفحة</button>
++      </div>
++      <div class="ts-foot">يعمل محليًا على جهازك دون إرسال الصوت · <span>Tilawa (tilawa.dev)</span></div>
++    `;
++    el.querySelector(".ts-close").addEventListener("click", () => closeTasmee());
++    el.querySelector(".ts-mic-btn").addEventListener("click", () => {
++      if (listening || loadAbort) stopListening();
++      else startListening();
++    });
++    el.querySelector(".ts-mask-btn").addEventListener("click", () => {
++      maskEnabled = !maskEnabled;
++      updateControls();
++      applyMarksToCurrentPage();
++    });
++    el.querySelector(".ts-mode-btn").addEventListener("click", () => {
++      freeMode = !freeMode;
++      updateControls();
++      if (listening) {
++        stopListening().then(() => startListening());
++      }
++    });
++    document.body.appendChild(el);
++    dock = el;
++    return el;
++  }
++
++  async function followPageIfNeeded(ref) {
++    if (!ref || pageSwitchPending) return;
++    const key = `${ref.surah}:${ref.ayah}`;
++    const root = activePageRoot();
++    if (root && root.querySelector(`.word[data-ayah="${key}"]`)) return;
++    pageSwitchPending = true;
++    try {
++      const targetPage = await getVersePage(key);
++      if (targetPage && targetPage !== reading.currentPage) {
++        reading.currentPage = targetPage;
++        await ensurePage(targetPage);
++        updatePage(true, false);
++        applyMarksToCurrentPage();
++      }
++    } finally {
++      pageSwitchPending = false;
++    }
++  }
++
++  function handleEngineEvent(event) {
++    if (!open || !event) return;
++    if (event.type === "position") {
++      if (Array.isArray(event.withdrawn)) {
++        for (const w of event.withdrawn) revealedKeys.delete(wordRefKey(w));
++      }
++      const top = event.observed?.[0];
++      if (event.state === "locked" && top?.word) {
++        lastCursorRef = top.word;
++        revealedKeys.add(wordRefKey(top.word));
++        setStatus(`يتابع تلاوتك · الآية ${ar(top.word.ayah)}`, "ok");
++        followPageIfNeeded(top.word).then(() => applyMarksToCurrentPage());
++      } else if (event.state === "acquiring") {
++        setStatus("يستمع لتحديد موضعك…");
++      } else if (event.state === "lost") {
++        setStatus("انقطع التتبع مؤقتًا — واصل التلاوة بوضوح", "warn");
++      }
++      return;
++    }
++    if (event.type === "checker") {
++      if (event.state === "confirmed" || (event.state === "suspected" && event.due)) {
++        mistakeMap.set(event.id, { ref: event.location, errorClass: event.errorClass });
++        const label = errorClassLabel(event.errorClass);
++        setStatus(`${label} في الآية ${ar(event.location?.ayah || 1)}`, "err");
++        updateMistakeBadge();
++        applyMarksToCurrentPage();
++      } else if (event.state === "resolved" || event.state === "uncertain") {
++        if (mistakeMap.delete(event.id)) {
++          updateMistakeBadge();
++          applyMarksToCurrentPage();
++        }
++      }
++    }
++  }
++
++  async function stopListening() {
++    if (loadAbort) {
++      loadAbort.abort();
++      loadAbort = null;
++    }
++    listening = false;
++    setProgress(0, false);
++    if (unsubSession) {
++      try { unsubSession(); } catch (_) {}
++      unsubSession = null;
++    }
++    const mic = activeMic;
++    activeMic = null;
++    if (mic) {
++      try { await mic.stop(); } catch (_) {}
++    }
++    const session = activeSession;
++    activeSession = null;
++    if (session) {
++      try { session.dispose(); } catch (_) {}
++    }
++    releaseWakeLock();
++    const dot = dock?.querySelector(".ts-dot");
++    if (dot) dot.style.transform = "";
++    updateControls();
++    if (open) setStatus("توقف التسميع. اضغط «ابدأ التسميع» للمتابعة.");
++  }
++
++  async function startListening() {
++    if (riwaya() !== "hafs") {
++      showToast("التسميع الصوتي متاح حاليًا لرواية حفص فقط");
++      return;
++    }
++    const ctl = new AbortController();
++    loadAbort = ctl;
++    listening = true;
++    mistakeMap.clear();
++    revealedKeys.clear();
++    lastCursorRef = null;
++    updateMistakeBadge();
++    updateControls();
++    applyMarksToCurrentPage();
++
++    let prepared = null;
++    try {
++      setStatus("جارٍ تحميل محرك التسميع…");
++      const mod = await loadEngineModule();
++      if (ctl.signal.aborted) return;
++
++      /* تحضير الميكروفون مبكرًا داخل تفاعل المستخدم قدر الإمكان لدعم iOS Safari */
++      try {
++        prepared = mod.prepareMicrophone();
++      } catch (_) {
++        prepared = null;
++      }
++
++      if (!tilawaInstance) {
++        setProgress(0.05, true);
++        tilawaInstance = await mod.createTilawa({
++          tier: "auto",
++          signal: ctl.signal,
++          onProgress: p => {
++            if (ctl.signal.aborted) return;
++            const pct = Math.round((p.fraction || 0) * 100);
++            setProgress(p.fraction || 0, true);
++            setStatus(`${loadStageLabel(p.stage)}${pct ? ` (${ar(pct)}٪)` : "…"}`);
++          },
++        });
++      }
++      if (ctl.signal.aborted) {
++        prepared?.release();
++        return;
++      }
++      setProgress(0, false);
++
++      const passage = freeMode ? null : pagePassageFromAyahs(pageAyahKeys(activePageRoot()));
++      const session = passage
++        ? tilawaInstance.startMemorization(passage)
++        : tilawaInstance.startFreeRecitation();
++      activeSession = session;
++      unsubSession = session.subscribe(handleEngineEvent);
++
++      await acquireWakeLock();
++      const dot = dock?.querySelector(".ts-dot");
++      activeMic = await tilawaInstance.listen(session, {
++        prepared: prepared || undefined,
++        onLevel: db => {
++          if (!dot || !listening) return;
++          const level = Math.max(0, Math.min(1, (db + 55) / 45));
++          dot.style.transform = `scale(${(1 + level * 0.55).toFixed(2)})`;
++        },
++        onError: err => {
++          console.warn("tasmee inference error", err);
++        },
++      });
++      prepared = null;
++      loadAbort = null;
++      setStatus(passage ? "يستمع الآن لتلاوة الصفحة…" : "يستمع الآن — ابدأ من أي آية…", "ok");
++    } catch (err) {
++      prepared?.release();
++      loadAbort = null;
++      await stopListening();
++      if (err?.name !== "AbortError") {
++        setStatus(microphoneErrorMessage(err), "err");
++      }
++    }
++  }
++
++  function openTasmee() {
++    if (riwaya() !== "hafs") {
++      showToast("التسميع الصوتي متاح حاليًا لرواية حفص فقط");
++      return;
++    }
++    buildDock();
++    open = true;
++    dock.classList.add("show");
++    document.body.classList.add("tasmee-open");
++    updateControls();
++    applyMarksToCurrentPage();
++  }
++
++  function closeTasmee() {
++    open = false;
++    stopListening();
++    if (dock) dock.classList.remove("show");
++    document.body.classList.remove("tasmee-open");
++    lastCursorRef = null;
++    revealedKeys.clear();
++    mistakeMap.clear();
++    clearPageMarks();
++    updateControls();
++  }
++
++  /* النقر على كلمة مخفية في وضع الإخفاء يكشفها مؤقتًا (Peek) لمساعدة الحافظ */
++  document.addEventListener("click", e => {
++    if (!open || !maskEnabled) return;
++    const word = e.target?.closest?.(".page.ts-mask .word:not(.end)");
++    if (!word) return;
++    word.classList.add("ts-peek");
++  }, true);
++
++  btn.addEventListener("click", () => {
++    if (open) closeTasmee();
++    else openTasmee();
++  });
++
++  document.addEventListener("zad:riwaya", syncBtnVisibility);
++  window.addEventListener("pagehide", () => { if (listening) stopListening(); });
++  document.addEventListener("visibilitychange", () => {
++    if (document.hidden && wakeLock) releaseWakeLock();
++    else if (!document.hidden && listening) acquireWakeLock();
++  });
++
++  syncBtnVisibility();
++}
+diff --git a/tests/tasmee.test.cjs b/tests/tasmee.test.cjs
+new file mode 100644
+index 00000000..f31b88df
+--- /dev/null
++++ b/tests/tasmee.test.cjs
+@@ -0,0 +1,39 @@
++"use strict";
++const test = require("node:test");
++const assert = require("node:assert/strict");
++const fs = require("node:fs");
++const path = require("node:path");
++const { pathToFileURL } = require("node:url");
++
++const root = path.resolve(__dirname, "..");
++const loadHelpers = () => import(pathToFileURL(path.join(root, "src/reader/tasmee/helpers.mjs")).href);
++
++test("tasmee passage extractor resolves single-surah pages and falls back to free mode on multi-surah pages", async () => {
++  const { pagePassageFromAyahs } = await loadHelpers();
++  assert.deepEqual(pagePassageFromAyahs(["18:60", "18:61", "18:70"]), { surah: 18, fromAyah: 60, toAyah: 70 });
++  assert.equal(pagePassageFromAyahs(["113:5", "114:1"]), null);
++  assert.equal(pagePassageFromAyahs([]), null);
++});
++
++test("tasmee helpers compare word refs and map error classes to Arabic labels", async () => {
++  const { compareWordRef, errorClassLabel, microphoneErrorMessage, wordRefKey } = await loadHelpers();
++  assert.equal(wordRefKey({ surah: 2, ayah: 255, word: 3 }), "2:255:3");
++  assert.ok(compareWordRef({ surah: 2, ayah: 1, word: 2 }, { surah: 2, ayah: 1, word: 5 }) < 0);
++  assert.equal(compareWordRef({ surah: 2, ayah: 2, word: 1 }, { surah: 2, ayah: 2, word: 1 }), 0);
++  assert.equal(errorClassLabel("wrong_word"), "كلمة مختلفة");
++  assert.equal(errorClassLabel("omitted_word"), "كلمة ساقطة");
++  assert.match(microphoneErrorMessage({ reason: "denied" }), /الميكروفون/);
++});
++
++test("tasmee engine is emitted as a separate lazy ESM bundle and never eagerly bundled into reader.js", () => {
++  const enginePath = path.join(root, "quran/runtime/tasmee-engine.mjs");
++  assert.ok(fs.existsSync(enginePath), "quran/runtime/tasmee-engine.mjs should be built");
++  const readerJs = fs.readFileSync(path.join(root, "quran/runtime/reader.js"), "utf8");
++  assert.match(readerJs, /\/quran\/runtime\/tasmee-engine\.mjs\?v=/);
++  assert.doesNotMatch(readerJs, /onnxruntime-web/);
++});
++
++test("security headers allow microphone only for same-origin tasmee", () => {
++  const headers = fs.readFileSync(path.join(root, "_headers"), "utf8");
++  assert.match(headers, /Permissions-Policy:[^\n]*microphone=\(self\)/);
++});
