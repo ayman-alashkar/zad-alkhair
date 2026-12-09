@@ -7,8 +7,8 @@ declare
   k uuid; c json; t json; sid uuid;
 begin
   insert into auth.users (id) values (u1), (u2);
-  insert into private.profiles (user_id, first_name, family_name, birth_date, gender, nationality, phone)
-    values (u1, 'أم', 'يحيى', '1980-01-01', 'f', 'SY', '+963944000222');
+  insert into private.profiles (user_id, name)
+    values (u1, 'أم يحيى');
 
   -- بلا جلسة: لا شيء
   perform set_config('request.jwt.claims', '', true);
@@ -77,10 +77,10 @@ begin
   -- اسم مختار في ختمة لا يمسّه تعديل الحساب
   insert into public.khatmah (code, title, end_date, organizer_id, organizer_code) values ('TB01', 'ختمة', current_date + 30, 'o', 'x') returning id into k;
   insert into public.members (khatmah_id, mid, name, user_id, name_custom) values (k, 'a', 'أم يحيى الحلبية', u1, true), (k, 'b', 'أم يحيى', null, false);
-  update private.profiles set family_name = 'محمد' where user_id = u1;
+  update private.profiles set name = 'أم محمد' where user_id = u1;
   if (select name from public.members where khatmah_id = k and mid = 'a') <> 'أم يحيى الحلبية' then raise exception 'FAIL: custom name changed'; end if;
   update public.members set name_custom = false where khatmah_id = k and mid = 'a';
-  update private.profiles set family_name = 'يحيى' where user_id = u1;
+  update private.profiles set name = 'أم يحيى' where user_id = u1;
   if (select name from public.members where khatmah_id = k and mid = 'a') <> 'أم يحيى' then raise exception 'FAIL: account name not followed'; end if;
 
   -- الصلاحيات

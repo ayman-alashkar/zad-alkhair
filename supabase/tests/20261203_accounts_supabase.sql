@@ -17,14 +17,18 @@ begin
     'user_metadata', json_build_object('given_name','Salem','family_name','A'),
     'app_metadata', json_build_object('providers', json_build_array('custom:zad-telegram')))::text, true);
   r := public.account_me();
-  if (r->>'complete')::boolean or r->>'first_name' <> 'Salem' or r->'providers'->>0 <> 'custom:zad-telegram' then raise exception 'FAIL: new account %', r; end if;
+  if (r->>'complete')::boolean or r->>'name' <> 'Salem A' or r->'providers'->>0 <> 'custom:zad-telegram' then raise exception 'FAIL: new account %', r; end if;
 
-  -- الملف: كل الخانات إلزامية
-  if public.account_set_profile('سالم', 'العلي', '1990-01-01', 'm', 'SY', '0944') then raise exception 'FAIL: local phone accepted'; end if;
-  if public.account_set_profile('سالم', '', '1990-01-01', 'm', 'SY', '+963944000111') then raise exception 'FAIL: blank family accepted'; end if;
-  if not public.account_set_profile(' سالم ', 'العلي', '1990-01-01', 'm', 'SY', '+963944000111') then raise exception 'FAIL: profile refused'; end if;
+  -- الملف: الاسم وحده، دون فراغات زائدة، ولا يُقبل فارغًا ولا أطول من ٨٠ حرفًا
+  if public.account_set_profile('   ') then raise exception 'FAIL: blank name accepted'; end if;
+  if public.account_set_profile(repeat('ا', 81)) then raise exception 'FAIL: long name accepted'; end if;
+  if not public.account_set_profile('  سالم   العلي ') then raise exception 'FAIL: profile refused'; end if;
   r := public.account_me();
-  if not (r->>'complete')::boolean or r->>'first_name' <> 'سالم' or r->>'phone' <> '+963944000111' then raise exception 'FAIL: me %', r; end if;
+  if not (r->>'complete')::boolean or r->>'name' <> 'سالم العلي' or r::jsonb ? 'phone' then raise exception 'FAIL: me %', r; end if;
+  -- النسخ القديمة من التطبيق: الحقول الستة، يُحفظ منها الاسم والكنية فقط
+  if not public.account_set_profile('سالم', 'الأحمد', '1990-01-01', 'm', 'SY', '+963944000111') then raise exception 'FAIL: old call refused'; end if;
+  if (select name from private.profiles where user_id = u1) <> 'سالم الأحمد' then raise exception 'FAIL: old call name'; end if;
+  if has_function_privilege('anon', 'public.account_set_profile(text)', 'execute') then raise exception 'FAIL: anon sets a name'; end if;
 
   -- الدفع والسحب والتعارض
   r := public.account_push('[{"key":"bookmarks.pages","value":{"hifz":{"v":{"page":50},"t":1}},"base":null}]');

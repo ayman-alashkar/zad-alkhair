@@ -1753,34 +1753,20 @@ body.kh-head:not(.zk-launch-open){padding-top:max(5.4rem,calc(env(safe-area-inse
 :root[data-zk-theme="dark"] .zc-row.danger>svg{stroke:#E8907F}
 .zc-form{display:flex;flex-direction:column;gap:12px;padding:18px;border:1px solid var(--zt-line);border-radius:22px;background:var(--zt-surface)}
 .zc-form label{display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--zt-muted)}
+.zc-name-note{margin:-4px 0 2px;font-size:12px;line-height:1.8;color:var(--zt-muted)}
 .zc-form input{min-height:50px;box-sizing:border-box;padding:0 14px;border:1px solid var(--zt-line);border-radius:14px;background:var(--zt-bg);
   color:var(--zt-ink);font:inherit;font-size:16px;outline:none}
 .zc-form input:focus{border-color:var(--zt-gold);box-shadow:0 0 0 3px var(--zt-gold-soft)}
 .zc-form .zt-btn{margin-top:4px}
 .zc-form .zt-btn:disabled{opacity:.45;cursor:default}
 .zc-cancel{align-self:center;min-height:44px;padding:0 18px;border:0;background:transparent;color:var(--zt-muted);font:inherit;font-size:13px;cursor:pointer}
-.zc-field{display:flex;flex-direction:column;gap:6px}
-.zc-field>span{font-size:12.5px;font-weight:600;color:var(--zt-muted)}
 .zc-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border:1px solid var(--zt-line);border-radius:14px;background:var(--zt-bg)}
 .zc-seg-opt{position:relative;display:block}
 .zc-seg-opt input{position:absolute;opacity:0;pointer-events:none}
 .zc-seg-opt span{display:flex;align-items:center;justify-content:center;min-height:42px;border-radius:11px;color:var(--zt-ink);font-size:14.5px;cursor:pointer}
 .zc-seg-opt input:checked+span{background:var(--zt-active);color:var(--zt-on-active);font-weight:600}
 .zc-seg-opt input:focus-visible+span{box-shadow:0 0 0 3px var(--zt-gold-soft)}
-.zc-phone{display:flex;gap:8px;direction:ltr}
-.zc-phone select{flex:0 0 auto;max-width:46%;min-height:50px;padding:0 10px;border:1px solid var(--zt-line);border-radius:14px;background:var(--zt-bg);
-  color:var(--zt-ink);font:inherit;font-size:14px;direction:rtl}
-.zc-phone input{flex:1;min-width:0;min-height:50px;box-sizing:border-box;padding:0 14px;border:1px solid var(--zt-line);border-radius:14px;
-  background:var(--zt-bg);color:var(--zt-ink);font:inherit;font-size:16px;outline:none;direction:ltr;text-align:left}
-.zc-phone input:focus,.zc-phone select:focus{border-color:var(--zt-gold);box-shadow:0 0 0 3px var(--zt-gold-soft);outline:none}
-.zc-form input[type="date"]{direction:rtl;text-align:right}
-.zc-select{min-height:50px;padding:0 12px;border:1px solid var(--zt-line);border-radius:14px;background:var(--zt-bg);color:var(--zt-ink);font:inherit;font-size:15px}
-.zc-select:focus{border-color:var(--zt-gold);box-shadow:0 0 0 3px var(--zt-gold-soft);outline:none}
 :root[data-zk-theme="dark"] .zc-form input,:root[data-zk-theme="dark"] .zc-form select{color-scheme:dark}
-.zc-privacy{display:flex;gap:10px;align-items:flex-start;margin-top:2px;padding:12px 14px;border-radius:14px;background:var(--zt-gold-soft)}
-.zc-privacy>svg{width:20px;height:20px;flex:none;margin-top:2px;fill:none;stroke:var(--zt-gold);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.zc-privacy strong{display:block;font-size:13px;color:var(--zt-ink)}
-.zc-privacy p{margin:2px 0 0;font-size:12px;line-height:1.8;color:var(--zt-muted)}
 /* زر Google: شكل بحجم زر تيليغرام، وزر Google الرسمي ممدود فوقه شفافًا يتلقى الضغطة. */
 .zc-google-wrap{position:relative;width:100%;min-height:52px;border-radius:16px;overflow:hidden}
 .zc-google-wrap[hidden]{display:none}
@@ -2444,7 +2430,9 @@ body.zk-launch-open .kjoin{display:none}
   function accountSession() {
     try {
       const s = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || "null");
-      return s && typeof s.refresh_token === "string" && typeof s.access_token === "string" && s.user_id ? s : null;
+      if (!(s && typeof s.refresh_token === "string" && typeof s.access_token === "string" && s.user_id)) return null;
+      if (typeof s.name !== "string") s.name = [s.first, s.family].filter(Boolean).join(" ");
+      return s;
     } catch (_) {
       return null;
     }
@@ -2462,16 +2450,8 @@ body.zk-launch-open .kjoin{display:none}
       }
     }
     if (me) {
-      Object.assign(s, {
-        first: me.first_name || "",
-        family: me.family_name || "",
-        providers: me.providers || [],
-        birth: me.birth_date || "",
-        gender: me.gender || "",
-        nationality: me.nationality || "",
-        phone: me.phone || "",
-        complete: me.complete === true
-      });
+      for (const k of ["first", "family", "birth", "gender", "nationality", "phone"]) delete s[k];
+      Object.assign(s, { name: me.name || "", providers: me.providers || [], complete: me.complete === true });
     }
     try {
       localStorage.setItem(ACCOUNT_KEY, JSON.stringify(s));
@@ -4075,146 +4055,6 @@ body.zk-launch-open .kjoin{display:none}
   var zkShowLaunch = (...args) => bootstrap.zkShowLaunch(...args);
   var zkSyncSection = (...args) => bootstrap.zkSyncSection(...args);
 
-  // src/home/phone-codes.mjs
-  var PHONE_CODES = [
-    ["SY", "سوريا", "963"],
-    ["SA", "السعودية", "966"],
-    ["EG", "مصر", "20"],
-    ["JO", "الأردن", "962"],
-    ["LB", "لبنان", "961"],
-    ["PS", "فلسطين", "970"],
-    ["IQ", "العراق", "964"],
-    ["AE", "الإمارات", "971"],
-    ["KW", "الكويت", "965"],
-    ["QA", "قطر", "974"],
-    ["BH", "البحرين", "973"],
-    ["OM", "عُمان", "968"],
-    ["YE", "اليمن", "967"],
-    ["LY", "ليبيا", "218"],
-    ["TN", "تونس", "216"],
-    ["DZ", "الجزائر", "213"],
-    ["MA", "المغرب", "212"],
-    ["SD", "السودان", "249"],
-    ["MR", "موريتانيا", "222"],
-    ["SO", "الصومال", "252"],
-    ["DJ", "جيبوتي", "253"],
-    ["KM", "جزر القمر", "269"],
-    ["TR", "تركيا", "90"],
-    ["DE", "ألمانيا", "49"],
-    ["SE", "السويد", "46"],
-    ["NL", "هولندا", "31"],
-    ["FR", "فرنسا", "33"],
-    ["GB", "المملكة المتحدة", "44"],
-    ["US", "الولايات المتحدة", "1"],
-    ["CA", "كندا", "1"],
-    ["JP", "اليابان", "81"],
-    ["MY", "ماليزيا", "60"],
-    ["ID", "إندونيسيا", "62"],
-    ["PK", "باكستان", "92"],
-    ["IN", "الهند", "91"],
-    ["BD", "بنغلاديش", "880"],
-    ["AT", "النمسا", "43"],
-    ["BE", "بلجيكا", "32"],
-    ["CH", "سويسرا", "41"],
-    ["DK", "الدنمارك", "45"],
-    ["NO", "النرويج", "47"],
-    ["FI", "فنلندا", "358"],
-    ["IT", "إيطاليا", "39"],
-    ["ES", "إسبانيا", "34"],
-    ["GR", "اليونان", "30"],
-    ["CY", "قبرص", "357"],
-    ["IE", "أيرلندا", "353"],
-    ["AU", "أستراليا", "61"],
-    ["NZ", "نيوزيلندا", "64"],
-    ["BR", "البرازيل", "55"],
-    ["AR", "الأرجنتين", "54"],
-    ["CN", "الصين", "86"],
-    ["KR", "كوريا الجنوبية", "82"],
-    ["SG", "سنغافورة", "65"],
-    ["IR", "إيران", "98"],
-    ["AF", "أفغانستان", "93"],
-    ["AZ", "أذربيجان", "994"],
-    ["KZ", "كازاخستان", "7"],
-    ["RU", "روسيا", "7"],
-    ["UA", "أوكرانيا", "380"],
-    ["NG", "نيجيريا", "234"],
-    ["SN", "السنغال", "221"],
-    ["TD", "تشاد", "235"],
-    ["ER", "إريتريا", "291"],
-    ["ET", "إثيوبيا", "251"],
-    ["KE", "كينيا", "254"],
-    ["ZA", "جنوب أفريقيا", "27"]
-  ];
-  var ZONE_COUNTRY = {
-    "Asia/Damascus": "SY",
-    "Asia/Riyadh": "SA",
-    "Africa/Cairo": "EG",
-    "Asia/Amman": "JO",
-    "Asia/Beirut": "LB",
-    "Asia/Gaza": "PS",
-    "Asia/Hebron": "PS",
-    "Asia/Baghdad": "IQ",
-    "Asia/Dubai": "AE",
-    "Asia/Kuwait": "KW",
-    "Asia/Qatar": "QA",
-    "Asia/Bahrain": "BH",
-    "Asia/Muscat": "OM",
-    "Asia/Aden": "YE",
-    "Africa/Tripoli": "LY",
-    "Africa/Tunis": "TN",
-    "Africa/Algiers": "DZ",
-    "Africa/Casablanca": "MA",
-    "Africa/Khartoum": "SD",
-    "Africa/Nouakchott": "MR",
-    "Europe/Istanbul": "TR",
-    "Europe/Berlin": "DE",
-    "Europe/Stockholm": "SE",
-    "Europe/Amsterdam": "NL",
-    "Europe/Paris": "FR",
-    "Europe/London": "GB",
-    "Asia/Tokyo": "JP",
-    "Asia/Kuala_Lumpur": "MY",
-    "Asia/Jakarta": "ID",
-    "Asia/Karachi": "PK",
-    "Asia/Kolkata": "IN",
-    "Asia/Dhaka": "BD",
-    "Europe/Vienna": "AT",
-    "Europe/Brussels": "BE",
-    "Europe/Zurich": "CH",
-    "Europe/Copenhagen": "DK",
-    "Europe/Oslo": "NO",
-    "Europe/Rome": "IT",
-    "Europe/Madrid": "ES",
-    "Australia/Sydney": "AU",
-    "America/Toronto": "CA",
-    "America/New_York": "US"
-  };
-  function guessCountry() {
-    try {
-      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-      if (ZONE_COUNTRY[zone]) return ZONE_COUNTRY[zone];
-      if (zone.startsWith("America/")) return "US";
-    } catch (_) {
-    }
-    return "SY";
-  }
-  function splitPhone(phone, preferred) {
-    const digits = String(phone || "").replace(/^\+/, "");
-    let best = null;
-    for (const [iso, , code] of PHONE_CODES) {
-      if (!digits.startsWith(code)) continue;
-      if (!best || code.length > best[2].length || code.length === best[2].length && iso === preferred) best = [iso, , code];
-    }
-    return best ? [best[0], digits.slice(best[2].length)] : [preferred || guessCountry(), ""];
-  }
-  function joinPhone(iso, local) {
-    const entry = PHONE_CODES.find((c) => c[0] === iso);
-    if (!entry) return "";
-    const digits = String(local || "").replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776)).replace(/\D/g, "").replace(/^0+/, "");
-    const full = entry[2] + digits;
-    return digits.length >= 6 && full.length <= 15 ? "+" + full : "";
-  }
-
   // src/shared/account-sync.mjs
   var STATE_KEY = "zad:account-sync";
   var EVERY_MS = 3e4;
@@ -4921,10 +4761,10 @@ body.zk-launch-open .kjoin{display:none}
       return toast("تعذّر الدخول الآن، حاول بعد قليل");
     }
     const s = await signedIn(tokens);
-    if (!s.complete && !s.first) {
+    if (!s.complete && !s.name) {
       const meta2 = tokens.user && tokens.user.user_metadata || {};
-      const parts = String(meta2.full_name || meta2.name || "").trim().split(/\s+/);
-      accountSave(null, { first_name: meta2.given_name || parts[0] || "", family_name: meta2.family_name || parts.slice(1).join(" "), providers: s.providers, complete: false });
+      const name = String(meta2.full_name || meta2.name || [meta2.given_name, meta2.family_name].filter(Boolean).join(" ")).trim().replace(/\s+/g, " ");
+      accountSave(null, { name, providers: s.providers, complete: false });
     }
     try {
       sessionStorage.setItem("zad:account-welcome", "1");
@@ -5037,7 +4877,7 @@ body.zk-launch-open .kjoin{display:none}
     }
     const s = await signedIn(tokens);
     if (readyHook()) return toast("أهلًا بك");
-    if (!s.complete) return editProfile({ ...s, first: s.first || r.first || "", family: s.family || r.last || "" }, true);
+    if (!s.complete) return editProfile({ ...s, name: s.name || [r.first, r.last].filter(Boolean).join(" ") }, true);
     toast("أهلًا بك");
     showAccount(s);
   }
@@ -5075,64 +4915,36 @@ body.zk-launch-open .kjoin{display:none}
     }
     location.replace(location.pathname + "?account" + location.hash);
   }
-  var today = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  var NAME_MAX = 60;
   function profileForm(v, submit) {
-    const [iso, local] = splitPhone(v.phone, guessCountry());
-    const options = PHONE_CODES.map(([c, name, code]) => `<option value="${c}"${c === iso ? " selected" : ""}>${name} ‎+${code}</option>`).join("");
-    const nat = v.nationality || "";
-    const nations = [...PHONE_CODES].filter((c, i, a) => a.findIndex((x) => x[0] === c[0]) === i).map(([c, name]) => `<option value="${c}"${c === nat ? " selected" : ""}>${name}</option>`).join("");
-    const sex = (val, label) => `<label class="zc-seg-opt"><input type="radio" name="zc-gender" value="${val}"${v.gender === val ? " checked" : ""}><span>${label}</span></label>`;
     return `<form class="zc-form" id="zc-form" novalidate>
-      <label>الاسم<input id="zc-first" maxlength="40" autocomplete="given-name" required value="${esc(v.first || "")}"></label>
-      <label>الكنية<input id="zc-family" maxlength="40" autocomplete="family-name" required value="${esc(v.family || "")}"></label>
-      <label>تاريخ الميلاد<input id="zc-birth" type="date" min="1900-01-01" max="${today()}" autocomplete="bday" required value="${esc(v.birth || "")}"></label>
-      <div class="zc-field"><span>الجنس</span><div class="zc-seg">${sex("m", "ذكر")}${sex("f", "أنثى")}</div></div>
-      <label>الجنسية<select id="zc-nation" class="zc-select" required><option value=""${nat ? "" : " selected"} disabled>اختر</option>${nations}</select></label>
-      <div class="zc-field"><span>رقم الهاتف</span><div class="zc-phone">
-        <select id="zc-code" aria-label="رمز الدولة">${options}</select>
-        <input id="zc-phone" type="tel" inputmode="tel" autocomplete="tel-national" required value="${esc(local)}"></div></div>
-      <div class="zc-privacy">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2"/></svg>
-        <div><strong>بياناتك في أمان</strong>
-        <p>بياناتك الشخصية محفوظة ومشفّرة، ولا نشاركها مع أي جهة. نستخدمها فقط في الإحصاءات العامة لتحسين زاد الخير، وللتواصل معك بشأن بلاغاتك الفنية.</p></div>
-      </div>
+      <label>الاسم<input id="zc-name-input" maxlength="${NAME_MAX}" autocomplete="name" required value="${esc(v.name || "")}"></label>
+      <p class="zc-name-note">يظهر هذا الاسم للمشاركين معك في الختمات، ويمكنك تغييره متى شئت.</p>
       <button class="zt-btn" id="zc-save" type="submit">${submit}</button>
     </form>
     <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`;
   }
+  var cleanName = (v) => String(v || "").trim().replace(/\s+/g, " ").slice(0, NAME_MAX);
   function bindProfileForm(onSubmit, focus = true) {
     const form = document.getElementById("zc-form"), button = document.getElementById("zc-save");
-    const el = (id) => document.getElementById(id);
-    const value = () => {
-      const birth = el("zc-birth").value;
-      return {
-        first: el("zc-first").value.trim(),
-        family: el("zc-family").value.trim(),
-        birth: birth && birth >= "1900-01-01" && birth <= today() ? birth : "",
-        gender: (form.querySelector('input[name="zc-gender"]:checked') || {}).value || "",
-        nationality: el("zc-nation").value,
-        phone: joinPhone(el("zc-code").value, el("zc-phone").value)
-      };
-    };
-    const ready2 = (v) => !!(v.first && v.family && v.birth && v.gender && v.nationality && v.phone);
+    const input = document.getElementById("zc-name-input");
     const sync = () => {
-      button.disabled = !ready2(value());
+      button.disabled = !cleanName(input.value);
     };
     form.oninput = sync;
-    form.onchange = sync;
     sync();
     form.onsubmit = async (e) => {
       e.preventDefault();
-      const v = value();
-      if (!ready2(v)) return;
+      const name = cleanName(input.value);
+      if (!name) return;
       button.disabled = true;
       try {
-        await onSubmit(v);
+        await onSubmit(name);
       } finally {
         if (document.body.contains(button)) sync();
       }
     };
-    if (focus) (el("zc-first").value ? el("zc-family") : el("zc-first")).focus({ preventScroll: true });
+    if (focus) input.focus({ preventScroll: true });
   }
   var PROVIDER_NAMES = { "custom:zad-telegram": "Telegram", google: "Google", email: "البريد" };
   function showAccount(s) {
@@ -5140,11 +4952,11 @@ body.zk-launch-open .kjoin{display:none}
     const chips = (s.providers || []).map((p) => `<span class="zc-chip">${p === "custom:zad-telegram" ? TG_ICON : p === "google" ? GOOGLE_ICON : ""}${esc(PROVIDER_NAMES[p] || p)}</span>`).join("");
     show("حسابي", `<div class="zc-hero">
       <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
-      <h3 class="zc-name" id="zc-name">${esc(s.first)} ${esc(s.family)}</h3>
+      <h3 class="zc-name" id="zc-name">${esc(s.name)}</h3>
       ${chips ? `<div class="zc-chips">${chips}</div>` : ""}
     </div>
     <div class="zc-list">
-      ${row("zc-rename", "edit", "تعديل البيانات")}
+      ${row("zc-rename", "edit", "تعديل الاسم")}
       ${row("zc-out", "out", "الخروج من هذا الجهاز")}
       ${row("zc-out-all", "outAll", "الخروج من كل الأجهزة")}
     </div>
@@ -5385,34 +5197,51 @@ body.zk-launch-open .kjoin{display:none}
     if (!me) return;
     if (me.gone) return accountGone();
     const here = !!document.getElementById("zc-out");
-    if (me.first_name !== s.first || me.family_name !== s.family || String(me.providers) !== String(s.providers) || (me.birth_date || "") !== s.birth || (me.gender || "") !== s.gender || (me.nationality || "") !== s.nationality || (me.phone || "") !== s.phone || me.complete !== s.complete) {
+    if ((me.name || "") !== s.name || String(me.providers) !== String(s.providers) || me.complete !== s.complete) {
       const next = accountSave(null, me);
       if (here) showAccount(next);
     }
   }
-  function editProfile(s, first = false, focus = true) {
-    show(first ? "أكمل بياناتك" : "تعديل البيانات", profileForm(s, "حفظ"));
-    on("zc-cancel", () => first ? zcClose() : showAccount(s));
-    bindProfileForm(async (v) => {
-      let ok = false;
+  async function saveName(s, name) {
+    let ok = false;
+    try {
+      ok = await accountRpc("account_set_profile", { p_name: name });
+    } catch (_) {
+    }
+    if (!ok) {
+      let me = null;
       try {
-        ok = await accountRpc("account_set_profile", { p_first: v.first, p_family: v.family, p_birth: v.birth, p_gender: v.gender, p_nationality: v.nationality, p_phone: v.phone });
+        me = await accountRpc("account_me");
       } catch (_) {
       }
-      if (!ok) {
-        let me = null;
-        try {
-          me = await accountRpc("account_me");
-        } catch (_) {
-        }
-        if (me && me.gone) return accountGone();
-        return toast("تعذّر الحفظ الآن");
+      if (me && me.gone) {
+        accountGone();
+        return false;
       }
-      const saved = accountSave(null, { first_name: v.first, family_name: v.family, birth_date: v.birth, gender: v.gender, nationality: v.nationality, phone: v.phone, complete: true, providers: s.providers });
+      return null;
+    }
+    return accountSave(null, { name, complete: true, providers: s.providers });
+  }
+  function afterSaved(saved) {
+    syncDevice();
+    if (readyHook()) return;
+    showAccount(saved);
+  }
+  async function editProfile(s, first = false, focus = true) {
+    const known = cleanName(s.name);
+    if (first && known) {
+      const saved = await saveName(s, known);
+      if (saved === false) return;
+      if (saved) return afterSaved(saved);
+    }
+    show(first ? "اسمك في الختمات" : "تعديل الاسم", profileForm({ name: known }, "حفظ"));
+    on("zc-cancel", () => first ? zcClose() : showAccount(s));
+    bindProfileForm(async (name) => {
+      const saved = await saveName(s, name);
+      if (saved === false) return;
+      if (!saved) return toast("تعذّر الحفظ الآن");
       toast("حُفظ");
-      syncDevice();
-      if (readyHook()) return;
-      showAccount(saved);
+      afterSaved(saved);
     }, focus);
   }
   function noSilentGoogle() {
@@ -7357,11 +7186,11 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     }
   }
   function dayOf(iso) {
-    const d = new Date(iso), today2 = /* @__PURE__ */ new Date();
-    today2.setHours(0, 0, 0, 0);
+    const d = new Date(iso), today = /* @__PURE__ */ new Date();
+    today.setHours(0, 0, 0, 0);
     const day = new Date(d);
     day.setHours(0, 0, 0, 0);
-    const n = Math.round((today2 - day) / 864e5);
+    const n = Math.round((today - day) / 864e5);
     if (n <= 0) return "اليوم";
     if (n === 1) return "أمس";
     if (n < 7) return "هذا الأسبوع";
@@ -8009,11 +7838,11 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     const cfg = typeof ptGet === "function" && typeof ptReady === "function" && ptReady() ? ptGet() : null;
     if (cfg) {
       try {
-        const day = zfWeekday(now, cfg.tz), today2 = ptTimes(cfg, new Date(now)), DAY = 864e5;
-        if (day === "Fri" && now < today2.maghrib.getTime())
-          return { active: true, start: ptTimes(cfg, new Date(now - DAY)).maghrib.getTime(), end: today2.maghrib.getTime() };
-        if (day === "Thu" && now >= today2.maghrib.getTime())
-          return { active: true, start: today2.maghrib.getTime(), end: ptTimes(cfg, new Date(now + DAY)).maghrib.getTime() };
+        const day = zfWeekday(now, cfg.tz), today = ptTimes(cfg, new Date(now)), DAY = 864e5;
+        if (day === "Fri" && now < today.maghrib.getTime())
+          return { active: true, start: ptTimes(cfg, new Date(now - DAY)).maghrib.getTime(), end: today.maghrib.getTime() };
+        if (day === "Thu" && now >= today.maghrib.getTime())
+          return { active: true, start: today.maghrib.getTime(), end: ptTimes(cfg, new Date(now + DAY)).maghrib.getTime() };
         return { active: false };
       } catch (_) {
       }
@@ -8245,13 +8074,13 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
       };
       return;
     }
-    let today2, next, prevAt;
+    let today, next, prevAt;
     try {
-      today2 = ptTimes(cfg);
+      today = ptTimes(cfg);
       next = ptNext(cfg);
       const now = Date.now();
-      const passed = ZT_PRAYERS.filter((k) => today2[k].getTime() <= now);
-      prevAt = passed.length ? today2[passed[passed.length - 1]].getTime() : ptTimes(cfg, new Date(now - 864e5)).isha.getTime();
+      const passed = ZT_PRAYERS.filter((k) => today[k].getTime() <= now);
+      prevAt = passed.length ? today[passed[passed.length - 1]].getTime() : ptTimes(cfg, new Date(now - 864e5)).isha.getTime();
     } catch (_) {
       host.hidden = true;
       ztPrayerTimes = null;
@@ -8265,9 +8094,9 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
     }
     const items2 = ZT_PRAYERS.map((k) => {
       const cls = k === next.key ? "is-next" : k === current ? "is-now" : "";
-      return `<li class="${cls}">${k === current ? '<span class="zt-now">الآن</span>' : ""}<span>${ptName(k, today2[k], cfg.tz)}</span><span class="t"><bdi>${ptFmt(today2[k], cfg.tz, false)}</bdi></span></li>`;
+      return `<li class="${cls}">${k === current ? '<span class="zt-now">الآن</span>' : ""}<span>${ptName(k, today[k], cfg.tz)}</span><span class="t"><bdi>${ptFmt(today[k], cfg.tz, false)}</bdi></span></li>`;
     }).join("");
-    const adhkarLink = current ? `<button class="zt-adhkar-link" type="button" data-za-prayer="${current}"><span>أذكار بعد صلاة ${ptName(current, today2[current], cfg.tz)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>` : "";
+    const adhkarLink = current ? `<button class="zt-adhkar-link" type="button" data-za-prayer="${current}"><span>أذكار بعد صلاة ${ptName(current, today[current], cfg.tz)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>` : "";
     host.innerHTML = `<div class="zt-prayer-top"><span>الصلاة القادمة في ${esc(cfg.city)}</span><span class="zt-clock" id="zt-clock"></span></div>
     <div class="zt-arc">
       <svg viewBox="-8 -2 236 124" aria-hidden="true">
@@ -8506,8 +8335,8 @@ ${free.length ? "الأجزاء المتاحة: " + free.join("، ") : "اكتم
   var ztView = "today";
   function ztSetView(view) {
     ztView = view === "prayer" ? "prayer" : "today";
-    const today2 = ztEl("zt-today-page"), prayer = ztEl("zt-prayer-page");
-    if (today2) today2.hidden = ztView !== "today";
+    const today = ztEl("zt-today-page"), prayer = ztEl("zt-prayer-page");
+    if (today) today.hidden = ztView !== "today";
     if (prayer) prayer.hidden = ztView !== "prayer";
     const scroll = document.querySelector("#zk-launch .zt-scroll");
     if (scroll) scroll.scrollTop = 0;

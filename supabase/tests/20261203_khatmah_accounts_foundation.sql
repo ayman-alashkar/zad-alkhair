@@ -34,8 +34,8 @@ begin
   if private.channel_of(u2) is not null then raise exception 'FAIL: failing subscription counted'; end if;
 
   -- اختيار إشعارات التطبيق لمن له القناتان: لا يسري إلا إن كان له اشتراك
-  insert into private.profiles (user_id, first_name, family_name, birth_date, gender, nationality, phone, notify_via)
-    values (u1, 'سالم', 'العلي', '1990-01-01', 'm', 'SY', '+963944000111', 'push');
+  insert into private.profiles (user_id, name, notify_via)
+    values (u1, 'سالم العلي', 'push');
   if private.channel_of(u1)->>'channel' <> 'telegram' then raise exception 'FAIL: push chosen without a subscription'; end if;
   insert into private.push_subscriptions (user_id, endpoint, p256dh, auth) values (u1, 'https://push.example/b', 'k', 'a');
   if private.channel_of(u1)->>'channel' <> 'push' then raise exception 'FAIL: chosen push ignored'; end if;
@@ -75,7 +75,7 @@ begin
 
   -- تغيير الاسم في الحساب يغيّره حيث يتبع اسمَ الحساب، ولا يمسّ اسمًا اختاره في ختمة
   update public.members set name_custom = false where khatmah_id = k1 and mid = 'org';
-  update private.profiles set first_name = 'أبو', family_name = 'عمر' where user_id = u1;
+  update private.profiles set name = 'أبو عمر' where user_id = u1;
   if (select name from public.members where khatmah_id = k1 and mid = 'org') <> 'أبو عمر' then raise exception 'FAIL: name not synced'; end if;
   if (select name from public.members where khatmah_id = k2 and mid = 'old') <> 'سالم' then raise exception 'FAIL: custom name overwritten'; end if;
 

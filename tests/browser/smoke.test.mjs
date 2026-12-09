@@ -1078,7 +1078,7 @@ test("a device that used to sign in by name gets its owner's account quietly and
   let legacy = 0;
   await context.route(/\/functions\/v1\/telegram-idp\/legacy/, route => { legacy++; route.fulfill(json({ ok: true, id_token: "h.p.s" })); });
   await context.route(/\/auth\/v1\/token/, route => route.fulfill(json({ access_token: "access", refresh_token: "refresh", expires_in: 3600, user: { id: "u-me" } })));
-  await context.route(/\/rpc\/account_me/, route => route.fulfill(json({ complete: false, first_name: "", family_name: "", providers: ["custom:zad-telegram"] })));
+  await context.route(/\/rpc\/account_me/, route => route.fulfill(json({ complete: false, name: "", providers: ["custom:zad-telegram"] })));
   await context.route(/\/rpc\/khatmah_view/, route => route.fulfill(json(kstate({ me: route.request().headers().authorization === "Bearer access" ? "me" : null }))));
   await page.goto(BASE + "/#ABCD", { waitUntil: "load" });
   await page.waitForSelector(".myjuz", { timeout: 8000 });
@@ -1157,7 +1157,7 @@ test("the bot's «open» button signs its owner into the account in one tap", as
   const token = "ab".repeat(18);
   const { page, errors, context } = await appPage({
     rpc: { list_active_khatmahs: [], khatmah_mine: [], my_channel: { channel: "telegram" }, account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] },
-      account_me: { complete: true, first_name: "سالم", family_name: "العلي", providers: ["custom:zad-telegram"] } }
+      account_me: { complete: true, name: "سالم العلي", providers: ["custom:zad-telegram"] } }
   });
   const links = [];
   await context.route(/\/functions\/v1\/telegram-idp\/link/, route => { links.push(JSON.parse(route.request().postData())); route.fulfill(json({ ok: true, id_token: "h.p.s" })); });
@@ -1620,32 +1620,30 @@ test("my account signs in with Telegram, asks a new account its details, and sig
     { access_token: "access", refresh_token: "refresh", expires_in: 3600, user: { id: "u-1" } }); });
   await context.route(/\/auth\/v1\/logout/, route => { outs++; route.fulfill({ status: 204, body: "" }); });
   await context.route(/\/rpc\/account_me/, route => reply(route, profile ? { complete: true, ...profile, providers: ["custom:zad-telegram"] }
-    : { complete: false, first_name: "", family_name: "", providers: ["custom:zad-telegram"] }));
+    : { complete: false, name: "", providers: ["custom:zad-telegram"] }));
   await context.route(/\/rpc\/account_set_profile/, route => { const b = JSON.parse(route.request().postData());
-    profile = { first_name: b.p_first, family_name: b.p_family, birth_date: b.p_birth, gender: b.p_gender, nationality: b.p_nationality, phone: b.p_phone };
-    reply(route, true); });
+    profile = { name: b.p_name }; reply(route, true); });
   await page.goto(`${BASE}/`, { waitUntil: "load" });
   await page.click("#zt-menu-btn");
   await page.click("#zt-account");
   await page.click("#zc-tg");
-  await page.waitForSelector("#zc-first", { timeout: 10000 });
+  /* حساب جديد له اسم في تيليغرام: يُحفظ له دون أن يُسأل. */
+  await page.waitForSelector("#zc-out", { timeout: 10000 });
   assert.deepEqual(signIns[0], { provider: "custom:zad-telegram", id_token: "header.payload.sig" });
-  assert.equal(await page.inputValue("#zc-first"), "Salem", "the Telegram name is suggested");
-  assert.equal(await page.isDisabled("#zc-save"), true, "no family name, no button");
-  await page.fill("#zc-first", "سالم");
-  await page.fill("#zc-family", "العلي");
-  assert.equal(await page.isDisabled("#zc-save"), true, "birth date, gender, nationality and phone are required too");
-  await page.fill("#zc-birth", "1990-05-01");
-  await page.click('.zc-seg-opt:has(input[value="m"])');
-  await page.selectOption("#zc-nation", "SY");
-  await page.selectOption("#zc-code", "SY");
-  await page.fill("#zc-phone", "0944 000 111");
-  assert.equal(await page.isDisabled("#zc-save"), false);
+  assert.deepEqual(profile, { name: "Salem" }, "the Telegram name is saved without a form");
+  assert.match(await page.textContent("#zc-name"), /Salem/);
+  /* تعديل الاسم: حقل واحد، والفراغات الزائدة تُحذف، والفارغ لا يُحفظ. */
+  await page.click("#zc-rename");
+  await page.waitForSelector("#zc-name-input");
+  assert.equal(await page.inputValue("#zc-name-input"), "Salem");
+  assert.equal(await page.locator("#zc-form input").count(), 1, "only the name is asked");
+  await page.fill("#zc-name-input", "   ");
+  assert.equal(await page.isDisabled("#zc-save"), true, "a blank name is not saved");
+  await page.fill("#zc-name-input", "  سالم   العلي ");
   await page.click("#zc-save");
   await page.waitForSelector("#zc-out");
+  assert.deepEqual(profile, { name: "سالم العلي" });
   assert.match(await page.textContent("#zc-name"), /سالم العلي/);
-  assert.deepEqual([profile.birth_date, profile.gender, profile.nationality, profile.phone], ["1990-05-01", "m", "SY", "+963944000111"],
-    "the leading zero and spaces are dropped and the country code added");
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:account")).refresh_token), "refresh");
   assert.equal(await page.evaluate(() => localStorage.getItem("zad:account-tg")), null, "the pending request is cleared");
   /* ختماته من حسابه: أحدثها تصير الختمة النشطة على هذا الجهاز الجديد. */
@@ -1675,7 +1673,7 @@ test("two devices on one account share bookmarks and preferences", async () => {
   let clock = Date.now() - 600000;
   const iso = () => new Date(clock += 1000).toISOString();
   const server = (fn, body) => {
-    if (fn === "account_me") return { first_name: "سالم", family_name: "العلي", complete: true, providers: ["telegram"] };
+    if (fn === "account_me") return { name: "سالم العلي", complete: true, providers: ["telegram"] };
     if (fn === "account_pull") {
       const since = body.p_since ? Date.parse(body.p_since) - 120000 : -Infinity;
       return { now: iso(), items: [...store].filter(([, r]) => Date.parse(r.updated_at) > since).map(([key, r]) => ({ key, ...r })) };
@@ -1769,8 +1767,7 @@ test("the account's reminders section shows the channel and offers this device's
     const reply = (route, body) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     await app.context.route(/\/rpc\/my_channel/, route => reply(route, { channel: "telegram", telegram: true, devices: 0, notify_via: via }));
     await app.context.route(/\/rpc\/account_notify_via/, route => { via = JSON.parse(route.request().postData()).p_via; return reply(route, true); });
-    await app.context.route(/\/rpc\/account_me/, route => reply(route, { complete: true, first_name: "سالم", family_name: "العلي", birth_date: "1990-01-01",
-      gender: "m", nationality: "SY", phone: "+963944000111", providers: ["custom:zad-telegram"] }));
+    await app.context.route(/\/rpc\/account_me/, route => reply(route, { complete: true, name: "سالم العلي", providers: ["custom:zad-telegram"] }));
     await app.context.route(/\/functions\/v1\/push-config/, route => reply(route, { publicKey }));
     /* حال الإشعارات ثابتة في الاختبار: Chromium بلا واجهة يبدأ والإذن ممنوع، وWebKit يُعرّف نفسه
        جهاز Mac باللمس (أي آيفون أو آيباد في التطبيق). هنا: هاتف أندرويد لم يُسأل بعد. */
@@ -1820,8 +1817,7 @@ test("the Google link button covers its pill and every account button shows a pr
   const { page, errors, context } = await appPage({ storage: { "zad:account": session }, rpc: {
     account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] } } });
   const reply = (route, body) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-  await context.route(/\/rpc\/account_me/, route => reply(route, { complete: true, first_name: "سالم", family_name: "العلي", birth_date: "1990-01-01",
-    gender: "m", nationality: "SY", phone: "+963944000111", providers: ["custom:zad-telegram"] }));
+  await context.route(/\/rpc\/account_me/, route => reply(route, { complete: true, name: "سالم العلي", providers: ["custom:zad-telegram"] }));
   /* بديل زر Google الرسمي: لا يصغر عن ٢٢٠×٤٤ كالحقيقي، ويُرسم بعد لحظة كإطاره. */
   await context.route(/accounts\.google\.com\/gsi\/client/, route => route.fulfill({ status: 200, contentType: "text/javascript", body: `
     window.google={accounts:{id:{initialize(){},renderButton(host){setTimeout(()=>{const b=document.createElement("div");
@@ -1861,8 +1857,7 @@ test("a Google account links Telegram from my account", async () => {
     if (body.link_identity) { linkBody = body; linkAuth = route.request().headers().authorization; linked = true; }
     reply(route, { access_token: "access2", refresh_token: "refresh2", expires_in: 3600, user: { id: "u-1" } });
   });
-  await context.route(/\/rpc\/account_me/, route => reply(route, { complete: true, first_name: "سالم", family_name: "العلي", birth_date: "1990-01-01",
-    gender: "m", nationality: "SY", phone: "+963944000111", providers: linked ? ["custom:zad-telegram", "google"] : ["google"] }));
+  await context.route(/\/rpc\/account_me/, route => reply(route, { complete: true, name: "سالم العلي", providers: linked ? ["custom:zad-telegram", "google"] : ["google"] }));
   await page.goto(`${BASE}/`, { waitUntil: "load" });
   await page.click("#zt-menu-btn");
   await page.click("#zt-account");
@@ -1882,7 +1877,7 @@ test("the Telegram reminder choice stays off until Telegram is linked to the acc
   const { page, errors, context } = await appPage({ storage: { "zad:account": session }, rpc: {
     account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] },
     my_channel: { channel: "push", telegram: false, devices: 1, notify_via: "auto" },
-    account_me: { complete: true, first_name: "سالم", family_name: "العلي", birth_date: "1990-01-01", gender: "m", nationality: "SY", phone: "+963944000111", providers: ["google"] } } });
+    account_me: { complete: true, name: "سالم العلي", providers: ["google"] } } });
   await context.route(/\/functions\/v1\/push-config/, route => route.fulfill(json({ publicKey: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U" })));
   await page.goto(`${BASE}/`, { waitUntil: "load" });
   await page.click("#zt-menu-btn");
@@ -1902,7 +1897,7 @@ test("the reminders section is folded into one line for an account without khatm
   const { page, errors, context } = await appPage({ storage: { "zad:account": session }, rpc: {
     account_pull: { now: "2026-12-01T00:00:00Z", items: [] }, account_push: { ok: true, items: [] }, khatmah_mine: [],
     my_channel: { channel: null, telegram: false, devices: 0, notify_via: "auto" },
-    account_me: { complete: true, first_name: "سالم", family_name: "العلي", birth_date: "1990-01-01", gender: "m", nationality: "SY", phone: "+963944000111", providers: ["google"] } } });
+    account_me: { complete: true, name: "سالم العلي", providers: ["google"] } } });
   await context.route(/\/functions\/v1\/push-config/, route => route.fulfill(json({ publicKey: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U" })));
   await page.goto(`${BASE}/`, { waitUntil: "load" });
   await page.click("#zt-menu-btn");

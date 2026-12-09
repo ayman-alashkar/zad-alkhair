@@ -51,7 +51,7 @@
 
 الهوية والجلسات لـSupabase Auth، والتفاصيل في `docs/architecture.md` («الحساب العام والمزامنة»).
 - **تيليغرام:** `account_tg_start` (المتصفح) و`account_tg_confirm` (البوت) و`account_tg_claim` (الوظيفة `telegram-idp`، التي تصدر رمز الهوية بمفتاح في `private.idp_keys`).
-- **الملف والبيانات:** `private.profiles` (الاسم والكنية والميلاد والجنس والجنسية والهاتف، إلزامية) و`private.account_data` (قائمة مفاتيح مغلقة في قيد `account_data_key`)، مربوطان بـ`auth.users` ويُحذفان معه.
+- **الملف والبيانات:** `private.profiles` (الاسم وحده، وهو ما يظهر في الختمات؛ وكانت فيه الكنية والميلاد والجنس والجنسية والهاتف، فحذفتها الهجرة `20261215000000_profile_name_only` مع ما حُفظ منها لأن شيئًا لم يستعملها) و`private.account_data` (قائمة مفاتيح مغلقة في قيد `account_data_key`)، مربوطان بـ`auth.users` ويُحذفان معه.
 - **دوال المتصفح** (لـ`authenticated` وحدها، والمستخدم من رمز الجلسة): `account_me` و`account_set_profile` و`account_pull` و`account_push`.
 - الاختبارات في `tests/20261203_accounts_supabase.sql` و`tests/20261203_telegram_idp.sql`. والقاعدة المحلية تحتاج جدول `auth.users` (في `ZAD_DB_PRE`).
 

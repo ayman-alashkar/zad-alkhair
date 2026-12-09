@@ -9,7 +9,6 @@ import { rpc } from "./api.mjs";
 import { deviceId } from "./identity.mjs";
 import { esc } from "./format.mjs";
 import { zkArmRootGuard } from "./bootstrap-hooks.mjs";
-import { PHONE_CODES, guessCountry, joinPhone, splitPhone } from "./phone-codes.mjs";
 import { GONE_EVENT, accountClear, SB_URL, accountDelete, accountRpc, accountSave, accountSession, TELEGRAM_PROVIDER_ID, accountLink, accountSignInWithGoogle, accountSignInWithTelegram, accountSignOut, accountToken, accountUnlink, accountUser } from "../shared/account-session.mjs";
 import { accountSyncForget, accountSyncNow, accountSyncReset } from "../shared/account-sync.mjs";
 import { holdBusy, pressFx } from "../shared/press.mjs";
@@ -194,11 +193,11 @@ async function finishGoogle(credential,nonce){
   try{ tokens=await accountSignInWithGoogle(credential,nonce); }
   catch(_){ return toast("تعذّر الدخول الآن، حاول بعد قليل"); }
   const s=await signedIn(tokens);
-  /* حساب جديد: الاسم والكنية من Google (الميلاد والجنس والهاتف لا تعطيها Google دون مراجعة خاصة). */
-  if(!s.complete&&!s.first){
+  /* حساب جديد: الاسم من Google، يُحفظ دون سؤال حين تُفتح «حسابي». */
+  if(!s.complete&&!s.name){
     const meta=(tokens.user&&tokens.user.user_metadata)||{};
-    const parts=String(meta.full_name||meta.name||"").trim().split(/\s+/);
-    accountSave(null,{first_name:meta.given_name||parts[0]||"",family_name:meta.family_name||parts.slice(1).join(" "),providers:s.providers,complete:false});
+    const name=String(meta.full_name||meta.name||[meta.given_name,meta.family_name].filter(Boolean).join(" ")).trim().replace(/\s+/g," ");
+    accountSave(null,{name,providers:s.providers,complete:false});
   }
   /* العودة من نافذة Google تترك الصفحة على الهاتف فارغة أحيانًا حتى تُحدَّث، فتُحدَّث هي: الجلسة
      محفوظة، و?account يفتح «حسابي» بعد التحميل (نموذج البيانات إن كان الحساب جديدًا). */
@@ -273,7 +272,8 @@ export async function accountQuietSignIn(idToken){
 export const ACCOUNT_EVENT="zad:account-changed";
 const accountChanged=()=>{ try{ window.dispatchEvent(new Event(ACCOUNT_EVENT)); }catch(_){ } };
 
-/* رمز تيليغرام ← جلسة Supabase ← الملف. حساب جديد (لا ملف) يُسأل بياناته، والاسم مقترح من تيليغرام. */
+/* رمز تيليغرام ← جلسة Supabase ← الملف. حساب جديد (لا ملف) يُحفظ له اسمه في تيليغرام دون سؤال،
+   ولا يُسأل اسمه إلا إن لم يكن له اسم هناك. */
 async function finish(r){
   let tokens;
   try{ tokens=await accountSignInWithTelegram(r.id_token); }
@@ -281,7 +281,7 @@ async function finish(r){
   const s=await signedIn(tokens);
   /* دخل ليكمل أمرًا في ختمة: هي تقرّر ما يلزمه بعد الدخول (البيانات لا تُطلب لمجرد إيجاد عضويته). */
   if(readyHook()) return toast("أهلًا بك");
-  if(!s.complete) return editProfile({...s,first:s.first||r.first||"",family:s.family||r.last||""},true);
+  if(!s.complete) return editProfile({...s,name:s.name||[r.first,r.last].filter(Boolean).join(" ")},true);
   toast("أهلًا بك");
   showAccount(s);
 }
@@ -311,56 +311,30 @@ async function linkGoogle(credential,nonce){
   location.replace(location.pathname+"?account"+location.hash);
 }
 
-/* بيانات الحساب: الاسم والكنية والميلاد والجنس والجنسية والهاتف، كلها إلزامية، والزر لا يعمل حتى تُملأ. */
-const today=()=>new Date().toISOString().slice(0,10);
+/* الحساب: الاسم وحده، وهو ما يظهر للمشاركين في الختمات. */
+const NAME_MAX=60;
 function profileForm(v,submit){
-  const [iso,local]=splitPhone(v.phone,guessCountry());
-  const options=PHONE_CODES.map(([c,name,code])=>`<option value="${c}"${c===iso?" selected":""}>${name} ‎+${code}</option>`).join("");
-  /* الجنسية: الدولة نفسها التي يُقدَّر منها رمز الهاتف، ما لم تُختر من قبل. */
-  const nat=v.nationality||"";
-  const nations=[...PHONE_CODES].filter((c,i,a)=>a.findIndex(x=>x[0]===c[0])===i)
-    .map(([c,name])=>`<option value="${c}"${c===nat?" selected":""}>${name}</option>`).join("");
-  const sex=(val,label)=>`<label class="zc-seg-opt"><input type="radio" name="zc-gender" value="${val}"${v.gender===val?" checked":""}><span>${label}</span></label>`;
   return `<form class="zc-form" id="zc-form" novalidate>
-      <label>الاسم<input id="zc-first" maxlength="40" autocomplete="given-name" required value="${esc(v.first||"")}"></label>
-      <label>الكنية<input id="zc-family" maxlength="40" autocomplete="family-name" required value="${esc(v.family||"")}"></label>
-      <label>تاريخ الميلاد<input id="zc-birth" type="date" min="1900-01-01" max="${today()}" autocomplete="bday" required value="${esc(v.birth||"")}"></label>
-      <div class="zc-field"><span>الجنس</span><div class="zc-seg">${sex("m","ذكر")}${sex("f","أنثى")}</div></div>
-      <label>الجنسية<select id="zc-nation" class="zc-select" required><option value=""${nat?"":" selected"} disabled>اختر</option>${nations}</select></label>
-      <div class="zc-field"><span>رقم الهاتف</span><div class="zc-phone">
-        <select id="zc-code" aria-label="رمز الدولة">${options}</select>
-        <input id="zc-phone" type="tel" inputmode="tel" autocomplete="tel-national" required value="${esc(local)}"></div></div>
-      <div class="zc-privacy">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2"/></svg>
-        <div><strong>بياناتك في أمان</strong>
-        <p>بياناتك الشخصية محفوظة ومشفّرة، ولا نشاركها مع أي جهة. نستخدمها فقط في الإحصاءات العامة لتحسين زاد الخير، وللتواصل معك بشأن بلاغاتك الفنية.</p></div>
-      </div>
+      <label>الاسم<input id="zc-name-input" maxlength="${NAME_MAX}" autocomplete="name" required value="${esc(v.name||"")}"></label>
+      <p class="zc-name-note">يظهر هذا الاسم للمشاركين معك في الختمات، ويمكنك تغييره متى شئت.</p>
       <button class="zt-btn" id="zc-save" type="submit">${submit}</button>
     </form>
     <button class="zc-cancel" id="zc-cancel" type="button">إلغاء</button>`;
 }
+const cleanName=v=>String(v||"").trim().replace(/\s+/g," ").slice(0,NAME_MAX);
 function bindProfileForm(onSubmit,focus=true){
   const form=document.getElementById("zc-form"),button=document.getElementById("zc-save");
-  const el=id=>document.getElementById(id);
-  const value=()=>{
-    const birth=el("zc-birth").value;
-    return {first:el("zc-first").value.trim(),family:el("zc-family").value.trim(),
-      birth:birth&&birth>="1900-01-01"&&birth<=today()?birth:"",
-      gender:(form.querySelector('input[name="zc-gender"]:checked')||{}).value||"",
-      nationality:el("zc-nation").value,
-      phone:joinPhone(el("zc-code").value,el("zc-phone").value)};
-  };
-  const ready=v=>!!(v.first&&v.family&&v.birth&&v.gender&&v.nationality&&v.phone);
-  const sync=()=>{ button.disabled=!ready(value()); };
-  form.oninput=sync; form.onchange=sync; sync();
+  const input=document.getElementById("zc-name-input");
+  const sync=()=>{ button.disabled=!cleanName(input.value); };
+  form.oninput=sync; sync();
   form.onsubmit=async e=>{
     e.preventDefault();
-    const v=value();
-    if(!ready(v)) return;
+    const name=cleanName(input.value);
+    if(!name) return;
     button.disabled=true;
-    try{ await onSubmit(v); }finally{ if(document.body.contains(button)) sync(); }
+    try{ await onSubmit(name); }finally{ if(document.body.contains(button)) sync(); }
   };
-  if(focus) (el("zc-first").value?el("zc-family"):el("zc-first")).focus({preventScroll:true});
+  if(focus) input.focus({preventScroll:true});
 }
 const PROVIDER_NAMES={"custom:zad-telegram":"Telegram",google:"Google",email:"البريد"};
 function showAccount(s){
@@ -368,11 +342,11 @@ function showAccount(s){
   const chips=(s.providers||[]).map(p=>`<span class="zc-chip">${p==="custom:zad-telegram"?TG_ICON:p==="google"?GOOGLE_ICON:""}${esc(PROVIDER_NAMES[p]||p)}</span>`).join("");
   show("حسابي",`<div class="zc-hero">
       <span class="zc-mark" aria-hidden="true"><img src="icons/zad-mark-reverse.svg" alt="" width="60" height="60"></span>
-      <h3 class="zc-name" id="zc-name">${esc(s.first)} ${esc(s.family)}</h3>
+      <h3 class="zc-name" id="zc-name">${esc(s.name)}</h3>
       ${chips?`<div class="zc-chips">${chips}</div>`:""}
     </div>
     <div class="zc-list">
-      ${row("zc-rename","edit","تعديل البيانات")}
+      ${row("zc-rename","edit","تعديل الاسم")}
       ${row("zc-out","out","الخروج من هذا الجهاز")}
       ${row("zc-out-all","outAll","الخروج من كل الأجهزة")}
     </div>
@@ -599,32 +573,47 @@ async function refreshAccount(s){
   if(!me) return;
   if(me.gone) return accountGone();
   const here=!!document.getElementById("zc-out");
-  if(me.first_name!==s.first||me.family_name!==s.family||String(me.providers)!==String(s.providers)
-     ||(me.birth_date||"")!==s.birth||(me.gender||"")!==s.gender||(me.nationality||"")!==s.nationality||(me.phone||"")!==s.phone||me.complete!==s.complete){
+  if((me.name||"")!==s.name||String(me.providers)!==String(s.providers)||me.complete!==s.complete){
     const next=accountSave(null,me);
     if(here) showAccount(next);
   }
 }
 
-/* تعديل البيانات، أو إكمالها لحساب أُنشئ قبل أن تصير إلزامية (first). */
-function editProfile(s,first=false,focus=true){
-  show(first?"أكمل بياناتك":"تعديل البيانات",profileForm(s,"حفظ"));
+/* يحفظ الاسم في الحساب. يعود بالجلسة المحفوظة، أو null إن تعذّر (وإن كان الحساب قد حُذف من جهاز
+   آخر يخرج منه بدل أن يبقى عالقًا). */
+async function saveName(s,name){
+  let ok=false;
+  try{ ok=await accountRpc("account_set_profile",{p_name:name}); }catch(_){ }
+  if(!ok){
+    let me=null;
+    try{ me=await accountRpc("account_me"); }catch(_){ }
+    if(me&&me.gone){ accountGone(); return false; }
+    return null;
+  }
+  return accountSave(null,{name,complete:true,providers:s.providers});
+}
+function afterSaved(saved){
+  syncDevice();
+  if(readyHook()) return;
+  showAccount(saved);
+}
+/* تعديل الاسم، أو اختياره لحساب جديد (first). الحساب الجديد الذي جاء اسمه من Google أو تيليغرام
+   يُحفظ له دون سؤال، ولا يُعرض النموذج إلا إن لم يكن له اسم أو تعذّر الحفظ. */
+async function editProfile(s,first=false,focus=true){
+  const known=cleanName(s.name);
+  if(first&&known){
+    const saved=await saveName(s,known);
+    if(saved===false) return;
+    if(saved) return afterSaved(saved);
+  }
+  show(first?"اسمك في الختمات":"تعديل الاسم",profileForm({name:known},"حفظ"));
   on("zc-cancel",()=>first?zcClose():showAccount(s));
-  bindProfileForm(async v=>{
-    let ok=false;
-    try{ ok=await accountRpc("account_set_profile",{p_first:v.first,p_family:v.family,p_birth:v.birth,p_gender:v.gender,p_nationality:v.nationality,p_phone:v.phone}); }catch(_){ }
-    if(!ok){
-      /* قد يكون الحساب حُذف من جهاز آخر: يخرج منه بدل أن يبقى عالقًا في البيانات. */
-      let me=null;
-      try{ me=await accountRpc("account_me"); }catch(_){ }
-      if(me&&me.gone) return accountGone();
-      return toast("تعذّر الحفظ الآن");
-    }
-    const saved=accountSave(null,{first_name:v.first,family_name:v.family,birth_date:v.birth,gender:v.gender,nationality:v.nationality,phone:v.phone,complete:true,providers:s.providers});
+  bindProfileForm(async name=>{
+    const saved=await saveName(s,name);
+    if(saved===false) return;
+    if(!saved) return toast("تعذّر الحفظ الآن");
     toast("حُفظ");
-    syncDevice();
-    if(readyHook()) return;
-    showAccount(saved);
+    afterSaved(saved);
   },focus);
 }
 

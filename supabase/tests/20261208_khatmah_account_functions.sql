@@ -12,11 +12,8 @@ begin
   insert into auth.users (id) values (uo), (ua), (ub), (un), (uf);
   insert into auth.identities (user_id, provider, provider_id, identity_data) values
     (uo, 'custom:zad-telegram', '661001', '{}'), (ub, 'custom:zad-telegram', '661003', '{}'), (uf, 'custom:zad-telegram', '661005', '{}');
-  insert into private.profiles (user_id, first_name, family_name, birth_date, gender, nationality, phone) values
-    (uo, 'أيمن', 'أ', '1990-01-01', 'm', 'SY', '+963944000401'),
-    (ua, 'هالة', 'ب', '1990-01-01', 'f', 'SY', '+963944000402'),
-    (ub, 'سامر', 'ج', '1990-01-01', 'm', 'SY', '+963944000403'),
-    (un, 'نور', 'د', '1990-01-01', 'f', 'SY', '+963944000404');
+  insert into private.profiles (user_id, name) values
+    (uo, 'أيمن أ'), (ua, 'هالة ب'), (ub, 'سامر ج'), (un, 'نور د');
   insert into private.push_subscriptions (user_id, endpoint, p256dh, auth) values (ua, 'https://push.example/a', 'k', 'a');
 
   -- الزائر: لا ينشئ ولا ينضم، ويشاهد
@@ -107,11 +104,11 @@ begin
 
   -- الاسم داخل الختمة: يبقى إن تغيّر اسم الحساب، والفارغ يعيده
   if public.khatmah_rename(kc, ma, '  أم أحمد ')->>'name' is distinct from 'أم أحمد' then raise exception 'FAIL: rename self'; end if;
-  update private.profiles set first_name = 'هلا' where user_id = ua;
+  update private.profiles set name = 'هلا ب' where user_id = ua;
   if (select name from public.members where khatmah_id = k and mid = ma) is distinct from 'أم أحمد' then raise exception 'FAIL: custom name kept'; end if;
   if (public.khatmah_view(kc)->'me'->>'nameCustom')::boolean is not true then raise exception 'FAIL: nameCustom'; end if;
   if public.khatmah_rename(kc, ma, '')->>'name' is distinct from 'هلا ب' then raise exception 'FAIL: reset name'; end if;
-  update private.profiles set first_name = 'هالة' where user_id = ua;
+  update private.profiles set name = 'هالة ب' where user_id = ua;
   if (select name from public.members where khatmah_id = k and mid = ma) is distinct from 'هالة ب' then raise exception 'FAIL: follows account again'; end if;
   if public.khatmah_rename(kc, mb, 'غيره')->>'error' is distinct from 'not_allowed' then raise exception 'FAIL: renamed another member'; end if;
 

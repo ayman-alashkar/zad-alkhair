@@ -9,10 +9,10 @@ begin
   insert into auth.users (id) values (ut), (up), (un);
   insert into auth.identities (user_id, provider, provider_id, identity_data)
     values (ut, 'custom:zad-telegram', '555001', '{}'), (up, 'custom:zad-telegram', '555002', '{}');
-  insert into private.profiles (user_id, first_name, family_name, birth_date, gender, nationality, phone, notify_via, time_zone) values
-    (ut, 'تيم', 'أ', '1990-01-01', 'm', 'SY', '+963944000301', 'auto', 'Asia/Tokyo'),
-    (up, 'بشر', 'ب', '1990-01-01', 'm', 'SY', '+963944000302', 'push', 'America/New_York'),
-    (un, 'نور', 'ج', '1990-01-01', 'f', 'SY', '+963944000303', 'auto', null);
+  insert into private.profiles (user_id, name, notify_via, time_zone) values
+    (ut, 'تيم أ', 'auto', 'Asia/Tokyo'),
+    (up, 'بشر ب', 'push', 'America/New_York'),
+    (un, 'نور ج', 'auto', null);
   insert into private.push_subscriptions (user_id, endpoint, p256dh, auth) values (up, 'https://push.example/p', 'k', 'a');
 
   -- الختمة: تذكيرها الآن بتوقيت طوكيو (حساب تيم)
