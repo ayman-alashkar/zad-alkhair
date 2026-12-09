@@ -92,8 +92,17 @@ export async function resumePlayback(){
   if(await tayassurRetryPending())return;
   if(playback.queueActive&&audio.ended&&atSurahEnd()&&!nextSurahRef()){await playQueueEntry(0);return}
   if(playback.activeSegment&&audio.currentTime>=playback.activeSegment.end-.08)await playCurrent(false);
-  else if(loadedAudioMatchesPlay()&&!audio.ended)await audio.play();
+  else if(loadedAudioMatchesPlay()&&!audio.ended&&!audio.error){
+    try{await audio.play()}catch(_){await reloadAtPosition()}
+  }else if(audio.error&&audio.dataset.source)await reloadAtPosition();
   else await playCurrent(false);
+}
+/* الملف الذي انقطع بخطأ لا يعود بـ play(): يُحمَّل من جديد ويُستأنف من الموضع نفسه. */
+function reloadAtPosition(){
+  const at=Number(audio.currentTime)||0;
+  delete audio.dataset.source;
+  playback.resumeAt=at>0?{ref:playbackSourceRef(audio.dataset.playMode),at}:0;
+  return playCurrent(false);
 }
 export function syncPlaybackSelectionInBackground(requestId){
   Promise.resolve(syncPlaybackSelection(requestId)).catch(err=>console.error("selection sync",err));
@@ -158,11 +167,21 @@ export function advanceTimedSegmentWithoutPause(){
   return true;
 }
 
+/* موضع الاستئناف بعد انقطاع، إن كان للسورة نفسها وداخل المقطع الحالي (وإلا يبدأ المقطع من أوله).
+   يُستعمل مرة واحدة. */
+function takeResumeAt(start,end){
+  const r=playback.resumeAt;playback.resumeAt=0;
+  if(!r||r.ref!==playbackSourceRef(audio.dataset.playMode))return null;
+  return r.at>start&&r.at<end?r.at:null;
+}
 export function handleAudioFailure(error,requestId){
   if(!playback.playbackWanted||requestId!==playback.playbackRequestId)return;
   const key=`${playback.reciter.id}:${playback.play.surah}:${playback.play.current}`;
   if(key!==playback.audioRetryKey){playback.audioRetryKey=key;playback.audioRetryCount=0}
-  const retryable=navigator.onLine&&error?.name!=="NotAllowedError"&&error?.name!=="NotSupportedError";
+  /* بعد تشغيل متصل نصف دقيقة يُعدّ الانقطاع التالي جديدًا، فلا تنفد المحاولات في استماع طويل. */
+  if(Date.now()-(playback.lastPlayingAt||0)>30000)playback.audioRetryCount=0;
+  /* دون اتصال يُعاد أيضًا: الملف المحفوظ يُحمَّل من جديد، وغير المحفوظ يفشل فورًا فتظهر الرسالة. */
+  const retryable=error?.name!=="NotAllowedError"&&error?.name!=="NotSupportedError";
   if(retryable&&playback.audioRetryCount<2){
     if(playback.audioRetryTimer)return;
     const delay=1000*(++playback.audioRetryCount);
@@ -170,7 +189,7 @@ export function handleAudioFailure(error,requestId){
     playback.audioRetryTimer=setTimeout(()=>{
       playback.audioRetryTimer=null;
       if(requestId!==playback.playbackRequestId||checkSleepTimer())return;
-      delete audio.dataset.source;playCurrent(false);
+      reloadAtPosition();
     },delay);
   }else{
     showToast(error?.name==="NotAllowedError"?"اضغط تشغيل لمتابعة التلاوة":navigator.onLine?"تعذّر تحميل التلاوة. اضغط تشغيل للمحاولة مجدداً":AUDIO_OFFLINE_UNAVAILABLE);
@@ -197,7 +216,7 @@ export async function playCurrent(expand=false){
         audio.src=src;audio.dataset.source=src;audio.preload="auto";audio.load();
         await mediaReady();if(requestId!==playback.playbackRequestId)return;
       }
-      audio.currentTime=0;audio.playbackRate=playback.play.speed;
+      audio.currentTime=takeResumeAt(0,Infinity)||0;audio.playbackRate=playback.play.speed;
       if(checkSleepTimer()||requestId!==playback.playbackRequestId)return;
       await audio.play();if(requestId===playback.playbackRequestId){syncPlay();primeNextTimedSurah()}return;
     }
@@ -277,7 +296,7 @@ export async function playCurrent(expand=false){
         clearSurahBasmalaPrelude();
       }else{
         playback.pendingSurahBasmala=false;
-        audio.currentTime=playback.activeSegment.start;
+        audio.currentTime=takeResumeAt(playback.activeSegment.start,playback.activeSegment.end)??playback.activeSegment.start;
       }
 
       audio.playbackRate=playback.play.speed;

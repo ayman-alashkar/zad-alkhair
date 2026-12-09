@@ -451,8 +451,11 @@ async function rangedResponse(response,rangeHeader){
   if(!rangeHeader||response.type==="opaque")return response;
   const match=/bytes=(\d*)-(\d*)/i.exec(rangeHeader);
   if(!match)return response;
-  const buffer=await response.arrayBuffer();
-  const size=buffer.byteLength;
+  /* Blob لا arrayBuffer: الملف المحفوظ يبقى على القرص ويُقتطع منه الجزء المطلوب. المتصفح يطلب ملف
+     السورة أجزاءً كثيرة، وقراءته كاملًا في الذاكرة لكل جزء (البقرة عشرات الميغابايتات) كانت تُثقل
+     الهاتف والشاشة مطفأة حتى يُنهي النظام العامل، فينقطع التشغيل بخطأ. */
+  const blob=await response.blob();
+  const size=blob.size;
   let start=match[1]?Number(match[1]):0;
   let end=match[2]?Number(match[2]):size-1;
   if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||start>=size||end<start){
@@ -463,7 +466,7 @@ async function rangedResponse(response,rangeHeader){
   headers.set("Accept-Ranges","bytes");
   headers.set("Content-Range",`bytes ${start}-${end}/${size}`);
   headers.set("Content-Length",String(end-start+1));
-  return new Response(buffer.slice(start,end+1),{status:206,statusText:"Partial Content",headers});
+  return new Response(blob.slice(start,end+1),{status:206,statusText:"Partial Content",headers});
 }
 /* تلاوة من الإنترنت لا تمرّ بهذا العامل: يأخذها المتصفح من الشبكة مباشرة، فيعيد وصل ما انقطع منها بنفسه.
    فالعامل يُوقَف ويُستبدل متى شاء النظام (الشاشة مطفأة، أو نسخة جديدة)، ولو مرّت التلاوة به انقطعت معه
