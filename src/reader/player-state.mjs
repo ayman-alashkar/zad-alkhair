@@ -23,6 +23,8 @@ export const playback = {
   audioRetryTimer: null,
   audioRetryKey: "",
   audioRetryCount: 0,
+  resumeAt: 0,
+  lastPlayingAt: 0,
 
   /* ما يُهيَّأ مسبقًا للآية أو السورة التالية، والبسملة قبل السورة */
   primedEveryAyahSrc: "",

@@ -194,9 +194,11 @@ export function initTransportControls(){
   audio.addEventListener("loadedmetadata",()=>paintAudioProgress());
   audio.addEventListener("durationchange",()=>{paintAudioProgress();updateMediaSessionPosition(true)});
   audio.onplay=()=>{if(!checkSleepTimer())syncPlay()};
+  audio.addEventListener("playing",()=>{playback.lastPlayingAt=Date.now()});
   audio.onpause=syncPlay;
   audio.addEventListener("error",()=>{
-    if(audio.error?.code===2&&document.body.classList.contains("player-on"))handleAudioFailure(new Error("audio network"),playback.playbackRequestId);
+    /* ٢ انقطاع التحميل، ٣ تعذّر فك جزء منه: كلاهما يُعاد تحميله من الموضع نفسه. */
+    if((audio.error?.code===2||audio.error?.code===3)&&document.body.classList.contains("player-on"))handleAudioFailure(new Error("audio network"),playback.playbackRequestId);
   });
   installMediaSession();
   audio.onended=async()=>{

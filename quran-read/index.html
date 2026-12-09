@@ -5579,6 +5579,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     audioRetryTimer: null,
     audioRetryKey: "",
     audioRetryCount: 0,
+    resumeAt: 0,
+    lastPlayingAt: 0,
     /* ما يُهيَّأ مسبقًا للآية أو السورة التالية، والبسملة قبل السورة */
     primedEveryAyahSrc: "",
     primedTimedSurahSrc: "",
@@ -7153,9 +7155,12 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     audio.onplay = () => {
       if (!checkSleepTimer()) syncPlay();
     };
+    audio.addEventListener("playing", () => {
+      playback.lastPlayingAt = Date.now();
+    });
     audio.onpause = syncPlay;
     audio.addEventListener("error", () => {
-      if (audio.error?.code === 2 && document.body.classList.contains("player-on")) handleAudioFailure(new Error("audio network"), playback.playbackRequestId);
+      if ((audio.error?.code === 2 || audio.error?.code === 3) && document.body.classList.contains("player-on")) handleAudioFailure(new Error("audio network"), playback.playbackRequestId);
     });
     installMediaSession();
     audio.onended = async () => {
@@ -9015,8 +9020,20 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       return;
     }
     if (playback.activeSegment && audio.currentTime >= playback.activeSegment.end - 0.08) await playCurrent(false);
-    else if (loadedAudioMatchesPlay() && !audio.ended) await audio.play();
+    else if (loadedAudioMatchesPlay() && !audio.ended && !audio.error) {
+      try {
+        await audio.play();
+      } catch (_) {
+        await reloadAtPosition();
+      }
+    } else if (audio.error && audio.dataset.source) await reloadAtPosition();
     else await playCurrent(false);
+  }
+  function reloadAtPosition() {
+    const at = Number(audio.currentTime) || 0;
+    delete audio.dataset.source;
+    playback.resumeAt = at > 0 ? { ref: playbackSourceRef(audio.dataset.playMode), at } : 0;
+    return playCurrent(false);
   }
   function syncPlaybackSelectionInBackground(requestId) {
     Promise.resolve(syncPlaybackSelection(requestId)).catch((err) => console.error("selection sync", err));
@@ -9086,6 +9103,12 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     syncPlaybackSelectionInBackground(requestId);
     return true;
   }
+  function takeResumeAt(start, end) {
+    const r = playback.resumeAt;
+    playback.resumeAt = 0;
+    if (!r || r.ref !== playbackSourceRef(audio.dataset.playMode)) return null;
+    return r.at > start && r.at < end ? r.at : null;
+  }
   function handleAudioFailure(error, requestId) {
     if (!playback.playbackWanted || requestId !== playback.playbackRequestId) return;
     const key = `${playback.reciter.id}:${playback.play.surah}:${playback.play.current}`;
@@ -9093,7 +9116,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       playback.audioRetryKey = key;
       playback.audioRetryCount = 0;
     }
-    const retryable = navigator.onLine && error?.name !== "NotAllowedError" && error?.name !== "NotSupportedError";
+    if (Date.now() - (playback.lastPlayingAt || 0) > 3e4) playback.audioRetryCount = 0;
+    const retryable = error?.name !== "NotAllowedError" && error?.name !== "NotSupportedError";
     if (retryable && playback.audioRetryCount < 2) {
       if (playback.audioRetryTimer) return;
       const delay = 1e3 * ++playback.audioRetryCount;
@@ -9101,8 +9125,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       playback.audioRetryTimer = setTimeout(() => {
         playback.audioRetryTimer = null;
         if (requestId !== playback.playbackRequestId || checkSleepTimer()) return;
-        delete audio.dataset.source;
-        playCurrent(false);
+        reloadAtPosition();
       }, delay);
     } else {
       showToast(error?.name === "NotAllowedError" ? "اضغط تشغيل لمتابعة التلاوة" : navigator.onLine ? "تعذّر تحميل التلاوة. اضغط تشغيل للمحاولة مجدداً" : AUDIO_OFFLINE_UNAVAILABLE);
@@ -9137,7 +9160,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
           await mediaReady();
           if (requestId !== playback.playbackRequestId) return;
         }
-        audio.currentTime = 0;
+        audio.currentTime = takeResumeAt(0, Infinity) || 0;
         audio.playbackRate = playback.play.speed;
         if (checkSleepTimer() || requestId !== playback.playbackRequestId) return;
         await audio.play();
@@ -9225,7 +9248,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
           clearSurahBasmalaPrelude();
         } else {
           playback.pendingSurahBasmala = false;
-          audio.currentTime = playback.activeSegment.start;
+          audio.currentTime = takeResumeAt(playback.activeSegment.start, playback.activeSegment.end) ?? playback.activeSegment.start;
         }
         audio.playbackRate = playback.play.speed;
         if (checkSleepTimer() || requestId !== playback.playbackRequestId) return;
