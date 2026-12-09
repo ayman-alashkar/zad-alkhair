@@ -27,6 +27,7 @@ function private.start_round(p_khatmah uuid, p_end date, p_request text) f559ee5
 function private.sync_member_names() 2ab50224883958a89c9c9ea9c28d1017
 function private.telegram_chat_of(p_uid uuid) 35c09d652535d97e24c9a81538157a9d
 function private.telegram_chats(p_khatmah uuid) a9bf425a810d6aa35a0cffdcdbc2754a
+function private.usage_between(p_from date, p_to date) 4e3c0fe288ada8994bfb8165ace735e6
 function private.usage_feature_cap(k text) 670fc1903379e30996b22d20d5cf2b72
 function private.usage_merge_features(a jsonb, b jsonb) 9e0dd40d9069c9adcdfc59630a07fd77
 function private.valid_end_date(p_end date) de64ac0f4feed2350e745adddd221f5a

@@ -14,7 +14,7 @@ function usageEnv({search="",now=Date.parse("2026-11-11T10:00:00Z"),fetchStatus=
     Date:FakeDate,JSON,Math,Number,String,Object,URLSearchParams,Uint8Array,Promise,
     crypto:{randomUUID:()=>"0b8f2c1e-1111-4222-8333-444455556666"},
     localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)},
-    location:{search},
+    location:{search,hostname:"zad-alkhair.net"},
     navigator:{userAgent,webdriver,onLine:true,platform:"Linux armv8l",maxTouchPoints:5,
       ...(persisted===undefined?{}:{storage:{persisted:async()=>persisted}})},
     document:{hidden:false,addEventListener:(t,f)=>(listeners[t]=listeners[t]||[]).push(f)},
