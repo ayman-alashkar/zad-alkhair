@@ -11,7 +11,10 @@ const TELEGRAM_PROVIDER="custom:zad-telegram";
 export function accountSession(){
   try{
     const s=JSON.parse(localStorage.getItem(ACCOUNT_KEY)||"null");
-    return s&&typeof s.refresh_token==="string"&&typeof s.access_token==="string"&&s.user_id?s:null;
+    if(!(s&&typeof s.refresh_token==="string"&&typeof s.access_token==="string"&&s.user_id)) return null;
+    /* جلسة حُفظت قبل أن يصير الاسم حقلًا واحدًا: الاسم والكنية معًا، حتى يأتي ملف الخادم. */
+    if(typeof s.name!=="string") s.name=[s.first,s.family].filter(Boolean).join(" ");
+    return s;
   }catch(_){ return null; }
 }
 /* tokens: جواب Supabase (access_token وrefresh_token وexpires_at وuser) أو null لإبقاء الحالية.
@@ -27,8 +30,8 @@ export function accountSave(tokens,me){
     try{ localStorage.setItem("zad:legacy-account","1"); }catch(_){ }
   }
   if(me){
-    Object.assign(s,{first:me.first_name||"",family:me.family_name||"",providers:me.providers||[],
-      birth:me.birth_date||"",gender:me.gender||"",nationality:me.nationality||"",phone:me.phone||"",complete:me.complete===true});
+    for(const k of ["first","family","birth","gender","nationality","phone"]) delete s[k];
+    Object.assign(s,{name:me.name||"",providers:me.providers||[],complete:me.complete===true});
   }
   try{ localStorage.setItem(ACCOUNT_KEY,JSON.stringify(s)); }catch(_){ }
   return s;
