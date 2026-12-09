@@ -18,6 +18,8 @@
     "test:browser": "node --test tests/browser/*.test.mjs"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "@tilawa/core": "^2.1.0",
+    "esbuild": "0.28.2",
+    "onnxruntime-web": "^1.31.1"
   }
 }

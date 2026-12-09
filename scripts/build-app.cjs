@@ -35,13 +35,30 @@ function appSources(dir) {
 /* esbuild يضمّ إلى الملف الموحّد ما يستورده من وحدات (import)، في دالة مغلقة (iife): لا يبقى منه
    اسم عام على الصفحة. لا تحويل للصياغة ولا تصغير؛ يعيد esbuild تنسيق الشيفرة ويحذف التعليقات،
    فالمصدر الذي يُعدَّل هو src/. */
+
+/* حزمة محرك التسميع (Tilawa v2): تُبنى كملف ESM مستقل وتُحمَّل كسولًا عند الضغط على «تسميع» فقط. */
+let tasmeeEngineCache = null;
+function buildTasmeeEngine() {
+  if (tasmeeEngineCache) return tasmeeEngineCache;
+  const entry = path.join(root, "src/reader/tasmee/engine.mjs");
+  const result = esbuild.buildSync({
+    entryPoints: [entry],
+    bundle: true, format: "esm", target: "es2022", charset: "utf8",
+    minify: true, legalComments: "none", write: false, logLevel: "silent",
+  });
+  const code = result.outputFiles[0].text;
+  const version = createHash("sha256").update(code).digest("hex").slice(0, 12);
+  tasmeeEngineCache = { code, version };
+  return tasmeeEngineCache;
+}
+
 function bundle(dir, source) {
   const result = esbuild.buildSync({
     stdin: { contents: source, resolveDir: dir, sourcefile: "app.js", loader: "js" },
     bundle: true, format: "iife", target: "esnext", charset: "utf8",
     legalComments: "inline", write: false, logLevel: "silent",
     /* نسخة المصحف (بصمة بياناته وخطوطه) تحل محل __MUSHAF_VERSION__ في src/reader/reader-config.mjs. */
-    define: { __MUSHAF_VERSION__: JSON.stringify(mushafVersion()) },
+    define: { __MUSHAF_VERSION__: JSON.stringify(mushafVersion()), __TASMEE_ENGINE_VERSION__: JSON.stringify(buildTasmeeEngine().version) },
   });
   return result.outputFiles[0].text;
 }
@@ -92,6 +109,7 @@ for (const name of ["home", "reader"]) {
   const assets = "/quran/runtime/reader";
   write("quran/runtime/reader.css", css);
   write("quran/runtime/reader.js", js);
+  write("quran/runtime/tasmee-engine.mjs", buildTasmeeEngine().code);
   const directTemplate = template
     .replace(`<style>${cssMarker}</style>`, `<link rel="stylesheet" href="${assets}.css?v=${version}">`)
     .replace(`<script>${jsMarker}</script>`, `<script src="${assets}.js?v=${version}"></script>`);

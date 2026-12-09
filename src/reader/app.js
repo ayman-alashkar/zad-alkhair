@@ -71,6 +71,7 @@ import { initAppearance } from "./appearance.mjs";
 import { initOffline } from "./offline.mjs";
 import { initBootstrap } from "./bootstrap.mjs";
 import { initAccountSync } from "../shared/account-sync.mjs";
+import { initTasmee } from "./tasmee/index.mjs";
 
 initState();
 initMushaf();
@@ -88,3 +89,4 @@ initAppearance();
 initOffline();
 initBootstrap();
 initAccountSync();
+initTasmee();
