@@ -1,6 +1,6 @@
 /* ============================================================
    telegram-webhook — تستقبل ما يرسله المستخدمون للبوت
-   وظيفتها الأساسية: ربط محادثة تلغرام بالمشارك عند /start
+   الدخول إلى الحساب، ورسائل الختمة، وضبط وصف البوت
    ============================================================ */
 
 import { codeFromUrl, navRows, readerLink, type TelegramButton } from "../_shared/links.ts";
@@ -140,7 +140,24 @@ async function publish(r: SharePublication) {
 
 const ok = () => new Response("ok", { status: 200 });
 
-const WELCOME = `🕌 <b>زاد الخير</b>\n\nأهلًا بك. أنا أذكّرك يوميًا بوردك من الختمة الجماعية.\n\nلتفعيل التذكير، افتح التطبيق واضغط زر «فعّل التذكير» فيه، فيعود بك إلى هنا مباشرة.`;
+const WELCOME = `🕌 <b>زاد الخير</b>\n\nأهلًا بك.\n\nبهذا البوت تدخل إلى حسابك في زاد الخير، ويصلك عن طريقه، إن اخترت ذلك، تذكير وردك في الختمات الجماعية، ورسائل مشرفيها وأخبارها.\n\nللبدء: افتح زاد الخير، ثم من «المزيد» اختر «حسابي»، واضغط «ادخل عبر تيليغرام». وإن كان لك حساب فاربط تيليغرام به من «طرق الدخول».`;
+
+/* وصف البوت في تيليغرام (قبل «ستارت»، وفي صفحته) محفوظ هنا مع بقية نصوصه: يُقارن بما في تيليغرام
+   مرة عند أول طلب بعد كل تشغيل للدالة، ويُحدَّث إن اختلف. فلا يُضبط يدويًا من BotFather. */
+export const BOT_DESCRIPTION = "بوت زاد الخير: الدخول إلى حسابك، وتذكير وردك في الختمات الجماعية، ورسائل مشرفيها وأخبارها.";
+export const BOT_SHORT_DESCRIPTION = "الدخول إلى زاد الخير، وتذكير الختمات الجماعية.";
+let profileSynced = false;
+async function syncBotProfile() {
+  const pairs: [string, string, string][] = [
+    ["getMyDescription", "setMyDescription", BOT_DESCRIPTION],
+    ["getMyShortDescription", "setMyShortDescription", BOT_SHORT_DESCRIPTION],
+  ];
+  for (const [get, set, text] of pairs) {
+    const now = await telegram(get, {}).then((r) => r.json()).catch(() => null);
+    const key = set === "setMyDescription" ? "description" : "short_description";
+    if (now?.ok && now.result?.[key] !== text) await telegram(set, { [key]: text });
+  }
+}
 
 Deno.serve(async (req) => {
   if (!HOOK_SECRET ||
@@ -148,6 +165,12 @@ Deno.serve(async (req) => {
     return new Response("forbidden", { status: 403 });
   }
   if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
+
+  if (!profileSynced) {
+    profileSynced = true;
+    const job = syncBotProfile().catch(() => { profileSynced = false; });
+    (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(job);
+  }
 
   let update: TelegramUpdate;
   try { update = await req.json(); } catch { return ok(); }
@@ -308,7 +331,7 @@ Deno.serve(async (req) => {
 `🕌 <b>زاد الخير</b>\n\nلقد فعّلت تذكيرك مسبقًا يا ${esc(st.name)}، وهو يعمل الآن، فلا حاجة لإعادة التفعيل.`, linkTo(st.code));
         } else {
           await send(chat,
-`انتهت صلاحية رابط التفعيل أو استُخدم من قبل.\n\nارجع إلى التطبيق واضغط «فعّل التذكير» من جديد.`, readerLink());
+`انتهت صلاحية هذا الرابط أو استُخدم من قبل.\n\nارجع إلى زاد الخير وابدأ من جديد.`, readerLink());
         }
       }
     } catch {
@@ -319,7 +342,7 @@ Deno.serve(async (req) => {
 
   if (text === "/stop" || text === "إيقاف") {
     await send(chat,
-`🕌 <b>زاد الخير</b>\n\nالتذكير جزء من المشاركة في الختمة، فلا يُوقف من هنا.\n\nفإن كنت لا تريده، فأخبر منظّم الختمة ليأذن لك بالدخول بلا تذكير.\nوإن كنت تريد الخروج من الختمة كلها، فاطلب منه حذف اسمك.`, readerLink());
+`🕌 <b>زاد الخير</b>\n\nيصلك التذكير هنا لأنك اخترت تيليغرام. لتغيير ذلك افتح زاد الخير، ثم من «المزيد» اختر «حسابي»، واختر «إشعارات التطبيق» في «التذكيرات».`, readerLink());
     return ok();
   }
 
