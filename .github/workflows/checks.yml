@@ -22,6 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, webkit]
+        # كل محرك على مهمتين تعملان معًا، كل منهما نصف الاختبارات، فينتهي الفحص في نصف الوقت
+        shard: ['1/2', '2/2']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,6 +34,7 @@ jobs:
       - run: npm run test:browser
         env:
           ZAD_BROWSER: ${{ matrix.engine }}
+          ZAD_SHARD: ${{ matrix.shard }}
   database:
     runs-on: ubuntu-latest
     services:

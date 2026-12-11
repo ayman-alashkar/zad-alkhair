@@ -4,13 +4,21 @@
 
    التشغيل: npm run test:browser (Chromium) أو ZAD_BROWSER=webkit npm run test:browser.
    على جهاز فيه Chrome: CHROME_PATH=/usr/bin/google-chrome npm run test:browser */
-import test from "node:test";
+import nodeTest from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { chromium, webkit } from "playwright";
+
+/* ZAD_SHARD=k/n يشغّل اختبار كل n بدءًا من k، فتتوزع الاختبارات على n من مهام CI تعمل معًا.
+   الاختبارات مستقلة (لكل منها سياق متصفح جديد)، والتوزيع بالترتيب لا يتغير بين تشغيل وآخر. */
+const [SHARD, SHARDS] = (process.env.ZAD_SHARD || "1/1").split("/").map(Number);
+let testIndex = 0;
+const test = (...args) => { if (testIndex++ % SHARDS === SHARD - 1) nodeTest(...args); };
+test.before = nodeTest.before;
+test.after = nodeTest.after;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PORT = 4391;
