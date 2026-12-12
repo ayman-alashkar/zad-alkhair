@@ -22,6 +22,10 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
 .zc-body p{margin:0;font-size:15px;line-height:1.95}
 .zc-body p.tafsir{font-family:Amiri,serif;font-size:19px;line-height:2.05}
 .zc-body .ref{margin:8px 0 0}
+.zc-loading{padding:14px 2px 6px}
+.zc-loading i{display:block;height:13px;border-radius:7px;margin:0 0 14px;background:var(--ui-surface-3);animation:zc-pulse 1.1s ease-in-out infinite alternate}
+.zc-loading i:nth-child(2){width:92%}.zc-loading i:nth-child(3){width:78%}.zc-loading i:nth-child(4){width:55%}
+@keyframes zc-pulse{from{opacity:.45}to{opacity:1}}
 .zc-none{color:var(--ui-muted);text-align:center;padding:18px 0;font-size:13.5px}
 .zc-note{font-size:11.5px;color:var(--ui-muted)}
 .zc-hint{background:color-mix(in srgb,var(--ui-gold) 18%,transparent);color:var(--ui-text);border-radius:12px;padding:8px 12px;font-size:12px;margin:8px 0 4px}
@@ -71,7 +75,7 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
 .zc-occ .zc-rep,.zc-grp .zc-rep,.zc-counts .zc-rep{align-self:flex-start}
 .zc-rep.sent{background:var(--ui-accent);color:#FFF9EA}
 .zc-repform{display:flex;flex-direction:column;gap:6px;margin-top:6px;font-size:12.5px;color:var(--ui-text)}.zc-repform textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;border:1px solid var(--ui-line);border-radius:12px;padding:8px;font:inherit;background:var(--ui-surface-2);color:inherit}.zc-repform button{align-self:flex-start;min-height:40px;border:0;border-radius:12px;background:var(--ui-accent);color:#FFF9EA;padding:0 16px;font:inherit}.zc-repdone{font-size:12.5px;color:var(--ui-accent);margin-top:4px}
-@media (prefers-reduced-motion:reduce){.zc-sheet,.zc-backdrop{transition:none}}
+@media (prefers-reduced-motion:reduce){.zc-sheet,.zc-backdrop{transition:none}.zc-loading i{animation:none}}
 `;
 let done = false;
 export function injectStyles() {

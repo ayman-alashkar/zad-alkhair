@@ -518,6 +518,33 @@ html[data-theme="dark"] .apply{background:linear-gradient(145deg,#164A41,#0A302A
   font-size:10px;opacity:0;pointer-events:none;transition:.18s;white-space:nowrap
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.has-act{pointer-events:auto;display:flex;align-items:center;gap:10px;font-size:12px;padding:5px 6px 5px 14px}
+.toast-act{border:0;border-radius:999px;background:color-mix(in srgb,var(--gold) 26%,transparent);color:inherit;font:600 12px Alexandria,system-ui,sans-serif;padding:6px 12px;min-height:30px}
+/* «الرجوع إلى موضع القراءة» بعد القفزة (reading-tools.mjs): لسان على الحافة اليسرى يمتد منه الزر،
+   وينطوي الزر بعد ثوانٍ فيبقى اللسان. يعلو فوق أدوات القراءة وتنبيه التنزيل حين يظهران. */
+.zk-return{position:fixed;z-index:36;left:0;bottom:calc(46px + env(safe-area-inset-bottom));
+  display:flex;align-items:center;direction:ltr;transition:bottom .18s,opacity .2s,transform .28s cubic-bezier(.2,.8,.2,1)}
+.zk-return:not(.show){opacity:0;pointer-events:none;transform:translateX(-40px)}
+body:not(.hidden-tools) .zk-return{bottom:calc(var(--reader-bottom-h,112px) + 10px)}
+/* تنبيه التنزيل (op-notice) فوق الأدوات: الزر فوقه، فلا يختفي تحته. */
+body:has(.op-notice) .zk-return{bottom:calc(162px + env(safe-area-inset-bottom))}
+.zk-return button{border:0;font:inherit;cursor:pointer}
+.zk-return-tab{flex:none;width:30px;height:38px;border-radius:0 999px 999px 0;padding:0 3px 0 0;display:grid;place-items:center;
+  background:var(--ui-accent);color:#FFF9EA;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.zk-return-tab svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s}
+.zk-return.open .zk-return-tab svg{transform:rotate(180deg)}
+.zk-return-more{display:flex;align-items:center;gap:8px;overflow:hidden;max-width:0;opacity:0;padding:6px 0;
+  transition:max-width .34s cubic-bezier(.2,.8,.2,1),opacity .22s,padding .34s}
+.zk-return.open .zk-return-more{max-width:320px;opacity:1;padding:6px 8px}
+.zk-return-go{direction:rtl;display:flex;align-items:center;gap:8px;min-height:36px;padding:0 6px 0 14px;border-radius:999px;
+  background:var(--ui-surface);border:1.5px solid var(--ui-accent)!important;color:var(--ui-accent);
+  font:500 12.5px Alexandria,system-ui,sans-serif;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.zk-return-go b{min-width:26px;height:24px;padding:0 6px;border-radius:7px;display:grid;place-items:center;
+  background:var(--ui-accent-soft);font:600 12px Alexandria,system-ui,sans-serif}
+.zk-return-x{flex:none;width:34px;height:34px;border-radius:999px;display:grid;place-items:center;
+  background:var(--ui-surface);color:var(--ui-muted);box-shadow:0 3px 10px rgba(0,0,0,.12)}
+.zk-return-x svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+@media (prefers-reduced-motion:reduce){.zk-return,.zk-return-more,.zk-return-tab svg{transition:none}}
 .notice{
   position:fixed;z-index:65;left:50%;top:50%;transform:translate(-50%,-35%);
   background:#202020;color:white;border-radius:17px;padding:12px 17px;

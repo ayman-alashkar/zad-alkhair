@@ -559,6 +559,33 @@ html[data-theme="dark"] .apply{background:linear-gradient(145deg,#164A41,#0A302A
   font-size:10px;opacity:0;pointer-events:none;transition:.18s;white-space:nowrap
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.has-act{pointer-events:auto;display:flex;align-items:center;gap:10px;font-size:12px;padding:5px 6px 5px 14px}
+.toast-act{border:0;border-radius:999px;background:color-mix(in srgb,var(--gold) 26%,transparent);color:inherit;font:600 12px Alexandria,system-ui,sans-serif;padding:6px 12px;min-height:30px}
+/* «الرجوع إلى موضع القراءة» بعد القفزة (reading-tools.mjs): لسان على الحافة اليسرى يمتد منه الزر،
+   وينطوي الزر بعد ثوانٍ فيبقى اللسان. يعلو فوق أدوات القراءة وتنبيه التنزيل حين يظهران. */
+.zk-return{position:fixed;z-index:36;left:0;bottom:calc(46px + env(safe-area-inset-bottom));
+  display:flex;align-items:center;direction:ltr;transition:bottom .18s,opacity .2s,transform .28s cubic-bezier(.2,.8,.2,1)}
+.zk-return:not(.show){opacity:0;pointer-events:none;transform:translateX(-40px)}
+body:not(.hidden-tools) .zk-return{bottom:calc(var(--reader-bottom-h,112px) + 10px)}
+/* تنبيه التنزيل (op-notice) فوق الأدوات: الزر فوقه، فلا يختفي تحته. */
+body:has(.op-notice) .zk-return{bottom:calc(162px + env(safe-area-inset-bottom))}
+.zk-return button{border:0;font:inherit;cursor:pointer}
+.zk-return-tab{flex:none;width:30px;height:38px;border-radius:0 999px 999px 0;padding:0 3px 0 0;display:grid;place-items:center;
+  background:var(--ui-accent);color:#FFF9EA;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.zk-return-tab svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s}
+.zk-return.open .zk-return-tab svg{transform:rotate(180deg)}
+.zk-return-more{display:flex;align-items:center;gap:8px;overflow:hidden;max-width:0;opacity:0;padding:6px 0;
+  transition:max-width .34s cubic-bezier(.2,.8,.2,1),opacity .22s,padding .34s}
+.zk-return.open .zk-return-more{max-width:320px;opacity:1;padding:6px 8px}
+.zk-return-go{direction:rtl;display:flex;align-items:center;gap:8px;min-height:36px;padding:0 6px 0 14px;border-radius:999px;
+  background:var(--ui-surface);border:1.5px solid var(--ui-accent)!important;color:var(--ui-accent);
+  font:500 12.5px Alexandria,system-ui,sans-serif;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.zk-return-go b{min-width:26px;height:24px;padding:0 6px;border-radius:7px;display:grid;place-items:center;
+  background:var(--ui-accent-soft);font:600 12px Alexandria,system-ui,sans-serif}
+.zk-return-x{flex:none;width:34px;height:34px;border-radius:999px;display:grid;place-items:center;
+  background:var(--ui-surface);color:var(--ui-muted);box-shadow:0 3px 10px rgba(0,0,0,.12)}
+.zk-return-x svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+@media (prefers-reduced-motion:reduce){.zk-return,.zk-return-more,.zk-return-tab svg{transition:none}}
 .notice{
   position:fixed;z-index:65;left:50%;top:50%;transform:translate(-50%,-35%);
   background:#202020;color:white;border-radius:17px;padding:12px 17px;
@@ -4355,6 +4382,10 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
 .zc-body p{margin:0;font-size:15px;line-height:1.95}
 .zc-body p.tafsir{font-family:Amiri,serif;font-size:19px;line-height:2.05}
 .zc-body .ref{margin:8px 0 0}
+.zc-loading{padding:14px 2px 6px}
+.zc-loading i{display:block;height:13px;border-radius:7px;margin:0 0 14px;background:var(--ui-surface-3);animation:zc-pulse 1.1s ease-in-out infinite alternate}
+.zc-loading i:nth-child(2){width:92%}.zc-loading i:nth-child(3){width:78%}.zc-loading i:nth-child(4){width:55%}
+@keyframes zc-pulse{from{opacity:.45}to{opacity:1}}
 .zc-none{color:var(--ui-muted);text-align:center;padding:18px 0;font-size:13.5px}
 .zc-note{font-size:11.5px;color:var(--ui-muted)}
 .zc-hint{background:color-mix(in srgb,var(--ui-gold) 18%,transparent);color:var(--ui-text);border-radius:12px;padding:8px 12px;font-size:12px;margin:8px 0 4px}
@@ -4404,7 +4435,7 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
 .zc-occ .zc-rep,.zc-grp .zc-rep,.zc-counts .zc-rep{align-self:flex-start}
 .zc-rep.sent{background:var(--ui-accent);color:#FFF9EA}
 .zc-repform{display:flex;flex-direction:column;gap:6px;margin-top:6px;font-size:12.5px;color:var(--ui-text)}.zc-repform textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;border:1px solid var(--ui-line);border-radius:12px;padding:8px;font:inherit;background:var(--ui-surface-2);color:inherit}.zc-repform button{align-self:flex-start;min-height:40px;border:0;border-radius:12px;background:var(--ui-accent);color:#FFF9EA;padding:0 16px;font:inherit}.zc-repdone{font-size:12.5px;color:var(--ui-accent);margin-top:4px}
-@media (prefers-reduced-motion:reduce){.zc-sheet,.zc-backdrop{transition:none}}
+@media (prefers-reduced-motion:reduce){.zc-sheet,.zc-backdrop{transition:none}.zc-loading i{animation:none}}
 `;
   var done = false;
   function injectStyles() {
@@ -4554,9 +4585,6 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
   var current2 = null;
   async function openCard(where, opts2 = {}) {
     injectStyles();
-    const loc = await locate(where);
-    if (!loc) return null;
-    const ctx = { riwaya: "hafs", ...where, ...loc };
     closeCard(true);
     const first = opts2.section && sectionById(opts2.section);
     const root = el2("div", "backdrop zc-backdrop");
@@ -4567,13 +4595,14 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
     });
     const sheet2 = el2("section", "sheet zc-sheet");
     sheet2.innerHTML = `<div class="sheethead"><h3></h3><button type="button" class="close-sheet">إغلاق</button></div>
-    <div class="zc-switch"></div><div class="zc-body"></div><div class="zc-foot"></div>`;
+    <div class="zc-switch"></div><div class="zc-body zc-loading" aria-busy="true"><i></i><i></i><i></i><i></i></div><div class="zc-foot"></div>`;
+    sheet2.querySelector(".sheethead h3").textContent = first ? typeof first.title === "string" ? first.title : first.label : "";
     sheet2.querySelector(".close-sheet").onclick = () => closeCard();
     root.appendChild(sheet2);
     const C = {
       root,
       sheet: sheet2,
-      ctx,
+      ctx: null,
       opts: opts2,
       report: false,
       seq: 0,
@@ -4584,11 +4613,22 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
     };
     current2 = C;
     document.addEventListener("keydown", onKey);
-    await render();
-    if (current2 !== C) return null;
     document.body.appendChild(root);
     requestAnimationFrame(() => root.classList.add("in"));
-    return C;
+    const loc = await locate(where);
+    if (current2 !== C) return null;
+    if (!loc) {
+      closeCard();
+      return null;
+    }
+    C.ctx = { riwaya: "hafs", ...where, ...loc };
+    try {
+      await render();
+    } catch (e) {
+      console.error("card render failed", e);
+      if (current2 === C) C.sheet.querySelector(".zc-body").replaceWith(el2("div", "zc-body", '<div class="zc-none">تعذّر عرض هذا القسم الآن</div>'));
+    }
+    return current2 === C ? C : null;
   }
   function closeCard(instant = false) {
     if (!current2) return;
@@ -5826,9 +5866,6 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
 
   // src/reader/reading-tools.mjs
-  var downX = 0;
-  var downY = 0;
-  var swipeActive = false;
   function clearVerseContext() {
     const context = document.getElementById("readerContext");
     if (!context) return;
@@ -6161,8 +6198,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     try {
       await ensurePage(target);
       clearVerseSelection();
-      if (reading.readerBooted && Math.abs(target - reading.currentPage) > 2) archivePreviousVisit({ page: reading.currentPage, savedAt: Date.now() });
+      const from = reading.currentPage, jump = reading.readerBooted && Math.abs(target - from) > 2;
+      if (jump) archivePreviousVisit({ page: from, savedAt: Date.now() });
       reading.currentPage = target;
+      noteReturnPoint(from, target, jump);
       updatePage(true);
       enterReaderSurface({ consumeTarget: true });
       requestAnimationFrame(() => {
@@ -6180,6 +6219,127 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         loading.classList.add("hide");
       }
     }
+  }
+  var SWIPE_DECIDE_PX = 10;
+  var SWIPE_COMMIT_RATIO = 0.2;
+  var SWIPE_FLICK = 0.45;
+  var trackBase = () => -(TOTAL_PAGES - reading.currentPage) * 100;
+  function snapBack() {
+    track.style.transition = "transform .26s cubic-bezier(.2,.78,.2,1)";
+    track.style.transform = `translateX(${trackBase()}vw)`;
+  }
+  function bindPageSwipe() {
+    let s = null;
+    track.addEventListener("pointerdown", (e) => {
+      if (s || e.pointerType === "mouse" && e.button !== 0) return;
+      s = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, horiz: null, recent: [{ x: e.clientX, t: e.timeStamp }] };
+    });
+    track.addEventListener("pointermove", (e) => {
+      if (!s || e.pointerId !== s.id) return;
+      const dx = e.clientX - s.x, dy = e.clientY - s.y;
+      if (s.horiz === null) {
+        if (Math.hypot(dx, dy) < SWIPE_DECIDE_PX) return;
+        s.horiz = Math.abs(dx) > Math.abs(dy) * 1.15 && !reading.navigationBusy;
+        if (!s.horiz) return;
+        s.x = e.clientX;
+        track.style.transition = "none";
+        try {
+          track.setPointerCapture(e.pointerId);
+        } catch (_) {
+        }
+        closeMenu();
+        return;
+      }
+      if (!s.horiz) return;
+      const edge = dx > 0 && reading.currentPage >= TOTAL_PAGES || dx < 0 && reading.currentPage <= 1;
+      s.dx = edge ? dx / 3 : dx;
+      s.recent.push({ x: e.clientX, t: e.timeStamp });
+      if (s.recent.length > 5) s.recent.shift();
+      track.style.transform = `translateX(calc(${trackBase()}vw + ${s.dx}px))`;
+    });
+    const end = (e) => {
+      if (!s || e.pointerId !== s.id) return;
+      const st = s;
+      s = null;
+      if (!st.horiz) return;
+      const a = st.recent[0], b = st.recent[st.recent.length - 1];
+      const v = b.t > a.t && e.timeStamp - b.t < 90 ? (b.x - a.x) / (b.t - a.t) : 0;
+      const dir = Math.sign(st.dx), target = reading.currentPage + dir;
+      const far = Math.abs(st.dx) > innerWidth * SWIPE_COMMIT_RATIO;
+      const flick = Math.abs(v) > SWIPE_FLICK && Math.sign(v) === dir && Math.abs(st.dx) > 24;
+      if (e.type === "pointercancel" || !dir || !(far || flick) || target < 1 || target > TOTAL_PAGES) {
+        snapBack();
+        return;
+      }
+      const before = reading.currentPage;
+      go(target).then(() => {
+        if (reading.currentPage === before) snapBack();
+      });
+    };
+    track.addEventListener("pointerup", end);
+    track.addEventListener("pointercancel", end);
+  }
+  var RETURN_AFTER_TURNS = 3;
+  var RETURN_OPEN_MS = 5e3;
+  var returnPoint = null;
+  var returnBtn = null;
+  var returningNow = false;
+  function returnPill() {
+    if (returnBtn) return returnBtn;
+    returnBtn = document.createElement("div");
+    returnBtn.className = "zk-return";
+    returnBtn.innerHTML = `<button type="button" class="zk-return-tab" aria-label="الرجوع إلى موضع القراءة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><div class="zk-return-more"><button type="button" class="zk-return-go"><span>الرجوع إلى موضع القراءة</span><b></b></button><button type="button" class="zk-return-x" aria-label="إخفاء"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
+    returnBtn.querySelector(".zk-return-tab").onclick = () => returnBtn.classList.contains("open") ? foldReturnPill() : openReturnPill();
+    returnBtn.querySelector(".zk-return-go").onclick = () => {
+      const p = returnPoint?.page;
+      hideReturnPill();
+      if (p) {
+        returningNow = true;
+        go(p).finally(() => {
+          returningNow = false;
+        });
+      }
+    };
+    returnBtn.querySelector(".zk-return-x").onclick = hideReturnPill;
+    document.body.append(returnBtn);
+    return returnBtn;
+  }
+  function openReturnPill() {
+    const el3 = returnPill();
+    clearTimeout(el3._t);
+    el3.classList.add("show", "open");
+    el3._t = setTimeout(foldReturnPill, RETURN_OPEN_MS);
+  }
+  function foldReturnPill() {
+    if (returnBtn) {
+      clearTimeout(returnBtn._t);
+      returnBtn.classList.remove("open");
+    }
+  }
+  function hideReturnPill() {
+    returnPoint = null;
+    if (returnBtn) {
+      clearTimeout(returnBtn._t);
+      returnBtn.classList.remove("show", "open");
+    }
+  }
+  function noteReturnPoint(from, to, jump) {
+    if (jump && !returningNow) {
+      const page = returnPoint?.page || from;
+      if (page === to) {
+        hideReturnPill();
+        return;
+      }
+      returnPoint = { page, turns: 0 };
+      const el3 = returnPill(), bottom = document.querySelector(".bottom");
+      if (bottom) document.documentElement.style.setProperty("--reader-bottom-h", bottom.offsetHeight + "px");
+      el3.querySelector(".zk-return-go b").textContent = ar(page);
+      el3.querySelector(".zk-return-go").setAttribute("aria-label", `الرجوع إلى الصفحة ${ar(page)}`);
+      requestAnimationFrame(openReturnPill);
+      return;
+    }
+    if (!returnPoint) return;
+    if (to === returnPoint.page || ++returnPoint.turns >= RETURN_AFTER_TURNS) hideReturnPill();
   }
   function placeMenu(anchor) {
     const r = anchor.getBoundingClientRect();
@@ -6439,7 +6599,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     b.querySelectorAll(".mk-row").forEach((r) => r.onclick = () => {
       const k = r.dataset.kind, here = r.classList.contains("on"), label2 = MARK_KINDS.find(([x]) => x === k)[1];
       b.remove();
-      if (setPageBookmark(page, !here, k)) showToast(here ? `أُزيلت ${label2}` : `${label2} على الصفحة ${ar(page)}`);
+      const before = loadPageBookmarks();
+      if (setPageBookmark(page, !here, k)) showToast(here ? `أُزيلت ${label2}` : `${label2} على الصفحة ${ar(page)}`, { action: "تراجع", run: () => {
+        if (saveList(STORAGE_KEYS.pageBookmarks, before)) refreshPageBookmarks();
+      } });
     });
   }
   function togglePageBookmark() {
@@ -6606,20 +6769,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     window.addEventListener("zad:tafsir-author", () => openAuthorInfo());
     window.addEventListener("online", () => reportTarget.flush());
     bindGestures(track);
-    track.addEventListener("pointerdown", (e) => {
-      downX = e.clientX;
-      downY = e.clientY;
-      swipeActive = true;
-    });
-    track.addEventListener("pointerup", (e) => {
-      if (!swipeActive) return;
-      swipeActive = false;
-      const dx = e.clientX - downX, dy = e.clientY - downY;
-      if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
-      if (dx > 0) go(reading.currentPage + 1);
-      else go(reading.currentPage - 1);
-    });
-    track.addEventListener("pointercancel", () => swipeActive = false);
+    bindPageSwipe();
     document.getElementById("prevBtn").onclick = () => go(reading.currentPage - 1);
     document.getElementById("nextBtn").onclick = () => go(reading.currentPage + 1);
     document.getElementById("desktopPrevBtn").onclick = () => go(reading.currentPage - 1);
@@ -10839,11 +10989,25 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       });
     }
   }
-  function showToast(m) {
-    toast.textContent = m;
-    toast.classList.add("show");
+  function showToast(m, opt = {}) {
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => toast.classList.remove("show"), 1450);
+    toast.replaceChildren(document.createTextNode(m));
+    const act = opt.action && typeof opt.run === "function";
+    toast.classList.toggle("has-act", !!act);
+    if (act) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "toast-act";
+      b.textContent = opt.action;
+      b.onclick = () => {
+        clearTimeout(toast._t);
+        toast.classList.remove("show", "has-act");
+        opt.run();
+      };
+      toast.append(b);
+    }
+    toast.classList.add("show");
+    toast._t = setTimeout(() => toast.classList.remove("show", "has-act"), act ? 4e3 : 1450);
   }
   var readerGuardToken = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   var readerBackGuardReady = false;
