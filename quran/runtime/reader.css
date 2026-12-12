@@ -518,6 +518,22 @@ html[data-theme="dark"] .apply{background:linear-gradient(145deg,#164A41,#0A302A
   font-size:10px;opacity:0;pointer-events:none;transition:.18s;white-space:nowrap
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.has-act{pointer-events:auto;display:flex;align-items:center;gap:10px;font-size:12px;padding:5px 6px 5px 14px}
+.toast-act{border:0;border-radius:999px;background:color-mix(in srgb,var(--gold) 26%,transparent);color:inherit;font:600 12px Alexandria,system-ui,sans-serif;padding:6px 12px;min-height:30px}
+/* «الرجوع إلى صفحة …» بعد القفزة (reading-tools.mjs): فوق رقم الصفحة، ويعلو فوق أدوات القراءة حين تظهر. */
+.zk-return{position:fixed;z-index:36;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translate(-50%,0);
+  display:flex;align-items:center;gap:2px;padding:3px;border-radius:999px;direction:rtl;
+  background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-line);box-shadow:0 6px 20px rgba(0,0,0,.16);
+  transition:bottom .18s,opacity .18s,transform .18s}
+body:not(.hidden-tools) .zk-return{bottom:calc(var(--reader-bottom-h,112px) + 8px)}
+/* تنبيه التنزيل (op-notice) فوق الأدوات: الزر فوقه، فلا يختفي تحته. */
+body:has(.op-notice) .zk-return{bottom:calc(162px + env(safe-area-inset-bottom))}
+.zk-return:not(.show){opacity:0;transform:translate(-50%,8px);pointer-events:none}
+.zk-return button{border:0;background:none;color:inherit;min-height:34px;white-space:nowrap;border-radius:999px;font:500 12px Alexandria,system-ui,sans-serif;display:flex;align-items:center;gap:6px;padding:0 12px}
+.zk-return .zk-return-go svg{width:16px;height:16px;fill:none;stroke:var(--ui-accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.zk-return .zk-return-x{width:34px;padding:0;justify-content:center;color:var(--ui-muted)}
+.zk-return .zk-return-x svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+@media (prefers-reduced-motion:reduce){.zk-return{transition:none}}
 .notice{
   position:fixed;z-index:65;left:50%;top:50%;transform:translate(-50%,-35%);
   background:#202020;color:white;border-radius:17px;padding:12px 17px;

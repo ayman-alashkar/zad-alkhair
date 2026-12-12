@@ -1,5 +1,5 @@
-/* حالة السحب بين الصفحات: موضع بدء الإصبع. خاصة بهذا الملف.
-   الضغطات على الكلمات في gestures.mjs. */
+/* أدوات القراءة: التحديد، والقائمة العائمة، والتنقل بين الصفحات، والعلامات.
+   الضغطات على الكلمات في gestures.mjs، والتقليب بالسحب في bindPageSwipe هنا. */
 import { nextAyahRef, previousAyahRef, startSelected } from "./audio-playback.mjs";
 import { ayahAt, ayahElements, clearAyahHighlight, highlightAyah } from "./ayah-marks.mjs";
 import { hasMutashabihat, wordText } from "./card/index.mjs";
@@ -19,7 +19,6 @@ import { tafsirAyahRecord, tafsirFadlForSurah } from "./tafsir.mjs";
 import { cleanSimpleQuranText, uthmaniLoad, uthmaniVerse, uthmaniVerseNow } from "./uthmani.mjs";
 import { ar, escapeHtml } from "./util.mjs";
 import { openCard, reportTarget } from "./card/index.mjs";
-let downX=0,downY=0,swipeActive=false;
 
 function clearVerseContext(){
   const context=document.getElementById("readerContext");if(!context)return;
@@ -312,8 +311,10 @@ export async function go(p){
     await ensurePage(target);
     clearVerseSelection();
     /* قفزة لا تقليب: الموضع المتروك يُحفظ في «آخر الزيارات». */
-    if(reading.readerBooted&&Math.abs(target-reading.currentPage)>2)archivePreviousVisit({page:reading.currentPage,savedAt:Date.now()});
-    reading.currentPage=target;updatePage(true);enterReaderSurface({consumeTarget:true});
+    const from=reading.currentPage,jump=reading.readerBooted&&Math.abs(target-from)>2;
+    if(jump)archivePreviousVisit({page:from,savedAt:Date.now()});
+    reading.currentPage=target;
+    noteReturnPoint(from,target,jump);updatePage(true);enterReaderSurface({consumeTarget:true});
     /* لا يعود التمرير معلّقًا على نوع المؤشّر: أي صفحة قد تصير قابلة للتمرير،
        فتُفتح من أعلاها دائمًا. وهو بلا أثر على الصفحات التي تكتمل. */
     requestAnimationFrame(()=>{
@@ -323,6 +324,102 @@ export async function go(p){
     prefetchAround(target).then(()=>trimPageDom(target));
   }catch(e){console.error("QCF page load failed",target,e);showToast("تعذّر تحميل الصفحة "+ar(target))}
   finally{reading.navigationBusy=false;if(reading.readerGoPending){reading.readerGoPending=false;loading.classList.add("hide")}}
+}
+
+/* ---------- التقليب بالسحب ----------
+   الصفحة تتبع الإصبع لحظة بلحظة (كتقليب الورق)، ثم تكمل إلى الصفحة المجاورة إن تجاوز السحب
+   خُمس الشاشة أو كان سريعًا، وإلا ترتد إلى مكانها. الاتجاه يُحسم من أول ١٠ بكسل: الأفقي تقليب،
+   والرأسي يبقى لتمرير الصفحات الطويلة (touch-action: pan-y على المسار). الصفحتان المجاورتان
+   محمّلتان مسبقًا (prefetchAround)، فلا فراغ خلف الصفحة المسحوبة.
+   كتاب عربي: السحب إلى اليمين يُظهر الصفحة التالية من اليسار. */
+const SWIPE_DECIDE_PX=10;      // قبلها لا نعرف أهو سحب أفقي أم رأسي أم ضغطة
+const SWIPE_COMMIT_RATIO=.2;   // نسبة عرض الشاشة التي تكفي لإكمال التقليب
+const SWIPE_FLICK=.45;         // سرعة (بكسل/ملّي ثانية) تكفي لإكماله وإن كان السحب قصيرًا
+const trackBase=()=>-(TOTAL_PAGES-reading.currentPage)*100;
+function snapBack(){
+  track.style.transition="transform .26s cubic-bezier(.2,.78,.2,1)";
+  track.style.transform=`translateX(${trackBase()}vw)`;
+}
+function bindPageSwipe(){
+  let s=null;   // {id, x, y, dx, horiz, recent:[{x,t}]}
+  track.addEventListener("pointerdown",e=>{
+    if(s||(e.pointerType==="mouse"&&e.button!==0))return;
+    s={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,horiz:null,recent:[{x:e.clientX,t:e.timeStamp}]};
+  });
+  track.addEventListener("pointermove",e=>{
+    if(!s||e.pointerId!==s.id)return;
+    const dx=e.clientX-s.x,dy=e.clientY-s.y;
+    if(s.horiz===null){
+      if(Math.hypot(dx,dy)<SWIPE_DECIDE_PX)return;
+      s.horiz=Math.abs(dx)>Math.abs(dy)*1.15&&!reading.navigationBusy;
+      if(!s.horiz)return;
+      /* يبدأ تتبع الصفحة من هذه النقطة، فلا تقفز بمقدار عتبة الحسم. */
+      s.x=e.clientX;
+      track.style.transition="none";
+      try{track.setPointerCapture(e.pointerId)}catch(_){}
+      closeMenu();
+      return;
+    }
+    if(!s.horiz)return;
+    /* عند أول المصحف وآخره تقاوم الصفحة السحب ولا تنتقل. */
+    const edge=(dx>0&&reading.currentPage>=TOTAL_PAGES)||(dx<0&&reading.currentPage<=1);
+    s.dx=edge?dx/3:dx;
+    s.recent.push({x:e.clientX,t:e.timeStamp});if(s.recent.length>5)s.recent.shift();
+    track.style.transform=`translateX(calc(${trackBase()}vw + ${s.dx}px))`;
+  });
+  const end=e=>{
+    if(!s||e.pointerId!==s.id)return;
+    const st=s;s=null;
+    if(!st.horiz)return;
+    const a=st.recent[0],b=st.recent[st.recent.length-1];
+    /* إصبع توقف ثم رُفع ليس دفعة سريعة، وإن كان قد أسرع قبل توقفه. */
+    const v=b.t>a.t&&e.timeStamp-b.t<90?(b.x-a.x)/(b.t-a.t):0;
+    const dir=Math.sign(st.dx),target=reading.currentPage+dir;
+    const far=Math.abs(st.dx)>innerWidth*SWIPE_COMMIT_RATIO;
+    const flick=Math.abs(v)>SWIPE_FLICK&&Math.sign(v)===dir&&Math.abs(st.dx)>24;
+    if(e.type==="pointercancel"||!dir||!(far||flick)||target<1||target>TOTAL_PAGES){snapBack();return}
+    const before=reading.currentPage;
+    go(target).then(()=>{if(reading.currentPage===before)snapBack()});
+  };
+  track.addEventListener("pointerup",end);
+  track.addEventListener("pointercancel",end);
+}
+
+/* ---------- «الرجوع إلى صفحة …» ----------
+   بعد أي قفزة لأكثر من صفحتين (التصفّح، الفهرس، البحث، العلامة، رابط) يظهر زر صغير يعيد القارئ
+   إلى الصفحة التي تركها، فيستكشف دون أن يضيع موضعه. يختفي بالضغط عليه أو على ×، أو حين يرجع
+   القارئ إليها بنفسه، أو بعد ثلاث صفحات متتالية من الموضع الجديد (بدأ القراءة هنا). */
+const RETURN_AFTER_TURNS=3;
+let returnPoint=null,returnBtn=null,returningNow=false;
+function returnPill(){
+  if(returnBtn)return returnBtn;
+  returnBtn=document.createElement("div");
+  returnBtn.className="zk-return";
+  returnBtn.innerHTML=`<button type="button" class="zk-return-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span></span></button><button type="button" class="zk-return-x" aria-label="إخفاء"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
+  returnBtn.querySelector(".zk-return-go").onclick=()=>{
+    const p=returnPoint?.page;hideReturnPill();
+    if(p){returningNow=true;go(p).finally(()=>{returningNow=false})}
+  };
+  returnBtn.querySelector(".zk-return-x").onclick=hideReturnPill;
+  document.body.append(returnBtn);
+  return returnBtn;
+}
+function hideReturnPill(){returnPoint=null;returnBtn?.classList.remove("show")}
+function noteReturnPoint(from,to,jump){
+  if(jump&&!returningNow){
+    /* قفزة ثانية قبل الرجوع: يبقى الرجوع إلى الموضع الأول الذي بدأ منه الاستكشاف. */
+    const page=returnPoint?.page||from;
+    if(page===to){hideReturnPill();return}
+    returnPoint={page,turns:0};
+    const el=returnPill(),bottom=document.querySelector(".bottom");
+    if(bottom)document.documentElement.style.setProperty("--reader-bottom-h",bottom.offsetHeight+"px");
+    el.querySelector(".zk-return-go span").textContent=`الرجوع إلى صفحة ${ar(page)}`;
+    el.querySelector(".zk-return-go").setAttribute("aria-label",`الرجوع إلى الصفحة ${ar(page)}`);
+    requestAnimationFrame(()=>el.classList.add("show"));
+    return;
+  }
+  if(!returnPoint)return;
+  if(to===returnPoint.page||++returnPoint.turns>=RETURN_AFTER_TURNS)hideReturnPill();
 }
 
 /* ---------- floating ayah menu ---------- */
@@ -565,7 +662,11 @@ function openMarksPicker(){
   b.querySelectorAll(".mk-row").forEach(r=>r.onclick=()=>{
     const k=r.dataset.kind,here=r.classList.contains("on"),label=MARK_KINDS.find(([x])=>x===k)[1];
     b.remove();
-    if(setPageBookmark(page,!here,k))showToast(here?`أُزيلت ${label}`:`${label} على الصفحة ${ar(page)}`);
+    /* التراجع يعيد قائمة العلامات كما كانت قبل الضغطة (موضع العلامة السابق أو غيابها). */
+    const before=loadPageBookmarks();
+    if(setPageBookmark(page,!here,k))showToast(here?`أُزيلت ${label}`:`${label} على الصفحة ${ar(page)}`,{action:"تراجع",run:()=>{
+      if(saveList(STORAGE_KEYS.pageBookmarks,before))refreshPageBookmarks();
+    }});
   });
 }
 function togglePageBookmark(){openMarksPicker()}
@@ -700,17 +801,7 @@ export function initReadingTools(){
   window.addEventListener("zad:tafsir-author",()=>openAuthorInfo());
   window.addEventListener("online",()=>reportTarget.flush());
   bindGestures(track);
-  track.addEventListener("pointerdown",e=>{
-    downX=e.clientX;downY=e.clientY;swipeActive=true;
-  });
-  track.addEventListener("pointerup",e=>{
-    if(!swipeActive)return;swipeActive=false;
-    const dx=e.clientX-downX,dy=e.clientY-downY;
-    if(Math.abs(dx)<55||Math.abs(dx)<Math.abs(dy)*1.15)return;
-    // Arabic book: swipe RIGHT => next page enters from LEFT.
-    if(dx>0)go(reading.currentPage+1); else go(reading.currentPage-1);
-  });
-  track.addEventListener("pointercancel",()=>swipeActive=false);
+  bindPageSwipe();
   document.getElementById("prevBtn").onclick=()=>go(reading.currentPage-1);
   document.getElementById("nextBtn").onclick=()=>go(reading.currentPage+1);
   document.getElementById("desktopPrevBtn").onclick=()=>go(reading.currentPage-1);

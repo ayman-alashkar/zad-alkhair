@@ -138,7 +138,22 @@ function releaseQcfFonts(center){
     },()=>{});
   }
 }
-export function showToast(m){toast.textContent=m;toast.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>toast.classList.remove("show"),1450)}
+/* التنبيه القصير. opt.action مع opt.run يضيف زرًّا (مثل «تراجع») ويطيل بقاءه أربع ثوانٍ،
+   فيُصحَّح الخطأ دون نافذة «هل أنت متأكد؟». */
+export function showToast(m,opt={}){
+  clearTimeout(toast._t);
+  toast.replaceChildren(document.createTextNode(m));
+  const act=opt.action&&typeof opt.run==="function";
+  toast.classList.toggle("has-act",!!act);
+  if(act){
+    const b=document.createElement("button");
+    b.type="button";b.className="toast-act";b.textContent=opt.action;
+    b.onclick=()=>{clearTimeout(toast._t);toast.classList.remove("show","has-act");opt.run()};
+    toast.append(b);
+  }
+  toast.classList.add("show");
+  toast._t=setTimeout(()=>toast.classList.remove("show","has-act"),act?4000:1450);
+}
 
 /* Android/PWA back policy. The first Back at the real app boundary removes
    the synthetic guard and shows the hint. We intentionally leave the guard

@@ -1761,6 +1761,46 @@ test("jumping from the index records the place left in recent visits", async () 
   await context.close();
 });
 
+/* التقليب بالسحب: الصفحة تتبع الإصبع أثناء السحب، والسحب القصير يرتد، والطويل يقلب. ثم القفزة
+   من الفهرس تُظهر «الرجوع إلى صفحة …» الذي يعيد إلى الموضع المتروك ويختفي. */
+test("the page follows a swipe, a short one springs back, and a jump offers the way back", async () => {
+  const { page, errors, context } = await readerPage();
+  await page.goto(BASE + "/quran-read/?page=300");
+  await page.locator('.page[data-page="300"] .word').first().waitFor();
+  await page.locator('.page[data-page="301"] .word').first().waitFor();
+  const transform = () => page.evaluate(() => document.getElementById("track").style.transform);
+  const atPage = p => page.waitForFunction(n => document.getElementById("track").style.transform === `translateX(${-(604 - n) * 100}vw)`, p);
+  const y = 420;
+  await page.mouse.move(150, y);
+  await page.mouse.down();
+  await page.mouse.move(170, y, { steps: 3 });
+  await page.mouse.move(200, y, { steps: 3 });
+  assert.match(await transform(), /calc\(.*px/, "the page moves with the finger before it is lifted");
+  await page.waitForTimeout(200);   // توقف الإصبع قبل رفعه: ليس دفعة
+  await page.mouse.up();
+  await atPage(300);
+  await page.mouse.move(60, y);
+  await page.mouse.down();
+  await page.mouse.move(150, y, { steps: 4 });
+  await page.mouse.move(260, y, { steps: 4 });
+  await page.mouse.up();
+  await atPage(301);
+  const back = page.locator(".zk-return.show");
+  assert.equal(await back.count(), 0, "turning a page is not a jump");
+  await page.evaluate(() => document.querySelector('.page[data-page] .page-meta-link[data-index-tab="s"]')?.click());
+  const row = page.locator(".quran-index-row-main", { hasText: "سورة الناس" }).first();
+  await row.waitFor();
+  await row.evaluate(el => el.click());
+  await page.locator('.page[data-page="604"] .word').first().waitFor();
+  await back.waitFor();
+  assert.match(await back.textContent(), /الرجوع إلى صفحة ٣٠١/);
+  await back.locator(".zk-return-go").click();
+  await atPage(301);
+  await page.waitForFunction(() => !document.querySelector(".zk-return.show"));
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 /* ربط تيليغرام بحساب دخل بـGoogle: زر البوت نفسه، ثم رمز الهوية مع link_identity بجلسة الحساب،
    فتظهر طريقتا الدخول ويختفي زر الربط. */
 /* «التذكيرات» في «حسابي»: مخفي حتى تُضبط مفاتيح الإشعارات في الخادم، ثم يقول أين تصل التذكيرات
