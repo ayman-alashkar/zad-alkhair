@@ -1801,6 +1801,37 @@ test("the page follows a swipe, a short one springs back, and a jump offers the 
   await context.close();
 });
 
+/* غريب القرآن (السراج) ملوّن في حفص: لمسة على كلمة ملوّنة تُظهر معناها، و«غريب الصفحة» يجمعها، وزر «معاني»
+   يطفئ التلوين. ولمسة على رقم الآية تضع علامة التوقف، و«تراجع» يزيلها. */
+test("gharib words show their meaning, and tapping an ayah number sets the stop mark with undo", async () => {
+  const { page, errors, context } = await readerPage();
+  await page.goto(BASE + "/quran-read/?page=3");
+  const gharib = page.locator('.page[data-page="3"] .word.gharib');
+  await gharib.first().waitFor();
+  await gharib.first().click();
+  const pop = page.locator(".gh-pop");
+  await pop.waitFor();
+  assert.match(await pop.textContent(), /طَبَعَ اللهُ/);
+  await pop.locator(".gh-all").click();
+  const sheet = page.locator(".backdrop .gh-list");
+  await sheet.waitFor();
+  assert.ok(await sheet.locator(".gh-row").count() >= 5, "the page's gharib list");
+  await page.locator(".backdrop .close-sheet").click();
+  await page.evaluate(() => document.getElementById("gharibBtn").click());
+  await page.waitForFunction(() => !document.querySelector('.page[data-page="3"] .word.gharib'));
+  assert.equal(await page.evaluate(() => localStorage.getItem("zad:gharib")), "0");
+  const end = page.locator('.page[data-page="3"] .word.end').nth(2);
+  const key = await end.getAttribute("data-ayah");
+  await end.click();
+  await page.waitForFunction(k => JSON.parse(localStorage.getItem("zad:stop-mark") || "null")?.ayah === k, key);
+  assert.equal(await end.evaluate(el => el.classList.contains("stop-mark")), true);
+  await page.locator("#toast .toast-act").click();
+  await page.waitForFunction(() => !localStorage.getItem("zad:stop-mark"));
+  assert.equal(await end.evaluate(el => el.classList.contains("stop-mark")), false);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 /* ربط تيليغرام بحساب دخل بـGoogle: زر البوت نفسه، ثم رمز الهوية مع link_identity بجلسة الحساب،
    فتظهر طريقتا الدخول ويختفي زر الربط. */
 /* «التذكيرات» في «حسابي»: مخفي حتى تُضبط مفاتيح الإشعارات في الخادم، ثم يقول أين تصل التذكيرات

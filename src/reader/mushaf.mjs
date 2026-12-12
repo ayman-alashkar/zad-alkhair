@@ -2,6 +2,8 @@ import { highlightAyah } from "./ayah-marks.mjs";
 import { createDigitalKhattEngine } from "./engines/digitalkhatt.mjs";
 import { qcfRenderLines } from "./engines/qcf.mjs";
 import { decorateMarks, onMarksChange } from "./hafiz.mjs";
+import { decorateStopMark } from "./stop-mark.mjs";
+import { decorateGharib } from "./gharib.mjs";
 import { openQuranIndex } from "./library.mjs";
 import { openListenPage } from "./listen.mjs";
 import { activeEngine, decoratePageHeader, onEngineChange, registerEngine } from "./page-engine.mjs";
@@ -297,6 +299,9 @@ export async function getVersePage(k){
   }catch(_){return null}
 }
 
+/* رقم الصفحة داخل كتاب مفتوح، يُظلَّل نصفه الذي فيه الصفحة: الفردية يمين والزوجية يسار
+   (ترتيب مصحف المدينة: الفاتحة يمين). */
+const PAGE_BOOK='<svg class="page-book" viewBox="0 0 72 40" aria-hidden="true"><path class="pb-r" d="M36 9c6-4 18-6 31-3v29c-13-3-25-1-31 3"/><path class="pb-l" d="M36 9C30 5 18 3 5 6v29c13-3 25-1 31 3"/></svg>';
 function renderPage(data,engine,prepared){
   const root=document.querySelector(`.page[data-page="${data.page}"]`);
   const surahId=surahIdFromPageData(data),juz=juzForPage(data.page);
@@ -305,7 +310,7 @@ function renderPage(data,engine,prepared){
   root.innerHTML=`<div class="page-stage ${data.page<=2?"special":"full"}">
     <div class="page-meta"><button class="page-meta-link" type="button" data-index-tab="s" aria-label="فتح فهرس السور">سورة ${escapeHtml(reading.chapterMap.get(surahId)?.name_arabic||data.surahs[0]?.name_arabic||"")}</button><button class="page-meta-link" type="button" data-index-tab="j" aria-label="فتح فهرس الأجزاء">الجزء ${ar(juz)}</button></div>
     <div class="mushaf" id="mushaf-${data.page}"></div>
-    <div class="page-footer"><button type="button" class="page-no" aria-label="تصفّح الصفحات">${ar(data.page)}</button></div>
+    <div class="page-footer"><button type="button" class="page-no ${data.page%2?"side-r":"side-l"}" aria-label="الصفحة ${ar(data.page)}، تصفّح الصفحات">${PAGE_BOOK}<span>${ar(data.page)}</span></button></div>
   </div>`;
   root.querySelectorAll(".page-meta-link").forEach(btn=>btn.addEventListener("click",e=>{
     e.stopPropagation();
@@ -316,6 +321,8 @@ function renderPage(data,engine,prepared){
   const host=root.querySelector(".mushaf");
   engine.renderLines(host,prepared,data);
   decorateMarks(root);
+  decorateStopMark(root);
+  decorateGharib(root);
 
   if(reading.selectedKey)highlightAyah(reading.selectedKey,root);
   renderPageBookmark(root);

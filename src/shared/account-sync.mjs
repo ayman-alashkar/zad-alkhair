@@ -78,15 +78,20 @@ export const GROUPS=[
         const kind=PAGE_KINDS.includes(b&&b.kind)?b.kind:"read";
         if(Number(b&&b.page)>0&&(!out[kind]||(b.savedAt||0)>(out[kind].savedAt||0))) out[kind]={page:Number(b.page),savedAt:Number(b.savedAt)||0};
       }
+      /* علامة التوقف (src/reader/stop-mark.mjs) بند رابع في المجموعة نفسها، ومفتاحها المحلي مستقل. */
+      const st=json("zad:stop-mark",null);
+      if(isObj(st)&&Number(st.page)>0&&typeof st.ayah==="string") out.stop={page:Number(st.page),ayah:st.ayah,savedAt:Number(st.savedAt)||0};
       return out;
     },
     time:v=>Number(v.savedAt)||0,
     apply(m){
       const list=PAGE_KINDS.filter(k=>isObj(m[k])).map(k=>({page:m[k].page,savedAt:m[k].savedAt,kind:k}));
       /* القارئ يرتّب القائمة حين يقرؤها، فلا يُعاد كتابتها إن لم يتغيّر مضمونها. */
-      const now=this.local();
+      const {stop:nowStop,...now}=this.local();
       if(JSON.stringify(now)!==JSON.stringify(Object.fromEntries(list.map(b=>[b.kind,{page:b.page,savedAt:b.savedAt}]))))
         put("zad:qcf4:page-bookmarks",list.length?list:null);
+      const st=isObj(m.stop)?{page:m.stop.page,ayah:m.stop.ayah,savedAt:m.stop.savedAt}:null;
+      if(JSON.stringify(nowStop||null)!==JSON.stringify(st)) put("zad:stop-mark",st);
     } },
   { key:"hafiz.words",
     local(){ const m=json("zad:hafiz-words",{}); return isObj(m)?m:{}; },
@@ -153,7 +158,7 @@ export function accountSyncReset(){ try{ localStorage.removeItem(STATE_KEY); }ca
    ومفضلة التلاوة وآخرها) يُمحى من الجهاز، ويبقى في حسابه ويعود حين يدخل. فالهاتف الذي تتشاركه
    العائلة لا يُدمج فيه ما لواحد في حساب من يدخل بعده. وتبقى إعدادات الجهاز (المظهر، والقارئ، والمدينة):
    أول مزامنة لحساب آخر يغلب فيها ما في حسابه. */
-const PERSONAL_KEYS=["zad:qcf4:last-position","zad:juz-progress-v1","zad:qcf4:recent-visits","zad:qcf4:page-bookmarks",
+const PERSONAL_KEYS=["zad:qcf4:last-position","zad:juz-progress-v1","zad:qcf4:recent-visits","zad:qcf4:page-bookmarks","zad:stop-mark",
   "zad:hafiz-words","zad:listen:favorites-v1","zad:listen:last-v1"];
 export function accountSyncForget(){
   for(const k of PERSONAL_KEYS) put(k,null);

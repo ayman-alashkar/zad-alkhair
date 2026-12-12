@@ -98,6 +98,7 @@ button{cursor:pointer}
 .mk-list{display:flex;flex-direction:column;gap:8px;padding:4px 0 8px}
 .mk-row{display:flex;align-items:center;gap:12px;width:100%;text-align:start;font:inherit;color:inherit;background:var(--ui-surface-2,transparent);border:1px solid var(--ui-line,rgba(0,0,0,.1));border-radius:14px;padding:12px 14px;cursor:pointer}
 .mk-row .mk-ribbon{width:20px;height:27px;margin:0}
+.mk-ribbon.mk-stop{fill:none;stroke:var(--ui-accent);stroke-width:2.4}.mk-row .mk-ribbon.mk-stop{width:24px;height:24px}
 .mk-row span{display:flex;flex-direction:column;gap:2px;flex:1}
 .mk-row small{color:var(--ui-muted,#777);font-size:12px}
 .mk-row em{font-style:normal;font-size:12.5px;color:var(--ui-accent,var(--green))}
@@ -185,6 +186,8 @@ html[data-theme="dark"] .surah-line{color:#57b7a0}
 }
 .word.allah{color:var(--red)}
 .word.end{color:var(--ayah-number);-webkit-text-stroke-width:var(--ayah-stroke)}
+/* علامة التوقف (stop-mark.mjs): دائرة بلون التطبيق خلف رقم الآية. */
+.word.end.stop-mark{border-radius:50%;background:color-mix(in srgb,var(--ui-accent) 24%,transparent);box-shadow:0 0 0 2px var(--ui-accent)}
 /* زر التجويد ودليل الأحكام (qcf-palettes.js). ألوان الحروف نفسها في مجموعات ألوان الخط، وهذه للدليل. */
 :root{--tj-ghunna:#05A54C;--tj-tafkhim:#046D9C;--tj-silent:#9C9EA4;--tj-qalqala:#03ADF1;--tj-madd2:#FEB609;--tj-madd246:#FD8014;--tj-madd45:#E8038C;--tj-madd6:#B2016B}
 html[data-theme="dark"]{--tj-ghunna:#46D97F;--tj-tafkhim:#6D9BFF;--tj-silent:rgba(255,249,234,.38);--tj-qalqala:#5CE6F2;--tj-madd2:#FFE45C;--tj-madd246:#FF8838;--tj-madd45:#FF7AB8;--tj-madd6:#C08CFF}
@@ -210,8 +213,14 @@ html[data-tajweed="on"] .tj-strip{display:grid}
 .page-no{
   position:absolute;left:22px;bottom:calc(8px + env(safe-area-inset-bottom));
   color:var(--page-label);font-family:"Aref Ruqaa",serif;font-size:var(--page-label-size,24px);line-height:1;
-  background:none;border:0;padding:0;cursor:pointer
+  background:none;border:0;padding:0;cursor:pointer;
+  display:grid;place-items:center;width:2.05em;height:1.05em
 }
+.page-no>*{grid-area:1/1}
+.page-no span{font-size:.62em;transform:translateY(.04em)}
+.page-book{width:2.05em;height:1.05em;overflow:visible}
+.page-book path{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;opacity:.55}
+.page-no.side-r .pb-r,.page-no.side-l .pb-l{fill:color-mix(in srgb,var(--ui-accent) 16%,transparent);stroke:var(--ui-accent);opacity:1}
 .loading{
   position:fixed;inset:0;z-index:70;display:grid;place-items:center;
   background:var(--paper);color:var(--muted);font-size:11px;
@@ -518,7 +527,7 @@ html[data-theme="dark"] .apply{background:linear-gradient(145deg,#164A41,#0A302A
   font-size:10px;opacity:0;pointer-events:none;transition:.18s;white-space:nowrap
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
-.toast.has-act{pointer-events:auto;display:flex;align-items:center;gap:10px;font-size:12px;padding:5px 6px 5px 14px}
+.toast.has-act{pointer-events:auto;white-space:nowrap;max-width:none;display:flex;align-items:center;gap:10px;font-size:12px;padding:5px 6px 5px 14px}
 .toast-act{border:0;border-radius:999px;background:color-mix(in srgb,var(--gold) 26%,transparent);color:inherit;font:600 12px Alexandria,system-ui,sans-serif;padding:6px 12px;min-height:30px}
 /* «الرجوع إلى موضع القراءة» بعد القفزة (reading-tools.mjs): لسان على الحافة اليسرى يمتد منه الزر،
    وينطوي الزر بعد ثوانٍ فيبقى اللسان. يعلو فوق أدوات القراءة وتنبيه التنزيل حين يظهران. */
@@ -2373,6 +2382,8 @@ html .bottom #bookmarkBtn.marked svg{fill:currentColor}
 .context-surah{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:500;line-height:1.4}
 .context-ayah{display:block;font-size:9px;line-height:1.4;color:var(--reader-muted)}
 html .toast{top:calc(70px + env(safe-area-inset-top))}
+/* زر «معاني» زر سادس في الرأس: على الهاتف تصغر الأزرار قليلًا فيبقى لموضع الآية مكانه. */
+@media(max-width:440px){html .topbar{padding-inline:10px;column-gap:6px}html .topbar .top-actions{gap:5px}html .topbar .iconbtn{width:36px;height:36px;border-radius:11px}html .topbar .iconbtn.tj-btn{width:42px;font-size:13px}html .topbar .iconbtn svg{width:18px;height:18px}}
 @media(max-width:350px){html .topbar{padding-inline:9px;column-gap:5px}html .topbar .top-actions{gap:5px}}
 @media(min-width:900px){.context-surah{font-size:11px}.context-ayah{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.reader-context{transition:none}}
@@ -2766,7 +2777,7 @@ html[data-theme="dark"] .zl-upnext{color:#6B6350}
 .rs-term a{display:block;margin-bottom:8px;font-size:11.5px;color:var(--ui-muted,#6b6b6b)}
 .line-inner.dk{display:inline-flex}
 .dk-line{display:block;height:1.33em;width:auto;overflow:visible;fill:var(--quran,#0B1611)}
-.dk-end{fill:var(--ayah-number,#634314)}.dk-end.ghost{opacity:.28}
+.dk-end{fill:var(--ayah-number,#634314)}.dk-end.stop-mark{fill:var(--ui-accent);filter:drop-shadow(0 0 2px var(--ui-accent))}.dk-end.ghost{opacity:.28}
 /* ألوان الخلاف: مشبعة ومتباعدة، والحرف الملوّن أثقل قليلًا ليُرى المختلف بمسح سريع.
    تظليل الحافظ مختلف عنها تمامًا (ألوان فاتحة مستطيلة خلف الكلمة)، فلا يلتبسان. */
 :root{--c1:#6A1B9A;--c2:#E6198C;--c3:#1E3FE0;--c4:#0097A7;--c5:#F07800;--c6:#2E8B22;--c7:#7A4A1E;--c8:#D50000}
@@ -2856,6 +2867,12 @@ html[data-theme="dark"] .hz-note-actions .hz-note-del{color:#F2A49E}
    فوقها (data-ink)، ومرشّح SVG يملأ شكل حروفها بالذهبي (#zk-gold في reading-tools.js). فيُلوَّن
    الحبر كله، بما خرج منه عن صندوق الكلمة من حركات وأطراف، ولا يمس ما حوله.
    وفي DigitalKhatt الحروف غير الملوّنة بالخلاف تصير ذهبية، ويبقى لون الخلاف ظاهرًا. */
+/* الغريب (gharib.mjs): الكلمة مرسومة ثانية فوقها بمرشّح يملؤها بلون الغريب. وفي وضع التجويد تبقى ألوان
+   التجويد ولا يُلوَّن الغريب (ولمسه يعمل). */
+.word.gharib{position:relative}
+.word.gharib[data-ink]::before{content:attr(data-ink);position:absolute;inset:0;white-space:nowrap;pointer-events:none;filter:url(#zk-gharib)}
+html[data-theme="dark"] .word.gharib[data-ink]::before{filter:url(#zk-gharib-d)}
+html[data-tajweed="on"] .word.gharib:not(.word-picked)[data-ink]::before{content:none}
 .word.word-picked[data-ink]::before{content:attr(data-ink);position:absolute;inset:0;white-space:nowrap;pointer-events:none;filter:url(#zk-gold)}
 html[data-theme="dark"] .word.word-picked[data-ink]::before{filter:url(#zk-gold-d)}
 .dk-line g[data-gi].word-picked use:not([class^="dk-c"]){fill:var(--gold)}
@@ -2955,3 +2972,27 @@ html[data-theme="dark"] .op-del{color:#F2A49E}
 .zl-handle{width:26px;height:44px;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--zl-muted,#8a8a8a);cursor:grab;touch-action:none}
 .zl-handle svg{width:20px;height:20px;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;fill:none}
 .zl-row.dragging{background:color-mix(in srgb,var(--zl-gold,#C59A4A) 14%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.12);position:relative;z-index:2}
+
+/* فقاعة معنى الغريب ولوحة «غريب الصفحة» (reading-tools.mjs) */
+.gh-pop{position:fixed;z-index:150;max-width:min(330px,calc(100vw - 20px));direction:rtl;
+  background:var(--ui-accent);color:#FFF9EA;border-radius:16px;padding:10px 14px 10px;box-shadow:0 10px 30px rgba(0,0,0,.22);
+  opacity:0;transform:translateY(4px) scale(.97);transition:opacity .16s,transform .16s;transform-origin:var(--ax) top}
+html[data-theme="dark"] .gh-pop{background:#1F6C8C}
+.gh-pop.above{transform-origin:var(--ax) bottom}
+.gh-pop.in{opacity:1;transform:none}
+.gh-pop::after{content:"";position:absolute;left:calc(var(--ax) - 8px);width:16px;height:16px;background:inherit;transform:rotate(45deg);border-radius:3px}
+.gh-pop.below::after{top:-6px}.gh-pop.above::after{bottom:-6px}
+.gh-pop p{margin:0;font:400 20px/1.75 Amiri,serif;position:relative;z-index:1}
+.gh-pop b{font-weight:700}
+.gh-sep{margin:0 .35em;opacity:.8}
+.gh-all{position:relative;z-index:1;margin-top:6px;border:0;border-radius:999px;background:rgba(255,249,234,.18);color:inherit;
+  font:500 12px Alexandria,system-ui,sans-serif;padding:6px 12px;min-height:30px}
+.gh-list{display:flex;flex-direction:column;gap:6px;margin-top:10px;max-height:58vh;overflow-y:auto}
+.gh-row{display:flex;align-items:flex-start;gap:10px}
+.gh-row i{flex:none;font-style:normal;min-width:30px;height:30px;margin-top:4px;border-radius:999px;display:grid;place-items:center;
+  border:1.5px solid var(--ui-accent);color:var(--ui-accent);font:500 12px Alexandria,system-ui,sans-serif}
+.gh-row p{margin:0;font:400 21px/1.8 Amiri,serif;color:var(--ui-text)}
+.gh-row b{color:#2B7DA0;font-weight:700}
+html[data-theme="dark"] .gh-row b{color:#7FC4E2}
+.gh-none{color:var(--ui-muted);text-align:center;padding:18px 0;font-size:13px}
+@media (prefers-reduced-motion:reduce){.gh-pop{transition:none}}

@@ -4176,14 +4176,18 @@ body.zk-launch-open .kjoin{display:none}
           const kind = PAGE_KINDS.includes(b && b.kind) ? b.kind : "read";
           if (Number(b && b.page) > 0 && (!out[kind] || (b.savedAt || 0) > (out[kind].savedAt || 0))) out[kind] = { page: Number(b.page), savedAt: Number(b.savedAt) || 0 };
         }
+        const st = json("zad:stop-mark", null);
+        if (isObj(st) && Number(st.page) > 0 && typeof st.ayah === "string") out.stop = { page: Number(st.page), ayah: st.ayah, savedAt: Number(st.savedAt) || 0 };
         return out;
       },
       time: (v) => Number(v.savedAt) || 0,
       apply(m) {
         const list = PAGE_KINDS.filter((k) => isObj(m[k])).map((k) => ({ page: m[k].page, savedAt: m[k].savedAt, kind: k }));
-        const now = this.local();
+        const { stop: nowStop, ...now } = this.local();
         if (JSON.stringify(now) !== JSON.stringify(Object.fromEntries(list.map((b) => [b.kind, { page: b.page, savedAt: b.savedAt }]))))
           put("zad:qcf4:page-bookmarks", list.length ? list : null);
+        const st = isObj(m.stop) ? { page: m.stop.page, ayah: m.stop.ayah, savedAt: m.stop.savedAt } : null;
+        if (JSON.stringify(nowStop || null) !== JSON.stringify(st)) put("zad:stop-mark", st);
       }
     },
     {
@@ -4289,6 +4293,7 @@ body.zk-launch-open .kjoin{display:none}
     "zad:juz-progress-v1",
     "zad:qcf4:recent-visits",
     "zad:qcf4:page-bookmarks",
+    "zad:stop-mark",
     "zad:hafiz-words",
     "zad:listen:favorites-v1",
     "zad:listen:last-v1"

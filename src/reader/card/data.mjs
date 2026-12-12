@@ -26,6 +26,8 @@ export const qiraatPage = page => getJson(`qiraat/pages/${pad(page)}.json`);
 export const qiraatIndex = () => getJson("qiraat/index.json");
 export const statements = () => getJson("qiraat/statements.json");
 /** صفحة مصحف القراءات المرسومة (فيها أشكال الكلمات بكل رواية للبطاقة)، ومسارات الحروف. */
+/** غريب الصفحة من «السراج» (scripts/build-gharib.mjs): {items: [[أول gi، آخر gi، النص، المعنى، الآية]…]}. */
+export const gharibPage = page => getJson(`gharib/pages/${pad(page)}.json`);
 export const drawnPage = page => getJson(`qiraat-mushaf/pages/${pad(page)}.json`);
 export const drawnMeta = () => getJson("qiraat-mushaf/meta.json");
 

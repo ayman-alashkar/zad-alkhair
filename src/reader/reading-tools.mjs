@@ -15,6 +15,8 @@ import { isSurahOnly, RECITERS } from "./reciters.mjs";
 import { shownAyah } from "./riwaya-player.mjs";
 import { riwaya } from "./riwaya.mjs";
 import { STORAGE_KEYS, storageJsonGet, storageJsonSet, storageSet } from "./storage.mjs";
+import { setStopMark, stopMark } from "./stop-mark.mjs";
+import { GHARIB_SOURCE, gharibAt, gharibOfPage } from "./gharib.mjs";
 import { tafsirAyahRecord, tafsirFadlForSurah } from "./tafsir.mjs";
 import { cleanSimpleQuranText, uthmaniLoad, uthmaniVerse, uthmaniVerseNow } from "./uthmani.mjs";
 import { ar, escapeHtml } from "./util.mjs";
@@ -34,6 +36,7 @@ function showVerseContext(v){
   context._t=setTimeout(clearVerseContext,5000);
 }
 export function clearVerseSelection(){
+  closeGharibPop();
   clearVerseContext();
   clearAyahHighlight();
   reading.selectedKey=null;reading.selectedAnchor=null;pendingReveal=null;closeMenu();
@@ -431,6 +434,39 @@ function noteReturnPoint(from,to,jump){
   if(to===returnPoint.page||++returnPoint.turns>=RETURN_AFTER_TURNS)hideReturnPill();
 }
 
+/* ---------- غريب الكلمة (gharib.mjs) ----------
+   لمسة على كلمة ملوّنة: فقاعة تحتها فيها العبارة ومعناها، وزر «غريب الصفحة» يفتح غريب الصفحة كله.
+   تُغلق بأي لمسة خارجها، وبالانتقال إلى صفحة أخرى. */
+let ghPop=null;
+function closeGharibPop(){ghPop?.remove();ghPop=null}
+function openGharibPop(g,word,page){
+  clearVerseSelection();
+  const el=document.createElement("div");
+  el.className="gh-pop";el.setAttribute("role","dialog");el.setAttribute("aria-label","معنى الكلمة");
+  el.innerHTML=`<p><b></b><span class="gh-sep">:</span><span class="gh-m"></span></p><button type="button" class="gh-all">غريب الصفحة</button>`;
+  el.querySelector("b").textContent=g.text;
+  el.querySelector(".gh-m").textContent=g.meaning;
+  el.querySelector(".gh-all").onclick=()=>{closeGharibPop();openGharibSheet(page)};
+  document.body.append(el);
+  /* تحت الكلمة، وفوقها إن لم يتسع ما تحتها؛ والسهم يشير إلى الكلمة. */
+  const r=word.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight;
+  const x=Math.max(10,Math.min(innerWidth-w-10,r.left+r.width/2-w/2));
+  const below=r.bottom+10+h<innerHeight-10;
+  el.style.left=x+"px";el.style.top=(below?r.bottom+10:r.top-10-h)+"px";
+  el.style.setProperty("--ax",Math.max(16,Math.min(w-16,r.left+r.width/2-x))+"px");
+  el.classList.add(below?"below":"above");
+  requestAnimationFrame(()=>el.classList.add("in"));
+  ghPop=el;
+}
+async function openGharibSheet(page){
+  const items=await gharibOfPage(page);
+  const rows=items.map(it=>{
+    const v=verseParts(it.ayah);
+    return `<div class="gh-row"><i aria-label="الآية ${ar(v.a)}">${ar(v.a)}</i><p><b>${escapeHtml(it.text)}</b><span class="gh-sep">:</span>${escapeHtml(it.meaning)}</p></div>`;
+  }).join("")||'<p class="gh-none">لا غريب في هذه الصفحة</p>';
+  sheet(`غريب الصفحة ${ar(page)}`,`<div class="gh-list">${rows}</div><div class="source zc-source"><div class="source-line"><span>المصدر: ${escapeHtml(GHARIB_SOURCE)}</span></div></div>`);
+}
+
 /* ---------- floating ayah menu ---------- */
 function placeMenu(anchor){
   const r=anchor.getBoundingClientRect();
@@ -697,12 +733,28 @@ function refreshPageBookmarks(){
   syncPageBookmarkButton();
 }
 /* «الانتقال إلى العلامة»: علامة واحدة يُنتقل إليها مباشرة، وأكثر يُختار منها. */
+/* علامة التوقف (stop-mark.mjs): لمسة على رقم الآية تضعها أو تزيلها، ومعها «تراجع». */
+function toggleStopMark(k,page){
+  const before=stopMark(),here=before?.ayah===k;
+  if(!setStopMark(here?null:{page,ayah:k})){showToast("تعذّر حفظ التغيير على هذا الجهاز");return}
+  const v=verseParts(k);
+  showToast(here?"أُزيلت علامة التوقف":`علامة التوقف عند الآية ${ar(shownAyah(v.s,v.a))}`,{action:"تراجع",run:()=>setStopMark(before)});
+}
+const stopRing='<svg class="mk-ribbon mk-stop" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/></svg>';
 async function jumpToPageBookmark(){
-  const marks=loadPageBookmarks();
-  if(!marks.length){showToast("لحفظ موضعك، اضغط «أضف علامة» من أدوات القراءة");return}
-  const goMark=async m=>{await go(m.page);showToolsFor(5400)};
+  const st=stopMark(),marks=[...(st?[{stop:true,page:Number(st.page),ayah:st.ayah}]:[]),...loadPageBookmarks()];
+  if(!marks.length){showToast("لحفظ موضعك، اضغط «أضف علامة» من أدوات القراءة، أو المس رقم الآية");return}
+  const goMark=async m=>{
+    await go(m.page);showToolsFor(5400);
+    /* علامة التوقف على آية: تتحدد الآية نفسها. */
+    if(m.stop){const a=ayahElements(m.ayah,document.querySelector(`.page[data-page="${m.page}"]`))[0];if(a)selectVerse(m.ayah,a,true)}
+  };
   if(marks.length===1)return goMark(marks[0]);
-  const b=sheet("الانتقال إلى العلامة",`<div class="mk-list">${marks.map((m,i)=>`<button type="button" class="mk-row" data-i="${i}">${ribbon(m.kind)}<span><b>${MARK_KINDS.find(([k])=>k===m.kind)[1]}</b><small>الصفحة ${ar(m.page)}</small></span></button>`).join("")}</div>`);
+  const row=(m,i)=>{
+    if(m.stop){const v=verseParts(m.ayah);return `<button type="button" class="mk-row" data-i="${i}">${stopRing}<span><b>علامة التوقف</b><small>الصفحة ${ar(m.page)} · سورة ${escapeHtml(v.sname)} · الآية ${ar(shownAyah(v.s,v.a))}</small></span></button>`}
+    return `<button type="button" class="mk-row" data-i="${i}">${ribbon(m.kind)}<span><b>${MARK_KINDS.find(([k])=>k===m.kind)[1]}</b><small>الصفحة ${ar(m.page)}</small></span></button>`;
+  };
+  const b=sheet("الانتقال إلى العلامة",`<div class="mk-list">${marks.map(row).join("")}</div>`);
   b.querySelectorAll(".mk-row").forEach(r=>r.onclick=()=>{b.remove();goMark(marks[Number(r.dataset.i)])});
 }
 
@@ -791,9 +843,14 @@ export function initReadingTools(){
      ضغطة مطوّلة: القائمة العائمة، وفيها سطر للآية (استماع، تفسير، مشاركة) وسطر للكلمة التي تحت
      الإصبع (القراءات، المعنى، تظليل، تعليق، والمتشابهات إن وُجدت). كل زر يفتح نافذة لموضوعه،
      وفي كل نافذة «المزيد» لبقية الأقسام (src/reader/card). */
-  onGesture("tap",({ayah,anchor,gi,point})=>{
+  onGesture("tap",({ayah,anchor,gi,point,event,word})=>{
     clearWordPick();
+    /* لمسة على رقم الآية: علامة التوقف عندها، أو إزالتها إن كانت هنا. */
+    if(event?.target?.closest?.(".dk-end,.word.end")){toggleStopMark(ayah,pageOfElement(anchor));return}
     if(gi!=null&&markOf(gi)?.n){openNote(gi,anchor);return}
+    /* كلمة غريبة ملوّنة: معناها في فقاعة، بدل تحديد الآية. */
+    const gh=gharibAt(pageOfElement(anchor),gi);
+    if(gh){openGharibPop(gh,word||anchor,pageOfElement(anchor));return}
 
     const on=selectVerse(ayah,anchor,false,point);if(on)showToolsFor(2800);
   });
@@ -811,6 +868,7 @@ export function initReadingTools(){
   window.addEventListener("online",()=>reportTarget.flush());
   bindGestures(track);
   bindPageSwipe();
+  document.addEventListener?.("pointerdown",e=>{if(ghPop&&!e.target.closest?.(".gh-pop"))closeGharibPop()},{capture:true});
   document.getElementById("prevBtn").onclick=()=>go(reading.currentPage-1);
   document.getElementById("nextBtn").onclick=()=>go(reading.currentPage+1);
   document.getElementById("desktopPrevBtn").onclick=()=>go(reading.currentPage-1);
