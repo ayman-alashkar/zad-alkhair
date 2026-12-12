@@ -385,17 +385,19 @@ function bindPageSwipe(){
   track.addEventListener("pointercancel",end);
 }
 
-/* ---------- «الرجوع إلى صفحة …» ----------
-   بعد أي قفزة لأكثر من صفحتين (التصفّح، الفهرس، البحث، العلامة، رابط) يظهر زر صغير يعيد القارئ
-   إلى الصفحة التي تركها، فيستكشف دون أن يضيع موضعه. يختفي بالضغط عليه أو على ×، أو حين يرجع
-   القارئ إليها بنفسه، أو بعد ثلاث صفحات متتالية من الموضع الجديد (بدأ القراءة هنا). */
-const RETURN_AFTER_TURNS=3;
+/* ---------- «الرجوع إلى موضع القراءة» ----------
+   بعد أي قفزة لأكثر من صفحتين (التصفّح، الفهرس، البحث، العلامة، رابط) يخرج من حافة الشاشة زر
+   فيه رقم الصفحة المتروكة، فيستكشف القارئ دون أن يضيع موضعه. بعد ثوانٍ ينطوي إلى لسان صغير على
+   الحافة، ولمس اللسان يُخرجه ثانية. يختفي كليًّا بالضغط عليه (فيرجع)، أو على ×، أو حين يرجع
+   القارئ بنفسه، أو بعد ثلاث صفحات متتالية من الموضع الجديد (بدأ القراءة هنا). */
+const RETURN_AFTER_TURNS=3,RETURN_OPEN_MS=5000;
 let returnPoint=null,returnBtn=null,returningNow=false;
 function returnPill(){
   if(returnBtn)return returnBtn;
   returnBtn=document.createElement("div");
   returnBtn.className="zk-return";
-  returnBtn.innerHTML=`<button type="button" class="zk-return-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span></span></button><button type="button" class="zk-return-x" aria-label="إخفاء"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
+  returnBtn.innerHTML=`<button type="button" class="zk-return-tab" aria-label="الرجوع إلى موضع القراءة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><div class="zk-return-more"><button type="button" class="zk-return-go"><span>الرجوع إلى موضع القراءة</span><b></b></button><button type="button" class="zk-return-x" aria-label="إخفاء"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
+  returnBtn.querySelector(".zk-return-tab").onclick=()=>returnBtn.classList.contains("open")?foldReturnPill():openReturnPill();
   returnBtn.querySelector(".zk-return-go").onclick=()=>{
     const p=returnPoint?.page;hideReturnPill();
     if(p){returningNow=true;go(p).finally(()=>{returningNow=false})}
@@ -404,7 +406,14 @@ function returnPill(){
   document.body.append(returnBtn);
   return returnBtn;
 }
-function hideReturnPill(){returnPoint=null;returnBtn?.classList.remove("show")}
+function openReturnPill(){
+  const el=returnPill();
+  clearTimeout(el._t);
+  el.classList.add("show","open");
+  el._t=setTimeout(foldReturnPill,RETURN_OPEN_MS);
+}
+function foldReturnPill(){if(returnBtn){clearTimeout(returnBtn._t);returnBtn.classList.remove("open")}}
+function hideReturnPill(){returnPoint=null;if(returnBtn){clearTimeout(returnBtn._t);returnBtn.classList.remove("show","open")}}
 function noteReturnPoint(from,to,jump){
   if(jump&&!returningNow){
     /* قفزة ثانية قبل الرجوع: يبقى الرجوع إلى الموضع الأول الذي بدأ منه الاستكشاف. */
@@ -413,9 +422,9 @@ function noteReturnPoint(from,to,jump){
     returnPoint={page,turns:0};
     const el=returnPill(),bottom=document.querySelector(".bottom");
     if(bottom)document.documentElement.style.setProperty("--reader-bottom-h",bottom.offsetHeight+"px");
-    el.querySelector(".zk-return-go span").textContent=`الرجوع إلى صفحة ${ar(page)}`;
+    el.querySelector(".zk-return-go b").textContent=ar(page);
     el.querySelector(".zk-return-go").setAttribute("aria-label",`الرجوع إلى الصفحة ${ar(page)}`);
-    requestAnimationFrame(()=>el.classList.add("show"));
+    requestAnimationFrame(openReturnPill);
     return;
   }
   if(!returnPoint)return;

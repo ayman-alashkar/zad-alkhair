@@ -3163,6 +3163,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     track.addEventListener("pointercancel", end);
   }
   var RETURN_AFTER_TURNS = 3;
+  var RETURN_OPEN_MS = 5e3;
   var returnPoint = null;
   var returnBtn = null;
   var returningNow = false;
@@ -3170,7 +3171,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     if (returnBtn) return returnBtn;
     returnBtn = document.createElement("div");
     returnBtn.className = "zk-return";
-    returnBtn.innerHTML = `<button type="button" class="zk-return-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span></span></button><button type="button" class="zk-return-x" aria-label="إخفاء"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
+    returnBtn.innerHTML = `<button type="button" class="zk-return-tab" aria-label="الرجوع إلى موضع القراءة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><div class="zk-return-more"><button type="button" class="zk-return-go"><span>الرجوع إلى موضع القراءة</span><b></b></button><button type="button" class="zk-return-x" aria-label="إخفاء"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
+    returnBtn.querySelector(".zk-return-tab").onclick = () => returnBtn.classList.contains("open") ? foldReturnPill() : openReturnPill();
     returnBtn.querySelector(".zk-return-go").onclick = () => {
       const p = returnPoint?.page;
       hideReturnPill();
@@ -3185,9 +3187,24 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     document.body.append(returnBtn);
     return returnBtn;
   }
+  function openReturnPill() {
+    const el3 = returnPill();
+    clearTimeout(el3._t);
+    el3.classList.add("show", "open");
+    el3._t = setTimeout(foldReturnPill, RETURN_OPEN_MS);
+  }
+  function foldReturnPill() {
+    if (returnBtn) {
+      clearTimeout(returnBtn._t);
+      returnBtn.classList.remove("open");
+    }
+  }
   function hideReturnPill() {
     returnPoint = null;
-    returnBtn?.classList.remove("show");
+    if (returnBtn) {
+      clearTimeout(returnBtn._t);
+      returnBtn.classList.remove("show", "open");
+    }
   }
   function noteReturnPoint(from, to, jump) {
     if (jump && !returningNow) {
@@ -3199,9 +3216,9 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       returnPoint = { page, turns: 0 };
       const el3 = returnPill(), bottom = document.querySelector(".bottom");
       if (bottom) document.documentElement.style.setProperty("--reader-bottom-h", bottom.offsetHeight + "px");
-      el3.querySelector(".zk-return-go span").textContent = `الرجوع إلى صفحة ${ar(page)}`;
+      el3.querySelector(".zk-return-go b").textContent = ar(page);
       el3.querySelector(".zk-return-go").setAttribute("aria-label", `الرجوع إلى الصفحة ${ar(page)}`);
-      requestAnimationFrame(() => el3.classList.add("show"));
+      requestAnimationFrame(openReturnPill);
       return;
     }
     if (!returnPoint) return;

@@ -1793,7 +1793,7 @@ test("the page follows a swipe, a short one springs back, and a jump offers the 
   await row.evaluate(el => el.click());
   await page.locator('.page[data-page="604"] .word').first().waitFor();
   await back.waitFor();
-  assert.match(await back.textContent(), /الرجوع إلى صفحة ٣٠١/);
+  assert.match(await back.textContent(), /الرجوع إلى موضع القراءة\s*٣٠١/);
   await back.locator(".zk-return-go").click();
   await atPage(301);
   await page.waitForFunction(() => !document.querySelector(".zk-return.show"));
