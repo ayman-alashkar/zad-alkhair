@@ -1245,7 +1245,7 @@
   }
 
   // src/reader/card/style.mjs
-  var CSS2 = `
+  var CSS = `
 .zc-backdrop{transition:background .2s ease}
 .zc-backdrop:not(.in){background:rgba(0,0,0,0)}
 .zc-sheet{display:flex;flex-direction:column;max-height:82vh;transform:translateY(100%);transition:transform .24s cubic-bezier(.2,.8,.2,1);
@@ -1326,7 +1326,7 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
     if (done || typeof document === "undefined") return;
     const s = document.createElement("style");
     s.id = "zad-card-styles";
-    s.textContent = CSS2;
+    s.textContent = CSS;
     document.head.appendChild(s);
     done = true;
   }
@@ -2335,7 +2335,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     root.querySelectorAll(".stop-mark").forEach((e) => e.classList.remove("stop-mark"));
     const m = stopMark();
     if (!m) return;
-    const k = CSS.escape(m.ayah);
+    const k = String(m.ayah).replace(/[^0-9:]/g, "");
     root.querySelectorAll(`.word.end[data-ayah="${k}"], .dk-end[data-ayah="${k}"]`).forEach((e) => {
       e.classList.add("stop-mark");
       if (e.classList.contains("word")) medallion(e);

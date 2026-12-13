@@ -26,7 +26,7 @@ export function decorateStopMark(root) {
   root.querySelectorAll(".stop-mark").forEach(e => e.classList.remove("stop-mark"));
   const m = stopMark();
   if (!m) return;
-  const k = CSS.escape(m.ayah);
+  const k = String(m.ayah).replace(/[^0-9:]/g, "");
   root.querySelectorAll(`.word.end[data-ayah="${k}"], .dk-end[data-ayah="${k}"]`).forEach(e => {
     e.classList.add("stop-mark");
     if (e.classList.contains("word")) medallion(e);
