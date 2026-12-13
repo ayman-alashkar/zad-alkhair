@@ -1,7 +1,7 @@
 /* غريب القرآن على صفحة المصحف (رواية حفص): كلمات «السراج في بيان غريب القرآن» للخضيري ملوّنة بذهبي
    زاد (--reader-gold)، ولمسها يُظهر معناها (reading-tools.mjs)، و«غريب الصفحة» يجمعها كلها.
    البيانات data/gharib/pages/NNN.json يبنيها scripts/build-gharib.mjs: لكل عبارة [أول gi، آخر gi،
-   نصها، معناها، «سورة:آية»]. التلوين مفعّل افتراضيًا، وزر «معاني» في الرأس يطفئه (zad:gharib = "0").
+   نصها، معناها، «سورة:آية»]. التلوين مفعّل افتراضيًا، ومفتاحه في «قائمة المصحف»، ويُطفأ ما دامت ألوان التجويد ظاهرة (zad:gharib = "0").
    خط QCF ملوّن فلا يتبع color: تُرسم الكلمة مرة ثانية فوقها (data-ink) بمرشّح SVG يملؤها باللون،
    كما تُلوَّن الكلمة المضغوطة مطوّلًا (styles.css). */
 import { gharibPage } from "./card/data.mjs";
@@ -12,7 +12,10 @@ const KEY = "zad:gharib";
 export const GHARIB_SOURCE = "السراج في بيان غريب القرآن — محمد بن عبد العزيز الخضيري";
 const byPage = new Map();   // الصفحة ← {items, byGi: Map(gi → item)}
 
-export const gharibOn = () => storageGet(KEY, "1") !== "0";
+const wanted = () => storageGet(KEY, "1") !== "0";
+const tajweedOn = () => document.documentElement.dataset.tajweed === "on";
+/* التلوينان لا يجتمعان: ألوان التجويد تُطفئ الغريب ما دامت ظاهرة، ويعود حين تُطفأ (الاختيار المحفوظ لا يتغير). */
+export const gharibOn = () => wanted() && !tajweedOn();
 const isHafs = () => { const r = document.documentElement.dataset.riwaya; return !r || r === "hafs"; };
 
 async function pageData(page) {
@@ -75,8 +78,16 @@ export function initGharib() {
     if (!isHafs()) { showToast("معاني الغريب لرواية حفص فقط"); return; }
     const on = !gharibOn();
     storageSet(KEY, on ? "1" : "0");
+    /* تشغيل الغريب وألوان التجويد ظاهرة يطفئ التجويد، كما يطفئ التجويدُ الغريب. */
+    if (on && tajweedOn()) document.getElementById("tajweedBtn")?.click();
     syncButton(); decorateAll();
     showToast(on ? "تم إظهار معاني الكلمات" : "تم إخفاء معاني الكلمات");
   };
   syncButton();
+  let was = tajweedOn();
+  new MutationObserver(() => {
+    if (tajweedOn() === was) return;
+    was = tajweedOn();
+    syncButton(); decorateAll();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-tajweed"] });
 }

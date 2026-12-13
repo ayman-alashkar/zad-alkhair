@@ -8512,7 +8512,9 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   var KEY4 = "zad:gharib";
   var GHARIB_SOURCE = "السراج في بيان غريب القرآن — محمد بن عبد العزيز الخضيري";
   var byPage2 = /* @__PURE__ */ new Map();
-  var gharibOn = () => storageGet(KEY4, "1") !== "0";
+  var wanted = () => storageGet(KEY4, "1") !== "0";
+  var tajweedOn = () => document.documentElement.dataset.tajweed === "on";
+  var gharibOn = () => wanted() && !tajweedOn();
   var isHafs = () => {
     const r = document.documentElement.dataset.riwaya;
     return !r || r === "hafs";
@@ -8580,11 +8582,19 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       }
       const on = !gharibOn();
       storageSet(KEY4, on ? "1" : "0");
+      if (on && tajweedOn()) document.getElementById("tajweedBtn")?.click();
       syncButton();
       decorateAll();
       showToast(on ? "تم إظهار معاني الكلمات" : "تم إخفاء معاني الكلمات");
     };
     syncButton();
+    let was = tajweedOn();
+    new MutationObserver(() => {
+      if (tajweedOn() === was) return;
+      was = tajweedOn();
+      syncButton();
+      decorateAll();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-tajweed"] });
   }
 
   // src/reader/reader-menu.mjs

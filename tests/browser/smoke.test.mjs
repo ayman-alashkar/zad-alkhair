@@ -1820,6 +1820,17 @@ test("gharib words show their meaning, and tapping an ayah number sets the stop 
   await sheet.waitFor();
   assert.ok(await sheet.locator(".gh-row").count() >= 5, "the page's gharib list");
   await page.locator(".backdrop .close-sheet").click();
+  /* التلوينان لا يجتمعان: التجويد يطفئ الغريب، وتشغيل الغريب يطفئ التجويد ويعيده. */
+  await page.evaluate(() => document.getElementById("tajweedBtn").click());
+  await page.waitForFunction(() => !document.querySelector('.page[data-page="3"] .word.gharib'));
+  assert.equal(await page.locator("#gharibBtn").getAttribute("aria-pressed"), "false");
+  await page.evaluate(() => document.getElementById("tajweedBtn").click());
+  await gharib.first().waitFor();
+  await page.evaluate(() => document.getElementById("tajweedBtn").click());
+  await page.waitForFunction(() => document.documentElement.dataset.tajweed === "on");
+  await page.evaluate(() => document.getElementById("gharibBtn").click());
+  await page.waitForFunction(() => document.documentElement.dataset.tajweed !== "on");
+  await gharib.first().waitFor();
   /* المفتاح في قائمة المصحف: الصف كله يبدّله. */
   await page.evaluate(() => document.getElementById("readerMenuBtn").click());
   await page.locator('#readerMenu [data-rm-for="gharibBtn"]').click();

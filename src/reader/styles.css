@@ -2872,8 +2872,6 @@ html[data-theme="dark"] .hz-note-actions .hz-note-del{color:#F2A49E}
 .word.gharib[data-ink]::before{content:attr(data-ink);position:absolute;inset:0;white-space:nowrap;pointer-events:none;filter:url(#zk-gharib)}
 html[data-theme="dark"] .word.gharib[data-ink]::before{filter:url(#zk-gharib-d)}
 html[data-tajweed="on"] .word.gharib:not(.word-picked)[data-ink]::before{content:none}
-/* مع ألوان التجويد لا يُعاد تلوين الكلمة؛ يُعلَّم الغريب بخط ذهبي منقّط تحتها، ولمسه يعمل كما هو. */
-html[data-tajweed="on"] .word.gharib::after{content:"";position:absolute;left:10%;right:10%;bottom:var(--gh-under,.16em);border-bottom:.09em dotted var(--reader-gold);pointer-events:none}
 .word.word-picked[data-ink]::before{content:attr(data-ink);position:absolute;inset:0;white-space:nowrap;pointer-events:none;filter:url(#zk-gold)}
 html[data-theme="dark"] .word.word-picked[data-ink]::before{filter:url(#zk-gold-d)}
 .dk-line g[data-gi].word-picked use:not([class^="dk-c"]){fill:var(--gold)}
