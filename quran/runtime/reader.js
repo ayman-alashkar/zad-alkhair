@@ -2336,7 +2336,54 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const m = stopMark();
     if (!m) return;
     const k = CSS.escape(m.ayah);
-    root.querySelectorAll(`.word.end[data-ayah="${k}"], .dk-end[data-ayah="${k}"]`).forEach((e) => e.classList.add("stop-mark"));
+    root.querySelectorAll(`.word.end[data-ayah="${k}"], .dk-end[data-ayah="${k}"]`).forEach((e) => {
+      e.classList.add("stop-mark");
+      if (e.classList.contains("word")) medallion(e);
+    });
+  }
+  function medallion(el3) {
+    ensureFilter();
+    el3.dataset.ink = el3.textContent;
+    const draw = () => {
+      const cs = getComputedStyle(el3), fs = parseFloat(cs.fontSize), r = el3.getBoundingClientRect();
+      if (!fs || !r.width) return;
+      const k = 3, c = document.createElement("canvas");
+      c.width = Math.ceil(r.width * k);
+      c.height = Math.ceil(r.height * k);
+      const x = c.getContext("2d");
+      const probe = document.createElement("span");
+      probe.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+      el3.appendChild(probe);
+      const base = probe.getBoundingClientRect().top - r.top;
+      probe.remove();
+      x.scale(k, k);
+      x.font = `${cs.fontSize} ${cs.fontFamily}`;
+      x.fillText(el3.dataset.ink, 0, base);
+      const d = x.getImageData(0, 0, c.width, c.height).data;
+      let x0 = c.width, x1 = -1, y0 = c.height, y1 = -1;
+      for (let y = 0; y < c.height; y++) for (let i = 0; i < c.width; i++)
+        if (d[(y * c.width + i) * 4 + 3] > 40) {
+          if (i < x0) x0 = i;
+          if (i > x1) x1 = i;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+      if (x1 < 0) return;
+      const em = (v) => (v / k / fs).toFixed(3) + "em";
+      el3.style.setProperty("--sm-x", em((x0 + x1) / 2));
+      el3.style.setProperty("--sm-y", em((y0 + y1) / 2));
+      el3.style.setProperty("--sm-r", em(Math.min(x1 - x0, y1 - y0) / 2 * 0.9));
+    };
+    if (document.fonts?.check?.(`16px ${getComputedStyle(el3).fontFamily}`) === false) document.fonts.ready.then(() => requestAnimationFrame(draw));
+    else requestAnimationFrame(draw);
+  }
+  function ensureFilter() {
+    if (document.getElementById("zk-stop")) return;
+    const box = document.createElement("div");
+    box.setAttribute("aria-hidden", "true");
+    box.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
+    box.innerHTML = '<svg width="0" height="0"><filter id="zk-stop" color-interpolation-filters="sRGB"><feFlood flood-color="#E4C980"/><feComposite in2="SourceAlpha" operator="in"/></filter></svg>';
+    document.body.append(box);
   }
   function decorateAllStopMarks() {
     document.querySelectorAll('.page[data-loaded="1"]').forEach(decorateStopMark);
@@ -5962,7 +6009,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     if (returnBtn) return returnBtn;
     returnBtn = document.createElement("div");
     returnBtn.className = "zk-return";
-    returnBtn.innerHTML = `<button type="button" class="zk-return-tab" aria-label="الرجوع إلى موضع القراءة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><div class="zk-return-more"><button type="button" class="zk-return-go"><span>الرجوع إلى موضع القراءة</span><b></b></button><button type="button" class="zk-return-x" aria-label="إخفاء"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
+    returnBtn.innerHTML = `<button type="button" class="zk-return-tab" aria-label="الرجوع إلى موضع القراءة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><div class="zk-return-more"><button type="button" class="zk-return-go"><span>الرجوع إلى</span><b></b></button><button type="button" class="zk-return-x" aria-label="إخفاء"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
     returnBtn.querySelector(".zk-return-tab").onclick = () => returnBtn.classList.contains("open") ? foldReturnPill() : openReturnPill();
     returnBtn.querySelector(".zk-return-go").onclick = () => {
       const p = returnPoint?.page;
@@ -6016,9 +6063,34 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     if (to === returnPoint.page || ++returnPoint.turns >= RETURN_AFTER_TURNS) hideReturnPill();
   }
   var ghPop = null;
+  var ghAll = null;
+  var ghPage = 0;
   function closeGharibPop() {
     ghPop?.remove();
     ghPop = null;
+    if (ghAll) {
+      clearTimeout(ghAll._t);
+      ghAll._t = setTimeout(() => ghAll.classList.remove("show"), 4e3);
+    }
+  }
+  function showGharibAll(page) {
+    ghPage = page;
+    const bottom = document.querySelector(".bottom");
+    if (bottom) document.documentElement.style.setProperty("--reader-bottom-h", bottom.offsetHeight + "px");
+    if (!ghAll) {
+      ghAll = document.createElement("button");
+      ghAll.type = "button";
+      ghAll.className = "gh-all";
+      ghAll.textContent = "جميع معاني الصفحة";
+      ghAll.onclick = () => {
+        ghAll.classList.remove("show");
+        closeGharibPop();
+        openGharibSheet(ghPage);
+      };
+      document.body.append(ghAll);
+    }
+    clearTimeout(ghAll._t);
+    requestAnimationFrame(() => ghAll.classList.add("show"));
   }
   function openGharibPop(g, word, page) {
     clearVerseSelection();
@@ -6026,23 +6098,20 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     el3.className = "gh-pop";
     el3.setAttribute("role", "dialog");
     el3.setAttribute("aria-label", "معنى الكلمة");
-    el3.innerHTML = `<p><b></b><span class="gh-sep">:</span><span class="gh-m"></span></p><button type="button" class="gh-all">غريب الصفحة</button>`;
+    el3.innerHTML = `<p><b></b><span class="gh-sep">:</span><span class="gh-m"></span></p>`;
     el3.querySelector("b").textContent = g.text;
     el3.querySelector(".gh-m").textContent = g.meaning;
-    el3.querySelector(".gh-all").onclick = () => {
-      closeGharibPop();
-      openGharibSheet(page);
-    };
     document.body.append(el3);
     const r = word.getBoundingClientRect(), w = el3.offsetWidth, h = el3.offsetHeight;
     const x = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w / 2));
-    const below = r.bottom + 10 + h < innerHeight - 10;
+    const below = r.bottom + 10 + h < innerHeight - 60;
     el3.style.left = x + "px";
     el3.style.top = (below ? r.bottom + 10 : r.top - 10 - h) + "px";
     el3.style.setProperty("--ax", Math.max(16, Math.min(w - 16, r.left + r.width / 2 - x)) + "px");
     el3.classList.add(below ? "below" : "above");
     requestAnimationFrame(() => el3.classList.add("in"));
     ghPop = el3;
+    showGharibAll(page);
   }
   async function openGharibSheet(page) {
     const items = await gharibOfPage(page);
@@ -6050,7 +6119,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const v = verseParts(it.ayah);
       return `<div class="gh-row"><i aria-label="الآية ${ar(v.a)}">${ar(v.a)}</i><p><b>${escapeHtml(it.text)}</b><span class="gh-sep">:</span>${escapeHtml(it.meaning)}</p></div>`;
     }).join("") || '<p class="gh-none">لا غريب في هذه الصفحة</p>';
-    sheet(`غريب الصفحة ${ar(page)}`, `<div class="gh-list">${rows}</div><div class="source zc-source"><div class="source-line"><span>المصدر: ${escapeHtml(GHARIB_SOURCE)}</span></div></div>`);
+    sheet(`معاني الصفحة ${ar(page)}`, `<div class="gh-list">${rows}</div><div class="source zc-source"><div class="source-line"><span>المصدر: ${escapeHtml(GHARIB_SOURCE)}</span></div></div>`);
   }
   function placeMenu(anchor) {
     const r = anchor.getBoundingClientRect();
@@ -6082,7 +6151,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const wordRow = gi == null ? "" : `<div class="menu-row word-row">${wordBtn("qiraat", "القراءات")}${wordBtn("meaning", "المعنى")}${wordBtn("highlight", "تظليل")}${wordBtn("note", "تعليق")}${wordBtn("more", "المزيد")}</div>`;
     menu.classList.toggle("word", gi != null);
     menu.classList.toggle("op-off", offlineBlocked("base"));
-    menu.innerHTML = ayahRow + wordRow;
+    const gh = gi != null ? gharibAt(pageOfElement(anchor), gi) : null;
+    const meanRow = gh ? `<div class="menu-mean"><b>${escapeHtml(gh.text)}</b><span class="gh-sep">:</span>${escapeHtml(gh.meaning)}</div>` : "";
+    menu.classList.toggle("has-mean", !!gh);
+    menu.innerHTML = ayahRow + wordRow + meanRow;
     bindPrimaryMenu();
     menu.querySelectorAll("[data-word]").forEach((b) => b.onclick = () => {
       const k = b.dataset.word;
@@ -6336,6 +6408,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     document.querySelectorAll('.page[data-loaded="1"]').forEach(renderPageBookmark);
     syncPageBookmarkButton();
   }
+  function isQiraatWord(word) {
+    const r = document.documentElement.dataset.riwaya;
+    return !!(r && r !== "hafs" && word?.querySelector?.('[class^="dk-c"],[class*=" dk-c"]'));
+  }
   function toggleStopMark(k, page) {
     const before = stopMark(), here = before?.ayah === k;
     if (!setStopMark(here ? null : { page, ayah: k })) {
@@ -6493,8 +6569,15 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         openGharibPop(gh, word || anchor, pageOfElement(anchor));
         return;
       }
-      const on = selectVerse(ayah, anchor, false, point);
-      if (on) showToolsFor(2800);
+      if (gi != null && isQiraatWord(word)) {
+        openWordCard(gi, anchor, "qiraat");
+        return;
+      }
+      if (reading.selectedKey) clearVerseSelection();
+      if (document.body.classList.contains("hidden-tools")) {
+        placeReaderToolbar(null, point);
+        showToolsFor(2800);
+      } else hideTools();
     });
     onGesture("longPress", ({ ayah, anchor, gi, point, event }) => {
       clearTimeout(reading.toolsTimer);
@@ -6512,7 +6595,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     bindGestures(track);
     bindPageSwipe();
     document.addEventListener?.("pointerdown", (e) => {
-      if (ghPop && !e.target.closest?.(".gh-pop")) closeGharibPop();
+      if (ghPop && !e.target.closest?.(".gh-pop,.gh-all")) closeGharibPop();
     }, { capture: true });
     document.getElementById("prevBtn").onclick = () => go(reading.currentPage - 1);
     document.getElementById("nextBtn").onclick = () => go(reading.currentPage + 1);
@@ -8106,7 +8189,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     }
   }
   function closeTopReaderSurface() {
-    const own = [...document.querySelectorAll(".riwaya-sheet,.ps-sheet")].pop();
+    const own = [...document.querySelectorAll(".riwaya-sheet,.ps-sheet,.reader-menu:not([hidden])")].pop();
     if (own?._close) {
       own._close();
       return true;
@@ -8462,7 +8545,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const box = document.createElement("div");
     box.setAttribute("aria-hidden", "true");
     box.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
-    box.innerHTML = `<svg width="0" height="0"><filter id="zk-gharib" color-interpolation-filters="sRGB"><feFlood flood-color="#2B7DA0"/><feComposite in2="SourceAlpha" operator="in"/></filter><filter id="zk-gharib-d" color-interpolation-filters="sRGB"><feFlood flood-color="#7FC4E2"/><feComposite in2="SourceAlpha" operator="in"/></filter></svg>`;
+    box.innerHTML = `<svg width="0" height="0"><filter id="zk-gharib" color-interpolation-filters="sRGB"><feFlood flood-color="#96702D"/><feComposite in2="SourceAlpha" operator="in"/></filter><filter id="zk-gharib-d" color-interpolation-filters="sRGB"><feFlood flood-color="#E4C980"/><feComposite in2="SourceAlpha" operator="in"/></filter></svg>`;
     document.body.append(box);
   }
   async function decorateGharib(root) {
@@ -8505,6 +8588,43 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       showToast(on ? "تم إظهار معاني الكلمات" : "تم إخفاء معاني الكلمات");
     };
     syncButton();
+  }
+
+  // src/reader/reader-menu.mjs
+  function openReaderMenu() {
+    const m = document.getElementById("readerMenu");
+    if (!m || !m.hidden) return;
+    m.hidden = false;
+    requestAnimationFrame(() => m.classList.add("in"));
+  }
+  function closeReaderMenu() {
+    const m = document.getElementById("readerMenu");
+    if (!m || m.hidden) return;
+    m.classList.remove("in");
+    m.hidden = true;
+  }
+  function initReaderMenu() {
+    const m = document.getElementById("readerMenu");
+    if (!m) return;
+    m._close = closeReaderMenu;
+    document.getElementById("readerMenuBtn").onclick = openReaderMenu;
+    m.addEventListener("click", (e) => {
+      if (e.target === m || e.target.closest("[data-rm-close]")) {
+        closeReaderMenu();
+        return;
+      }
+      const row = e.target.closest(".rm-row[data-rm-for]");
+      if (row && !e.target.closest(".rm-sw")) document.getElementById(row.dataset.rmFor)?.click();
+    });
+    document.getElementById("jumpBookmarkBtn")?.addEventListener("click", closeReaderMenu, { capture: true });
+    const dl = document.getElementById("readerDownloadsBtn");
+    if (dl) dl.onclick = () => {
+      closeReaderMenu();
+      openDownloads();
+    };
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeReaderMenu();
+    });
   }
 
   // src/reader/offline.mjs
@@ -9157,6 +9277,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   initMushaf();
   initQcfPalettes();
   initGharib();
+  initReaderMenu();
   initReadingTools();
   initLibrary();
   initPlayerUi();

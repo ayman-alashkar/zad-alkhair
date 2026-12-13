@@ -1,5 +1,5 @@
-/* غريب القرآن على صفحة المصحف (رواية حفص): كلمات «السراج في بيان غريب القرآن» للخضيري ملوّنة بلون
-   التطبيق، ولمسها يُظهر معناها (reading-tools.mjs)، و«غريب الصفحة» يجمعها كلها.
+/* غريب القرآن على صفحة المصحف (رواية حفص): كلمات «السراج في بيان غريب القرآن» للخضيري ملوّنة بذهبي
+   زاد (--reader-gold)، ولمسها يُظهر معناها (reading-tools.mjs)، و«غريب الصفحة» يجمعها كلها.
    البيانات data/gharib/pages/NNN.json يبنيها scripts/build-gharib.mjs: لكل عبارة [أول gi، آخر gi،
    نصها، معناها، «سورة:آية»]. التلوين مفعّل افتراضيًا، وزر «معاني» في الرأس يطفئه (zad:gharib = "0").
    خط QCF ملوّن فلا يتبع color: تُرسم الكلمة مرة ثانية فوقها (data-ink) بمرشّح SVG يملؤها باللون،
@@ -42,7 +42,7 @@ function ensureFilters() {
   const box = document.createElement("div");
   box.setAttribute("aria-hidden", "true");
   box.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
-  box.innerHTML = `<svg width="0" height="0"><filter id="zk-gharib" color-interpolation-filters="sRGB"><feFlood flood-color="#2B7DA0"/><feComposite in2="SourceAlpha" operator="in"/></filter><filter id="zk-gharib-d" color-interpolation-filters="sRGB"><feFlood flood-color="#7FC4E2"/><feComposite in2="SourceAlpha" operator="in"/></filter></svg>`;
+  box.innerHTML = `<svg width="0" height="0"><filter id="zk-gharib" color-interpolation-filters="sRGB"><feFlood flood-color="#96702D"/><feComposite in2="SourceAlpha" operator="in"/></filter><filter id="zk-gharib-d" color-interpolation-filters="sRGB"><feFlood flood-color="#E4C980"/><feComposite in2="SourceAlpha" operator="in"/></filter></svg>`;
   document.body.append(box);
 }
 

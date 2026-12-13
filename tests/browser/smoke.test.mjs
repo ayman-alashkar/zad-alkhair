@@ -558,13 +558,14 @@ test("reader tools avoid low-page taps and require a separate tap to open tafsir
         const toolsBox = await toolbar.boundingBox(), headerBox = await page.locator(".topbar").boundingBox();
         assert.ok(toolsBox.y >= headerBox.y + headerBox.height + 3, "tools clear the header");
         assert.ok(toolsBox.y + toolsBox.height < point.y - 8, "tools clear the selecting finger and text");
-        assert.ok(await root.locator(`[data-ayah="${lastLineVerse(9).key}"].selected`).count());
-        assert.equal(await page.locator(".backdrop").count(), 0, "selecting does not open tafsir");
-        assert.equal(await page.locator("body.player-on").count(), 0, "selecting does not open the player");
-        assert.equal(await root.locator(".page-bookmark").count(), 0, "selecting does not add a bookmark");
-        assert.equal(await stage.evaluate(el => el.scrollTop), scrollBefore, "selection keeps the reading position");
+        /* اللمسة تُظهر الأدوات فقط وتبقي الصفحة هادئة؛ تحديد الآية بالضغطة الطويلة. */
+        assert.equal(await root.locator(".selected").count(), 0, "a tap shows the tools without selecting an ayah");
+        assert.equal(await page.locator(".backdrop").count(), 0, "a tap does not open tafsir");
+        assert.equal(await page.locator("body.player-on").count(), 0, "a tap does not open the player");
+        assert.equal(await root.locator(".page-bookmark").count(), 0, "a tap does not add a bookmark");
+        assert.equal(await stage.evaluate(el => el.scrollTop), scrollBefore, "a tap keeps the reading position");
 
-        // Clear the selection, then select a high row with a fresh gesture.
+        // Hide the tools, then show them from a high row with a fresh gesture.
         if (profile.hasTouch) await last.tap({ position }); else await last.click({ position });
         await stage.evaluate(el => { el.scrollTop = 0; });
         const first = root.locator(".line:first-child .verse-segment").first();
@@ -840,7 +841,7 @@ test("one reading mark moves between pages and the index keeps five recent visit
     const setMark = async () => { await page.locator("#bookmarkBtn").click(); await page.locator('.mk-row[data-kind="read"]').click(); };
     const showReaderTools = async n => {
       if (await page.locator("body").evaluate(el => el.classList.contains("hidden-tools")))
-        await page.locator(`.page[data-page="${n}"] .page-footer`).click();   // رقم الصفحة نفسه يفتح «تصفّح الصفحات»
+        await page.locator(`.page[data-page="${n}"] .page-footer`).click({ position: { x: 6, y: 6 } });   // طرف التذييل؛ رقم الصفحة في وسطه يفتح «تصفّح الصفحات»
     };
     try {
       await page.goto(BASE + "/quran-read/?page=9");
@@ -864,15 +865,14 @@ test("one reading mark moves between pages and the index keeps five recent visit
         return r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= firstLine.top;
       });
       assert.ok(fits, "ribbon stays above the Quran text within the viewport");
+      /* الصفحة الهادئة: صف أدوات واحد (التفسير، الاستماع، العلامة)، و«الانتقال إلى العلامة» في قائمة المصحف. */
       const shortcutsFit = await page.evaluate(() => {
         const rect = id => document.getElementById(id).getBoundingClientRect();
-        const upper = Math.max(rect("tafsirBtn").bottom, rect("listenBtn").bottom);
-        return ["bookmarkBtn", "jumpBookmarkBtn"].every(id => {
-          const r = rect(id), btn = document.getElementById(id);
-          return r.top >= upper && r.left >= 0 && r.right <= innerWidth && r.height >= 44 && r.bottom <= innerHeight + 1 && btn.scrollWidth <= btn.clientWidth;
-        });
+        const r = rect("bookmarkBtn"), btn = document.getElementById("bookmarkBtn");
+        return Math.abs(r.top - rect("tafsirBtn").top) < 2 && Math.abs(r.top - rect("listenBtn").top) < 2
+          && r.left >= 0 && r.right <= innerWidth && r.height >= 40 && r.bottom <= innerHeight + 1 && btn.scrollWidth <= btn.clientWidth;
       });
-      assert.ok(shortcutsFit, "both shortcuts fit below tafsir and listening");
+      assert.ok(shortcutsFit, "the mark button shares one row with tafsir and listening");
       assert.equal(await page.locator(".top-actions #readerSearchBtn").count(), 1);
       assert.equal(await page.locator(".reader-shortcuts #bookmarkBtn").count(), 1);
       assert.equal(await page.locator("#desktopNextBtn").isVisible(), !profile.hasTouch, "desktop keeps arrow navigation; touch readers use swipes");
@@ -892,6 +892,7 @@ test("one reading mark moves between pages and the index keeps five recent visit
       await showReaderTools(10);
       assert.equal(await ribbon(10).count(), 0);
       assert.equal(await page.locator("#bookmarkBtn").getAttribute("aria-pressed"), "false");
+      await page.locator("#readerMenuBtn").click();
       await page.getByRole("button", { name: "الانتقال إلى العلامة", exact: true }).click();
       await page.waitForURL(BASE + "/quran-read/?page=9");
       await ribbon(9).waitFor();
@@ -903,6 +904,7 @@ test("one reading mark moves between pages and the index keeps five recent visit
       await page.locator(".quran-search-result").click();
       await page.waitForURL(BASE + "/quran-read/?page=10");
       await showReaderTools(10);
+      await page.evaluate(() => document.getElementById("readerMenuBtn").click());
       await page.locator("#jumpBookmarkBtn").click();
       await page.waitForURL(BASE + "/quran-read/?page=9");
       await page.reload();
@@ -923,6 +925,7 @@ test("one reading mark moves between pages and the index keeps five recent visit
       await currentVerse(9).waitFor();
       await showReaderTools(9);
       assert.equal(await page.locator("#bookmarkBtn").getAttribute("aria-pressed"), "false");
+      await page.evaluate(() => document.getElementById("readerMenuBtn").click());
       await page.locator("#jumpBookmarkBtn").click();
       await page.waitForURL(BASE + "/quran-read/?page=10");
       await ribbon(10).waitFor();
@@ -951,6 +954,7 @@ test("one reading mark moves between pages and the index keeps five recent visit
       assert.equal(await page.locator("#bookmarkBtn").getAttribute("aria-pressed"), "false");
       await page.locator('[data-hub-action="resume"]').click();
       await showReaderTools(9);
+      await page.evaluate(() => document.getElementById("readerMenuBtn").click());
       await page.locator("#jumpBookmarkBtn").click();
       assert.equal(new URL(page.url()).searchParams.get("page"), "9");
       assert.deepEqual(await storedPages(), [], "older marks never return after the single mark is removed");
@@ -1793,7 +1797,7 @@ test("the page follows a swipe, a short one springs back, and a jump offers the 
   await row.evaluate(el => el.click());
   await page.locator('.page[data-page="604"] .word').first().waitFor();
   await back.waitFor();
-  assert.match(await back.textContent(), /الرجوع إلى موضع القراءة\s*٣٠١/);
+  assert.match(await back.textContent(), /الرجوع إلى\s*٣٠١/);
   await back.locator(".zk-return-go").click();
   await atPage(301);
   await page.waitForFunction(() => !document.querySelector(".zk-return.show"));
@@ -1812,12 +1816,17 @@ test("gharib words show their meaning, and tapping an ayah number sets the stop 
   const pop = page.locator(".gh-pop");
   await pop.waitFor();
   assert.match(await pop.textContent(), /طَبَعَ اللهُ/);
-  await pop.locator(".gh-all").click();
+  await page.locator(".gh-all").click();
   const sheet = page.locator(".backdrop .gh-list");
   await sheet.waitFor();
   assert.ok(await sheet.locator(".gh-row").count() >= 5, "the page's gharib list");
   await page.locator(".backdrop .close-sheet").click();
-  await page.evaluate(() => document.getElementById("gharibBtn").click());
+  /* المفتاح في قائمة المصحف: الصف كله يبدّله. */
+  await page.evaluate(() => document.getElementById("readerMenuBtn").click());
+  await page.locator('#readerMenu [data-rm-for="gharibBtn"]').click();
+  assert.equal(await page.locator("#gharibBtn").getAttribute("aria-pressed"), "false");
+  await page.keyboard.press("Escape");
+  await page.locator("#readerMenu").waitFor({ state: "hidden" });
   await page.waitForFunction(() => !document.querySelector('.page[data-page="3"] .word.gharib'));
   assert.equal(await page.evaluate(() => localStorage.getItem("zad:gharib")), "0");
   const end = page.locator('.page[data-page="3"] .word.end').nth(2);

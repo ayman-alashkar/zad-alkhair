@@ -399,7 +399,7 @@ function returnPill(){
   if(returnBtn)return returnBtn;
   returnBtn=document.createElement("div");
   returnBtn.className="zk-return";
-  returnBtn.innerHTML=`<button type="button" class="zk-return-tab" aria-label="الرجوع إلى موضع القراءة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><div class="zk-return-more"><button type="button" class="zk-return-go"><span>الرجوع إلى موضع القراءة</span><b></b></button><button type="button" class="zk-return-x" aria-label="إخفاء"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
+  returnBtn.innerHTML=`<button type="button" class="zk-return-tab" aria-label="الرجوع إلى موضع القراءة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><div class="zk-return-more"><button type="button" class="zk-return-go"><span>الرجوع إلى</span><b></b></button><button type="button" class="zk-return-x" aria-label="إخفاء"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
   returnBtn.querySelector(".zk-return-tab").onclick=()=>returnBtn.classList.contains("open")?foldReturnPill():openReturnPill();
   returnBtn.querySelector(".zk-return-go").onclick=()=>{
     const p=returnPoint?.page;hideReturnPill();
@@ -435,28 +435,44 @@ function noteReturnPoint(from,to,jump){
 }
 
 /* ---------- غريب الكلمة (gharib.mjs) ----------
-   لمسة على كلمة ملوّنة: فقاعة تحتها فيها العبارة ومعناها، وزر «غريب الصفحة» يفتح غريب الصفحة كله.
-   تُغلق بأي لمسة خارجها، وبالانتقال إلى صفحة أخرى. */
-let ghPop=null;
-function closeGharibPop(){ghPop?.remove();ghPop=null}
+   لمسة على كلمة ذهبية: فقاعة تحتها فيها العبارة ومعناها فقط. ومعها يظهر في هامش التذييل «جميع معاني
+   الصفحة»، ويبقى بعد إغلاق الفقاعة ثوانيَ ثم يختفي. تُغلق الفقاعة بأي لمسة خارجها، وبالانتقال إلى صفحة أخرى. */
+let ghPop=null,ghAll=null,ghPage=0;
+function closeGharibPop(){
+  ghPop?.remove();ghPop=null;
+  if(ghAll){clearTimeout(ghAll._t);ghAll._t=setTimeout(()=>ghAll.classList.remove("show"),4000)}
+}
+function showGharibAll(page){
+  ghPage=page;
+  const bottom=document.querySelector(".bottom");
+  if(bottom)document.documentElement.style.setProperty("--reader-bottom-h",bottom.offsetHeight+"px");
+  if(!ghAll){
+    ghAll=document.createElement("button");
+    ghAll.type="button";ghAll.className="gh-all";ghAll.textContent="جميع معاني الصفحة";
+    ghAll.onclick=()=>{ghAll.classList.remove("show");closeGharibPop();openGharibSheet(ghPage)};
+    document.body.append(ghAll);
+  }
+  clearTimeout(ghAll._t);
+  requestAnimationFrame(()=>ghAll.classList.add("show"));
+}
 function openGharibPop(g,word,page){
   clearVerseSelection();
   const el=document.createElement("div");
   el.className="gh-pop";el.setAttribute("role","dialog");el.setAttribute("aria-label","معنى الكلمة");
-  el.innerHTML=`<p><b></b><span class="gh-sep">:</span><span class="gh-m"></span></p><button type="button" class="gh-all">غريب الصفحة</button>`;
+  el.innerHTML=`<p><b></b><span class="gh-sep">:</span><span class="gh-m"></span></p>`;
   el.querySelector("b").textContent=g.text;
   el.querySelector(".gh-m").textContent=g.meaning;
-  el.querySelector(".gh-all").onclick=()=>{closeGharibPop();openGharibSheet(page)};
   document.body.append(el);
   /* تحت الكلمة، وفوقها إن لم يتسع ما تحتها؛ والسهم يشير إلى الكلمة. */
   const r=word.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight;
   const x=Math.max(10,Math.min(innerWidth-w-10,r.left+r.width/2-w/2));
-  const below=r.bottom+10+h<innerHeight-10;
+  const below=r.bottom+10+h<innerHeight-60;
   el.style.left=x+"px";el.style.top=(below?r.bottom+10:r.top-10-h)+"px";
   el.style.setProperty("--ax",Math.max(16,Math.min(w-16,r.left+r.width/2-x))+"px");
   el.classList.add(below?"below":"above");
   requestAnimationFrame(()=>el.classList.add("in"));
   ghPop=el;
+  showGharibAll(page);
 }
 async function openGharibSheet(page){
   const items=await gharibOfPage(page);
@@ -464,7 +480,7 @@ async function openGharibSheet(page){
     const v=verseParts(it.ayah);
     return `<div class="gh-row"><i aria-label="الآية ${ar(v.a)}">${ar(v.a)}</i><p><b>${escapeHtml(it.text)}</b><span class="gh-sep">:</span>${escapeHtml(it.meaning)}</p></div>`;
   }).join("")||'<p class="gh-none">لا غريب في هذه الصفحة</p>';
-  sheet(`غريب الصفحة ${ar(page)}`,`<div class="gh-list">${rows}</div><div class="source zc-source"><div class="source-line"><span>المصدر: ${escapeHtml(GHARIB_SOURCE)}</span></div></div>`);
+  sheet(`معاني الصفحة ${ar(page)}`,`<div class="gh-list">${rows}</div><div class="source zc-source"><div class="source-line"><span>المصدر: ${escapeHtml(GHARIB_SOURCE)}</span></div></div>`);
 }
 
 /* ---------- floating ayah menu ---------- */
@@ -494,7 +510,11 @@ function openPrimaryMenu(anchor,gi=null){
   const wordRow=gi==null?"":`<div class="menu-row word-row">${wordBtn("qiraat","القراءات")}${wordBtn("meaning","المعنى")}${wordBtn("highlight","تظليل")}${wordBtn("note","تعليق")}${wordBtn("more","المزيد")}</div>`;
   menu.classList.toggle("word",gi!=null);
   menu.classList.toggle("op-off",offlineBlocked("base"));
-  menu.innerHTML=ayahRow+wordRow;
+  /* الكلمة الغريبة (حفص): معناها تحت أفعال الآية، كما في «مصحف المدينة». */
+  const gh=gi!=null?gharibAt(pageOfElement(anchor),gi):null;
+  const meanRow=gh?`<div class="menu-mean"><b>${escapeHtml(gh.text)}</b><span class="gh-sep">:</span>${escapeHtml(gh.meaning)}</div>`:"";
+  menu.classList.toggle("has-mean",!!gh);
+  menu.innerHTML=ayahRow+wordRow+meanRow;
   bindPrimaryMenu();
   menu.querySelectorAll("[data-word]").forEach(b=>b.onclick=()=>{
     const k=b.dataset.word;
@@ -733,6 +753,11 @@ function refreshPageBookmarks(){
   syncPageBookmarkButton();
 }
 /* «الانتقال إلى العلامة»: علامة واحدة يُنتقل إليها مباشرة، وأكثر يُختار منها. */
+/* كلمة فيها حرف ملوّن بخلاف القراءات (محرّك DigitalKhatt، الروايات غير حفص). */
+function isQiraatWord(word){
+  const r=document.documentElement.dataset.riwaya;
+  return !!(r&&r!=="hafs"&&word?.querySelector?.('[class^="dk-c"],[class*=" dk-c"]'));
+}
 /* علامة التوقف (stop-mark.mjs): لمسة على رقم الآية تضعها أو تزيلها، ومعها «تراجع». */
 function toggleStopMark(k,page){
   const before=stopMark(),here=before?.ayah===k;
@@ -852,7 +877,12 @@ export function initReadingTools(){
     const gh=gharibAt(pageOfElement(anchor),gi);
     if(gh){openGharibPop(gh,word||anchor,pageOfElement(anchor));return}
 
-    const on=selectVerse(ayah,anchor,false,point);if(on)showToolsFor(2800);
+    /* رواية غير حفص: كلمة ملوّنة بالخلاف تفتح بطاقة القراءات، كما تفتح الكلمة الغريبة معناها. */
+    if(gi!=null&&isQiraatWord(word)){openWordCard(gi,anchor,"qiraat");return}
+    /* غير ذلك: اللمسة كلمسة الهامش، تُظهر الأدوات أو تخفيها ولا تحدد الآية. التحديد للضغطة المطوّلة. */
+    if(reading.selectedKey)clearVerseSelection();
+    if(document.body.classList.contains("hidden-tools")){placeReaderToolbar(null,point);showToolsFor(2800)}
+    else hideTools();
   });
   onGesture("longPress",({ayah,anchor,gi,point,event})=>{
     clearTimeout(reading.toolsTimer);clearWordPick();
@@ -868,7 +898,7 @@ export function initReadingTools(){
   window.addEventListener("online",()=>reportTarget.flush());
   bindGestures(track);
   bindPageSwipe();
-  document.addEventListener?.("pointerdown",e=>{if(ghPop&&!e.target.closest?.(".gh-pop"))closeGharibPop()},{capture:true});
+  document.addEventListener?.("pointerdown",e=>{if(ghPop&&!e.target.closest?.(".gh-pop,.gh-all"))closeGharibPop()},{capture:true});
   document.getElementById("prevBtn").onclick=()=>go(reading.currentPage-1);
   document.getElementById("nextBtn").onclick=()=>go(reading.currentPage+1);
   document.getElementById("desktopPrevBtn").onclick=()=>go(reading.currentPage-1);
