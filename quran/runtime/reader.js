@@ -2336,7 +2336,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const m = stopMark();
     if (!m) return;
     const k = String(m.ayah).replace(/[^0-9:]/g, "");
-    root.querySelectorAll(`.word.end[data-ayah="${k}"], .dk-end[data-ayah="${k}"]`).forEach((e) => {
+    root.querySelectorAll(`.word.end[data-ayah="${k}"]`).forEach((e) => {
       e.classList.add("stop-mark");
       if (e.classList.contains("word")) medallion(e);
     });
@@ -6556,7 +6556,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function initReadingTools() {
     onGesture("tap", ({ ayah, anchor, gi, point, event, word }) => {
       clearWordPick();
-      if (event?.target?.closest?.(".dk-end,.word.end")) {
+      if (event?.target?.closest?.(".word.end")) {
         toggleStopMark(ayah, pageOfElement(anchor));
         return;
       }
@@ -6573,11 +6573,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         openWordCard(gi, anchor, "qiraat");
         return;
       }
-      if (reading.selectedKey) clearVerseSelection();
-      if (document.body.classList.contains("hidden-tools")) {
-        placeReaderToolbar(null, point);
-        showToolsFor(2800);
-      } else hideTools();
+      const on = selectVerse(ayah, anchor, false, point);
+      if (on) showToolsFor(2800);
     });
     onGesture("longPress", ({ ayah, anchor, gi, point, event }) => {
       clearTimeout(reading.toolsTimer);

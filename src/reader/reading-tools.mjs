@@ -870,8 +870,8 @@ export function initReadingTools(){
      وفي كل نافذة «المزيد» لبقية الأقسام (src/reader/card). */
   onGesture("tap",({ayah,anchor,gi,point,event,word})=>{
     clearWordPick();
-    /* لمسة على رقم الآية: علامة التوقف عندها، أو إزالتها إن كانت هنا. */
-    if(event?.target?.closest?.(".dk-end,.word.end")){toggleStopMark(ayah,pageOfElement(anchor));return}
+    /* لمسة على رقم الآية في حفص: علامة التوقف عندها، أو إزالتها إن كانت هنا. في الروايات تحدد الآية كبقية اللمسات. */
+    if(event?.target?.closest?.(".word.end")){toggleStopMark(ayah,pageOfElement(anchor));return}
     if(gi!=null&&markOf(gi)?.n){openNote(gi,anchor);return}
     /* كلمة غريبة ملوّنة: معناها في فقاعة، بدل تحديد الآية. */
     const gh=gharibAt(pageOfElement(anchor),gi);
@@ -879,10 +879,8 @@ export function initReadingTools(){
 
     /* رواية غير حفص: كلمة ملوّنة بالخلاف تفتح بطاقة القراءات، كما تفتح الكلمة الغريبة معناها. */
     if(gi!=null&&isQiraatWord(word)){openWordCard(gi,anchor,"qiraat");return}
-    /* غير ذلك: اللمسة كلمسة الهامش، تُظهر الأدوات أو تخفيها ولا تحدد الآية. التحديد للضغطة المطوّلة. */
-    if(reading.selectedKey)clearVerseSelection();
-    if(document.body.classList.contains("hidden-tools")){placeReaderToolbar(null,point);showToolsFor(2800)}
-    else hideTools();
+    /* غير ذلك: اللمسة تحدد الآية وتُظهر الأدوات، ولمسة ثانية تلغي التحديد. */
+    const on=selectVerse(ayah,anchor,false,point);if(on)showToolsFor(2800);
   });
   onGesture("longPress",({ayah,anchor,gi,point,event})=>{
     clearTimeout(reading.toolsTimer);clearWordPick();

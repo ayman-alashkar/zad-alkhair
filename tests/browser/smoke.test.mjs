@@ -558,14 +558,13 @@ test("reader tools avoid low-page taps and require a separate tap to open tafsir
         const toolsBox = await toolbar.boundingBox(), headerBox = await page.locator(".topbar").boundingBox();
         assert.ok(toolsBox.y >= headerBox.y + headerBox.height + 3, "tools clear the header");
         assert.ok(toolsBox.y + toolsBox.height < point.y - 8, "tools clear the selecting finger and text");
-        /* اللمسة تُظهر الأدوات فقط وتبقي الصفحة هادئة؛ تحديد الآية بالضغطة الطويلة. */
-        assert.equal(await root.locator(".selected").count(), 0, "a tap shows the tools without selecting an ayah");
-        assert.equal(await page.locator(".backdrop").count(), 0, "a tap does not open tafsir");
-        assert.equal(await page.locator("body.player-on").count(), 0, "a tap does not open the player");
-        assert.equal(await root.locator(".page-bookmark").count(), 0, "a tap does not add a bookmark");
-        assert.equal(await stage.evaluate(el => el.scrollTop), scrollBefore, "a tap keeps the reading position");
+        assert.ok(await root.locator(`[data-ayah="${lastLineVerse(9).key}"].selected`).count());
+        assert.equal(await page.locator(".backdrop").count(), 0, "selecting does not open tafsir");
+        assert.equal(await page.locator("body.player-on").count(), 0, "selecting does not open the player");
+        assert.equal(await root.locator(".page-bookmark").count(), 0, "selecting does not add a bookmark");
+        assert.equal(await stage.evaluate(el => el.scrollTop), scrollBefore, "selection keeps the reading position");
 
-        // Hide the tools, then show them from a high row with a fresh gesture.
+        // Clear the selection, then select a high row with a fresh gesture.
         if (profile.hasTouch) await last.tap({ position }); else await last.click({ position });
         await stage.evaluate(el => { el.scrollTop = 0; });
         const first = root.locator(".line:first-child .verse-segment").first();

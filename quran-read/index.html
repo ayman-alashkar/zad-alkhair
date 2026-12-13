@@ -2817,7 +2817,7 @@ html[data-theme="dark"] .zl-upnext{color:#6B6350}
 .rs-term a{display:block;margin-bottom:8px;font-size:11.5px;color:var(--ui-muted,#6b6b6b)}
 .line-inner.dk{display:inline-flex}
 .dk-line{display:block;height:1.33em;width:auto;overflow:visible;fill:var(--quran,#0B1611)}
-.dk-end{fill:var(--ayah-number,#634314)}.dk-end.stop-mark{fill:#0F5C50;stroke:var(--reader-gold);stroke-width:18}.dk-end.ghost{opacity:.28}
+.dk-end{fill:var(--ayah-number,#634314)}.dk-end.ghost{opacity:.28}
 /* ألوان الخلاف: مشبعة ومتباعدة، والحرف الملوّن أثقل قليلًا ليُرى المختلف بمسح سريع.
    تظليل الحافظ مختلف عنها تمامًا (ألوان فاتحة مستطيلة خلف الكلمة)، فلا يلتبسان. */
 :root{--c1:#6A1B9A;--c2:#E6198C;--c3:#1E3FE0;--c4:#0097A7;--c5:#F07800;--c6:#2E8B22;--c7:#7A4A1E;--c8:#D50000}
@@ -2913,6 +2913,8 @@ html[data-theme="dark"] .hz-note-actions .hz-note-del{color:#F2A49E}
 .word.gharib[data-ink]::before{content:attr(data-ink);position:absolute;inset:0;white-space:nowrap;pointer-events:none;filter:url(#zk-gharib)}
 html[data-theme="dark"] .word.gharib[data-ink]::before{filter:url(#zk-gharib-d)}
 html[data-tajweed="on"] .word.gharib:not(.word-picked)[data-ink]::before{content:none}
+/* مع ألوان التجويد لا يُعاد تلوين الكلمة؛ يُعلَّم الغريب بخط ذهبي منقّط تحتها، ولمسه يعمل كما هو. */
+html[data-tajweed="on"] .word.gharib::after{content:"";position:absolute;left:10%;right:10%;bottom:var(--gh-under,.16em);border-bottom:.09em dotted var(--reader-gold);pointer-events:none}
 .word.word-picked[data-ink]::before{content:attr(data-ink);position:absolute;inset:0;white-space:nowrap;pointer-events:none;filter:url(#zk-gold)}
 html[data-theme="dark"] .word.word-picked[data-ink]::before{filter:url(#zk-gold-d)}
 .dk-line g[data-gi].word-picked use:not([class^="dk-c"]){fill:var(--gold)}
@@ -5545,7 +5547,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const m = stopMark();
     if (!m) return;
     const k = String(m.ayah).replace(/[^0-9:]/g, "");
-    root.querySelectorAll(`.word.end[data-ayah="${k}"], .dk-end[data-ayah="${k}"]`).forEach((e) => {
+    root.querySelectorAll(`.word.end[data-ayah="${k}"]`).forEach((e) => {
       e.classList.add("stop-mark");
       if (e.classList.contains("word")) medallion(e);
     });
@@ -9765,7 +9767,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function initReadingTools() {
     onGesture("tap", ({ ayah, anchor, gi, point, event, word }) => {
       clearWordPick();
-      if (event?.target?.closest?.(".dk-end,.word.end")) {
+      if (event?.target?.closest?.(".word.end")) {
         toggleStopMark(ayah, pageOfElement(anchor));
         return;
       }
@@ -9782,11 +9784,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         openWordCard(gi, anchor, "qiraat");
         return;
       }
-      if (reading.selectedKey) clearVerseSelection();
-      if (document.body.classList.contains("hidden-tools")) {
-        placeReaderToolbar(null, point);
-        showToolsFor(2800);
-      } else hideTools();
+      const on = selectVerse(ayah, anchor, false, point);
+      if (on) showToolsFor(2800);
     });
     onGesture("longPress", ({ ayah, anchor, gi, point, event }) => {
       clearTimeout(reading.toolsTimer);

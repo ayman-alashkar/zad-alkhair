@@ -1,7 +1,7 @@
 /* علامة التوقف: علامة واحدة على مستوى الآية، توضع بلمسة على رقم الآية وتنتقل حيث توضع (كما في
    «مصحف المدينة»). مستقلة عن علامات الصفحة الثلاث (القراءة والحفظ والمراجعة في reading-tools.mjs).
    تُحفظ في zad:stop-mark بصيغة {page, ayah: «سورة:آية»، savedAt}، وتزامنها مجموعة bookmarks.pages
-   في src/shared/account-sync.mjs. في حفص يصير رقم الآية وسامًا أخضر برقم وزخرفة ذهبية، وفي الروايات يُلوَّن رقمها. */
+   في src/shared/account-sync.mjs. وهي لحفص وحدها: يصير رقم الآية وسامًا أخضر برقم وزخرفة ذهبية. */
 
 const KEY = "zad:stop-mark";
 
@@ -27,7 +27,7 @@ export function decorateStopMark(root) {
   const m = stopMark();
   if (!m) return;
   const k = String(m.ayah).replace(/[^0-9:]/g, "");
-  root.querySelectorAll(`.word.end[data-ayah="${k}"], .dk-end[data-ayah="${k}"]`).forEach(e => {
+  root.querySelectorAll(`.word.end[data-ayah="${k}"]`).forEach(e => {
     e.classList.add("stop-mark");
     if (e.classList.contains("word")) medallion(e);
   });
