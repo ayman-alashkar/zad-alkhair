@@ -12,19 +12,22 @@
 @font-face{font-family:"Amiri";src:url("/fonts/amiri-arabic-400.woff2") format("woff2");font-weight:400}
 @font-face{font-family:"Amiri";src:url("/fonts/amiri-arabic-700.woff2") format("woff2");font-weight:700}
 @font-face{font-family:"Aref Ruqaa";src:url("/fonts/aref-ruqaa-arabic-400.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"Aref Ruqaa";src:url("/fonts/aref-ruqaa-arabic-700.woff2") format("woff2");font-weight:700}
 @font-face{font-family:"QCFV4_P490";src:url("/fonts/qcf-v4/p490.woff2") format("woff2");font-display:block}
 @font-palette-values --lt{font-family:"QCFV4_P490";base-palette:0}
 @font-palette-values --la{font-family:"QCFV4_P490";base-palette:1}
 @font-palette-values --dt{font-family:"QCFV4_P490";base-palette:3}
 @font-palette-values --da{font-family:"QCFV4_P490";base-palette:4}
 :root{
-  --paper:#F5F0E4;--label:#465044;--ink:#0B1611;--accent:#287A65;--accent-deep:#0A473E;--gold:#C59A4A;--gold-hi:#E4C980;
-  --ivory:#FFF9EA;--surface:#FFFCF4;--line:#DED3BD;--muted:#746F63;--gharib:#2B7DA0;
-  --sel:rgba(197,154,74,.16);--glass:rgba(255,252,244,.72);
+  --paper:#F5F0E4;--label:#465044;--ink:#0B1611;--muted:#746F63;--line:#DED3BD;--surface:#FFFCF4;
+  --green:#0A473E;--green-2:#0F5C50;--green-hi:#287A65;--gold:#C59A4A;--gold-hi:#E4C980;--gold-ink:#A47A2C;--ivory:#FFF9EA;
+  --sel:rgba(197,154,74,.17);--glass:rgba(10,71,62,.9);
+  --c1:#6A1B9A;--c2:#E6198C;--c3:#1E3FE0;--c4:#0097A7;--c5:#F07800;--c6:#2E8B22;--c7:#7A4A1E;--c8:#D50000;
 }
 html[data-theme="dark"]{
-  --paper:#061F1D;--label:#DED8C3;--ink:#FFF9EA;--accent:#49A18C;--accent-deep:#0D3C35;--surface:#0D3C35;
-  --line:rgba(228,201,128,.22);--muted:rgba(255,249,234,.7);--gharib:#7FC4E2;--sel:rgba(228,201,128,.12);--glass:rgba(13,60,53,.72);
+  --paper:#061F1D;--label:#DED8C3;--ink:#FFF9EA;--muted:rgba(255,249,234,.68);--line:rgba(228,201,128,.22);--surface:#0D3C35;
+  --green:#082D29;--green-2:#0F5C50;--green-hi:#49A18C;--gold-ink:#E4C980;--sel:rgba(228,201,128,.12);--glass:rgba(13,60,53,.94);
+  --c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4DD8E8;--c5:#FFA040;--c6:#7BDB6E;--c7:#D6A06C;--c8:#FF6B6B;
 }
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;background:var(--paper);overflow:hidden;font-family:Alexandria,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -37,125 +40,151 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .demo b{color:#aaa;font:600 10px Alexandria;align-self:center;white-space:nowrap;padding-inline:4px}
 .demo button{flex:none;color:#ddd;font:500 11.5px Alexandria;padding:6px 10px;border-radius:999px;background:#2c2c2e;white-space:nowrap}
 .demo button.on{background:#fff;color:#111}
-.demo .theme{margin-inline-start:auto;background:#3a3a3c}
+.demo .theme{background:#3a3a3c}
+.note{position:fixed;left:10px;right:10px;top:calc(50px + env(safe-area-inset-top));z-index:40;padding:8px 12px;border-radius:12px;
+  background:#1d1d1f;color:#eee;font:400 11.5px/1.75 Alexandria;transition:opacity .4s}
+.note.gone{opacity:0;pointer-events:none}
 
 /* ---------- الصفحة ---------- */
 .page{position:fixed;inset:calc(44px + env(safe-area-inset-top)) 0 0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:0 14px}
-.head,.foot{display:flex;align-items:center;height:48px;color:var(--label)}
-.head .lbl{font:400 20px/1 "Aref Ruqaa",serif}
-.head .lbl.juz{margin-inline-start:auto}
-.ghost{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;color:var(--label);opacity:.8}
+.head{display:grid;grid-template-columns:auto 1fr auto 1fr auto;align-items:center;height:50px;color:var(--label);gap:2px}
+.head .lbl{font:400 19px/1 "Aref Ruqaa",serif}
+.head .lbl.juz{text-align:left}
+/* اختيار الرواية في وسط الرأس، كما هو اليوم في زاد الخير */
+.riwaya{font:700 16px/1 "Aref Ruqaa",serif;color:var(--gold-ink);display:flex;align-items:center;gap:3px;padding:6px 8px;border-radius:10px}
+.riwaya svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.ghost{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;color:var(--label);opacity:.82}
 .ghost svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.head .ghost:first-child{margin-inline-end:4px}
-.head .ghost:last-child{margin-inline-start:4px}
-.mushaf{position:relative;display:flex;flex-direction:column;padding:2px 0;min-height:0;overflow:visible}
+.mushaf{position:relative;display:flex;flex-direction:column;padding:2px 0;min-height:0}
 .line{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;direction:rtl;line-height:1}
-.w{font-family:"QCFV4_P490";font-palette:--lt;position:relative;border-radius:.2em;transition:background .15s}
+.w{font-family:"QCFV4_P490";font-palette:--lt;position:relative;border-radius:.18em;transition:background .15s}
 .w.allah{font-palette:--la}
 html[data-theme="dark"] .w{font-palette:--dt}html[data-theme="dark"] .w.allah{font-palette:--da}
 /* خط QCF ملوّن لا يتبع color: الكلمة تُرسم ثانية فوقها بمرشّح يملؤها باللون المطلوب. */
 .w[data-ink]::before{content:attr(data-ink);position:absolute;inset:0;pointer-events:none}
-.w.gharib::before{filter:url(#f-gharib)}
-html[data-theme="dark"] .w.gharib::before{filter:url(#f-gharib-d)}
+.w.gharib::before{filter:url(#f-gold)}
+html[data-theme="dark"] .w.gharib::before{filter:url(#f-gold-d)}
+.w.diff::before{filter:var(--diff-f)}
 .w.sel{background:var(--sel)}
-/* علامة التوقف: رقم الآية نفسه يصير وسامًا أخضر بحرف عاجي، وفوقه شريط ذهبي صغير. */
-.w.stop{background:radial-gradient(circle at 50% 54%,var(--accent) 0 37%,transparent 38.5%)}
-.w.stop::before{filter:url(#f-ivory)}
-.w.stop::after{content:"";position:absolute;left:50%;top:-.16em;width:.2em;height:.3em;transform:translateX(-50%);
-  background:var(--gold);clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%)}
+.w.tapped{background:color-mix(in srgb,var(--gold) 20%,transparent)}
+/* علامة التوقف: يُقاس حبر الرقم نفسه (canvas)، فيُرسم الوسام الأخضر في مركزه تمامًا، ويصير الرقم وزخرفته ذهبيين: أخضر زاد وذهبه. */
+.w.stop{background:radial-gradient(circle at var(--cx) var(--cy),var(--green-2) 0 var(--r),transparent calc(var(--r) + .5px))}
+.w.stop::before{filter:url(#f-gold-d)}
 
-.foot{justify-content:space-between;padding-bottom:env(safe-area-inset-bottom);position:relative}
-.book{position:absolute;left:50%;transform:translateX(-50%);width:62px;height:32px;display:grid;place-items:center;color:var(--label)}
-.book svg{position:absolute;inset:0;width:100%;height:100%}
+.foot{display:flex;align-items:center;justify-content:center;height:46px;padding-bottom:env(safe-area-inset-bottom);position:relative;color:var(--label)}
+.book{width:62px;height:32px;display:grid;place-items:center}
+.book svg{position:absolute;width:62px;height:32px}
 .book path{fill:none;stroke:currentColor;stroke-width:1.5;opacity:.45}
-.book .on{fill:color-mix(in srgb,var(--accent) 14%,transparent);stroke:var(--accent);opacity:1}
+.book .on{fill:color-mix(in srgb,var(--gold) 18%,transparent);stroke:var(--gold);opacity:1}
 .book span{position:relative;font:400 17px "Aref Ruqaa",serif}
-.all{display:flex;align-items:center;gap:5px;height:30px;padding:0 11px 0 9px;border-radius:999px;font:500 11.5px Alexandria;color:var(--gharib);
-  border:1px solid color-mix(in srgb,var(--gharib) 40%,transparent);background:color-mix(in srgb,var(--gharib) 7%,transparent)}
-.all svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* «جميع معاني الصفحة»: لا يظهر إلا بعد لمس كلمة غريبة */
+.all{position:absolute;right:0;display:flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:999px;font:500 11.5px Alexandria;
+  color:var(--gold-ink);border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);background:color-mix(in srgb,var(--gold) 9%,transparent);
+  animation:rise .25s ease-out}
+.all img{width:16px;height:11px}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}}
 
 /* ---------- لسان الرجوع: شفاف، في هامش التذييل، لا يغطي النص ---------- */
-.back{position:fixed;left:0;bottom:calc(9px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;direction:ltr;z-index:5}
-.back .tab{width:26px;height:32px;border-radius:0 999px 999px 0;display:grid;place-items:center;
-  background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-.back .tab svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.back .pill{direction:rtl;height:30px;padding:0 12px;border-radius:999px;display:flex;align-items:center;gap:6px;white-space:nowrap;
-  font:500 11.5px Alexandria;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);
-  background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.back .pill i{font-style:normal;font-weight:700}
+.back{position:fixed;left:0;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;direction:ltr;z-index:5}
+.back .tab{width:24px;height:30px;border-radius:0 999px 999px 0;display:grid;place-items:center;color:var(--gold-ink);
+  background:color-mix(in srgb,var(--gold) 20%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.back .tab svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.back .pill{direction:rtl;height:30px;padding:0 12px;border-radius:999px;display:flex;align-items:center;gap:5px;white-space:nowrap;
+  font:500 11.5px Alexandria;color:var(--gold-ink);border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);
+  background:color-mix(in srgb,var(--paper) 70%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.back .pill i{font:700 13px "Aref Ruqaa",serif;font-style:normal}
 .back:not(.open) .pill{display:none}
 
-/* ---------- قائمة الآية الصغيرة ---------- */
-.amenu{position:absolute;z-index:6;border-radius:16px;background:var(--surface);overflow:hidden;
-  box-shadow:0 8px 28px rgba(0,0,0,.16),0 0 0 1px var(--line)}
-.amenu .acts{display:flex;gap:2px;padding:4px}
-.amenu .mean{padding:7px 14px 9px;border-top:1px solid var(--line);font:400 17px/1.6 Amiri,serif;color:var(--ink);background:color-mix(in srgb,var(--gharib) 7%,transparent)}
-.amenu .mean b{color:var(--gharib);font-weight:700}
-.amenu button{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:58px;padding:7px 6px 6px;border-radius:12px;
-  font:500 10.5px Alexandria;color:var(--ink)}
-.amenu button:first-child{color:var(--accent)}
-.amenu svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.amenu .play{fill:currentColor;stroke:none}
+/* ---------- عناصر زاد: أخضر عميق، وخيط ذهبي ---------- */
+.zad-card{position:absolute;z-index:6;background:var(--glass);color:var(--ivory);border-radius:16px;
+  box-shadow:0 12px 30px rgba(0,0,0,.22),inset 0 0 0 1px rgba(228,201,128,.28);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.zad-card::before{content:"";position:absolute;inset:0 18px auto;height:1.5px;background:linear-gradient(90deg,transparent,var(--gold-hi),transparent);opacity:.8}
+.arrow::after{content:"";position:absolute;left:var(--ax,50%);width:12px;height:12px;margin-left:-6px;background:inherit;transform:rotate(45deg);border-radius:2px}
+.arrow.down::after{top:-5px}.arrow.up::after{bottom:-5px}
 
-/* ---------- فقاعة الغريب: نص فقط ---------- */
-.pop{position:absolute;z-index:6;max-width:270px;padding:9px 13px 10px;border-radius:14px;background:var(--accent-deep);color:var(--ivory);
-  font:400 17px/1.75 Amiri,serif;box-shadow:0 10px 26px rgba(0,0,0,.2)}
-.pop b{color:var(--gold-hi);font-weight:700}
-.pop::after{content:"";position:absolute;top:-6px;left:var(--ax,50%);width:13px;height:13px;margin-left:-6.5px;background:inherit;transform:rotate(45deg);border-radius:2px}
+/* قائمة الآية الصغيرة (الضغطة المطوّلة) */
+.amenu .acts{display:flex;gap:2px;padding:5px}
+.amenu .acts button{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:60px;padding:8px 6px 6px;border-radius:12px;font:500 10.5px Alexandria;color:var(--ivory)}
+.amenu .acts button:first-child{color:var(--gold-hi)}
+.amenu svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.amenu .mean{padding:7px 14px 10px;border-top:1px solid rgba(228,201,128,.22);font:400 17px/1.6 Amiri,serif}
+.amenu .mean b,.pop b{color:var(--gold-hi);font-weight:700}
+
+/* فقاعة الغريب: المعنى فقط */
+.pop{max-width:270px;padding:10px 14px 11px;font:400 17px/1.75 Amiri,serif}
 
 /* ---------- اللوحات ---------- */
-.scrim{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.28)}
-.sheet{position:fixed;inset:auto 0 0;z-index:21;max-height:72vh;overflow:auto;background:var(--surface);color:var(--ink);
-  border-radius:22px 22px 0 0;padding:8px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.16)}
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.3)}
+.sheet{position:fixed;inset:auto 0 0;z-index:21;max-height:74vh;overflow:auto;background:var(--surface);color:var(--ink);
+  border-radius:24px 24px 0 0;padding:8px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.18);
+  animation:up .26s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(30%);opacity:.4}}
 .grab{width:38px;height:4px;border-radius:9px;background:var(--line);margin:2px auto 10px}
-.sheet h3{font:400 22px "Aref Ruqaa",serif;color:var(--accent);margin-bottom:6px}
+.s-head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.s-head img{width:34px;height:23px}
+.s-head h3{font:400 23px "Aref Ruqaa",serif;color:var(--green-hi)}
+.s-head small{margin-inline-start:auto;font:400 11px Alexandria;color:var(--muted)}
+.rule{height:1.5px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.6;margin:6px 0 4px}
 .g-row{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font:400 19px/1.7 Amiri,serif}
 .g-row:last-of-type{border:0}
-.g-row em{flex:none;font:500 11px Alexandria;color:var(--muted);font-style:normal;min-width:22px;text-align:center}
-.g-row b{color:var(--gharib)}
+.g-row em{flex:none;font:400 15px "Aref Ruqaa",serif;color:var(--gold-ink);font-style:normal;min-width:22px;text-align:center}
+.g-row b{color:var(--gold-ink)}
 .src{font:400 11px Alexandria;color:var(--muted);margin-top:10px}
-.m-group{font:600 11px Alexandria;color:var(--muted);margin:14px 2px 4px}
+/* بطاقة القراءات */
+.q-word{font:700 34px/1.5 Amiri,serif;text-align:center;color:var(--ink);margin:2px 0 6px}
+.q-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:9px 12px;margin:6px 0;border-radius:14px;background:color-mix(in srgb,var(--paper) 70%,transparent);border:1px solid var(--line)}
+.q-row.mine{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 10%,transparent)}
+.q-read{font:400 26px/1.4 Amiri,serif}
+.q-read u{text-decoration:none;color:var(--hl);font-weight:700}
+.q-who{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:190px}
+.q-who span{font:500 10.5px Alexandria;padding:3px 8px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted)}
+.q-row.mine .q-who span.me{background:var(--green-hi);border-color:var(--green-hi);color:#fff}
+.q-more{display:flex;gap:8px;margin-top:10px}
+.q-more button{flex:1;height:40px;border-radius:12px;border:1px solid var(--line);font:500 12px Alexandria;color:var(--green-hi)}
+/* القائمة */
+.m-group{font:600 11px Alexandria;color:var(--gold-ink);margin:14px 2px 2px}
 .m-row{display:flex;align-items:center;gap:12px;padding:11px 2px;font:500 14px Alexandria;border-bottom:1px solid var(--line)}
-.m-row svg{width:21px;height:21px;fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.m-row .sw{margin-inline-start:auto;width:40px;height:24px;border-radius:99px;background:var(--line);position:relative}
+.m-row svg{width:21px;height:21px;fill:none;stroke:var(--green-hi);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.m-row .sw{margin-inline-start:auto;width:40px;height:24px;border-radius:99px;background:var(--line);position:relative;flex:none}
 .m-row .sw::after{content:"";position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:#fff}
-.m-row .sw.on{background:var(--accent)}.m-row .sw.on::after{right:auto;left:3px}
-.m-row small{margin-inline-start:auto;color:var(--muted);font-size:11px}
+.m-row .sw.on{background:var(--green-hi)}.m-row .sw.on::after{right:auto;left:3px}
+.m-row small{margin-inline-start:auto;color:var(--muted);font-size:11px;text-align:left}
+.m-row.off{opacity:.45}
 
 /* ---------- أدوات القراءة (لمسة على الهامش) ---------- */
-.tools{position:fixed;left:12px;right:12px;bottom:calc(56px + env(safe-area-inset-bottom));z-index:6;display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:6px;
-  padding:6px;border-radius:18px;background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 8px 26px rgba(0,0,0,.12),0 0 0 1px var(--line)}
-.tools button{height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;gap:6px;font:500 12px Alexandria;color:var(--ink);background:color-mix(in srgb,var(--paper) 60%,transparent)}
-.tools button:first-child{background:var(--accent-deep);color:var(--ivory)}
+.tools{position:fixed;left:14px;right:14px;bottom:calc(54px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px;padding:6px}
+.tools button{height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:6px;font:500 12px Alexandria;color:var(--ivory)}
+.tools button:first-child{background:linear-gradient(145deg,var(--gold),#9B702D);color:#FFF9EA}
 .tools svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-
-.note{position:fixed;left:10px;right:10px;top:calc(50px + env(safe-area-inset-top));z-index:40;padding:8px 12px;border-radius:12px;
-  background:#1d1d1f;color:#eee;font:400 11.5px/1.7 Alexandria;transition:opacity .4s}
-.note.gone{opacity:0;pointer-events:none}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <filter id="f-gharib" color-interpolation-filters="sRGB"><feFlood flood-color="#2B7DA0"/><feComposite in2="SourceAlpha" operator="in"/></filter>
-  <filter id="f-gharib-d" color-interpolation-filters="sRGB"><feFlood flood-color="#7FC4E2"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+  <filter id="f-gold" color-interpolation-filters="sRGB"><feFlood flood-color="#A47A2C"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+  <filter id="f-gold-d" color-interpolation-filters="sRGB"><feFlood flood-color="#E4C980"/><feComposite in2="SourceAlpha" operator="in"/></filter>
   <filter id="f-ivory" color-interpolation-filters="sRGB"><feFlood flood-color="#FFF9EA"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+  <filter id="f-c3" color-interpolation-filters="sRGB"><feFlood flood-color="#1E3FE0"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+  <filter id="f-c5" color-interpolation-filters="sRGB"><feFlood flood-color="#F07800"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+  <filter id="f-c8" color-interpolation-filters="sRGB"><feFlood flood-color="#D50000"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+  <filter id="f-c1" color-interpolation-filters="sRGB"><feFlood flood-color="#6A1B9A"/><feComposite in2="SourceAlpha" operator="in"/></filter>
 </svg>
 
 <nav class="demo" id="demo"><b>نموذج</b></nav>
+<div class="note gone" id="note"></div>
 
 <main class="page">
   <header class="head">
     <button class="ghost" id="menuBtn" aria-label="القائمة"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
     <span class="lbl">سورة الزخرف</span>
+    <button class="riwaya" id="riwayaBtn">برواية <span id="rName">حفص</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
     <span class="lbl juz">الجزء ٢٥</span>
     <button class="ghost" aria-label="البحث"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></button>
   </header>
   <section class="mushaf" id="mushaf"></section>
   <footer class="foot">
-    <button class="all" id="allBtn"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg>جميع المعاني</button>
-    <div class="book"><svg viewBox="0 0 72 40"><path class="r" d="M36 9c6-4 18-6 31-3v29c-13-3-25-1-31 3"/><path class="l on" d="M36 9C30 5 18 3 5 6v29c13-3 25-1 31 3"/></svg><span>٤٩٠</span></div>
-    <span></span>
+    <button class="all" id="allBtn" hidden><img src="/icons/zad-rosette.svg" alt="">جميع معاني الصفحة</button>
+    <div class="book"><svg viewBox="0 0 72 40"><path d="M36 9c6-4 18-6 31-3v29c-13-3-25-1-31 3"/><path class="on" d="M36 9C30 5 18 3 5 6v29c13-3 25-1 31 3"/></svg><span>٤٩٠</span></div>
   </footer>
 </main>
 
@@ -163,137 +192,205 @@ html[data-theme="dark"] .w.gharib::before{filter:url(#f-gharib-d)}
   <button class="tab" id="backTab" aria-label="الرجوع إلى موضع القراءة"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
   <button class="pill">الرجوع إلى <i>٢٢</i></button>
 </div>
-<div class="note" id="note"></div>
 
 <script>
 const STATES = [
   ["calm", "الصفحة هادئة"],
-  ["ayah", "ضغطة مطوّلة على كلمة"],
   ["gharib", "لمس كلمة غريبة"],
-  ["all", "جميع المعاني"],
+  ["all", "جميع معاني الصفحة"],
+  ["ayah", "ضغطة مطوّلة"],
+  ["warsh", "برواية ورش"],
+  ["qcard", "لمس كلمة ملوّنة (ورش)"],
   ["tools", "لمس الهامش"],
   ["back", "بعد قفزة"],
   ["menu", "القائمة"],
 ];
 const NOTES = {
-  calm: "الثابت قليل ومدمج في هامش الصفحة: القائمة والسورة والجزء والبحث في الأعلى، ورقم الصفحة و«جميع المعاني» في الأسفل. الغريب ملوّن، وعلامة التوقف على الآية ١٣ وسام أخضر بشريط ذهبي.",
-  ayah: "ضغطة مطوّلة على «وأصفاكم»: تظليل خفيف للآية وحدها، وقائمة صغيرة فيها أفعال الآية، وتحتها معنى الكلمة إن كانت غريبة (كما في مصحف المدينة). و«المزيد» يفتح بطاقة الكلمة: القراءات والإعراب والتظليل والتعليق. لا أشرطة تنفتح في الأعلى ولا في الأسفل.",
-  gharib: "لمسة على كلمة ملوّنة: معناها فقط، بخط أصغر وبلا أزرار. و«جميع المعاني» ثابت في التذييل.",
-  all: "«جميع المعاني»: لوحة غريب الصفحة بأرقام الآيات ومصدرها.",
-  tools: "لمسة على الهامش الفارغ تُظهر أدوات القراءة في شريط واحد زجاجي، ولمسة أخرى تخفيها.",
-  back: "بعد قفزة: لسان شفاف في هامش التذييل يخرج منه «الرجوع إلى صفحة ٢٢» ثم ينطوي. لا يغطي كلمة من النص.",
-  menu: "القائمة (≡): كل ما ليس قراءة في مكان واحد، بمجموعات واضحة، بدل الأزرار المتفرقة على الصفحة.",
+  calm: "الثابت قليل ومدمج في هامش الصفحة. الغريب بذهبي زاد الخير، وعلامة التوقف على الآية ١٣: رقمها يصير وسامًا أخضر برقم وزخرفة ذهبية، مرسومًا على حبر الرقم نفسه بدقة.",
+  gharib: "لمسة على كلمة ذهبية: معناها فقط في بطاقة خضراء بخيط ذهبي. ويظهر «جميع معاني الصفحة» في التذييل مع اللمسة، ويختفي بعدها.",
+  all: "«جميع معاني الصفحة»: غريب الصفحة بأرقام الآيات ومصدره.",
+  ayah: "ضغطة مطوّلة على «وأصفاكم»: الآية وحدها مظلّلة، وقائمة صغيرة بأفعالها، وتحتها معنى الكلمة. «المزيد» يفتح بطاقة الكلمة كاملة.",
+  warsh: "برواية ورش: الكلمات المختلفة عن حفص ملوّنة (في القارئ تُلوَّن الحروف نفسها بمحرّك الروايات؛ هنا الصفحة بخط حفص للتوضيح). الغريب والتجويد لحفص وحدها فيُطفآن.",
+  qcard: "لمسة على كلمة ملوّنة في الرواية تفتح بطاقة القراءات مباشرة، كما يفتح الغريب معناه: الكلمة وقراءاتها وأصحاب كل قراءة، وروايتك مميزة.",
+  tools: "لمسة على الهامش الفارغ تُظهر أدوات القراءة في شريط واحد أخضر بخيط ذهبي، ولمسة أخرى تخفيها.",
+  back: "بعد قفزة: لسان ذهبي شفاف في هامش التذييل يخرج منه «الرجوع إلى ٢٢» ثم ينطوي. لا يغطي كلمة من النص.",
+  menu: "القائمة: كل ما ليس قراءة في مكان واحد. في الروايات الأخرى يظهر الغريب والتجويد معطّلين مع السبب.",
 };
-const STOP = "43:13", SEL = "43:16";
+const STOP = "43:13", SEL = "43:16", RIW = "warsh";
+const NAMES = { qalun: "قالون", warsh: "ورش", bazzi: "البزي", qunbul: "قنبل", duri: "الدوري", susi: "السوسي", hisham: "هشام", dhakwan: "ابن ذكوان", shubah: "شعبة", khalaf: "خلف", khallad: "خلاد", harith: "أبو الحارث", durik: "الدوري (الكسائي)", wardan: "ابن وردان", jammaz: "ابن جماز", ruwais: "رويس", rawh: "روح", ishaq: "إسحاق", idris: "إدريس" };
+const CAT = { 3: "c3", 8: "c8", 9: "c5", 1: "c1", 5: "c5" };
 const ar = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
 const $ = s => document.querySelector(s);
-let state = "calm", gharib = [], lineWords = [];
+let gharib = [], Q = null, text = {}, byGi = new Map(), riwaya = "hafs", cur = "calm";
 
 async function load() {
-  const [P, G, I] = await Promise.all(["/data/qcf-v4/pages/490.json", "/data/gharib/pages/490.json", "/data/words/index.json"].map(u => fetch(u).then(r => r.json())));
-  const host = $("#mushaf");
+  const get = u => fetch(u).then(r => r.json());
+  const [P, G, I, QP, WP] = await Promise.all(["/data/qcf-v4/pages/490.json", "/data/gharib/pages/490.json", "/data/words/index.json", "/data/qiraat/pages/490.json", "/data/words/pages/490.json"].map(get));
+  Q = QP; for (const w of WP.words) text[w[0]] = w[1];
+  const host = $("#mushaf"), lineWords = [];
   P.lines.forEach((ln, li) => {
-    const el = document.createElement("div"); el.className = "line";
-    lineWords[li] = [];
+    const el = document.createElement("div"); el.className = "line"; lineWords[li] = [];
     ln.words.forEach(w => {
       const s = document.createElement("span");
-      s.className = "w" + (w.type === "end" ? " end" : "") + (/^ٱ?ل?لَّهِ?|اللّه/.test(w.text || "") && /له/.test(w.text || "") && (w.text || "").replace(/[^ء-ي]/g, "").endsWith("له") && (w.text || "").includes("لَّ") ? " allah" : "");
+      s.className = "w" + (w.type === "end" ? " end" : "");
       s.textContent = w.char; s.dataset.ayah = w.verse_key || "";
+      /* لفظ الجلالة كما يكشفه القارئ (engines/qcf.mjs) */
+      const n = (w.text || "").replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "").replace(/ٱ/g, "ا");
+      if (w.type !== "end" && (n.includes("الله") || n.includes("لله"))) s.classList.add("allah");
       el.appendChild(s); lineWords[li].push(s);
     });
     host.appendChild(el);
   });
-  /* كلمات الغريب بأرقامها gi ← موضعها في أسطر QCF (الفهرس الموحّد). */
-  gharib = G.items;
-  for (const [from, to] of G.items) for (let g = from; g <= to; g++) {
-    const w = lineWords[I.qcf_line[g] - 1]?.[I.qcf_word[g]];
-    if (w) { w.classList.add("gharib"); w.dataset.ink = w.textContent; w.dataset.g = from; }
+  const at = g => lineWords[I.qcf_line[g] - 1]?.[I.qcf_word[g]];
+  for (let g = I.page_starts[489]; g < I.page_starts[490]; g++) {
+    const w = at(g); if (!w) continue;
+    w.dataset.gi = g; byGi.set(g, w);
   }
-  const stopEl = [...host.querySelectorAll(".w.end")].find(w => w.dataset.ayah === STOP);
-  if (stopEl) { stopEl.classList.add("stop"); stopEl.dataset.ink = stopEl.textContent; }
+  gharib = G.items;
+  for (const [from, to] of G.items) for (let g = from; g <= to; g++) { const w = byGi.get(g); if (w) w.dataset.g = from; }
   await document.fonts.load('40px "QCFV4_P490"', "ﱁ");
-  fit(); addEventListener("resize", fit);
+  fit(); placeStop();
+  addEventListener("resize", () => { fit(); placeStop(); });
   buildDemo(); show(new URLSearchParams(location.search).get("s") || "calm");
 }
 function fit() {
   const host = $("#mushaf"), W = host.clientWidth, H = host.clientHeight;
   host.style.fontSize = "40px";
-  const widest = Math.max(...[...host.children].map(l => [...l.children].reduce((t, w) => t + w.getBoundingClientRect().width, 0)));
-  const byW = 40 * W / widest, byH = H / 15 * .58;
-  host.style.fontSize = Math.min(byW, byH) + "px";
+  const widest = Math.max(...[...host.children].filter(l => l.classList.contains("line")).map(l => [...l.children].reduce((t, w) => t + w.getBoundingClientRect().width, 0)));
+  host.style.fontSize = Math.min(40 * W / widest, H / 15 * .58) + "px";
+}
+/* مركز وسام رقم الآية من حبره الفعلي: يُرسم الحرف في canvas ويُقاس ما امتلأ منه. */
+function placeStop() {
+  const el = [...document.querySelectorAll(".w.end")].find(w => w.dataset.ayah === STOP);
+  if (!el) return;
+  const r = el.getBoundingClientRect(), fs = parseFloat(getComputedStyle(el).fontSize), k = 4;
+  const probe = document.createElement("span"); probe.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+  el.appendChild(probe); const base = probe.getBoundingClientRect().top - r.top; probe.remove();
+  const c = document.createElement("canvas"); c.width = Math.ceil(r.width * k); c.height = Math.ceil(r.height * k);
+  const x = c.getContext("2d"); x.scale(k, k); x.font = `${fs}px QCFV4_P490`; x.textAlign = "left";
+  x.fillText(el.textContent, 0, base);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  let x0 = c.width, x1 = -1, y0 = c.height, y1 = -1;
+  for (let y = 0; y < c.height; y++) for (let i = 0; i < c.width; i++) if (d[(y * c.width + i) * 4 + 3] > 40) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return;
+  const cx = (x0 + x1) / 2 / k, cy = (y0 + y1) / 2 / k, rad = Math.min(x1 - x0, y1 - y0) / 2 / k * .9;
+  el.style.setProperty("--cx", cx + "px"); el.style.setProperty("--cy", cy + "px"); el.style.setProperty("--r", rad + "px");
+  el.classList.add("stop"); el.dataset.ink = el.textContent;
 }
 function buildDemo() {
   const d = $("#demo");
   for (const [k, label] of STATES) { const b = document.createElement("button"); b.textContent = label; b.dataset.s = k; b.onclick = () => show(k); d.appendChild(b); }
   const t = document.createElement("button"); t.className = "theme"; t.textContent = "ليل / نهار";
-  t.onclick = () => { const h = document.documentElement; h.dataset.theme = h.dataset.theme === "dark" ? "light" : "dark"; };
+  t.onclick = () => { const h = document.documentElement; h.dataset.theme = h.dataset.theme === "dark" ? "light" : "dark"; show(cur); };
   d.appendChild(t);
 }
-function clear() {
-  document.querySelectorAll(".amenu,.pop,.scrim,.sheet,.tools").forEach(e => e.remove());
-  document.querySelectorAll(".w.sel").forEach(e => e.classList.remove("sel"));
-  $("#back").hidden = true;
-}
-function show(k) {
-  state = k; clear();
-  document.querySelectorAll(".demo button[data-s]").forEach(b => b.classList.toggle("on", b.dataset.s === k));
-  const note = $("#note"); note.textContent = NOTES[k] + " (المس لإخفاء الشرح)"; note.classList.remove("gone");
-  clearTimeout(note._t); note._t = setTimeout(() => note.classList.add("gone"), 7000); note.onclick = () => note.classList.add("gone");
-  const host = $("#mushaf"), hr = host.getBoundingClientRect();
-  if (k === "ayah") {
-    const ws = [...host.querySelectorAll(`.w[data-ayah="${SEL}"]`)];
-    ws.forEach(w => w.classList.add("sel"));
-    const last = ws[ws.length - 1].getBoundingClientRect();
-    const m = document.createElement("div"); m.className = "amenu";
-    const word = gharib.find(x => x[4] === SEL && /صف/.test(x[2])) || gharib.find(x => x[4] === SEL);
-    m.innerHTML = `<div class="acts"><button><svg viewBox="0 0 24 24"><path class="play" d="M8 5v14l11-7Z"/></svg>استماع</button>
-      <button><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5Z"/><path d="M12 6.5V19"/></svg>التفسير</button>
-      <button><svg viewBox="0 0 24 24"><circle cx="18" cy="5.5" r="2.3"/><circle cx="6" cy="12" r="2.3"/><circle cx="18" cy="18.5" r="2.3"/><path d="m8.1 10.9 7.8-4.3M8.1 13.1l7.8 4.3"/></svg>مشاركة</button>
-      <button><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>المزيد</button></div>${word ? `<div class="mean"><b>${word[2]}</b> : ${word[3]}</div>` : ""}`;
-    host.appendChild(m);
-    const top = last.bottom - hr.top + 8;
-    m.style.top = top + "px"; m.style.left = Math.max(0, Math.min(hr.width - m.offsetWidth, last.left - hr.left - 40)) + "px";
+function setRiwaya(r) {
+  riwaya = r; $("#rName").textContent = r === "hafs" ? "حفص" : NAMES[r];
+  document.querySelectorAll(".w").forEach(w => { w.classList.remove("gharib", "diff"); if (!w.classList.contains("stop")) delete w.dataset.ink; w.style.removeProperty("--diff-f"); });
+  if (r === "hafs") {
+    for (const [from, to] of gharib) for (let g = from; g <= to; g++) { const w = byGi.get(g); if (w) { w.classList.add("gharib"); w.dataset.ink = w.textContent; } }
+  } else {
+    for (const [i, parts] of Object.entries(Q.riwayat[r].c)) {
+      const w = byGi.get(Q.words[i][0]); if (!w || w.classList.contains("end")) continue;
+      const t = (parts.find(p => Array.isArray(p)) || [, 8])[1];
+      w.classList.add("diff"); w.dataset.ink = w.textContent; w.dataset.qi = i;
+      w.style.setProperty("--diff-f", `url(#f-${CAT[t] || "c8"})`);
+    }
   }
+}
+function clear() {
+  document.querySelectorAll(".zad-card,.scrim,.sheet").forEach(e => e.remove());
+  document.querySelectorAll(".w.sel,.w.tapped").forEach(e => e.classList.remove("sel", "tapped"));
+  $("#back").hidden = true; $("#allBtn").hidden = true;
+}
+function card(cls, html) { const c = document.createElement("div"); c.className = "zad-card " + cls; c.innerHTML = html; $("#mushaf").appendChild(c); return c; }
+function placeUnder(c, rect) {
+  const hr = $("#mushaf").getBoundingClientRect(), cx = (rect.left + rect.right) / 2 - hr.left;
+  const x = Math.max(2, Math.min(hr.width - c.offsetWidth - 2, cx - c.offsetWidth / 2));
+  const below = rect.bottom - hr.top + 12 + c.offsetHeight < hr.height;
+  c.style.left = x + "px"; c.style.top = (below ? rect.bottom - hr.top + 10 : rect.top - hr.top - 10 - c.offsetHeight) + "px";
+  c.style.setProperty("--ax", (cx - x) + "px"); c.classList.add("arrow", below ? "down" : "up");
+}
+const box = els => els.map(w => w.getBoundingClientRect()).reduce((a, b) => ({ left: Math.min(a.left, b.left), right: Math.max(a.right, b.right), top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) }));
+function show(k) {
+  cur = k; clear();
+  setRiwaya(k === "warsh" || k === "qcard" ? RIW : "hafs");
+  document.querySelectorAll(".demo button[data-s]").forEach(b => b.classList.toggle("on", b.dataset.s === k));
+  const note = $("#note"); note.textContent = NOTES[k] + "  (المس لإخفاء الشرح)"; note.classList.remove("gone");
+  clearTimeout(note._t); note._t = setTimeout(() => note.classList.add("gone"), 7000); note.onclick = () => note.classList.add("gone");
   if (k === "gharib") {
     const g = gharib.find(x => x[4] === "43:17") || gharib[0];
-    const ws = [...host.querySelectorAll(`.w.gharib[data-g="${g[0]}"]`)];
-    const r = ws.map(w => w.getBoundingClientRect()).reduce((a, b) => ({ left: Math.min(a.left, b.left), right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom) }));
-    const p = document.createElement("div"); p.className = "pop";
-    p.innerHTML = `<b>${g[2]}</b> : ${g[3]}`;
-    host.appendChild(p);
-    const cx = (r.left + r.right) / 2 - hr.left, x = Math.max(4, Math.min(hr.width - p.offsetWidth - 4, cx - p.offsetWidth / 2));
-    p.style.left = x + "px"; p.style.top = (r.bottom - hr.top + 10) + "px"; p.style.setProperty("--ax", (cx - x) + "px");
+    const ws = [...document.querySelectorAll(`.w[data-g="${g[0]}"]`)]; ws.forEach(w => w.classList.add("tapped"));
+    placeUnder(card("pop", `<b>${g[2]}</b> : ${g[3]}`), box(ws));
+    $("#allBtn").hidden = false;
   }
   if (k === "all") {
     const rows = gharib.map(g => `<div class="g-row"><em>${ar(g[4].split(":")[1])}</em><p><b>${g[2]}</b> : ${g[3]}</p></div>`).join("");
-    sheet(`<div class="grab"></div><h3>غريب الصفحة</h3>${rows}<p class="src">المصدر: السراج في بيان غريب القرآن — محمد بن عبد العزيز الخضيري</p>`);
+    sheet(`<div class="grab"></div><div class="s-head"><img src="/icons/zad-rosette.svg" alt=""><h3>معاني الصفحة</h3><small>الصفحة ٤٩٠</small></div><div class="rule"></div>${rows}<p class="src">المصدر: السراج في بيان غريب القرآن — محمد بن عبد العزيز الخضيري</p>`);
+  }
+  if (k === "ayah") {
+    const ws = [...document.querySelectorAll(`.w[data-ayah="${SEL}"]`)]; ws.forEach(w => w.classList.add("sel"));
+    const g = gharib.find(x => x[4] === SEL && /صف/.test(x[2]));
+    const tw = g ? [...document.querySelectorAll(`.w[data-g="${g[0]}"]`)] : [ws[ws.length - 2]];
+    tw.forEach(w => w.classList.add("tapped"));
+    const c = card("amenu", `<div class="acts"><button><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7Z" fill="currentColor" stroke="none"/></svg>استماع</button>
+      <button><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5Z"/><path d="M12 6.5V19"/></svg>التفسير</button>
+      <button><svg viewBox="0 0 24 24"><circle cx="18" cy="5.5" r="2.3"/><circle cx="6" cy="12" r="2.3"/><circle cx="18" cy="18.5" r="2.3"/><path d="m8.1 10.9 7.8-4.3M8.1 13.1l7.8 4.3"/></svg>مشاركة</button>
+      <button><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/></svg>المزيد</button></div>
+      ${g ? `<div class="mean"><b>${g[2]}</b> : ${g[3]}</div>` : ""}`);
+    placeUnder(c, box(tw));
+  }
+  if (k === "qcard") {
+    const ws = [...document.querySelectorAll(".w.diff")];
+    const w = ws.find(x => Q.riwayat[RIW].c[x.dataset.qi]?.some(p => Array.isArray(p) && p[1] === 9)) || ws[0];
+    w.classList.add("tapped");
+    qiraatSheet(Number(w.dataset.qi));
   }
   if (k === "tools") {
-    const t = document.createElement("div"); t.className = "tools";
+    const t = document.createElement("div"); t.className = "zad-card tools";
     t.innerHTML = `<button><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7Z" fill="currentColor" stroke="none"/></svg>استماع</button>
       <button><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5Z"/><path d="M12 6.5V19"/></svg>التفسير</button>
       <button><svg viewBox="0 0 24 24"><path d="M6.5 4.5A2.5 2.5 0 0 1 9 2h6a2.5 2.5 0 0 1 2.5 2.5V22L12 18.5 6.5 22Z"/></svg>العلامة</button>`;
     document.body.appendChild(t);
   }
   if (k === "back") { const b = $("#back"); b.hidden = false; b.classList.add("open"); }
-  if (k === "menu") {
-    const sw = on => `<span class="sw${on ? " on" : ""}"></span>`;
-    const row = (icon, label, tail = "") => `<div class="m-row"><svg viewBox="0 0 24 24">${icon}</svg>${label}${tail}</div>`;
-    sheet(`<div class="grab"></div><h3>زاد الخير</h3>
-      <p class="m-group">التنقل</p>
-      ${row('<path d="M4 6h16M4 12h16M4 18h10"/>', "الفهرس", "<small>السور والأجزاء</small>")}
-      ${row('<path d="M6.5 4.5A2.5 2.5 0 0 1 9 2h6a2.5 2.5 0 0 1 2.5 2.5V22L12 18.5 6.5 22Z"/>', "العلامات", "<small>التوقف والقراءة والحفظ والمراجعة</small>")}
-      ${row('<path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="8"/>', "آخر الزيارات")}
-      <p class="m-group">العرض</p>
-      ${row('<path d="M20.2 15.4A8.6 8.6 0 0 1 8.6 3.8a8.8 8.8 0 1 0 11.6 11.6Z"/>', "الوضع الليلي", sw(document.documentElement.dataset.theme === "dark"))}
-      ${row('<path d="M4 18c3-6 5-9 8-9s5 3 8 9"/>', "ألوان التجويد", sw(false))}
-      ${row('<path d="M5 6h14M5 12h9M5 18h6"/>', "معاني الكلمات الغريبة", sw(true))}
-      ${row('<path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/>', "رواية حفص", "<small>تغيير الرواية</small>")}
-      <p class="m-group">أخرى</p>
-      ${row('<path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/>', "التنزيل للقراءة دون اتصال")}
-      ${row('<path d="M3 12h4l3 7 4-14 3 7h4"/>', "التلاوة")}
-      ${row('<path d="M11 6h4.5a4.5 4.5 0 1 1 0 9H4"/><path d="M7 12s-3 2.2-3 3 3 3 3 3"/>', "الصفحة الرئيسية")}`);
+  if (k === "menu") menuSheet();
+}
+/* بطاقة القراءات: قراءات الكلمة مجمّعة، وأصحاب كل قراءة، والرواية المختارة مميزة. */
+function qiraatSheet(i) {
+  const gi = Q.words[i][0], hafs = text[gi], groups = new Map();
+  const add = (key, html, who) => { if (!groups.has(key)) groups.set(key, { html, who: [] }); groups.get(key).who.push(who); };
+  add(hafs, hafs, "hafs");
+  for (const r of Object.keys(Q.riwayat)) {
+    const parts = Q.riwayat[r].c[i];
+    if (!parts) { add(hafs, hafs, r); continue; }
+    const plain = parts.map(p => Array.isArray(p) ? p[0] : p).join("");
+    add(plain, parts.map(p => Array.isArray(p) ? `<u style="--hl:var(--${CAT[p[1]] || "c8"})">${p[0]}</u>` : p).join(""), r);
   }
+  const nm = r => r === "hafs" ? "حفص" : NAMES[r];
+  const rows = [...groups.values()].sort((a, b) => b.who.includes(RIW) - a.who.includes(RIW)).map(g =>
+    `<div class="q-row${g.who.includes(RIW) ? " mine" : ""}"><span class="q-read">${g.html}</span><span class="q-who">${g.who.map(r => `<span class="${r === RIW ? "me" : ""}">${nm(r)}</span>`).join("")}</span></div>`).join("");
+  sheet(`<div class="grab"></div><div class="s-head"><img src="/icons/zad-rosette.svg" alt=""><h3>القراءات</h3><small>سورة الزخرف · الآية ${ar(Q.words[i][2])}</small></div><div class="rule"></div>
+    <p class="q-word">${hafs}</p>${rows}
+    <div class="q-more"><button>الاستماع بالرواية</button><button>المعنى والإعراب</button><button>المزيد</button></div>`);
+}
+function menuSheet() {
+  const sw = on => `<span class="sw${on ? " on" : ""}"></span>`;
+  const row = (icon, label, tail = "", off = false) => `<div class="m-row${off ? " off" : ""}"><svg viewBox="0 0 24 24">${icon}</svg>${label}${tail}</div>`;
+  sheet(`<div class="grab"></div><div class="s-head"><img src="/icons/zad-mark.svg" alt="" style="width:30px;height:30px"><h3>زاد الخير</h3><small>المصحف</small></div><div class="rule"></div>
+    <p class="m-group">التنقل</p>
+    ${row('<path d="M4 6h16M4 12h16M4 18h10"/>', "الفهرس", "<small>السور والأجزاء</small>")}
+    ${row('<path d="M6.5 4.5A2.5 2.5 0 0 1 9 2h6a2.5 2.5 0 0 1 2.5 2.5V22L12 18.5 6.5 22Z"/>', "العلامات", "<small>التوقف، القراءة، الحفظ، المراجعة</small>")}
+    ${row('<path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="8"/>', "آخر الزيارات")}
+    <p class="m-group">المصحف</p>
+    ${row('<path d="M20.2 15.4A8.6 8.6 0 0 1 8.6 3.8a8.8 8.8 0 1 0 11.6 11.6Z"/>', "الوضع الليلي", sw(document.documentElement.dataset.theme === "dark"))}
+    ${row('<path d="M4 18c3-6 5-9 8-9s5 3 8 9"/>', "ألوان التجويد", sw(false))}
+    ${row('<path d="M5 6h14M5 12h9M5 18h6"/>', "معاني الكلمات (الغريب)", sw(true))}
+    ${row('<path d="M4 18c3-6 5-9 8-9s5 3 8 9"/>', "في الروايات الأخرى", "<small>التجويد والغريب لحفص وحدها</small>", true)}
+    <p class="m-group">أخرى</p>
+    ${row('<path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/>', "التنزيل للقراءة دون اتصال", "<small>منزّل</small>")}
+    ${row('<path d="M3 12h4l3 7 4-14 3 7h4"/>', "مشغّل التلاوة")}
+    ${row('<path d="M11 6h4.5a4.5 4.5 0 1 1 0 9H4"/><path d="M7 12s-3 2.2-3 3 3 3 3 3"/>', "الصفحة الرئيسية")}`);
 }
 function sheet(html) {
   const s = document.createElement("div"); s.className = "scrim"; s.onclick = () => show("calm");
@@ -302,6 +399,7 @@ function sheet(html) {
 }
 $("#menuBtn").onclick = () => show("menu");
 $("#allBtn").onclick = () => show("all");
+$("#riwayaBtn").onclick = () => show(riwaya === "hafs" ? "warsh" : "calm");
 $("#backTab").onclick = () => $("#back").classList.toggle("open");
 load();
 </script>
