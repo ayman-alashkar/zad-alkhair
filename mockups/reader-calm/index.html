@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>نموذج: صفحة القارئ الهادئة — زاد الخير</title>
+<!-- نموذج للنقاش فقط (ديسمبر ٢٠٢٦): صفحة واحدة من المصحف في حالات القارئ المقترحة. لا يرتبط بالقارئ
+     ولا يُبنى ولا يُخزَّن دون اتصال. الخطة: claude/reader-madinah-lessons-plan.md في مشروع «ختمة». -->
+<style>
+@font-face{font-family:"Alexandria";src:url("/fonts/alexandria-arabic-400-800.woff2") format("woff2");font-weight:400 800}
+@font-face{font-family:"Amiri";src:url("/fonts/amiri-arabic-400.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"Amiri";src:url("/fonts/amiri-arabic-700.woff2") format("woff2");font-weight:700}
+@font-face{font-family:"Aref Ruqaa";src:url("/fonts/aref-ruqaa-arabic-400.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"QCFV4_P490";src:url("/fonts/qcf-v4/p490.woff2") format("woff2");font-display:block}
+@font-palette-values --lt{font-family:"QCFV4_P490";base-palette:0}
+@font-palette-values --la{font-family:"QCFV4_P490";base-palette:1}
+@font-palette-values --dt{font-family:"QCFV4_P490";base-palette:3}
+@font-palette-values --da{font-family:"QCFV4_P490";base-palette:4}
+:root{
+  --paper:#F5F0E4;--label:#465044;--ink:#0B1611;--accent:#287A65;--accent-deep:#0A473E;--gold:#C59A4A;--gold-hi:#E4C980;
+  --ivory:#FFF9EA;--surface:#FFFCF4;--line:#DED3BD;--muted:#746F63;--gharib:#2B7DA0;
+  --sel:rgba(197,154,74,.16);--glass:rgba(255,252,244,.72);
+}
+html[data-theme="dark"]{
+  --paper:#061F1D;--label:#DED8C3;--ink:#FFF9EA;--accent:#49A18C;--accent-deep:#0D3C35;--surface:#0D3C35;
+  --line:rgba(228,201,128,.22);--muted:rgba(255,249,234,.7);--gharib:#7FC4E2;--sel:rgba(228,201,128,.12);--glass:rgba(13,60,53,.72);
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--paper);overflow:hidden;font-family:Alexandria,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+/* ---------- شريط النموذج (خارج التصميم) ---------- */
+.demo{position:fixed;inset:0 0 auto;z-index:50;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;
+  padding:calc(6px + env(safe-area-inset-top)) 8px 6px;background:#1d1d1f;direction:rtl}
+.demo::-webkit-scrollbar{display:none}
+.demo b{color:#aaa;font:600 10px Alexandria;align-self:center;white-space:nowrap;padding-inline:4px}
+.demo button{flex:none;color:#ddd;font:500 11.5px Alexandria;padding:6px 10px;border-radius:999px;background:#2c2c2e;white-space:nowrap}
+.demo button.on{background:#fff;color:#111}
+.demo .theme{margin-inline-start:auto;background:#3a3a3c}
+
+/* ---------- الصفحة ---------- */
+.page{position:fixed;inset:calc(44px + env(safe-area-inset-top)) 0 0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:0 14px}
+.head,.foot{display:flex;align-items:center;height:48px;color:var(--label)}
+.head .lbl{font:400 20px/1 "Aref Ruqaa",serif}
+.head .lbl.juz{margin-inline-start:auto}
+.ghost{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;color:var(--label);opacity:.8}
+.ghost svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.head .ghost:first-child{margin-inline-end:4px}
+.head .ghost:last-child{margin-inline-start:4px}
+.mushaf{position:relative;display:flex;flex-direction:column;padding:2px 0;min-height:0;overflow:visible}
+.line{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;direction:rtl;line-height:1}
+.w{font-family:"QCFV4_P490";font-palette:--lt;position:relative;border-radius:.2em;transition:background .15s}
+.w.allah{font-palette:--la}
+html[data-theme="dark"] .w{font-palette:--dt}html[data-theme="dark"] .w.allah{font-palette:--da}
+/* خط QCF ملوّن لا يتبع color: الكلمة تُرسم ثانية فوقها بمرشّح يملؤها باللون المطلوب. */
+.w[data-ink]::before{content:attr(data-ink);position:absolute;inset:0;pointer-events:none}
+.w.gharib::before{filter:url(#f-gharib)}
+html[data-theme="dark"] .w.gharib::before{filter:url(#f-gharib-d)}
+.w.sel{background:var(--sel)}
+/* علامة التوقف: رقم الآية نفسه يصير وسامًا أخضر بحرف عاجي، وفوقه شريط ذهبي صغير. */
+.w.stop{background:radial-gradient(circle at 50% 54%,var(--accent) 0 37%,transparent 38.5%)}
+.w.stop::before{filter:url(#f-ivory)}
+.w.stop::after{content:"";position:absolute;left:50%;top:-.16em;width:.2em;height:.3em;transform:translateX(-50%);
+  background:var(--gold);clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%)}
+
+.foot{justify-content:space-between;padding-bottom:env(safe-area-inset-bottom);position:relative}
+.book{position:absolute;left:50%;transform:translateX(-50%);width:62px;height:32px;display:grid;place-items:center;color:var(--label)}
+.book svg{position:absolute;inset:0;width:100%;height:100%}
+.book path{fill:none;stroke:currentColor;stroke-width:1.5;opacity:.45}
+.book .on{fill:color-mix(in srgb,var(--accent) 14%,transparent);stroke:var(--accent);opacity:1}
+.book span{position:relative;font:400 17px "Aref Ruqaa",serif}
+.all{display:flex;align-items:center;gap:5px;height:30px;padding:0 11px 0 9px;border-radius:999px;font:500 11.5px Alexandria;color:var(--gharib);
+  border:1px solid color-mix(in srgb,var(--gharib) 40%,transparent);background:color-mix(in srgb,var(--gharib) 7%,transparent)}
+.all svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- لسان الرجوع: شفاف، في هامش التذييل، لا يغطي النص ---------- */
+.back{position:fixed;left:0;bottom:calc(9px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;direction:ltr;z-index:5}
+.back .tab{width:26px;height:32px;border-radius:0 999px 999px 0;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.back .tab svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.back .pill{direction:rtl;height:30px;padding:0 12px;border-radius:999px;display:flex;align-items:center;gap:6px;white-space:nowrap;
+  font:500 11.5px Alexandria;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);
+  background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.back .pill i{font-style:normal;font-weight:700}
+.back:not(.open) .pill{display:none}
+
+/* ---------- قائمة الآية الصغيرة ---------- */
+.amenu{position:absolute;z-index:6;border-radius:16px;background:var(--surface);overflow:hidden;
+  box-shadow:0 8px 28px rgba(0,0,0,.16),0 0 0 1px var(--line)}
+.amenu .acts{display:flex;gap:2px;padding:4px}
+.amenu .mean{padding:7px 14px 9px;border-top:1px solid var(--line);font:400 17px/1.6 Amiri,serif;color:var(--ink);background:color-mix(in srgb,var(--gharib) 7%,transparent)}
+.amenu .mean b{color:var(--gharib);font-weight:700}
+.amenu button{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:58px;padding:7px 6px 6px;border-radius:12px;
+  font:500 10.5px Alexandria;color:var(--ink)}
+.amenu button:first-child{color:var(--accent)}
+.amenu svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.amenu .play{fill:currentColor;stroke:none}
+
+/* ---------- فقاعة الغريب: نص فقط ---------- */
+.pop{position:absolute;z-index:6;max-width:270px;padding:9px 13px 10px;border-radius:14px;background:var(--accent-deep);color:var(--ivory);
+  font:400 17px/1.75 Amiri,serif;box-shadow:0 10px 26px rgba(0,0,0,.2)}
+.pop b{color:var(--gold-hi);font-weight:700}
+.pop::after{content:"";position:absolute;top:-6px;left:var(--ax,50%);width:13px;height:13px;margin-left:-6.5px;background:inherit;transform:rotate(45deg);border-radius:2px}
+
+/* ---------- اللوحات ---------- */
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.28)}
+.sheet{position:fixed;inset:auto 0 0;z-index:21;max-height:72vh;overflow:auto;background:var(--surface);color:var(--ink);
+  border-radius:22px 22px 0 0;padding:8px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.16)}
+.grab{width:38px;height:4px;border-radius:9px;background:var(--line);margin:2px auto 10px}
+.sheet h3{font:400 22px "Aref Ruqaa",serif;color:var(--accent);margin-bottom:6px}
+.g-row{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font:400 19px/1.7 Amiri,serif}
+.g-row:last-of-type{border:0}
+.g-row em{flex:none;font:500 11px Alexandria;color:var(--muted);font-style:normal;min-width:22px;text-align:center}
+.g-row b{color:var(--gharib)}
+.src{font:400 11px Alexandria;color:var(--muted);margin-top:10px}
+.m-group{font:600 11px Alexandria;color:var(--muted);margin:14px 2px 4px}
+.m-row{display:flex;align-items:center;gap:12px;padding:11px 2px;font:500 14px Alexandria;border-bottom:1px solid var(--line)}
+.m-row svg{width:21px;height:21px;fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.m-row .sw{margin-inline-start:auto;width:40px;height:24px;border-radius:99px;background:var(--line);position:relative}
+.m-row .sw::after{content:"";position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:#fff}
+.m-row .sw.on{background:var(--accent)}.m-row .sw.on::after{right:auto;left:3px}
+.m-row small{margin-inline-start:auto;color:var(--muted);font-size:11px}
+
+/* ---------- أدوات القراءة (لمسة على الهامش) ---------- */
+.tools{position:fixed;left:12px;right:12px;bottom:calc(56px + env(safe-area-inset-bottom));z-index:6;display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:6px;
+  padding:6px;border-radius:18px;background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 8px 26px rgba(0,0,0,.12),0 0 0 1px var(--line)}
+.tools button{height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;gap:6px;font:500 12px Alexandria;color:var(--ink);background:color-mix(in srgb,var(--paper) 60%,transparent)}
+.tools button:first-child{background:var(--accent-deep);color:var(--ivory)}
+.tools svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.note{position:fixed;left:10px;right:10px;top:calc(50px + env(safe-area-inset-top));z-index:40;padding:8px 12px;border-radius:12px;
+  background:#1d1d1f;color:#eee;font:400 11.5px/1.7 Alexandria;transition:opacity .4s}
+.note.gone{opacity:0;pointer-events:none}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="f-gharib" color-interpolation-filters="sRGB"><feFlood flood-color="#2B7DA0"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+  <filter id="f-gharib-d" color-interpolation-filters="sRGB"><feFlood flood-color="#7FC4E2"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+  <filter id="f-ivory" color-interpolation-filters="sRGB"><feFlood flood-color="#FFF9EA"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+</svg>
+
+<nav class="demo" id="demo"><b>نموذج</b></nav>
+
+<main class="page">
+  <header class="head">
+    <button class="ghost" id="menuBtn" aria-label="القائمة"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+    <span class="lbl">سورة الزخرف</span>
+    <span class="lbl juz">الجزء ٢٥</span>
+    <button class="ghost" aria-label="البحث"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></button>
+  </header>
+  <section class="mushaf" id="mushaf"></section>
+  <footer class="foot">
+    <button class="all" id="allBtn"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg>جميع المعاني</button>
+    <div class="book"><svg viewBox="0 0 72 40"><path class="r" d="M36 9c6-4 18-6 31-3v29c-13-3-25-1-31 3"/><path class="l on" d="M36 9C30 5 18 3 5 6v29c13-3 25-1 31 3"/></svg><span>٤٩٠</span></div>
+    <span></span>
+  </footer>
+</main>
+
+<div class="back" id="back" hidden>
+  <button class="tab" id="backTab" aria-label="الرجوع إلى موضع القراءة"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+  <button class="pill">الرجوع إلى <i>٢٢</i></button>
+</div>
+<div class="note" id="note"></div>
+
+<script>
+const STATES = [
+  ["calm", "الصفحة هادئة"],
+  ["ayah", "ضغطة مطوّلة على كلمة"],
+  ["gharib", "لمس كلمة غريبة"],
+  ["all", "جميع المعاني"],
+  ["tools", "لمس الهامش"],
+  ["back", "بعد قفزة"],
+  ["menu", "القائمة"],
+];
+const NOTES = {
+  calm: "الثابت قليل ومدمج في هامش الصفحة: القائمة والسورة والجزء والبحث في الأعلى، ورقم الصفحة و«جميع المعاني» في الأسفل. الغريب ملوّن، وعلامة التوقف على الآية ١٣ وسام أخضر بشريط ذهبي.",
+  ayah: "ضغطة مطوّلة على «وأصفاكم»: تظليل خفيف للآية وحدها، وقائمة صغيرة فيها أفعال الآية، وتحتها معنى الكلمة إن كانت غريبة (كما في مصحف المدينة). و«المزيد» يفتح بطاقة الكلمة: القراءات والإعراب والتظليل والتعليق. لا أشرطة تنفتح في الأعلى ولا في الأسفل.",
+  gharib: "لمسة على كلمة ملوّنة: معناها فقط، بخط أصغر وبلا أزرار. و«جميع المعاني» ثابت في التذييل.",
+  all: "«جميع المعاني»: لوحة غريب الصفحة بأرقام الآيات ومصدرها.",
+  tools: "لمسة على الهامش الفارغ تُظهر أدوات القراءة في شريط واحد زجاجي، ولمسة أخرى تخفيها.",
+  back: "بعد قفزة: لسان شفاف في هامش التذييل يخرج منه «الرجوع إلى صفحة ٢٢» ثم ينطوي. لا يغطي كلمة من النص.",
+  menu: "القائمة (≡): كل ما ليس قراءة في مكان واحد، بمجموعات واضحة، بدل الأزرار المتفرقة على الصفحة.",
+};
+const STOP = "43:13", SEL = "43:16";
+const ar = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
+const $ = s => document.querySelector(s);
+let state = "calm", gharib = [], lineWords = [];
+
+async function load() {
+  const [P, G, I] = await Promise.all(["/data/qcf-v4/pages/490.json", "/data/gharib/pages/490.json", "/data/words/index.json"].map(u => fetch(u).then(r => r.json())));
+  const host = $("#mushaf");
+  P.lines.forEach((ln, li) => {
+    const el = document.createElement("div"); el.className = "line";
+    lineWords[li] = [];
+    ln.words.forEach(w => {
+      const s = document.createElement("span");
+      s.className = "w" + (w.type === "end" ? " end" : "") + (/^ٱ?ل?لَّهِ?|اللّه/.test(w.text || "") && /له/.test(w.text || "") && (w.text || "").replace(/[^ء-ي]/g, "").endsWith("له") && (w.text || "").includes("لَّ") ? " allah" : "");
+      s.textContent = w.char; s.dataset.ayah = w.verse_key || "";
+      el.appendChild(s); lineWords[li].push(s);
+    });
+    host.appendChild(el);
+  });
+  /* كلمات الغريب بأرقامها gi ← موضعها في أسطر QCF (الفهرس الموحّد). */
+  gharib = G.items;
+  for (const [from, to] of G.items) for (let g = from; g <= to; g++) {
+    const w = lineWords[I.qcf_line[g] - 1]?.[I.qcf_word[g]];
+    if (w) { w.classList.add("gharib"); w.dataset.ink = w.textContent; w.dataset.g = from; }
+  }
+  const stopEl = [...host.querySelectorAll(".w.end")].find(w => w.dataset.ayah === STOP);
+  if (stopEl) { stopEl.classList.add("stop"); stopEl.dataset.ink = stopEl.textContent; }
+  await document.fonts.load('40px "QCFV4_P490"', "ﱁ");
+  fit(); addEventListener("resize", fit);
+  buildDemo(); show(new URLSearchParams(location.search).get("s") || "calm");
+}
+function fit() {
+  const host = $("#mushaf"), W = host.clientWidth, H = host.clientHeight;
+  host.style.fontSize = "40px";
+  const widest = Math.max(...[...host.children].map(l => [...l.children].reduce((t, w) => t + w.getBoundingClientRect().width, 0)));
+  const byW = 40 * W / widest, byH = H / 15 * .58;
+  host.style.fontSize = Math.min(byW, byH) + "px";
+}
+function buildDemo() {
+  const d = $("#demo");
+  for (const [k, label] of STATES) { const b = document.createElement("button"); b.textContent = label; b.dataset.s = k; b.onclick = () => show(k); d.appendChild(b); }
+  const t = document.createElement("button"); t.className = "theme"; t.textContent = "ليل / نهار";
+  t.onclick = () => { const h = document.documentElement; h.dataset.theme = h.dataset.theme === "dark" ? "light" : "dark"; };
+  d.appendChild(t);
+}
+function clear() {
+  document.querySelectorAll(".amenu,.pop,.scrim,.sheet,.tools").forEach(e => e.remove());
+  document.querySelectorAll(".w.sel").forEach(e => e.classList.remove("sel"));
+  $("#back").hidden = true;
+}
+function show(k) {
+  state = k; clear();
+  document.querySelectorAll(".demo button[data-s]").forEach(b => b.classList.toggle("on", b.dataset.s === k));
+  const note = $("#note"); note.textContent = NOTES[k] + " (المس لإخفاء الشرح)"; note.classList.remove("gone");
+  clearTimeout(note._t); note._t = setTimeout(() => note.classList.add("gone"), 7000); note.onclick = () => note.classList.add("gone");
+  const host = $("#mushaf"), hr = host.getBoundingClientRect();
+  if (k === "ayah") {
+    const ws = [...host.querySelectorAll(`.w[data-ayah="${SEL}"]`)];
+    ws.forEach(w => w.classList.add("sel"));
+    const last = ws[ws.length - 1].getBoundingClientRect();
+    const m = document.createElement("div"); m.className = "amenu";
+    const word = gharib.find(x => x[4] === SEL && /صف/.test(x[2])) || gharib.find(x => x[4] === SEL);
+    m.innerHTML = `<div class="acts"><button><svg viewBox="0 0 24 24"><path class="play" d="M8 5v14l11-7Z"/></svg>استماع</button>
+      <button><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5Z"/><path d="M12 6.5V19"/></svg>التفسير</button>
+      <button><svg viewBox="0 0 24 24"><circle cx="18" cy="5.5" r="2.3"/><circle cx="6" cy="12" r="2.3"/><circle cx="18" cy="18.5" r="2.3"/><path d="m8.1 10.9 7.8-4.3M8.1 13.1l7.8 4.3"/></svg>مشاركة</button>
+      <button><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>المزيد</button></div>${word ? `<div class="mean"><b>${word[2]}</b> : ${word[3]}</div>` : ""}`;
+    host.appendChild(m);
+    const top = last.bottom - hr.top + 8;
+    m.style.top = top + "px"; m.style.left = Math.max(0, Math.min(hr.width - m.offsetWidth, last.left - hr.left - 40)) + "px";
+  }
+  if (k === "gharib") {
+    const g = gharib.find(x => x[4] === "43:17") || gharib[0];
+    const ws = [...host.querySelectorAll(`.w.gharib[data-g="${g[0]}"]`)];
+    const r = ws.map(w => w.getBoundingClientRect()).reduce((a, b) => ({ left: Math.min(a.left, b.left), right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom) }));
+    const p = document.createElement("div"); p.className = "pop";
+    p.innerHTML = `<b>${g[2]}</b> : ${g[3]}`;
+    host.appendChild(p);
+    const cx = (r.left + r.right) / 2 - hr.left, x = Math.max(4, Math.min(hr.width - p.offsetWidth - 4, cx - p.offsetWidth / 2));
+    p.style.left = x + "px"; p.style.top = (r.bottom - hr.top + 10) + "px"; p.style.setProperty("--ax", (cx - x) + "px");
+  }
+  if (k === "all") {
+    const rows = gharib.map(g => `<div class="g-row"><em>${ar(g[4].split(":")[1])}</em><p><b>${g[2]}</b> : ${g[3]}</p></div>`).join("");
+    sheet(`<div class="grab"></div><h3>غريب الصفحة</h3>${rows}<p class="src">المصدر: السراج في بيان غريب القرآن — محمد بن عبد العزيز الخضيري</p>`);
+  }
+  if (k === "tools") {
+    const t = document.createElement("div"); t.className = "tools";
+    t.innerHTML = `<button><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7Z" fill="currentColor" stroke="none"/></svg>استماع</button>
+      <button><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5Z"/><path d="M12 6.5V19"/></svg>التفسير</button>
+      <button><svg viewBox="0 0 24 24"><path d="M6.5 4.5A2.5 2.5 0 0 1 9 2h6a2.5 2.5 0 0 1 2.5 2.5V22L12 18.5 6.5 22Z"/></svg>العلامة</button>`;
+    document.body.appendChild(t);
+  }
+  if (k === "back") { const b = $("#back"); b.hidden = false; b.classList.add("open"); }
+  if (k === "menu") {
+    const sw = on => `<span class="sw${on ? " on" : ""}"></span>`;
+    const row = (icon, label, tail = "") => `<div class="m-row"><svg viewBox="0 0 24 24">${icon}</svg>${label}${tail}</div>`;
+    sheet(`<div class="grab"></div><h3>زاد الخير</h3>
+      <p class="m-group">التنقل</p>
+      ${row('<path d="M4 6h16M4 12h16M4 18h10"/>', "الفهرس", "<small>السور والأجزاء</small>")}
+      ${row('<path d="M6.5 4.5A2.5 2.5 0 0 1 9 2h6a2.5 2.5 0 0 1 2.5 2.5V22L12 18.5 6.5 22Z"/>', "العلامات", "<small>التوقف والقراءة والحفظ والمراجعة</small>")}
+      ${row('<path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="8"/>', "آخر الزيارات")}
+      <p class="m-group">العرض</p>
+      ${row('<path d="M20.2 15.4A8.6 8.6 0 0 1 8.6 3.8a8.8 8.8 0 1 0 11.6 11.6Z"/>', "الوضع الليلي", sw(document.documentElement.dataset.theme === "dark"))}
+      ${row('<path d="M4 18c3-6 5-9 8-9s5 3 8 9"/>', "ألوان التجويد", sw(false))}
+      ${row('<path d="M5 6h14M5 12h9M5 18h6"/>', "معاني الكلمات الغريبة", sw(true))}
+      ${row('<path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/>', "رواية حفص", "<small>تغيير الرواية</small>")}
+      <p class="m-group">أخرى</p>
+      ${row('<path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/>', "التنزيل للقراءة دون اتصال")}
+      ${row('<path d="M3 12h4l3 7 4-14 3 7h4"/>', "التلاوة")}
+      ${row('<path d="M11 6h4.5a4.5 4.5 0 1 1 0 9H4"/><path d="M7 12s-3 2.2-3 3 3 3 3 3"/>', "الصفحة الرئيسية")}`);
+  }
+}
+function sheet(html) {
+  const s = document.createElement("div"); s.className = "scrim"; s.onclick = () => show("calm");
+  const p = document.createElement("div"); p.className = "sheet"; p.innerHTML = html;
+  document.body.append(s, p);
+}
+$("#menuBtn").onclick = () => show("menu");
+$("#allBtn").onclick = () => show("all");
+$("#backTab").onclick = () => $("#back").classList.toggle("open");
+load();
+</script>
+</body>
+</html>
