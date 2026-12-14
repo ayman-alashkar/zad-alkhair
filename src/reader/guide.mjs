@@ -4,10 +4,13 @@
    (أو بـ«التالي»). «تخطي» في الأعلى يصير «حسنًا» في الخطوة الأخيرة. ما يُفتح للمشاهدة (الروايات، مسطرة
    الصفحات، القائمة) يُرى ولا يُختار منه شيء داخل الدليل.
 
-   لا أثر للدليل في بيانات المستخدم: الرواية وعلامة التوقف والتسميع تُعاد كما كانت، ويعود إلى الصفحة التي
-   كان فيها. والتجربة تُعرف من الصفحة نفسها (تحديد الآية، القائمة العائمة، فقاعة المعنى…) بمراقب واحد،
+   لا أثر للدليل في بيانات المستخدم: الرواية والتجويد والعرض الشاقولي وعلامة التوقف والتسميع تُعاد كما كانت،
+   ويعود إلى الصفحة التي كان فيها. والصفحة ثابتة طوال الدليل: يُطفأ التجويد والعرض الشاقولي فيه، والسحب لا
+   يقلّب، وإن انتقل القارئ إلى غيرها (انتقال متأخر عند الإقلاع مثلًا) أعادها الدليل إليها. والتجربة تُعرف من الصفحة نفسها (تحديد الآية، القائمة العائمة، فقاعة المعنى…) بمراقب واحد،
    فلا يحتاج أي جزء من القارئ أن يعرف الدليل. */
 import { hideTools, showToolsFor } from "./mushaf.mjs";
+import { setTajweed } from "./qcf-palettes.mjs";
+import { isScrollView, setScrollView } from "./scroll-view.mjs";
 import { reading } from "./reader-state.mjs";
 import { clearVerseSelection, closeGharibPop, closeMenu, go } from "./reading-tools.mjs";
 import { endRecite, reciteOn } from "./recite.mjs";
@@ -16,7 +19,8 @@ import { setStopMark, stopMark } from "./stop-mark.mjs";
 import { storageGet, storageSet } from "./storage.mjs";
 import { ar } from "./util.mjs";
 
-const DONE = "zad:guide-v1", RESTORE = "zad:guide-restore";
+/* v2: يظهر مرة أخرى للجميع بعد إصلاح بقائه على صفحته (#262). */
+const DONE = "zad:guide-v2", RESTORE = "zad:guide-restore";
 const PAGE = 3;
 const P = () => document.querySelector(`.page[data-page="${PAGE}"]`);
 const closeAll = () => { closeGharibPop(); closeMenu(); document.querySelector(".ps-sheet")?._close?.(); clearVerseSelection(); };
@@ -60,6 +64,13 @@ let g = null;   // {i, el, obs, saved, timer}
 
 function layout() {
   if (!g) return;
+  /* الصفحة ثابتة: إن انتقل شيء إلى غيرها (انتقال متأخر عند فتح رابط، أو تمرير)، يعود الدليل إليها،
+     إلا ومسطرة الصفحات مفتوحة للمشاهدة. */
+  if (reading.currentPage !== PAGE && !document.querySelector(".ps-sheet") && !g.returning) {
+    g.returning = true;
+    go(PAGE).finally(() => { if (g) { g.returning = false; requestAnimationFrame(layout); } });
+    return;
+  }
   const s = STEPS[g.i], t = s.target(), r = rectOf(t);
   const pad = 8, el = g.el;
   if (!r) return;
@@ -129,6 +140,8 @@ async function finish() {
   closeAll(); hideTools();
   if (reciteOn() && !saved.recite) endRecite();
   setStopMark(saved.stop);
+  if (saved.tajweed) setTajweed(true);
+  if (saved.scroll) setScrollView(true, { remember: false });
   if (saved.riwaya !== riwaya()) await setRiwaya(saved.riwaya);
   try { localStorage.removeItem(RESTORE); } catch {}
   if (saved.page !== PAGE) await go(saved.page);
@@ -137,9 +150,12 @@ async function finish() {
 /** يفتح الدليل (من «قائمة الأدوات» أو في أول فتح). */
 export async function openGuide() {
   if (g) return;
-  const saved = { page: reading.currentPage, riwaya: riwaya(), stop: stopMark(), recite: reciteOn() };
+  const saved = { page: reading.currentPage, riwaya: riwaya(), stop: stopMark(), recite: reciteOn(),
+    tajweed: document.documentElement.dataset.tajweed === "on", scroll: isScrollView() };
   try { localStorage.setItem(RESTORE, JSON.stringify(saved)); } catch {}
   if (saved.recite) endRecite();
+  if (saved.tajweed) setTajweed(false);
+  if (saved.scroll) setScrollView(false, { remember: false });
   if (saved.riwaya !== "hafs") await setRiwaya("hafs");
   await go(PAGE);
   await new Promise(r => { const t = setInterval(() => { if (P()?.dataset.loaded === "1" && P().querySelector(".word.end")) { clearInterval(t); r(); } }, 60); setTimeout(() => { clearInterval(t); r(); }, 6000); });
@@ -175,8 +191,15 @@ export function initGuide() {
     if (left) {
       localStorage.removeItem(RESTORE);
       setStopMark(left.stop);
+      if (left.tajweed) setTajweed(true);
       if (left.riwaya && left.riwaya !== riwaya()) setRiwaya(left.riwaya);
     }
   } catch {}
-  if (storageGet(DONE, "") !== "1") setTimeout(() => { if (!document.querySelector(".backdrop")) openGuide(); }, 900);
+  /* يبدأ بعد أن يستقر الإقلاع: أول صفحة ظاهرة ثم لحظة هدوء، فلا يسبقه انتقالٌ متأخر إلى الصفحة المطلوبة. */
+  if (storageGet(DONE, "") !== "1") {
+    let t = 0;
+    const start = () => { clearTimeout(t); t = setTimeout(() => { document.removeEventListener("zad:page-changed", start); if (!document.querySelector(".backdrop")) openGuide(); }, 1200); };
+    document.addEventListener("zad:page-changed", start);
+    start();
+  }
 }

@@ -52,7 +52,7 @@ async function appPage({ profile = PHONE, rpc = {}, storage = {}, realtime = () 
   await context.routeWebSocket(/\/realtime\/v1\/websocket/, realtime);
   await context.addInitScript(items => {
     for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
-  }, { "zad:guide-v1": "1", ...storage });   // دليل الاستخدام مقروء في الفحوص، إلا فحصه
+  }, { "zad:guide-v2": "1", ...storage });   // دليل الاستخدام مقروء في الفحوص، إلا فحصه
   await context.route(url => !url.href.startsWith(BASE), async route => {
     const m = route.request().url().match(/\/rest\/v1\/rpc\/([a-z_]+)/);
     if (m) {
@@ -85,7 +85,7 @@ const json = body => ({ status: 200, contentType: "application/json", body: JSON
 
 /* القارئ الحقيقي بصفحات المصحف وخطوطه المحلية (data/qcf-v4)، دون صوت أو بيانات خارجية. */
 async function readerPage({ profile = PHONE, theme = "light", guide = false } = {}) {
-  return appPage({ profile, storage: { "zad:qcf4:theme": theme, ...(guide ? { "zad:guide-v1": "" } : {}) } });
+  return appPage({ profile, storage: { "zad:qcf4:theme": theme, ...(guide ? { "zad:guide-v2": "" } : {}) } });
 }
 /* أول آية في السطر الأخير من صفحة، من بيانات الصفحة نفسها. */
 function lastLineVerse(p) {
@@ -2220,13 +2220,52 @@ test("the first-use guide runs on page 3 in Hafs, advances when each gesture is 
     await page.locator(".guide").waitFor({ state: "detached", timeout: 8000 });
     assert.equal(await page.locator(".reader-menu:not([hidden])").count(), 0, "the menu closes with the guide");
     await page.locator('.page[data-page="200"] .dk-end').first().waitFor();
-    assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.riwaya, JSON.parse(localStorage.getItem("zad:stop-mark")).ayah, localStorage.getItem("zad:guide-v1")]), ["warsh", "3:13", "1"]);
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.riwaya, JSON.parse(localStorage.getItem("zad:stop-mark")).ayah, localStorage.getItem("zad:guide-v2")]), ["warsh", "3:13", "1"]);
     /* ومن القائمة متى شاء */
     await page.evaluate(() => document.getElementById("readerMenuBtn").click());
     await page.locator("#guideBtn").click();
     await card.waitFor();
     await page.locator(".gd-skip").click();
     await page.locator(".guide").waitFor({ state: "detached" });
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+/* الدليل يبقى على صفحته مهما حدث: مع التجويد والعرض الشاقولي مفعّلين، وبعد انتقال من خارجه أو سحب؛ و«التالي»
+   ينقل الفتحة إلى عنصر ظاهر في الشاشة. ثم يعود التجويد والعرض كما كانا. (بلاغ مستخدم، ١٤ ديسمبر) */
+test("the guide stays on its page through tajweed, the vertical view, swipes and late navigation, and restores them", async () => {
+  const { page, errors, context } = await readerPage({ guide: true });
+  try {
+    await page.addInitScript(() => { if (!sessionStorage.getItem("g")) { sessionStorage.setItem("g", "1"); localStorage.setItem("zad:mushaf-tajweed", "1"); localStorage.setItem("zad:view", "scroll"); } });
+    await page.goto(BASE + "/quran-read/?page=50");
+    const card = page.locator(".gd-card.in");
+    await card.waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.tajweed), "off", "tajweed is off inside the guide");
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.view), "pages", "and the vertical view");
+    const onScreen = () => page.evaluate(() => { const h = document.querySelector(".gd-hole").getBoundingClientRect(), p = document.querySelector('.page[data-page="3"]').getBoundingClientRect();
+      return Math.abs(p.left) < 2 && h.width > 10 && h.height > 10 && h.bottom < innerHeight; });
+    await page.waitForTimeout(500);
+    assert.ok(await onScreen(), JSON.stringify(await page.evaluate(() => [document.querySelector(".gd-hole").getBoundingClientRect().toJSON(), document.querySelector('.page[data-page="3"]').getBoundingClientRect().left])));
+    /* انتقال من خارج الدليل (زر الصفحة التالية) وسحب: يعود إلى الصفحة ٣ */
+    await page.evaluate(() => document.getElementById("nextBtn").click());
+    await page.waitForFunction(() => Math.abs(document.querySelector('.page[data-page="3"]').getBoundingClientRect().left) < 2, null, { timeout: 5000 });
+    const box = await page.locator(".gd-hole").boundingBox();
+    await page.mouse.move(box.x + box.width * .8, box.y + box.height / 2); await page.mouse.down();
+    await page.mouse.move(box.x + box.width * .1, box.y + box.height / 2, { steps: 8 }); await page.mouse.up();
+    await page.waitForTimeout(600);
+    assert.ok(await onScreen(), "a swipe does not turn the page");
+    for (let i = 2; i <= 8; i++) {
+      await card.locator(".gd-next").click();
+      await page.waitForFunction(n => document.querySelector(".gd-count")?.textContent.startsWith(n), new Intl.NumberFormat("ar-EG").format(i));
+      await page.waitForTimeout(450);
+      assert.ok(await onScreen(), `step ${i} points at something on the screen`);
+    }
+    await card.locator(".gd-next").click();
+    await page.locator(".guide").waitFor({ state: "detached" });
+    await page.waitForFunction(() => document.documentElement.dataset.tajweed === "on" && document.documentElement.dataset.view === "scroll");
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:view")), "scroll");
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
