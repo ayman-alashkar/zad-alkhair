@@ -2975,26 +2975,32 @@ html[data-theme="dark"] .op-del{color:#F2A49E}
 
 /* تصفّح الصفحات */
 .ps-scrim{position:fixed;inset:0;z-index:125;background:transparent}
-.ps-sheet{position:fixed;z-index:126;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto;padding:14px 12px 12px;border-radius:22px;background:var(--ui-surface,#F7F1E4);color:var(--ui-text,#1d1d1d);border:1px solid var(--ui-line,rgba(0,0,0,.08));box-shadow:0 10px 40px rgba(0,0,0,.18);animation:ps-in .22s ease}
-@keyframes ps-in{from{transform:translateY(16px);opacity:0}}
-.ps-x{position:absolute;top:-14px;left:-6px;width:38px;height:38px;border-radius:50%;border:1.5px solid var(--green);background:var(--ui-surface,#F7F1E4);color:var(--green);display:grid;place-items:center;cursor:pointer}
-.ps-x svg{width:18px;height:18px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round}
-.ps-title{text-align:center;font-family:"Aref Ruqaa",serif;font-size:22px;color:var(--green);min-height:30px}
-.ps-row{display:flex;align-items:center;gap:4px}
-.ps-juz{flex:none;width:34px;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;color:var(--green);font:inherit;cursor:pointer;padding:4px 0}
-.ps-juz svg{width:20px;height:20px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round}
-.ps-juz b{font-family:"Aref Ruqaa",serif;font-size:18px;line-height:1}
+.ps-sheet{position:fixed;z-index:126;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;padding:12px 16px 10px;border-radius:22px;
+  background:var(--reader-surface);color:var(--reader-ink);border:1px solid var(--reader-line);box-shadow:0 14px 40px var(--reader-shadow);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);animation:ps-in .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes ps-in{from{transform:translateY(14px);opacity:0}}
+.ps-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ps-now{flex:1;text-align:center;min-width:0}
+.ps-now b{display:block;font:700 34px/1.05 "Aref Ruqaa",serif;color:var(--reader-gold)}
+.ps-now span{display:block;margin-top:3px;font:500 12px Alexandria,system-ui,sans-serif;color:var(--reader-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ps-step{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+  background:var(--reader-raised);border:1px solid var(--reader-line);color:var(--reader-ink)}
+.ps-step:disabled{opacity:.3;cursor:default}
+.ps-step svg,.ps-juz svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ps-bar{position:relative;margin:14px 0 4px;height:28px}
+.ps-ticks{position:absolute;inset:0 11px;pointer-events:none}
+.ps-ticks i{position:absolute;top:50%;width:1px;height:9px;margin:-4.5px 0 0 0;transform:translateX(50%);background:var(--reader-line)}
+.ps-bar input{position:absolute;inset:0;width:100%;margin:0;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer}
+.ps-bar input::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(to left,var(--reader-gold) var(--pct,0%),var(--reader-line) var(--pct,0%))}
+.ps-bar input::-moz-range-track{height:3px;border-radius:3px;background:linear-gradient(to left,var(--reader-gold) var(--pct,0%),var(--reader-line) var(--pct,0%))}
+.ps-bar input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9.5px;border-radius:50%;background:var(--reader-gold);border:3px solid var(--paper,#FFFBF2);box-shadow:0 1px 5px var(--reader-shadow)}
+.ps-bar input::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--reader-gold);border:3px solid var(--paper,#FFFBF2);box-shadow:0 1px 5px var(--reader-shadow)}
+.ps-bar input:focus-visible{outline:none}
+.ps-bar input:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px color-mix(in srgb,var(--reader-gold) 30%,transparent)}
+.ps-juzrow{display:flex;justify-content:space-between}
+.ps-juz{display:flex;align-items:center;gap:2px;height:34px;padding:0 6px;border:0;background:none;cursor:pointer;color:var(--reader-muted);font:500 12px Alexandria,system-ui,sans-serif}
 .ps-juz[hidden]{visibility:hidden;display:flex}
-.ps-track{flex:1;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px calc(50% - 30px) 4px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
-.ps-track::-webkit-scrollbar{display:none}
-.ps-card{flex:none;width:60px;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;font:inherit;color:var(--ui-muted,#888);cursor:pointer}
-.ps-card i{display:block;width:56px;height:76px;border-radius:8px;border:1.5px solid var(--ui-line,rgba(0,0,0,.14));background:repeating-linear-gradient(180deg,transparent 0 11px,color-mix(in srgb,currentColor 28%,transparent) 11px 12.5px) center/70% 64% no-repeat,var(--ui-surface-2,rgba(255,255,255,.6));transition:transform .15s ease,border-color .15s ease}
-.ps-card span{font-size:13px}
-.ps-card.on{color:var(--green)}
-.ps-card.on i{border-color:var(--green);border-width:2.5px;transform:scale(1.08)}
-.ps-card.on span{font-weight:700}
-.ps-slide{display:flex;align-items:center;gap:10px;padding:10px 6px 2px;font-size:13px;color:var(--ui-muted,#888)}
-.ps-slide input{flex:1;accent-color:var(--green);height:28px}
+.ps-juz svg{width:15px;height:15px}
 .qs-page{padding:4px 2px 0}
 .qs-page-label{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px}
 .qs-page-label b{color:var(--green);font-size:15px}
@@ -3133,8 +3139,8 @@ html[data-riwaya]:not([data-riwaya="hafs"]) .rm-row[data-rm-for="gharibBtn"]{opa
     <div class="rm-list">
       <button type="button" class="rm-row" id="jumpBookmarkBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 18.212V8.23515C4.5 5.53157 4.5 4.17979 5.32376 3.33989C6.14752 2.5 7.47335 2.5 10.125 2.5H13.875C16.5267 2.5 17.8525 2.5 18.6762 3.33989C19.5 4.17979 19.5 5.53158 19.5 8.23515V18.212C19.5 20.1274 19.5 21.0852 18.8987 21.4076C18.2975 21.7301 17.5234 21.1875 15.9753 20.1024L14.1245 18.805C13.0964 18.0843 12.5824 17.724 12 17.724C11.4176 17.724 10.9036 18.0843 9.87552 18.805L8.02469 20.1024C6.47657 21.1875 5.70252 21.7301 5.10126 21.4076C4.5 21.0852 4.5 20.1274 4.5 18.212Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/><path d="M10 7H14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg><span>الانتقال إلى العلامة</span></button>
       <div class="rm-row" data-rm-for="themeBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21.5 14.0784C20.3003 14.7189 18.9301 15.0821 17.4751 15.0821C12.7491 15.0821 8.91792 11.2509 8.91792 6.52485C8.91792 5.06986 9.28105 3.69968 9.92163 2.5C5.66765 3.49698 2.5 7.31513 2.5 11.8731C2.5 17.1899 6.8101 21.5 12.1269 21.5C16.6849 21.5 20.503 18.3324 21.5 14.0784Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg><span>الوضع الليلي</span><button type="button" class="iconbtn rm-sw" id="themeBtn" aria-label="تفعيل الوضع الليلي"></button></div>
-      <div class="rm-row" data-rm-for="tajweedBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C12.8417 22 14 22.1163 14 21C14 20.391 13.6832 19.9212 13.3686 19.4544C12.9082 18.7715 12.4523 18.0953 13 17C13.6667 15.6667 14.7778 15.6667 16.4815 15.6667C17.3334 15.6667 18.3334 15.6667 19.5 15.5C21.601 15.1999 22 13.9084 22 12Z" stroke="currentColor" stroke-width="1.5"/><circle cx="9.5" cy="8.5" r="1.5" stroke="currentColor" stroke-width="1.5"/><circle cx="16.5" cy="9.5" r="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M7.125 15H7M7.25 15C7.25 15.1381 7.13807 15.25 7 15.25C6.86193 15.25 6.75 15.1381 6.75 15C6.75 14.8619 6.86193 14.75 7 14.75C7.13807 14.75 7.25 14.8619 7.25 15Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg><span>ألوان التجويد<small>لرواية حفص</small></span><button type="button" class="iconbtn tj-btn rm-sw" id="tajweedBtn" aria-label="ألوان التجويد" aria-pressed="false" hidden>تجويد</button></div>
-      <div class="rm-row" data-rm-for="gharibBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 19L11.1069 10.7479C9.76348 6.91597 9.09177 5 8 5C6.90823 5 6.23652 6.91597 4.89309 10.7479L2 19M4.5 12H11.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/><path d="M21.9692 13.9392V18.4392M21.9692 13.9392C22.0164 13.1161 22.0182 12.4891 21.9194 11.9773C21.6864 10.7709 20.4258 10.0439 19.206 9.89599C18.0385 9.75447 17.1015 10.055 16.1535 11.4363M21.9692 13.9392L19.1256 13.9392C18.6887 13.9392 18.2481 13.9603 17.8272 14.0773C15.2545 14.7925 15.4431 18.4003 18.0233 18.845C18.3099 18.8944 18.6025 18.9156 18.8927 18.9026C19.5703 18.8724 20.1955 18.545 20.7321 18.1301C21.3605 17.644 21.9692 16.9655 21.9692 15.9392V13.9392Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg><span>معاني الكلمات الغريبة<small>لرواية حفص</small></span><button type="button" class="iconbtn rm-sw" id="gharibBtn" aria-label="معاني الكلمات الغريبة" aria-pressed="true"></button></div>
+      <div class="rm-row" data-rm-for="tajweedBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C12.8417 22 14 22.1163 14 21C14 20.391 13.6832 19.9212 13.3686 19.4544C12.9082 18.7715 12.4523 18.0953 13 17C13.6667 15.6667 14.7778 15.6667 16.4815 15.6667C17.3334 15.6667 18.3334 15.6667 19.5 15.5C21.601 15.1999 22 13.9084 22 12Z" stroke="currentColor" stroke-width="1.5"/><circle cx="9.5" cy="8.5" r="1.5" stroke="currentColor" stroke-width="1.5"/><circle cx="16.5" cy="9.5" r="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M7.125 15H7M7.25 15C7.25 15.1381 7.13807 15.25 7 15.25C6.86193 15.25 6.75 15.1381 6.75 15C6.75 14.8619 6.86193 14.75 7 14.75C7.13807 14.75 7.25 14.8619 7.25 15Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg><span>التجويد<small>ألوان أحكام التلاوة · لرواية حفص</small></span><button type="button" class="iconbtn tj-btn rm-sw" id="tajweedBtn" aria-label="ألوان التجويد" aria-pressed="false" hidden>تجويد</button></div>
+      <div class="rm-row" data-rm-for="gharibBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 19L11.1069 10.7479C9.76348 6.91597 9.09177 5 8 5C6.90823 5 6.23652 6.91597 4.89309 10.7479L2 19M4.5 12H11.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/><path d="M21.9692 13.9392V18.4392M21.9692 13.9392C22.0164 13.1161 22.0182 12.4891 21.9194 11.9773C21.6864 10.7709 20.4258 10.0439 19.206 9.89599C18.0385 9.75447 17.1015 10.055 16.1535 11.4363M21.9692 13.9392L19.1256 13.9392C18.6887 13.9392 18.2481 13.9603 17.8272 14.0773C15.2545 14.7925 15.4431 18.4003 18.0233 18.845C18.3099 18.8944 18.6025 18.9156 18.8927 18.9026C19.5703 18.8724 20.1955 18.545 20.7321 18.1301C21.3605 17.644 21.9692 16.9655 21.9692 15.9392V13.9392Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg><span>المعاني<small>السراج في بيان غريب القرآن · لرواية حفص</small></span><button type="button" class="iconbtn rm-sw" id="gharibBtn" aria-label="معاني الكلمات الغريبة" aria-pressed="true"></button></div>
       <button type="button" class="rm-row" id="readerDownloadsBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M16.9504 12.1817C17.1981 12.814 16.5076 13.5726 15.1267 15.0899C13.6702 16.6902 12.9201 17.4904 12 17.5C11.0799 17.4904 10.3298 16.6902 8.87331 15.0899C7.49239 13.5726 6.80193 12.814 7.04964 12.1817C7.05868 12.1586 7.06851 12.1359 7.0791 12.1135C7.34928 11.542 8.24477 11.5029 10 11.5002V4.99998C10 4.53501 10 4.30253 10.0511 4.11179C10.1898 3.59414 10.5941 3.1898 11.1118 3.05111C11.3025 3 11.535 3 12 3C12.4649 3 12.6974 3 12.8882 3.05111C13.4058 3.1898 13.8102 3.59414 13.9489 4.11179C14 4.30253 14 4.53501 14 4.99998V11.5002C15.7552 11.5029 16.6507 11.542 16.9209 12.1135C16.9315 12.1359 16.9413 12.1586 16.9504 12.1817Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/><path d="M5.00006 21H19.0001" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg><span>التنزيل للقراءة دون اتصال</span></button>
     </div>
   </section>
@@ -10039,51 +10045,40 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     el3.className = "ps-sheet";
     el3.setAttribute("role", "dialog");
     el3.setAttribute("aria-label", "تصفّح الصفحات");
-    let cards = "";
-    for (let p = 1; p <= TOTAL_PAGES; p++) cards += `<button type="button" class="ps-card" data-p="${p}" aria-label="الصفحة ${ar(p)}"><i></i><span>${ar(p)}</span></button>`;
-    el3.innerHTML = `<button type="button" class="ps-x" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    <div class="ps-title"></div>
-    <div class="ps-row"><button type="button" class="ps-juz" data-dir="-1"></button><div class="ps-track">${cards}</div><button type="button" class="ps-juz" data-dir="1"></button></div>
-    <div class="ps-slide"><span>${ar(1)}</span><input type="range" min="1" max="${TOTAL_PAGES}" step="1" dir="rtl" aria-label="رقم الصفحة"><span>${ar(TOTAL_PAGES)}</span></div>`;
+    const ticks = JUZ_PAGES.slice(1).map(([from]) => `<i style="right:${((from - 1) / (TOTAL_PAGES - 1) * 100).toFixed(2)}%"></i>`).join("");
+    const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+    el3.innerHTML = `<div class="ps-head">
+      <button type="button" class="ps-step" data-d="-1" aria-label="الصفحة السابقة">${arrow("m9 6 6 6-6 6")}</button>
+      <div class="ps-now" aria-live="polite"><b></b><span></span></div>
+      <button type="button" class="ps-step" data-d="1" aria-label="الصفحة التالية">${arrow("m15 6-6 6 6 6")}</button>
+    </div>
+    <div class="ps-bar"><div class="ps-ticks" aria-hidden="true">${ticks}</div><input type="range" min="1" max="${TOTAL_PAGES}" step="1" dir="rtl" aria-label="رقم الصفحة"></div>
+    <div class="ps-juzrow"><button type="button" class="ps-juz" data-dir="-1"></button><button type="button" class="ps-juz" data-dir="1"></button></div>`;
     document.body.append(scrim, el3);
-    const track2 = el3.querySelector(".ps-track"), range = el3.querySelector("input"), title = el3.querySelector(".ps-title");
+    const range = el3.querySelector("input"), now = el3.querySelector(".ps-now");
     const [prevJ, nextJ] = el3.querySelectorAll(".ps-juz");
-    const card = (p) => track2.children[p - 1];
-    const mark = (p, scroll, smooth) => {
+    const [prevP, nextP] = el3.querySelectorAll(".ps-step");
+    const mark = (p) => {
       focus = Math.max(1, Math.min(TOTAL_PAGES, p));
-      track2.querySelector(".ps-card.on")?.classList.remove("on");
-      const c = card(focus);
-      c.classList.add("on");
-      if (scroll) c.scrollIntoView({ inline: "center", block: "nearest", behavior: smooth ? "smooth" : "auto" });
-      range.value = String(focus);
-      title.textContent = surahNameOfPage(focus);
       const j = juzForPage(focus);
+      range.value = String(focus);
+      range.style.setProperty("--pct", ((focus - 1) / (TOTAL_PAGES - 1) * 100).toFixed(2) + "%");
+      now.querySelector("b").textContent = ar(focus);
+      now.querySelector("span").textContent = [surahNameOfPage(focus), `الجزء ${ar(j)}`].filter(Boolean).join(" · ");
+      prevP.disabled = focus <= 1;
+      nextP.disabled = focus >= TOTAL_PAGES;
       prevJ.hidden = j <= 1;
       nextJ.hidden = j >= 30;
-      prevJ.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><b>${ar(j - 1)}</b>`;
-      nextJ.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><b>${ar(j + 1)}</b>`;
-      prevJ.setAttribute("aria-label", `الجزء ${ar(j - 1)}`);
-      nextJ.setAttribute("aria-label", `الجزء ${ar(j + 1)}`);
+      prevJ.innerHTML = `${arrow("m9 6 6 6-6 6")}الجزء ${ar(j - 1)}`;
+      nextJ.innerHTML = `الجزء ${ar(j + 1)}${arrow("m15 6-6 6 6 6")}`;
     };
     const open = (p) => {
-      mark(p, true, true);
-      if (p !== Number(reading.currentPage)) go(p);
+      mark(p);
+      if (focus !== Number(reading.currentPage)) go(focus);
     };
-    let raf = 0;
-    track2.addEventListener("scroll", () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const r = track2.getBoundingClientRect();
-        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".ps-card");
-        if (hit && Number(hit.dataset.p) !== focus) mark(Number(hit.dataset.p), false);
-      });
-    }, { passive: true });
-    track2.addEventListener("click", (e) => {
-      const c = e.target.closest(".ps-card");
-      if (c) open(Number(c.dataset.p));
-    });
-    range.addEventListener("input", () => mark(Number(range.value), true, false));
+    range.addEventListener("input", () => mark(Number(range.value)));
     range.addEventListener("change", () => open(Number(range.value)));
+    el3.querySelectorAll(".ps-step").forEach((b) => b.onclick = () => open(focus + Number(b.dataset.d)));
     el3.querySelectorAll(".ps-juz").forEach((b) => b.onclick = () => {
       const j = juzForPage(focus) + Number(b.dataset.dir);
       if (j >= 1 && j <= 30) open(Number(JUZ_PAGES[j - 1][0]));
@@ -10096,11 +10091,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const onKey2 = (e) => {
       if (e.key === "Escape") close();
     };
-    el3.querySelector(".ps-x").onclick = close;
     el3._close = close;
     scrim.onclick = close;
     document.addEventListener("keydown", onKey2);
-    requestAnimationFrame(() => mark(focus, true, false));
+    mark(focus);
   }
 
   // src/reader/search-text.mjs

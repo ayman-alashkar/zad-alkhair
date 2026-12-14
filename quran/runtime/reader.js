@@ -6830,51 +6830,40 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     el3.className = "ps-sheet";
     el3.setAttribute("role", "dialog");
     el3.setAttribute("aria-label", "تصفّح الصفحات");
-    let cards = "";
-    for (let p = 1; p <= TOTAL_PAGES; p++) cards += `<button type="button" class="ps-card" data-p="${p}" aria-label="الصفحة ${ar(p)}"><i></i><span>${ar(p)}</span></button>`;
-    el3.innerHTML = `<button type="button" class="ps-x" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    <div class="ps-title"></div>
-    <div class="ps-row"><button type="button" class="ps-juz" data-dir="-1"></button><div class="ps-track">${cards}</div><button type="button" class="ps-juz" data-dir="1"></button></div>
-    <div class="ps-slide"><span>${ar(1)}</span><input type="range" min="1" max="${TOTAL_PAGES}" step="1" dir="rtl" aria-label="رقم الصفحة"><span>${ar(TOTAL_PAGES)}</span></div>`;
+    const ticks = JUZ_PAGES.slice(1).map(([from]) => `<i style="right:${((from - 1) / (TOTAL_PAGES - 1) * 100).toFixed(2)}%"></i>`).join("");
+    const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+    el3.innerHTML = `<div class="ps-head">
+      <button type="button" class="ps-step" data-d="-1" aria-label="الصفحة السابقة">${arrow("m9 6 6 6-6 6")}</button>
+      <div class="ps-now" aria-live="polite"><b></b><span></span></div>
+      <button type="button" class="ps-step" data-d="1" aria-label="الصفحة التالية">${arrow("m15 6-6 6 6 6")}</button>
+    </div>
+    <div class="ps-bar"><div class="ps-ticks" aria-hidden="true">${ticks}</div><input type="range" min="1" max="${TOTAL_PAGES}" step="1" dir="rtl" aria-label="رقم الصفحة"></div>
+    <div class="ps-juzrow"><button type="button" class="ps-juz" data-dir="-1"></button><button type="button" class="ps-juz" data-dir="1"></button></div>`;
     document.body.append(scrim, el3);
-    const track2 = el3.querySelector(".ps-track"), range = el3.querySelector("input"), title = el3.querySelector(".ps-title");
+    const range = el3.querySelector("input"), now = el3.querySelector(".ps-now");
     const [prevJ, nextJ] = el3.querySelectorAll(".ps-juz");
-    const card = (p) => track2.children[p - 1];
-    const mark = (p, scroll, smooth) => {
+    const [prevP, nextP] = el3.querySelectorAll(".ps-step");
+    const mark = (p) => {
       focus = Math.max(1, Math.min(TOTAL_PAGES, p));
-      track2.querySelector(".ps-card.on")?.classList.remove("on");
-      const c = card(focus);
-      c.classList.add("on");
-      if (scroll) c.scrollIntoView({ inline: "center", block: "nearest", behavior: smooth ? "smooth" : "auto" });
-      range.value = String(focus);
-      title.textContent = surahNameOfPage(focus);
       const j = juzForPage(focus);
+      range.value = String(focus);
+      range.style.setProperty("--pct", ((focus - 1) / (TOTAL_PAGES - 1) * 100).toFixed(2) + "%");
+      now.querySelector("b").textContent = ar(focus);
+      now.querySelector("span").textContent = [surahNameOfPage(focus), `الجزء ${ar(j)}`].filter(Boolean).join(" · ");
+      prevP.disabled = focus <= 1;
+      nextP.disabled = focus >= TOTAL_PAGES;
       prevJ.hidden = j <= 1;
       nextJ.hidden = j >= 30;
-      prevJ.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><b>${ar(j - 1)}</b>`;
-      nextJ.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><b>${ar(j + 1)}</b>`;
-      prevJ.setAttribute("aria-label", `الجزء ${ar(j - 1)}`);
-      nextJ.setAttribute("aria-label", `الجزء ${ar(j + 1)}`);
+      prevJ.innerHTML = `${arrow("m9 6 6 6-6 6")}الجزء ${ar(j - 1)}`;
+      nextJ.innerHTML = `الجزء ${ar(j + 1)}${arrow("m15 6-6 6 6 6")}`;
     };
     const open = (p) => {
-      mark(p, true, true);
-      if (p !== Number(reading.currentPage)) go(p);
+      mark(p);
+      if (focus !== Number(reading.currentPage)) go(focus);
     };
-    let raf = 0;
-    track2.addEventListener("scroll", () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const r = track2.getBoundingClientRect();
-        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".ps-card");
-        if (hit && Number(hit.dataset.p) !== focus) mark(Number(hit.dataset.p), false);
-      });
-    }, { passive: true });
-    track2.addEventListener("click", (e) => {
-      const c = e.target.closest(".ps-card");
-      if (c) open(Number(c.dataset.p));
-    });
-    range.addEventListener("input", () => mark(Number(range.value), true, false));
+    range.addEventListener("input", () => mark(Number(range.value)));
     range.addEventListener("change", () => open(Number(range.value)));
+    el3.querySelectorAll(".ps-step").forEach((b) => b.onclick = () => open(focus + Number(b.dataset.d)));
     el3.querySelectorAll(".ps-juz").forEach((b) => b.onclick = () => {
       const j = juzForPage(focus) + Number(b.dataset.dir);
       if (j >= 1 && j <= 30) open(Number(JUZ_PAGES[j - 1][0]));
@@ -6887,11 +6876,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const onKey2 = (e) => {
       if (e.key === "Escape") close();
     };
-    el3.querySelector(".ps-x").onclick = close;
     el3._close = close;
     scrim.onclick = close;
     document.addEventListener("keydown", onKey2);
-    requestAnimationFrame(() => mark(focus, true, false));
+    mark(focus);
   }
 
   // src/reader/search-text.mjs
