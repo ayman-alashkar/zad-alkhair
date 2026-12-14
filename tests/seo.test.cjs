@@ -17,7 +17,7 @@ const orderedReciters=[...reciters].sort((a,b)=>reciterName(a).localeCompare(rec
 test("sitemap contains every canonical discovery page once",()=>{
   const xml=read("sitemap.xml");
   const urls=[...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
-  assert.equal(urls.length,151+reciters.length);
+  assert.equal(urls.length,150+reciters.length);   // دليل المشغّل القديم حُذف من الموقع
   assert.equal(new Set(urls).size,urls.length);
   assert.ok(urls.includes("https://zad-alkhair.net/"));
   assert.ok(urls.includes("https://zad-alkhair.net/quran-index/"));

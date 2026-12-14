@@ -18,7 +18,6 @@ const appCards = [
   ["social/cards/home.html", "social/zad-alkhair-share-v2.jpg"],
   ["social/cards/reader.html", readerCardOutput],
   ["social/cards/install.html", "social/zad-alkhair-install-share-v2.jpg"],
-  ["social/cards/guide.html", "social/player-guide-card-v6.jpg"],
   ["social/cards/telegram-avatar.html", "social/zad-alkhair-telegram-avatar.jpg", 1024, 1024],
 ];
 
