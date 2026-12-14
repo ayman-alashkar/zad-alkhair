@@ -10,8 +10,7 @@ import { movePlayerTo, playCurrent, releaseAudioPreload, stepPlayer, syncPlaybac
 import { compactArabic, maxAyah } from "./audio-sources.mjs";
 import { playback } from "./player-state.mjs";
 import { collapsePlayer, formatAudioTime, populateReciters, timingRowAt, updatePlayer } from "./player-ui.mjs";
-import { detachQueue, seqActive } from "./transport-controls.mjs";
-import { openPlaybackQueue } from "./playlist-ui.mjs";
+import { seqActive } from "./transport-controls.mjs";
 import { audio, loading } from "./reader-dom.mjs";
 import { reading } from "./reader-state.mjs";
 import { isSurahOnly, RECITERS } from "./reciters.mjs";
@@ -256,7 +255,6 @@ async function listenPlaySurah(s,a=1,{seq=null,kind=""}={}){
   tayassurStop();
   /* من «المفضلة» أو «المنزّلة»: تتبعها التي بعدها في ترتيب المستخدم، لا قائمة التشغيل ولا ترتيب المصحف */
   playback.seqList=seq?seq.map(Number):null;playback.seqKind=seq?kind:"";
-  if(seq&&playback.queueActive)detachQueue();
   playback.listenPending=null;playback.listenSeekAfterLoad=null;
   if(playback.listenTarget)listenQuietReciter(playback.listenTarget.reciter,{persist:false});
   if(!navigator.onLine&&!await ensureOfflinePlaybackReciter(s,{chooseWhenMultiple:!playback.listenTarget,confirmDifferent:!!playback.listenTarget}))return;
@@ -381,12 +379,6 @@ function listenOpenReciters(){
     listenPaint();listenRedrawLists();
   });
 }
-function queueSummary(){
-  const n=playback.playbackQueue.length;
-  if(!n)return "رتّب السور التي تريد سماعها";
-  const count=n===1?"سورة واحدة":n===2?"سورتان":n<=10?`${ar(n)} سور`:`${ar(n)} سورة`;
-  return playback.queueActive?`مفعّلة، فيها ${count}`:`فيها ${count}، غير مفعّلة`;
-}
 function listenOpenMore(){
   const speedsRow=[.75,1,1.25,1.5,2].map(v=>`<button type="button" class="${playback.play.speed===v?"on":""}" data-speed="${v}"><bdi dir="ltr">${ar(String(v)).replace(".","٫")}×</bdi></button>`).join("");
   const timer=playback.sleepAfterSurah?"بعد نهاية السورة":playback.sleepDeadline?`بعد ${formatAudioTime(Math.ceil((playback.sleepDeadline-Date.now())/1000))}`:"غير مفعّل";
@@ -394,7 +386,6 @@ function listenOpenMore(){
     <div class="zl-more-block"><div class="zl-more-title">السرعة</div><div class="zl-speeds">${speedsRow}</div></div>
     <button type="button" class="zl-more-row" data-more="timer"><span class="zl-more-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg></span><span class="zl-more-copy"><b>مؤقت الإيقاف</b><small>${timer}</small></span>${LISTEN_ICONS.chevron}</button>
     <button type="button" class="zl-more-row" data-more="continue" role="switch" aria-checked="${playback.continuousMode}"><span class="zl-more-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 12h8M4 17h6"/><path d="m15 13 5 3.5-5 3.5Z"/></svg></span><span class="zl-more-copy"><b>متابعة التلاوة</b><small>إذا انتهت السورة تبدأ التي بعدها</small></span><span class="zl-switch" aria-hidden="true"></span></button>
-    <button type="button" class="zl-more-row" data-more="queue"><span class="zl-more-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 11h12M4 16h7"/><path d="m15 14 5 3-5 3Z"/></svg></span><span class="zl-more-copy"><b>قائمة التشغيل</b><small>${queueSummary()}</small></span>${LISTEN_ICONS.chevron}</button>
     <button type="button" class="zl-more-row" data-more="share"><span class="zl-more-ico">${HUB_SHARE_ICON}</span><span class="zl-more-copy"><b>مشاركة مشغّل التلاوة</b></span>${LISTEN_ICONS.chevron}</button>
   </div>`);
   b.classList.add("player-backdrop","zl-sheet");
@@ -403,7 +394,6 @@ function listenOpenMore(){
     b.querySelectorAll("[data-speed]").forEach(x=>x.classList.toggle("on",x===btn));
   });
   b.querySelector('[data-more="timer"]').onclick=()=>{b.remove();document.getElementById("sleepTimer").click()};
-  b.querySelector('[data-more="queue"]').onclick=()=>{b.remove();openPlaybackQueue()};
   b.querySelector('[data-more="share"]').onclick=()=>{
     b.remove();
     shareHubPayload({title:"مشغّل التلاوة | زاد الخير",url:new URL("/quran-listen/",location.origin).href});

@@ -156,4 +156,6 @@ export function openMemorize() {
 
 export function initMemorize() {
   document.getElementById("memorizeBtn")?.addEventListener("click", openMemorize);
+  /* زر المشغّل: التكرار ومن آية إلى آية صارا في جلسة التحفيظ وحدها. */
+  document.getElementById("playerMemorize")?.addEventListener("click", openMemorize);
 }

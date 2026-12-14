@@ -18,7 +18,6 @@ import { LOCAL_HIZB_QUARTERS } from "./quran-structure.mjs";
 import { audio } from "./reader-dom.mjs";
 import { isSurahOnly, RECITERS } from "./reciters.mjs";
 import { storageJsonGet, storageJsonSet } from "./storage.mjs";
-import { detachQueue } from "./transport-controls.mjs";
 import { ar } from "./util.mjs";
 const TAYASSUR_MIN_REMAINING=11;
 /* يبقى الوضع محفوظًا حين يُغادَر مشغّل التلاوة إلى صفحة أخرى (الرئيسية، الختمات،
@@ -73,7 +72,7 @@ export function tayassurRestore(){
      التشغيل من الموضع المحفوظ. */
   playback.activeSegment=null;playback.activeTimingRows=null;
   const a=Number(v.a)>=p.a&&Number(v.a)<=tayassur.stop.a?Number(v.a):p.a;
-  detachQueue();playback.repeatMode="off";
+  playback.repeatMode="off";
   playback.continuousMode=true;playback.continuousStopRef=tayassur.stop;
   playback.play={surah:p.s,from:a,to:a,current:a,repeatAyah:1,repeatAyahLeft:1,repeatGroup:1,repeatGroupLeft:1,repeatSurah:1,repeatSurahLeft:1,speed:playback.play.speed||1};
   playback.pendingSurahBasmala=a===1&&p.s!==1&&p.s!==9;playback.basmalaFallbackTarget=null;
@@ -128,7 +127,7 @@ export async function tayassurPlay(i){
   /* توقيت السورة القديمة يُفصل قبل الانتقال: لو بقي فعّالًا لنقل play.current إلى آية من
      الملف القديم، فيبدأ المقطع الجديد من آية خاطئة أو يقفز مقطعًا. */
   playback.activeSegment=null;playback.activeTimingRows=null;
-  detachQueue();playback.repeatMode="off";
+  playback.repeatMode="off";
   playback.continuousMode=true;playback.continuousStopRef=tayassur.stop;
   playback.listenPending=null;playback.listenSeekAfterLoad=null;
   playback.play={surah:p.s,from:p.a,to:p.a,current:p.a,repeatAyah:1,repeatAyahLeft:1,repeatGroup:1,repeatGroupLeft:1,repeatSurah:1,repeatSurahLeft:1,speed:playback.play.speed||1};
