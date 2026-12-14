@@ -21,7 +21,7 @@ import { shownAyah } from "./riwaya-player.mjs";
 import { searchMatcher, searchNormalize } from "./search-text.mjs";
 import { indexExcerptCache, scheduleIndexExcerptSave } from "./state.mjs";
 import { STORAGE_KEYS, storageJsonGet, storageJsonSet, storageSet } from "./storage.mjs";
-import { detachQueue, opts, playerSurahOptions } from "./transport-controls.mjs";
+import { clearRepeatAll, opts, playerSurahOptions } from "./transport-controls.mjs";
 import { cleanSimpleQuranText, uthmaniLoad, uthmaniVerseNow } from "./uthmani.mjs";
 import { ar, escapeHtml, pad3 } from "./util.mjs";
 export function revelationArabic(place){return String(place||"").toLowerCase()==="madinah"?"مدنية":"مكية"}
@@ -413,7 +413,7 @@ export async function shareHubPayload(payload){
   try{if(navigator.share)await navigator.share({title:payload.title,url:payload.url});else await copyText(payload.url,"تم نسخ رابط المشاركة")}
   catch(e){if(e?.name!=="AbortError")showToast("تعذّرت المشاركة الآن")}
 }
-export function setIndexPlaybackBoundary(stop){detachQueue();if(stop)playback.repeatMode="off";playback.continuousStopRef=stop||null}
+export function setIndexPlaybackBoundary(stop){clearRepeatAll();if(stop)playback.repeatMode="off";playback.continuousStopRef=stop||null}
 async function playSurahFromHub(s,closeHub){
   s=Number(s)||1;
   if(!navigator.onLine&&!await ensureOfflinePlaybackReciter(s,{chooseWhenMultiple:true}))return;

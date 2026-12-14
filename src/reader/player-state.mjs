@@ -59,8 +59,4 @@ export const playback = {
      seqKind: "f" أو "d"، للوسم فوق اسم السورة ورسائل الأطراف. */
   seqList: null,
   seqKind: "",
-  /* قائمة التشغيل */
-  playbackQueue: [],
-  queueActive: false,
-  queueIndex: -1,
 };

@@ -5,7 +5,6 @@ import { resumePlayback, stepPlayer, syncPlaybackSelectionInBackground } from ".
 import { ayahElements, clearAyahHighlight } from "./ayah-marks.mjs";
 import { LISTEN_ICONS, listenIsOpen, listenMonogram, listenPaint, listenReciterName } from "./listen.mjs";
 import { playback } from "./player-state.mjs";
-import { syncQueueControls } from "./playlist.mjs";
 import { verseParts } from "./quran-structure.mjs";
 import { audio, audioPreload } from "./reader-dom.mjs";
 import { reading } from "./reader-state.mjs";
@@ -237,26 +236,27 @@ export function installMediaSession(){
   set("seekto",details=>{if(Number.isFinite(details?.seekTime)){try{audio.currentTime=details.seekTime}catch(_){ }}});
   set("stop",()=>stopPlayer());
 }
+/* «المفضلة» أو «المنزّلة» إن كانت السورة الجارية تُتلى من إحداهما (مثل seqActive في transport-controls). */
+function seqWord(){return Array.isArray(playback.seqList)&&playback.seqList.includes(Number(playback.play.surah))?(playback.seqKind==="d"?"المنزّلة":"المفضلة"):""}
 export function syncReciterCapabilities(){
   document.getElementById("listenBtn").innerHTML=isSurahOnly()?"<span>▶</span> استماع للسورة":"<span>▶</span> استماع";
   document.getElementById("audioJump").setAttribute("aria-label",isSurahOnly()?"اختيار السورة":"اختيار السورة والآية");
   document.getElementById("audioJump").title=isSurahOnly()?"الانتقال إلى سورة كاملة":"الانتقال إلى سورة وآية";
-  document.getElementById("audioPrev").setAttribute("aria-label",playback.queueActive?"السورة السابقة في القائمة":isSurahOnly()?"السورة السابقة":"الآية السابقة");
-  document.getElementById("audioNext").setAttribute("aria-label",playback.queueActive?"السورة التالية في القائمة":isSurahOnly()?"السورة التالية":"الآية التالية");
+  const w=seqWord();
+  document.getElementById("audioPrev").setAttribute("aria-label",w?`السورة السابقة في ${w}`:isSurahOnly()?"السورة السابقة":"الآية السابقة");
+  document.getElementById("audioNext").setAttribute("aria-label",w?`السورة التالية في ${w}`:isSurahOnly()?"السورة التالية":"الآية التالية");
 }
 export function updatePlayer(){
   const v=verseParts(`${playback.play.surah}:${playback.play.current}`);
   document.getElementById("audioNow").innerHTML=`<span class="audio-surah-title">سورة ${escapeHtml(v.sname)}</span><span class="audio-ayah-label">${isSurahOnly()?"استماع للسورة كاملة":"الآية "+ar(shownAyah(playback.play.surah,playback.play.current))}</span>`;
   document.getElementById("speedBtn").textContent=(playback.play.speed===1?"1.0":String(playback.play.speed))+"×";
-  const rb=document.getElementById("repeatBtn"),labels={off:"التكرار متوقف",one:"تكرار السورة باستمرار",all:playback.queueActive?"تكرار قائمة التشغيل":"تكرار المصحف"};
+  const rb=document.getElementById("repeatBtn"),labels={off:"التكرار متوقف",one:"تكرار السورة باستمرار",all:seqWord()?`تكرار ${seqWord()}`:"تكرار المصحف"};
   rb.classList.toggle("active",playback.repeatMode!=="off");
   rb.setAttribute("aria-label",labels[playback.repeatMode]);rb.title=labels[playback.repeatMode];
   rb.dataset.repeat=playback.repeatMode;
   rb.setAttribute("aria-pressed",String(playback.repeatMode!=="off"));
   let badge=rb.querySelector("small");if(!badge){badge=document.createElement("small");rb.appendChild(badge)}
   badge.textContent=playback.repeatMode==="one"?"١":playback.repeatMode==="all"?"∞":"";
-  document.getElementById("queueCount").textContent=playback.playbackQueue.length?ar(playback.playbackQueue.length):"";
-  syncQueueControls();
   updateReciterMarquee();
   syncReciterCapabilities();
   const c=document.getElementById("continuousBtn");if(c){c.classList.toggle("active",playback.continuousMode);c.textContent=playback.continuousMode?"مستمر":"متابعة";c.setAttribute("aria-label",isSurahOnly()?"متابعة التلاوة بين السور":"استمرار التلاوة بعد الآية المحددة")}

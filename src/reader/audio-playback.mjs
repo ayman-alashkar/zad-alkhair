@@ -3,7 +3,6 @@ import { showToast } from "./mushaf.mjs";
 import { audioUrl, ayahAudioSourceId, getMp3Timing, isTimedProvider, maxAyah, resolveGaplessForCurrentSurah } from "./audio-sources.mjs";
 import { playback } from "./player-state.mjs";
 import { collapsePlayer, installAudioFabDrag, mediaReady, resetAudioProgress, showPlayer, stopPlayer, syncPlay, syncPlaybackSelection, updatePlayer } from "./player-ui.mjs";
-import { playQueueEntry } from "./playlist.mjs";
 import { verseParts } from "./quran-structure.mjs";
 import { audio, audioPreload } from "./reader-dom.mjs";
 import { reading } from "./reader-state.mjs";
@@ -12,7 +11,7 @@ import { riwayaFilesFor, riwayaSurahMissing } from "./riwaya-player.mjs";
 import { riwayaName } from "./riwaya.mjs";
 import { STORAGE_KEYS, storageJsonSet, storageSet } from "./storage.mjs";
 import { tayassur, tayassurActive, tayassurNext, tayassurPlay, tayassurRetryPending } from "./tayassar.mjs";
-import { atSurahEnd, checkSleepTimer, detachQueue, finishCurrentAyah, nextSurahRef, seqActive } from "./transport-controls.mjs";
+import { atSurahEnd, checkSleepTimer, clearRepeatAll, finishCurrentAyah, nextSurahRef, seqActive } from "./transport-controls.mjs";
 import { pad3 } from "./util.mjs";
 function nextPlaybackRefForPriming(){
   if(playback.play.repeatAyahLeft>1)return {s:playback.play.surah,a:playback.play.current};
@@ -90,7 +89,6 @@ function loadedAudioMatchesPlay(){
 export async function resumePlayback(){
   playback.playbackWanted=true;playback.audioRetryCount=0;
   if(await tayassurRetryPending())return;
-  if(playback.queueActive&&audio.ended&&atSurahEnd()&&!nextSurahRef()){await playQueueEntry(0);return}
   if(playback.activeSegment&&audio.currentTime>=playback.activeSegment.end-.08)await playCurrent(false);
   else if(loadedAudioMatchesPlay()&&!audio.ended&&!audio.error){
     try{await audio.play()}catch(_){await reloadAtPosition()}
@@ -317,7 +315,7 @@ export async function playCurrent(expand=false){
 export async function startSelected(){
   if(!reading.selectedKey){showToast("اختر آية أولًا");return}
   const v=verseParts(reading.selectedKey);
-  detachQueue();
+  clearRepeatAll();
   playback.pendingSurahBasmala=false;playback.basmalaFallbackTarget=null;
   playback.continuousStopRef=null;
   playback.play={surah:v.s,from:v.a,to:v.a,current:v.a,repeatAyah:1,repeatAyahLeft:1,repeatGroup:1,repeatGroupLeft:1,repeatSurah:1,repeatSurahLeft:1,speed:1};
@@ -337,7 +335,7 @@ export function nextAyahRef(s,a){
 }
 export async function movePlayerTo(ref){
   if(!ref)return;playback.continuousStopRef=null;const changedSurah=ref.s!==playback.play.surah;
-  if(changedSurah)detachQueue();
+  if(changedSurah)clearRepeatAll();
   // Manual previous/next seeks directly to the requested ayah.
   playback.pendingSurahBasmala=false;playback.basmalaFallbackTarget=null;
   playback.play.surah=ref.s;playback.play.current=ref.a;playback.play.repeatAyahLeft=playback.play.repeatAyah;
@@ -352,12 +350,6 @@ export async function stepPlayer(direction){
     if(i<0||i>=L.length){const w=playback.seqKind==="d"?"المنزّلة":"المفضلة";showToast(direction>0?`هذه آخر سورة في ${w}`:`هذه أول سورة في ${w}`);return}
     playback.play.surah=L[i];playback.play.current=playback.play.from=playback.play.to=1;
     playback.pendingSurahBasmala=L[i]!==1&&L[i]!==9;await playCurrent(false);return;
-  }
-  if(playback.queueActive){
-    let index=playback.queueIndex+direction;
-    if(playback.repeatMode==="all")index=(index+playback.playbackQueue.length)%playback.playbackQueue.length;
-    if(index<0||index>=playback.playbackQueue.length){showToast(direction>0?"هذه آخر سورة في القائمة":"هذه أول سورة في القائمة");return}
-    await playQueueEntry(index);return;
   }
   if(isSurahOnly()){
     let s=playback.play.surah+direction;
@@ -383,7 +375,7 @@ export function initAudioPlayback(){
   document.getElementById("audioPrev").onclick=()=>stepPlayer(-1);
   document.getElementById("audioNext").onclick=()=>stepPlayer(1);
   document.getElementById("continuousBtn").onclick=()=>{
-    playback.continuousMode=!playback.continuousMode;playback.repeatMode="off";detachQueue();playback.continuousStopRef=null;storageSet(STORAGE_KEYS.continuous,playback.continuousMode?"1":"0");
+    playback.continuousMode=!playback.continuousMode;playback.repeatMode="off";playback.continuousStopRef=null;storageSet(STORAGE_KEYS.continuous,playback.continuousMode?"1":"0");
     playback.play.repeatAyah=1;playback.play.repeatAyahLeft=1;playback.play.repeatSurah=1;playback.play.repeatSurahLeft=1;
     updatePlayer();primeNextEveryAyah();if(playback.continuousMode)primeNextTimedSurah();
     showToast(isSurahOnly()?(playback.continuousMode?"ستتابع التلاوة حسب ترتيب السور":"ستتوقف التلاوة عند نهاية السورة"):(playback.continuousMode?"ستستمر التلاوة بعد الآية المحددة":"ستتوقف التلاوة عند نهاية التحديد"));
@@ -409,6 +401,6 @@ export function initAudioPlayback(){
       playback.play.repeatAyah=playback.play.repeatAyahLeft=playback.play.repeatGroup=playback.play.repeatGroupLeft=playback.play.repeatSurah=playback.play.repeatSurahLeft=1;
     }
     updatePlayer();primeNextEveryAyah();primeNextTimedSurah();
-    showToast(playback.repeatMode==="one"?"ستتكرر السورة حتى تلغي التكرار":playback.repeatMode==="all"?(playback.queueActive?"ستتكرر قائمة التشغيل كاملة":"ستستمر التلاوة حسب ترتيب المصحف وتعود إلى أوله بعد سورة الناس"):"أُلغي التكرار");
+    showToast(playback.repeatMode==="one"?"ستتكرر السورة حتى تلغي التكرار":playback.repeatMode==="all"?(seqActive()?`ستتكرر ${playback.seqKind==="d"?"السور المنزّلة":"المفضلة"} كاملة`:"ستستمر التلاوة حسب ترتيب المصحف وتعود إلى أوله بعد سورة الناس"):"أُلغي التكرار");
   };
 }

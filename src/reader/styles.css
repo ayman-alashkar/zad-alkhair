@@ -2129,22 +2129,9 @@ html[data-theme="dark"] .audio-panel #continuousBtn.active{
 .audio-qari-wrap:has(.audio-qari-btn:focus-visible){outline-color:var(--player-accent)}
 .audio-now-row{display:flex;align-items:center;gap:12px;margin:9px 2px 3px;min-width:0}
 .audio-now-row .audio-now{flex:1;min-width:0;margin:0}
-.audio-queue-link{position:relative;flex:0 0 34px;display:grid;place-items:center;width:34px;height:32px;border:0;border-radius:10px;background:transparent;color:var(--ui-muted);cursor:pointer;padding:5px}
-.audio-queue-link:hover,.audio-queue-link:focus-visible{color:var(--player-accent);background:color-mix(in srgb,var(--player-accent) 8%,transparent)}
-.audio-queue-link svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.audio-queue-link span{position:absolute;top:-3px;inset-inline-end:-3px;min-width:14px;height:14px;box-sizing:border-box;display:grid;place-items:center;background:var(--player-accent);color:var(--player-on-accent);border-radius:8px;padding:0 3px;font-size:8px;line-height:1}
-.audio-queue-link span:empty{display:none}
 @media(min-width:900px){.audio-now-row{grid-column:1;grid-row:2;margin:0}}
 .queue-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-block:12px}
-.queue-toolbar button,.queue-actions button{font:inherit;border:1px solid #8885;border-radius:9px;background:transparent;color:inherit;padding:8px;cursor:pointer}
-.queue-list{display:grid;gap:8px;max-height:42vh;overflow:auto;padding:0;list-style:none;touch-action:pan-y}
-.queue-row{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #8884;border-radius:12px}
-.queue-row.current{border-color:var(--brand,#0f5c50);background:var(--brand-soft,rgba(15,92,80,.08))}
-.queue-track{flex:1;min-width:0;text-align:right;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
-.queue-track small{display:block;opacity:.65;font-size:11px;margin-top:4px}
-.queue-actions{display:flex;gap:4px}.queue-actions button{padding:7px;min-width:32px}.queue-actions button:disabled{opacity:.3;cursor:default}
-.queue-handle{cursor:grab;touch-action:none;padding:8px;color:inherit;background:none;border:0;font-size:20px}
-.queue-row.dragging{opacity:.55}.queue-empty,.player-hint{font-size:12px;line-height:1.9;opacity:.75}
+.queue-toolbar button{font:inherit;border:1px solid #8885;border-radius:9px;background:transparent;color:inherit;padding:8px;cursor:pointer}
 .timer-digits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;direction:ltr;margin:18px 0}
 .timer-column{text-align:center;min-width:0}.timer-column-title{font-size:12px;color:var(--ui-muted);margin-bottom:6px}
 .timer-wheel-wrap{position:relative;border:1px solid var(--ui-line);border-radius:15px;overflow:hidden;background:var(--ui-surface-2)}
@@ -2207,21 +2194,6 @@ body.player-on.player-expanded .bottom{opacity:0;visibility:hidden;pointer-event
 #audioPanel .audio-now{display:flex;flex-direction:column;align-items:center;justify-content:center;flex-wrap:wrap;column-gap:9px;row-gap:2px;white-space:normal;overflow:visible;opacity:1;margin:0;line-height:1.7;color:var(--reader-ink)}
 #audioPanel .audio-surah-title{font-size:19px;font-weight:600;letter-spacing:-.4px}
 #audioPanel .audio-ayah-label{font-size:10px;color:var(--reader-muted)}
-#audioPanel .audio-queue-tools{position:absolute;inset-inline-end:0;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:0}
-#audioPanel .audio-queue-link{position:relative;inset:auto;top:auto;transform:none;flex:0 0 44px;width:44px;height:44px;border:1px solid transparent;color:var(--reader-muted);background:transparent;opacity:.7}
-#audioPanel .audio-queue-link.active{color:var(--reader-gold);opacity:1}
-#audioPanel .audio-queue-link:hover,#audioPanel .audio-queue-link:focus-visible{background:var(--reader-selected);opacity:1}
-#audioPanel .audio-queue-link span{top:1px;inset-inline-end:0}
-#audioPanel .audio-queue-toggle{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--reader-muted);cursor:pointer;flex:none}
-#audioPanel .audio-queue-toggle:disabled{opacity:.35;cursor:default}
-#audioPanel .audio-queue-toggle:focus-visible{outline:2px solid var(--reader-gold);outline-offset:1px}
-#audioPanel .audio-queue-toggle-track{position:relative;width:30px;height:18px;border:1px solid var(--reader-line);border-radius:20px;background:var(--reader-line);transition:background .16s}
-#audioPanel .audio-queue-toggle-track:after{content:"";position:absolute;top:2px;right:2px;width:12px;height:12px;border-radius:50%;background:var(--reader-surface);transition:transform .16s}
-#audioPanel .audio-queue-toggle[aria-checked="true"] .audio-queue-toggle-track{background:var(--reader-action);border-color:var(--reader-gold)}
-#audioPanel .audio-queue-toggle[aria-checked="true"] .audio-queue-toggle-track:after{transform:translateX(-12px)}
-@media(prefers-reduced-motion:reduce){#audioPanel .audio-queue-toggle-track,#audioPanel .audio-queue-toggle-track:after{transition:none}}
-#audioPanel .audio-queue-link span{background:var(--reader-line);color:var(--reader-muted);box-shadow:0 0 0 2px var(--reader-surface)}
-#audioPanel .audio-queue-link.active span{background:var(--reader-gold);color:var(--reader-on-action)}
 #audioPanel .audio-progress-row{margin:0 1px;gap:8px;grid-template-columns:38px minmax(0,1fr) 38px}
 #audioPanel .audio-progress-time{font-size:9px;color:var(--reader-muted)}
 #audioPanel .audio-progress:before{background:var(--reader-line);height:3px}
@@ -2247,16 +2219,12 @@ html .backdrop .sheet{background:radial-gradient(ellipse at 50% 0%,rgba(228,201,
 .backdrop .sheethead{border-color:var(--reader-line)}
 html .backdrop .sheethead h3,html .backdrop .quran-options-sheet .sheethead h3{color:var(--reader-ink)!important}
 .backdrop .sheethead:after{background:var(--reader-gold)}
-html .backdrop .close-sheet,html .backdrop .quran-options-sheet .close-sheet,.backdrop .queue-toolbar button,.backdrop .queue-actions button,.backdrop .timer-presets button{
+html .backdrop .close-sheet,html .backdrop .quran-options-sheet .close-sheet,.backdrop .queue-toolbar button,.backdrop .timer-presets button{
   background:var(--reader-raised);color:var(--reader-ink);border:1px solid var(--reader-line);border-radius:11px;
 }
 html .backdrop .field select{background:var(--reader-raised);color:var(--reader-ink);border-color:var(--reader-line)}
 html .backdrop .field label,.backdrop .player-hint,.backdrop .timer-column-title,.backdrop .timer-nudge{color:var(--reader-muted);opacity:1}
 html .backdrop .apply{background:var(--reader-action)!important;color:var(--reader-on-action)!important;border:1px solid var(--reader-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 5px 16px -10px rgba(167,120,29,.5);font-weight:600}
-.backdrop .queue-row{background:var(--reader-raised);border-color:var(--reader-line)}
-.backdrop .queue-row.current{background:var(--reader-selected);border-color:var(--reader-gold)}
-.backdrop .queue-track,.backdrop .queue-handle{color:var(--reader-ink)}
-.backdrop .queue-track small{color:var(--reader-muted);opacity:1}
 .backdrop .timer-wheel-wrap{background:var(--reader-well);border-color:var(--reader-line)}
 html .backdrop .timer-wheel-wrap:before{background:var(--reader-selected);border-color:var(--reader-line)}
 html .backdrop .timer-value{color:var(--reader-muted)}
@@ -2273,7 +2241,6 @@ html .backdrop .timer-value[aria-selected="true"]{color:var(--reader-ink)}
 }
 @media(max-width:380px){
   #audioPanel .audio-now-row{padding-inline:62px;min-height:88px}
-  #audioPanel .audio-queue-tools{flex-direction:column}
 }
 @media(min-width:900px){html #audioPanel{bottom:24px;padding:20px 22px 18px}#audioPanel .audio-now-row{min-height:76px;margin:14px 0 8px}#audioPanel .audio-surah-title{font-size:22px}}
 
@@ -2309,7 +2276,6 @@ html .backdrop .tafsir-nav-btn{min-height:40px;font-size:11px}
 html .backdrop .source{color:var(--reader-muted);font-size:10.5px;border-color:var(--reader-line)}
 html .backdrop .bookmark-title small,html .backdrop .bookmark-main small{font-size:10.5px}
 html .backdrop .queue-toolbar button,html .backdrop .timer-presets button{min-height:40px;font-size:12px}
-html .backdrop .queue-actions button{min-width:38px;min-height:38px}
 html .backdrop .audio-offline-actions button{min-height:42px}
 html .backdrop .empty-state{color:var(--reader-muted);border-color:var(--reader-line);line-height:1.8}
 html .backdrop button:disabled{opacity:.38;cursor:default;filter:saturate(.35);box-shadow:none}
@@ -2400,17 +2366,6 @@ html body.reader-tools-top.hidden-tools .bottom{transform:translateY(-14px)}
   html body.reader-tools-top.hidden-tools .bottom{transform:translate(-50%,-14px)}
 }
 
-.queue-source{padding:14px;border:1px solid var(--reader-line);border-radius:15px;background:var(--reader-raised)}
-.queue-source-label{position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:44px;cursor:pointer;font-size:13px;color:var(--reader-ink)}
-.queue-source-label input{position:absolute;inset-inline-end:0;width:48px;height:44px;margin:0;opacity:0;cursor:pointer}
-.queue-switch{width:44px;height:26px;flex:none;border:1px solid var(--reader-line);border-radius:20px;background:var(--reader-line);transition:background .16s;pointer-events:none;position:relative}
-.queue-switch::after{content:"";position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:var(--reader-surface);box-shadow:0 1px 3px #0002;transition:transform .16s}
-.queue-source-label input:checked+.queue-switch{background:var(--reader-action);border-color:var(--reader-gold)}
-.queue-source-label input:checked+.queue-switch::after{transform:translateX(-18px)}
-.queue-source-label input:focus-visible+.queue-switch{outline:2px solid var(--reader-gold);outline-offset:4px}
-.queue-source-label input:disabled+.queue-switch{opacity:.4}
-.queue-source .player-hint{margin:6px 0 0}
-@media(prefers-reduced-motion:reduce){.queue-switch,.queue-switch::after{transition:none}}
 
 .audio-verse-settings[hidden],.player-backdrop .field[hidden]{display:none!important}
 

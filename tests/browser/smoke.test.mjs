@@ -2566,3 +2566,25 @@ test("notifications: a red dot for news, short cards by day, a tap shows it in f
   assert.deepEqual(push.errors, []);
   await push.context.close();
 });
+
+/* تبسيط المشغّل: لا «قائمة تشغيل» ولا تكرار في إعداداته. زر التحفيظ فيه يفتح الجلسة، وسور القائمة
+   القديمة تُنقل إلى آخر المفضلة مرة واحدة. */
+test("the player opens memorization for repeats, and an old playlist moves into favorites once", async () => {
+  const { page, errors, context } = await appPage({ storage: {
+    "zad:listen:favorites-v1": JSON.stringify([36, 67]),
+    "zad:player:queue:v1": JSON.stringify({ items: [{ id: "a", s: 18 }, { id: "b", s: 67 }, { id: "c", s: 112 }] }),
+  } });
+  try {
+    await page.goto(BASE + "/quran-read/?page=3");
+    await page.locator('.page[data-page="3"] .word.end').first().waitFor();
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:listen:favorites-v1"))), [36, 67, 18, 112]);
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:player:queue:v1")), null);
+    for (const id of ["queueBtn", "queueToggle", "audioSettings"]) assert.equal(await page.locator("#" + id).count(), 0, id);
+    await page.evaluate(() => document.body.classList.add("player-on", "player-expanded"));
+    await page.locator("#playerMemorize").click();
+    await page.locator(".backdrop", { hasText: "جلسة التحفيظ" }).locator("#mzStart").waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
