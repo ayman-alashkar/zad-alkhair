@@ -2063,6 +2063,9 @@ test("the long-press menu never covers its ayah, even at the top of the page", a
     await page.goto(BASE + "/quran-read/?page=9");
     const root = page.locator('.page[data-page="9"]');
     await root.locator(".word.end").first().waitFor();
+    /* تحت الحمل قد تُضبط الصفحة مرة ثانية بعد اكتمال الخط: تُقاس الحدود بعد استقرارها. */
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(400);
     for (const pick of ["first", "last"]) {
       const word = root.locator(".word:not(.end)")[pick]();
       const key = await word.getAttribute("data-ayah"), w = await word.boundingBox();
