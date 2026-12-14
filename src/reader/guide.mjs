@@ -1,7 +1,8 @@
 /* دليل الاستخدام: يظهر في أول فتح للقارئ (ومرة واحدة لمن استعمله من قبل)، ومن «قائمة المصحف» متى شاء
    القارئ. يجري على صفحة واحدة ثابتة لكل المستخدمين (الصفحة ٣ برواية حفص)، مرسومة بالمحرّك نفسه، فيجرّب
    المستخدم الإيماءة الحقيقية: تُعتَّم الشاشة إلا العنصر المقصود، وبطاقة تشرحه، والخطوة تتقدم حين يفعلها
-   (أو بـ«التالي»). «تخطي» في الأعلى يصير «حسنًا» في الخطوة الأخيرة.
+   (أو بـ«التالي»). «تخطي» في الأعلى يصير «حسنًا» في الخطوة الأخيرة. ما يُفتح للمشاهدة (الروايات، مسطرة
+   الصفحات، القائمة) يُرى ولا يُختار منه شيء داخل الدليل.
 
    لا أثر للدليل في بيانات المستخدم: الرواية وعلامة التوقف والتسميع تُعاد كما كانت، ويعود إلى الصفحة التي
    كان فيها. والتجربة تُعرف من الصفحة نفسها (تحديد الآية، القائمة العائمة، فقاعة المعنى…) بمراقب واحد،
@@ -22,24 +23,31 @@ const closeAll = () => { closeGharibPop(); closeMenu(); document.querySelector("
 
 /* الخطوات. target: العنصر المضاء (أو مجموعة عناصر)؛ done: هل فعلها المستخدم؛ after: ما يُغلق بعدها. */
 const STEPS = [
-  { title: "المس الآية", text: "لمسة واحدة تحدد الآية وتُظهر أدوات القراءة: التفسير والاستماع والعلامة.",
+  { title: "اضغط على أي كلمة غير ملوّنة بالذهبي", text: "سيتم تحديد الآية كاملةً، وتظهر لك أدوات القراءة: التفسير، والاستماع، والعلامة.",
     target: () => ayahParts("2:9"), done: () => !!P()?.querySelector('[data-ayah="2:9"].selected') },
-  { title: "اضغط مطوّلًا على كلمة", text: "تظهر قائمة الآية والكلمة: الاستماع والتفسير والمشاركة، والمعنى والقراءات والتظليل والتعليق.",
-    target: () => P()?.querySelector('.word[data-ayah="2:10"]:not(.end):not(.gharib)'), done: () => !!document.querySelector(".ayah-menu.show"), after: () => closeMenu() },
-  { title: "الكلمات الذهبية لها معنى", text: "المس الكلمة الذهبية ليظهر معناها من «السراج في بيان غريب القرآن».",
+  { title: "اضغط مطوّلًا على أي كلمة", text: "اضغط مطوّلًا على أي كلمة، فتظهر لك قائمة الآية والكلمة: الاستماع والتفسير والمشاركة للآية، والمعنى والتظليل والتعليق للكلمة.",
+    target: () => wordByText("2:10", "قلوبهم"), done: () => !!document.querySelector(".ayah-menu.show"), after: () => closeMenu() },
+  { title: "معاني الكلمات", text: "الكلمات الملوّنة بالذهبي هي الكلمات ذات المعاني المشروحة وفق كتاب «السراج في بيان غريب القرآن»، وضغطة واحدة تعرض لك المعنى.",
     target: () => P()?.querySelector(".word.gharib"), done: () => !!document.querySelector(".gh-pop"), after: () => closeGharibPop(), skip: () => !P()?.querySelector(".word.gharib") },
-  { title: "علامة التوقف", text: "المس رقم الآية لتضع عندها علامة التوقف، وتجدها في «الانتقال إلى» من الفهرس.",
+  { title: "علامة التوقف", text: "اضغط على رقم الآية لتضع عندها علامة التوقف، ويمكنك العودة إليها من تبويب «الانتقال إلى» الموجود في الفهرس.",
     target: () => P()?.querySelector('.word.end[data-ayah="2:8"]'), done: () => !!P()?.querySelector(".stop-mark") },
-  { title: "التسميع", text: "العين تخفي الآيات لتسمّع من حفظك، ولمس الآية يكشفها. ولمسة ثانية على العين تعيد الصفحة.",
+  { title: "التسميع", text: "اضغط على رمز العين بجانب رقم الصفحة لحجب الآيات والمساعدة على التسميع. الضغط على مكان الآية يُظهرها، والضغط عليها مرة أخرى يحجبها مجددًا.",
     target: () => P()?.querySelector(".rc-eye"), done: () => reciteOn(), after: () => endRecite() },
-  { title: "الروايات", text: "من هنا تختار الرواية: حفص وورش وقالون وغيرها، وتلوّن كلمات الخلاف فتفتح بطاقة القراءات.",
-    target: () => P()?.querySelector(".riwaya-btn") },
-  { title: "الانتقال إلى صفحة", text: "المس رقم الصفحة فتظهر مسطرة الصفحات والأجزاء، فتنتقل إلى أي صفحة.",
-    target: () => P()?.querySelector(".page-no"), done: () => !!document.querySelector(".ps-sheet"), after: () => document.querySelector(".ps-sheet")?._close?.() },
-  { title: "قائمة المصحف", text: "فيها جلسة التحفيظ، والعرض الشاقولي، والقراءة التلقائية، والتجويد، والمعاني، والوضع الليلي. وهذا الدليل فيها أيضًا متى احتجته.",
-    target: () => document.getElementById("readerMenuBtn"), tools: true },
+  { title: "الروايات", text: "اضغط هنا لتختار الرواية: حفص أو ورش أو قالون أو غيرها. والاختلاف في كل الروايات هو اختلاف عن رواية حفص، مميّز بلون معيّن، والضغط عليه يفتح بطاقة الاختلاف.",
+    target: () => P()?.querySelector(".riwaya-btn"), done: () => !!document.querySelector(".riwaya-sheet"), view: true, after: () => document.querySelector(".riwaya-sheet")?._close?.() },
+  { title: "الانتقال إلى صفحة", text: "اضغط على رقم الصفحة لتنتقل إلى أي صفحة أو جزء بسرعة وسهولة.",
+    target: () => P()?.querySelector(".page-no"), done: () => !!document.querySelector(".ps-sheet"), view: true, after: () => document.querySelector(".ps-sheet")?._close?.() },
+  { title: "قائمة الأدوات", text: "اضغط على زر القائمة لترى بقية الأدوات: جلسة التحفيظ، والعرض الشاقولي، والقراءة التلقائية، والتجويد، والمعاني، والوضع الليلي، ودليل الاستخدام.",
+    target: () => document.getElementById("readerMenuBtn"), tools: true, done: () => !!document.querySelector(".reader-menu:not([hidden])"), view: true,
+    after: () => document.getElementById("readerMenu")?._close?.() },
 ];
 
+/* كلمة من آية بنصها الإملائي (دون تشكيل)، لا بموضعها: «قلوبهم» في الآية العاشرة. */
+function wordByText(key, plain) {
+  const strip = t => (t || "").replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "").replace(/[أإآٱ]/g, "ا");
+  const ws = [...(P()?.querySelectorAll(`.word[data-ayah="${key}"]:not(.end)`) || [])];
+  return ws.find(w => strip(w.dataset.text || w.getAttribute("aria-label") || w.textContent).includes(plain)) || ws.find(w => !w.classList.contains("gharib"));
+}
 function ayahParts(key) { return [...(P()?.querySelectorAll(`[data-ayah="${key}"]`) || [])]; }
 function rectOf(t) {
   const els = (Array.isArray(t) ? t : [t]).filter(Boolean);
@@ -104,7 +112,8 @@ function check() {
   if (s.done?.()) {
     g.doneAt = Date.now();
     g.el.querySelector(".gd-card").classList.add("ok");
-    setTimeout(() => { if (g) { g.el.querySelector(".gd-card").classList.remove("ok"); goto(g.i + 1); } }, 1300);
+    /* ما يُفتح للمشاهدة (بطاقة الروايات، مسطرة الصفحات، القائمة) يبقى أطول ليُقرأ؛ والاختيار فيه معطّل في الدليل. */
+    setTimeout(() => { if (g) { g.el.querySelector(".gd-card").classList.remove("ok"); goto(g.i + 1); } }, s.view ? 3200 : 1300);
   }
 }
 

@@ -6404,7 +6404,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     <button type="button" class="menu-btn" data-act="tafsir"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path d="M5.333 3c2.46-.003 4.836.887 6.667 2.5V21a10.07 10.07 0 0 0-6.667-2.5c-1.562 0-2.343 0-2.688-.22a1.160 1.160 0 0 1-.424-.425C2 17.51 2 16.895 2 15.663v-9.26c0-1.428 0-2.141.549-2.72c.548-.579 1.11-.609 2.234-.668Q5.056 3 5.333 3m13.334 0A10.07 10.07 0 0 0 12 5.5V21a10.07 10.07 0 0 1 6.667-2.5c1.562 0 2.343 0 2.688-.22c.207-.133.291-.218.424-.425c.221-.345.221-.96.221-2.192v-9.26c0-1.428 0-2.141-.549-2.72s-1.11-.609-2.234-.668Q18.944 3 18.667 3"/></g></svg><span class="menu-label">التفسير</span></button>
     <button type="button" class="menu-btn" data-act="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.4"/><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="19" r="2.4"/><path d="M8.2 10.9l7.6-4.7M8.2 13.1l7.6 4.7"/></svg><span class="menu-label">مشاركة</span></button></div>`;
     const wordBtn = (k, label3) => `<button type="button" class="menu-btn" data-word="${k}"><svg viewBox="0 0 24 24">${WORD_ICONS[k]}</svg><span class="menu-label">${label3}</span></button>`;
-    const wordRow = gi == null ? "" : `<div class="menu-row word-row">${wordBtn("qiraat", "القراءات")}${wordBtn("meaning", "المعنى")}${wordBtn("highlight", "تظليل")}${wordBtn("note", "تعليق")}${wordBtn("more", "المزيد")}</div>`;
+    const wordRow = gi == null ? "" : `<div class="menu-row word-row">${wordBtn("meaning", "المعنى")}${wordBtn("highlight", "تظليل")}${wordBtn("note", "تعليق")}${wordBtn("more", "المزيد")}</div>`;
     menu.classList.toggle("word", gi != null);
     menu.classList.toggle("op-off", offlineBlocked("base"));
     const gh = gi != null ? gharibAt(pageOfElement(anchor), gi) : null;
@@ -9232,21 +9232,21 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   };
   var STEPS = [
     {
-      title: "المس الآية",
-      text: "لمسة واحدة تحدد الآية وتُظهر أدوات القراءة: التفسير والاستماع والعلامة.",
+      title: "اضغط على أي كلمة غير ملوّنة بالذهبي",
+      text: "سيتم تحديد الآية كاملةً، وتظهر لك أدوات القراءة: التفسير، والاستماع، والعلامة.",
       target: () => ayahParts("2:9"),
       done: () => !!P()?.querySelector('[data-ayah="2:9"].selected')
     },
     {
-      title: "اضغط مطوّلًا على كلمة",
-      text: "تظهر قائمة الآية والكلمة: الاستماع والتفسير والمشاركة، والمعنى والقراءات والتظليل والتعليق.",
-      target: () => P()?.querySelector('.word[data-ayah="2:10"]:not(.end):not(.gharib)'),
+      title: "اضغط مطوّلًا على أي كلمة",
+      text: "اضغط مطوّلًا على أي كلمة، فتظهر لك قائمة الآية والكلمة: الاستماع والتفسير والمشاركة للآية، والمعنى والتظليل والتعليق للكلمة.",
+      target: () => wordByText("2:10", "قلوبهم"),
       done: () => !!document.querySelector(".ayah-menu.show"),
       after: () => closeMenu()
     },
     {
-      title: "الكلمات الذهبية لها معنى",
-      text: "المس الكلمة الذهبية ليظهر معناها من «السراج في بيان غريب القرآن».",
+      title: "معاني الكلمات",
+      text: "الكلمات الملوّنة بالذهبي هي الكلمات ذات المعاني المشروحة وفق كتاب «السراج في بيان غريب القرآن»، وضغطة واحدة تعرض لك المعنى.",
       target: () => P()?.querySelector(".word.gharib"),
       done: () => !!document.querySelector(".gh-pop"),
       after: () => closeGharibPop(),
@@ -9254,36 +9254,48 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     },
     {
       title: "علامة التوقف",
-      text: "المس رقم الآية لتضع عندها علامة التوقف، وتجدها في «الانتقال إلى» من الفهرس.",
+      text: "اضغط على رقم الآية لتضع عندها علامة التوقف، ويمكنك العودة إليها من تبويب «الانتقال إلى» الموجود في الفهرس.",
       target: () => P()?.querySelector('.word.end[data-ayah="2:8"]'),
       done: () => !!P()?.querySelector(".stop-mark")
     },
     {
       title: "التسميع",
-      text: "العين تخفي الآيات لتسمّع من حفظك، ولمس الآية يكشفها. ولمسة ثانية على العين تعيد الصفحة.",
+      text: "اضغط على رمز العين بجانب رقم الصفحة لحجب الآيات والمساعدة على التسميع. الضغط على مكان الآية يُظهرها، والضغط عليها مرة أخرى يحجبها مجددًا.",
       target: () => P()?.querySelector(".rc-eye"),
       done: () => reciteOn(),
       after: () => endRecite()
     },
     {
       title: "الروايات",
-      text: "من هنا تختار الرواية: حفص وورش وقالون وغيرها، وتلوّن كلمات الخلاف فتفتح بطاقة القراءات.",
-      target: () => P()?.querySelector(".riwaya-btn")
+      text: "اضغط هنا لتختار الرواية: حفص أو ورش أو قالون أو غيرها. والاختلاف في كل الروايات هو اختلاف عن رواية حفص، مميّز بلون معيّن، والضغط عليه يفتح بطاقة الاختلاف.",
+      target: () => P()?.querySelector(".riwaya-btn"),
+      done: () => !!document.querySelector(".riwaya-sheet"),
+      view: true,
+      after: () => document.querySelector(".riwaya-sheet")?._close?.()
     },
     {
       title: "الانتقال إلى صفحة",
-      text: "المس رقم الصفحة فتظهر مسطرة الصفحات والأجزاء، فتنتقل إلى أي صفحة.",
+      text: "اضغط على رقم الصفحة لتنتقل إلى أي صفحة أو جزء بسرعة وسهولة.",
       target: () => P()?.querySelector(".page-no"),
       done: () => !!document.querySelector(".ps-sheet"),
+      view: true,
       after: () => document.querySelector(".ps-sheet")?._close?.()
     },
     {
-      title: "قائمة المصحف",
-      text: "فيها جلسة التحفيظ، والعرض الشاقولي، والقراءة التلقائية، والتجويد، والمعاني، والوضع الليلي. وهذا الدليل فيها أيضًا متى احتجته.",
+      title: "قائمة الأدوات",
+      text: "اضغط على زر القائمة لترى بقية الأدوات: جلسة التحفيظ، والعرض الشاقولي، والقراءة التلقائية، والتجويد، والمعاني، والوضع الليلي، ودليل الاستخدام.",
       target: () => document.getElementById("readerMenuBtn"),
-      tools: true
+      tools: true,
+      done: () => !!document.querySelector(".reader-menu:not([hidden])"),
+      view: true,
+      after: () => document.getElementById("readerMenu")?._close?.()
     }
   ];
+  function wordByText(key, plain) {
+    const strip = (t) => (t || "").replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "").replace(/[أإآٱ]/g, "ا");
+    const ws = [...P()?.querySelectorAll(`.word[data-ayah="${key}"]:not(.end)`) || []];
+    return ws.find((w) => strip(w.dataset.text || w.getAttribute("aria-label") || w.textContent).includes(plain)) || ws.find((w) => !w.classList.contains("gharib"));
+  }
   function ayahParts(key) {
     return [...P()?.querySelectorAll(`[data-ayah="${key}"]`) || []];
   }
@@ -9361,7 +9373,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
           g.el.querySelector(".gd-card").classList.remove("ok");
           goto(g.i + 1);
         }
-      }, 1300);
+      }, s.view ? 3200 : 1300);
     }
   }
   async function finish() {

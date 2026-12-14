@@ -2178,7 +2178,8 @@ test("the first-use guide runs on page 3 in Hafs, advances when each gesture is 
     const P = '.page[data-page="3"]';
     await page.locator(`${P} .word[data-ayah="2:9"]`).first().click();
     await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٢ من ٨");
-    const w = await page.locator(`${P} .word[data-ayah="2:10"]:not(.end):not(.gharib)`).first().boundingBox();
+    const w = await page.locator(`${P} .word[data-ayah="2:10"][data-text="قُلُوبِهِم"]`).boundingBox();
+    assert.ok(Math.abs(await page.locator(".gd-hole").evaluate(h => h.getBoundingClientRect().top + h.offsetHeight / 2)) - (w.y + w.height / 2) < 30, "the long-press step points at «قلوبهم»");
     await page.mouse.move(w.x + w.width / 2, w.y + w.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
     await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٣ من ٨");
     assert.equal(await page.locator(".ayah-menu.show").count(), 0, "the menu closes before the next step");
@@ -2192,12 +2193,21 @@ test("the first-use guide runs on page 3 in Hafs, advances when each gesture is 
     await page.locator(`${P} .rc-eye`).click();
     await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٦ من ٨");
     assert.notEqual(await page.evaluate(() => document.documentElement.dataset.recite), "on", "recitation turns off again");
-    await card.locator(".gd-next").click();
+    /* ما يُفتح للمشاهدة يُرى ولا يُختار منه: بطاقة الروايات، ومسطرة الصفحات، والقائمة. */
+    await page.locator(`${P} .riwaya-btn`).click();
+    await page.locator(".riwaya-sheet").waitFor();
+    assert.equal(await page.locator(".riwaya-sheet").evaluate(el => getComputedStyle(el).pointerEvents), "none", "no riwaya is chosen inside the guide");
+    await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٧ من ٨", null, { timeout: 8000 });
+    assert.equal(await page.locator(".riwaya-sheet").count(), 0);
     await page.locator(`${P} .page-no`).click();
-    await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٨ من ٨");
+    await page.locator(".ps-sheet").waitFor();
+    await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٨ من ٨", null, { timeout: 8000 });
+    assert.ok(await page.evaluate(() => Math.abs(document.querySelector('.page[data-page="3"]').getBoundingClientRect().left) < innerWidth / 4), "still on page 3");
     assert.equal(await page.locator(".gd-skip").textContent(), "حسنًا");
-    await page.locator(".gd-skip").click();
-    await page.locator(".guide").waitFor({ state: "detached" });
+    await page.locator("#readerMenuBtn").click();
+    await page.locator(".reader-menu:not([hidden])").waitFor();
+    await page.locator(".guide").waitFor({ state: "detached", timeout: 8000 });
+    assert.equal(await page.locator(".reader-menu:not([hidden])").count(), 0, "the menu closes with the guide");
     await page.locator('.page[data-page="200"] .dk-end').first().waitFor();
     assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.riwaya, JSON.parse(localStorage.getItem("zad:stop-mark")).ayah, localStorage.getItem("zad:guide-v1")]), ["warsh", "3:13", "1"]);
     /* ومن القائمة متى شاء */
