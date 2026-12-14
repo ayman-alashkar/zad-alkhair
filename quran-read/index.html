@@ -12095,7 +12095,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
 
   // src/reader/auto-read.mjs
-  var MINUTES = [6, 8, 10, 12, 15, 18, 20, 25, 30, 35, 40, 50, 60];
+  var MINUTES = [10, 12, 15, 18, 20, 25, 30, 35, 40, 45, 50, 60];
   var PAGES_PER_JUZ = 20;
   var MINUTES_KEY = "zad:auto-read-minutes";
   var ar2 = (n) => n.toLocaleString("ar-EG");
@@ -12127,19 +12127,19 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function step2(now) {
     if (!run2.on || run2.paused) return;
     const page = track.querySelector(".page")?.offsetHeight || innerHeight;
-    if (Math.abs(track.scrollTop - Math.floor(run2.pos)) > 2) run2.pos = track.scrollTop;
+    if (Math.abs(track.scrollTop - Math.floor(run2.pos)) > 3) run2.pos = track.scrollTop;
     if (run2.last) run2.pos += (now - run2.last) * page * PAGES_PER_JUZ / (run2.minutes * 6e4);
     run2.last = now;
-    const whole = Math.floor(run2.pos);
-    if (track.scrollTop !== whole) {
-      track.scrollTop = whole;
-      if (track.scrollTop < whole) {
-        stopAutoRead();
-        showToast("انتهت القراءة التلقائية عند آخر المصحف");
-        return;
-      }
+    const end = track.scrollHeight - track.clientHeight;
+    if (run2.pos >= end) {
+      track.scrollTop = end;
+      stopAutoRead();
+      showToast("انتهت القراءة التلقائية عند آخر المصحف");
+      return;
     }
-    setShift(run2.pos - whole);
+    const whole = Math.floor(run2.pos);
+    if (Math.abs(track.scrollTop - whole) >= 1) track.scrollTop = whole;
+    setShift(run2.pos - track.scrollTop);
     renderAhead();
     run2.raf = requestAnimationFrame(step2);
   }

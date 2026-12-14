@@ -21,7 +21,7 @@ import { isScrollView, setScrollView } from "./scroll-view.mjs";
 import { storageGet, storageSet } from "./storage.mjs";
 
 /* الدقائق للجزء، من الأسرع إلى الأبطأ. «أسرع» ينقص الدقائق، و«أبطأ» يزيدها. */
-const MINUTES = [6, 8, 10, 12, 15, 18, 20, 25, 30, 35, 40, 50, 60];
+const MINUTES = [10, 12, 15, 18, 20, 25, 30, 35, 40, 45, 50, 60];   // من ١٠ إلى ٦٠ (قرار أيمن)
 const PAGES_PER_JUZ = 20;
 const MINUTES_KEY = "zad:auto-read-minutes";
 const ar = n => n.toLocaleString("ar-EG");
@@ -57,15 +57,16 @@ function step(now) {
   if (!run.on || run.paused) return;
   const page = track.querySelector(".page")?.offsetHeight || innerHeight;
   /* لمسٌ أو تمرير باليد غيّر الموضع: نبدأ من حيث تركه القارئ. */
-  if (Math.abs(track.scrollTop - Math.floor(run.pos)) > 2) run.pos = track.scrollTop;
+  if (Math.abs(track.scrollTop - Math.floor(run.pos)) > 3) run.pos = track.scrollTop;
   if (run.last) run.pos += (now - run.last) * page * PAGES_PER_JUZ / (run.minutes * 60000);
   run.last = now;
+  /* آخر المصحف: يُعرف من نهاية المسار نفسه، لا من قراءة scrollTop بعد كتابته؛ فبعض الهواتف تقرّبه إلى
+     بكسل الجهاز (كسرٍ أقل من المكتوب)، فكان يُظن أن التمرير توقف. */
+  const end = track.scrollHeight - track.clientHeight;
+  if (run.pos >= end) { track.scrollTop = end; stopAutoRead(); showToast("انتهت القراءة التلقائية عند آخر المصحف"); return; }
   const whole = Math.floor(run.pos);
-  if (track.scrollTop !== whole) {
-    track.scrollTop = whole;
-    if (track.scrollTop < whole) { stopAutoRead(); showToast("انتهت القراءة التلقائية عند آخر المصحف"); return; }
-  }
-  setShift(run.pos - whole);
+  if (Math.abs(track.scrollTop - whole) >= 1) track.scrollTop = whole;
+  setShift(run.pos - track.scrollTop);   // الفرق عن الموضع الفعلي، ولو قرّبه الهاتف إلى كسر
   renderAhead();
   run.raf = requestAnimationFrame(step);
 }

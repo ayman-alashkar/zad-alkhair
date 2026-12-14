@@ -1958,6 +1958,11 @@ test("auto reading is its own option: it turns on the vertical view, scrolls, pa
     await page.evaluate(() => { localStorage.setItem("zad:packs-status-v1", JSON.stringify({ packs: { base: { state: "ready" } }, at: Date.now() })); });
     await page.reload();
     await page.locator('.page[data-page="9"] .word.end').first().waitFor();
+    /* كبعض الهواتف: scrollTop يُقرأ أقل قليلًا مما كُتب (تقريب إلى بكسل الجهاز). كان هذا يُنهيها فورًا. */
+    await page.evaluate(() => {
+      const d = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop"), t = document.getElementById("track");
+      Object.defineProperty(t, "scrollTop", { configurable: true, get() { return Math.max(0, d.get.call(this) - .364); }, set(v) { d.set.call(this, v); } });
+    });
     await page.evaluate(() => document.getElementById("readerMenuBtn").click());
     await page.locator("#autoReadBtn").click();
     await page.locator("#autoReadBar .ar-main").waitFor();
@@ -1974,6 +1979,9 @@ test("auto reading is its own option: it turns on the vertical view, scrolls, pa
     assert.equal(await page.evaluate(() => document.getElementById("track").scrollTop), held, "a pause holds the page");
     await page.locator('#autoReadBar [data-ar="faster"]').click();
     assert.equal(await page.evaluate(() => localStorage.getItem("zad:auto-read-minutes")), "18");
+    await page.evaluate(() => { const b = document.querySelector('#autoReadBar [data-ar="faster"]'); for (let i = 0; i < 9 && !b.disabled; i++) b.click(); });
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:auto-read-minutes")), "10", "ten minutes is the fastest");
+    for (let i = 0; i < 4; i++) await page.locator('#autoReadBar [data-ar="slower"]').click();
     await page.locator("#autoReadBar .ar-main").click();
     await page.waitForFunction(t => document.getElementById("track").scrollTop > t + 2, held);
     await page.mouse.move(200, 400); await page.mouse.down(); await page.mouse.up();
@@ -1983,6 +1991,12 @@ test("auto reading is its own option: it turns on the vertical view, scrolls, pa
     assert.equal(await page.locator("#autoReadBar").isVisible(), false);
     assert.equal(await page.evaluate(() => document.documentElement.dataset.view), "pages", "ending returns to paged view");
     await page.waitForFunction(p => Math.abs(document.querySelector(`.page[data-page="${p}"]`).getBoundingClientRect().left) <= 1, at);
+    /* عند آخر المصحف تنتهي وحدها، ولا تنتهي قبله. */
+    await page.goto(BASE + "/quran-read/?page=604");
+    await page.locator('.page[data-page="604"] .word.end').first().waitFor();
+    await page.evaluate(() => { localStorage.setItem("zad:auto-read-minutes", "10"); document.getElementById("readerMenuBtn").click(); });
+    await page.locator("#autoReadBtn").click();
+    await page.locator("#toast", { hasText: "عند آخر المصحف" }).waitFor({ timeout: 15000 });
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
