@@ -2,6 +2,9 @@ import { highlightAyah } from "./ayah-marks.mjs";
 import { createDigitalKhattEngine } from "./engines/digitalkhatt.mjs";
 import { qcfRenderLines } from "./engines/qcf.mjs";
 import { decorateMarks, onMarksChange } from "./hafiz.mjs";
+import "./stop-mark.mjs";
+import "./gharib.mjs";
+import { addPageLayer, applyPageLayers, refreshPageLayer } from "./page-layers.mjs";
 import { openQuranIndex } from "./library.mjs";
 import { openListenPage } from "./listen.mjs";
 import { activeEngine, decoratePageHeader, onEngineChange, registerEngine } from "./page-engine.mjs";
@@ -138,7 +141,22 @@ function releaseQcfFonts(center){
     },()=>{});
   }
 }
-export function showToast(m){toast.textContent=m;toast.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>toast.classList.remove("show"),1450)}
+/* التنبيه القصير. opt.action مع opt.run يضيف زرًّا (مثل «تراجع») ويطيل بقاءه أربع ثوانٍ،
+   فيُصحَّح الخطأ دون نافذة «هل أنت متأكد؟». */
+export function showToast(m,opt={}){
+  clearTimeout(toast._t);
+  toast.replaceChildren(document.createTextNode(m));
+  const act=opt.action&&typeof opt.run==="function";
+  toast.classList.toggle("has-act",!!act);
+  if(act){
+    const b=document.createElement("button");
+    b.type="button";b.className="toast-act";b.textContent=opt.action;
+    b.onclick=()=>{clearTimeout(toast._t);toast.classList.remove("show","has-act");opt.run()};
+    toast.append(b);
+  }
+  toast.classList.add("show");
+  toast._t=setTimeout(()=>toast.classList.remove("show","has-act"),act?4000:1450);
+}
 
 /* Android/PWA back policy. The first Back at the real app boundary removes
    the synthetic guard and shows the hint. We intentionally leave the guard
@@ -162,8 +180,8 @@ export function armReaderBackGuard(){
   }catch(_){ }
 }
 function closeTopReaderSurface(){
-  /* نافذة الرواية وتصفّح الصفحات ليستا .backdrop، ولكل منهما _close */
-  const own=[...document.querySelectorAll(".riwaya-sheet,.ps-sheet")].pop();
+  /* نافذة الرواية وتصفّح الصفحات والقائمة ليست .backdrop، ولكل منها _close */
+  const own=[...document.querySelectorAll(".riwaya-sheet,.ps-sheet,.reader-menu:not([hidden])")].pop();
   if(own?._close){own._close();return true}
   const sheets=[...document.querySelectorAll(".backdrop")];
   if(sheets.length){sheets[sheets.length-1].remove();return true}
@@ -282,6 +300,9 @@ export async function getVersePage(k){
   }catch(_){return null}
 }
 
+/* رقم الصفحة داخل كتاب مفتوح، يُظلَّل نصفه الذي فيه الصفحة: الفردية يمين والزوجية يسار
+   (ترتيب مصحف المدينة: الفاتحة يمين). */
+const PAGE_BOOK='<svg class="page-book" viewBox="0 0 72 40" aria-hidden="true"><path class="pb-r" d="M36 9c6-4 18-6 31-3v29c-13-3-25-1-31 3"/><path class="pb-l" d="M36 9C30 5 18 3 5 6v29c13-3 25-1 31 3"/></svg>';
 function renderPage(data,engine,prepared){
   const root=document.querySelector(`.page[data-page="${data.page}"]`);
   const surahId=surahIdFromPageData(data),juz=juzForPage(data.page);
@@ -290,7 +311,7 @@ function renderPage(data,engine,prepared){
   root.innerHTML=`<div class="page-stage ${data.page<=2?"special":"full"}">
     <div class="page-meta"><button class="page-meta-link" type="button" data-index-tab="s" aria-label="فتح فهرس السور">سورة ${escapeHtml(reading.chapterMap.get(surahId)?.name_arabic||data.surahs[0]?.name_arabic||"")}</button><button class="page-meta-link" type="button" data-index-tab="j" aria-label="فتح فهرس الأجزاء">الجزء ${ar(juz)}</button></div>
     <div class="mushaf" id="mushaf-${data.page}"></div>
-    <div class="page-footer"><button type="button" class="page-no" aria-label="تصفّح الصفحات">${ar(data.page)}</button></div>
+    <div class="page-footer"><button type="button" class="page-no ${data.page%2?"side-r":"side-l"}" aria-label="الصفحة ${ar(data.page)}، تصفّح الصفحات">${PAGE_BOOK}<span>${ar(data.page)}</span></button></div>
   </div>`;
   root.querySelectorAll(".page-meta-link").forEach(btn=>btn.addEventListener("click",e=>{
     e.stopPropagation();
@@ -300,7 +321,7 @@ function renderPage(data,engine,prepared){
 
   const host=root.querySelector(".mushaf");
   engine.renderLines(host,prepared,data);
-  decorateMarks(root);
+  applyPageLayers(root);   // تظليل الحافظ، علامة التوقف، الغريب، التسميع… (page-layers.mjs)
 
   if(reading.selectedKey)highlightAyah(reading.selectedKey,root);
   renderPageBookmark(root);
@@ -417,7 +438,8 @@ export function initMushaf(){
   }));
   initRiwaya();
   /* تظليل الحافظ وتعليقه: يُعاد وضعه على الصفحات المرسومة عند كل تغيير. */
-  onMarksChange(()=>document.querySelectorAll('.page[data-loaded="1"]').forEach(decorateMarks));
+  addPageLayer("marks",decorateMarks);
+  onMarksChange(()=>refreshPageLayer("marks"));
   /* حين يتغيّر المحرّك (رواية أخرى) تُرسم الصفحات المحمّلة من جديد بالمحرّك الجديد. */
   onEngineChange(()=>{
     document.querySelectorAll('.page[data-loaded="1"]').forEach(root=>{root.innerHTML="";delete root.dataset.loaded});

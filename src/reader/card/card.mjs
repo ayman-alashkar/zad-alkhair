@@ -44,11 +44,10 @@ const escText = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "
 
 let current = null; // { root, sheet, ctx, full, level, tab, report, opts, seq }
 
+/* النافذة تظهر في اللحظة نفسها بعنوان قسمها وهيكل رمادي للمحتوى، ثم يحل المحتوى مكانه حين
+   تصل بياناته (موضع الكلمة، والتفسير من الشبكة أو من الحزمة). فلا تمر ضغطة بلا رد فعل. */
 export async function openCard(where, opts = {}) {
   injectStyles();
-  const loc = await locate(where);
-  if (!loc) return null;
-  const ctx = { riwaya: "hafs", ...where, ...loc };
   closeCard(true);
   const first = opts.section && sectionById(opts.section);
   const root = el("div", "backdrop zc-backdrop");
@@ -57,20 +56,28 @@ export async function openCard(where, opts = {}) {
   root.addEventListener("click", e => { if (e.target === root) closeCard(); });
   const sheet = el("section", "sheet zc-sheet");
   sheet.innerHTML = `<div class="sheethead"><h3></h3><button type="button" class="close-sheet">إغلاق</button></div>
-    <div class="zc-switch"></div><div class="zc-body"></div><div class="zc-foot"></div>`;
+    <div class="zc-switch"></div><div class="zc-body zc-loading" aria-busy="true"><i></i><i></i><i></i><i></i></div><div class="zc-foot"></div>`;
+  sheet.querySelector(".sheethead h3").textContent = first ? (typeof first.title === "string" ? first.title : first.label) : "";
   sheet.querySelector(".close-sheet").onclick = () => closeCard();
   root.appendChild(sheet);
   const C = {
-    root, sheet, ctx, opts, report: false, seq: 0, counted: new Set(),
+    root, sheet, ctx: null, opts, report: false, seq: 0, counted: new Set(),
     full: !first, level: first ? first.level : (opts.level || "word"), tab: first ? { [first.level]: first.id } : {},
   };
   current = C;
   document.addEventListener("keydown", onKey);
-  await render();
-  if (current !== C) return null;
   document.body.appendChild(root);
   requestAnimationFrame(() => root.classList.add("in"));
-  return C;
+  const loc = await locate(where);
+  if (current !== C) return null;
+  if (!loc) { closeCard(); return null; }
+  C.ctx = { riwaya: "hafs", ...where, ...loc };
+  try { await render(); }
+  catch (e) {
+    console.error("card render failed", e);
+    if (current === C) C.sheet.querySelector(".zc-body").replaceWith(el("div", "zc-body", '<div class="zc-none">تعذّر عرض هذا القسم الآن</div>'));
+  }
+  return current === C ? C : null;
 }
 
 export function closeCard(instant = false) {

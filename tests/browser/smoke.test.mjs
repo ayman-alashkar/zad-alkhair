@@ -840,7 +840,7 @@ test("one reading mark moves between pages and the index keeps five recent visit
     const setMark = async () => { await page.locator("#bookmarkBtn").click(); await page.locator('.mk-row[data-kind="read"]').click(); };
     const showReaderTools = async n => {
       if (await page.locator("body").evaluate(el => el.classList.contains("hidden-tools")))
-        await page.locator(`.page[data-page="${n}"] .page-footer`).click();   // رقم الصفحة نفسه يفتح «تصفّح الصفحات»
+        await page.locator(`.page[data-page="${n}"] .page-footer`).click({ position: { x: 6, y: 6 } });   // طرف التذييل؛ رقم الصفحة في وسطه يفتح «تصفّح الصفحات»
     };
     try {
       await page.goto(BASE + "/quran-read/?page=9");
@@ -864,15 +864,14 @@ test("one reading mark moves between pages and the index keeps five recent visit
         return r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= firstLine.top;
       });
       assert.ok(fits, "ribbon stays above the Quran text within the viewport");
+      /* الصفحة الهادئة: صف أدوات واحد (التفسير، الاستماع، العلامة)، و«الانتقال إلى العلامة» في قائمة المصحف. */
       const shortcutsFit = await page.evaluate(() => {
         const rect = id => document.getElementById(id).getBoundingClientRect();
-        const upper = Math.max(rect("tafsirBtn").bottom, rect("listenBtn").bottom);
-        return ["bookmarkBtn", "jumpBookmarkBtn"].every(id => {
-          const r = rect(id), btn = document.getElementById(id);
-          return r.top >= upper && r.left >= 0 && r.right <= innerWidth && r.height >= 44 && r.bottom <= innerHeight + 1 && btn.scrollWidth <= btn.clientWidth;
-        });
+        const r = rect("bookmarkBtn"), btn = document.getElementById("bookmarkBtn");
+        return Math.abs(r.top - rect("tafsirBtn").top) < 2 && Math.abs(r.top - rect("listenBtn").top) < 2
+          && r.left >= 0 && r.right <= innerWidth && r.height >= 40 && r.bottom <= innerHeight + 1 && btn.scrollWidth <= btn.clientWidth;
       });
-      assert.ok(shortcutsFit, "both shortcuts fit below tafsir and listening");
+      assert.ok(shortcutsFit, "the mark button shares one row with tafsir and listening");
       assert.equal(await page.locator(".top-actions #readerSearchBtn").count(), 1);
       assert.equal(await page.locator(".reader-shortcuts #bookmarkBtn").count(), 1);
       assert.equal(await page.locator("#desktopNextBtn").isVisible(), !profile.hasTouch, "desktop keeps arrow navigation; touch readers use swipes");
@@ -892,6 +891,7 @@ test("one reading mark moves between pages and the index keeps five recent visit
       await showReaderTools(10);
       assert.equal(await ribbon(10).count(), 0);
       assert.equal(await page.locator("#bookmarkBtn").getAttribute("aria-pressed"), "false");
+      await page.locator("#readerMenuBtn").click();
       await page.getByRole("button", { name: "الانتقال إلى العلامة", exact: true }).click();
       await page.waitForURL(BASE + "/quran-read/?page=9");
       await ribbon(9).waitFor();
@@ -903,6 +903,7 @@ test("one reading mark moves between pages and the index keeps five recent visit
       await page.locator(".quran-search-result").click();
       await page.waitForURL(BASE + "/quran-read/?page=10");
       await showReaderTools(10);
+      await page.evaluate(() => document.getElementById("readerMenuBtn").click());
       await page.locator("#jumpBookmarkBtn").click();
       await page.waitForURL(BASE + "/quran-read/?page=9");
       await page.reload();
@@ -923,6 +924,7 @@ test("one reading mark moves between pages and the index keeps five recent visit
       await currentVerse(9).waitFor();
       await showReaderTools(9);
       assert.equal(await page.locator("#bookmarkBtn").getAttribute("aria-pressed"), "false");
+      await page.evaluate(() => document.getElementById("readerMenuBtn").click());
       await page.locator("#jumpBookmarkBtn").click();
       await page.waitForURL(BASE + "/quran-read/?page=10");
       await ribbon(10).waitFor();
@@ -951,6 +953,7 @@ test("one reading mark moves between pages and the index keeps five recent visit
       assert.equal(await page.locator("#bookmarkBtn").getAttribute("aria-pressed"), "false");
       await page.locator('[data-hub-action="resume"]').click();
       await showReaderTools(9);
+      await page.evaluate(() => document.getElementById("readerMenuBtn").click());
       await page.locator("#jumpBookmarkBtn").click();
       assert.equal(new URL(page.url()).searchParams.get("page"), "9");
       assert.deepEqual(await storedPages(), [], "older marks never return after the single mark is removed");
@@ -1759,6 +1762,307 @@ test("jumping from the index records the place left in recent visits", async () 
   assert.deepEqual(pages, [1, 604, 300]);
   assert.deepEqual(errors, []);
   await context.close();
+});
+
+/* التقليب بالسحب: الصفحة تتبع الإصبع أثناء السحب، والسحب القصير يرتد، والطويل يقلب. ثم القفزة
+   من الفهرس تُظهر «الرجوع إلى صفحة …» الذي يعيد إلى الموضع المتروك ويختفي. */
+test("the page follows a swipe, a short one springs back, and a jump offers the way back", async () => {
+  const { page, errors, context } = await readerPage();
+  await page.goto(BASE + "/quran-read/?page=300");
+  await page.locator('.page[data-page="300"] .word').first().waitFor();
+  await page.locator('.page[data-page="301"] .word').first().waitFor();
+  const transform = () => page.evaluate(() => document.getElementById("track").style.transform);
+  const atPage = p => page.waitForFunction(n => document.getElementById("track").style.transform === `translateX(${-(604 - n) * 100}vw)`, p);
+  const y = 420;
+  await page.mouse.move(150, y);
+  await page.mouse.down();
+  await page.mouse.move(170, y, { steps: 3 });
+  await page.mouse.move(200, y, { steps: 3 });
+  assert.match(await transform(), /calc\(.*px/, "the page moves with the finger before it is lifted");
+  await page.waitForTimeout(200);   // توقف الإصبع قبل رفعه: ليس دفعة
+  await page.mouse.up();
+  await atPage(300);
+  await page.mouse.move(60, y);
+  await page.mouse.down();
+  await page.mouse.move(150, y, { steps: 4 });
+  await page.mouse.move(260, y, { steps: 4 });
+  await page.mouse.up();
+  await atPage(301);
+  const back = page.locator(".zk-return.show");
+  assert.equal(await back.count(), 0, "turning a page is not a jump");
+  await page.evaluate(() => document.querySelector('.page[data-page] .page-meta-link[data-index-tab="s"]')?.click());
+  const row = page.locator(".quran-index-row-main", { hasText: "سورة الناس" }).first();
+  await row.waitFor();
+  await row.evaluate(el => el.click());
+  await page.locator('.page[data-page="604"] .word').first().waitFor();
+  await back.waitFor();
+  assert.match(await back.textContent(), /الرجوع إلى\s*٣٠١/);
+  await back.locator(".zk-return-go").click();
+  await atPage(301);
+  await page.waitForFunction(() => !document.querySelector(".zk-return.show"));
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+/* غريب القرآن (السراج) ملوّن في حفص: لمسة على كلمة ملوّنة تُظهر معناها، و«غريب الصفحة» يجمعها، وزر «معاني»
+   يطفئ التلوين. ولمسة على رقم الآية تضع علامة التوقف، و«تراجع» يزيلها. */
+test("gharib words show their meaning, and tapping an ayah number sets the stop mark with undo", async () => {
+  const { page, errors, context } = await readerPage();
+  await page.goto(BASE + "/quran-read/?page=3");
+  const gharib = page.locator('.page[data-page="3"] .word.gharib');
+  await gharib.first().waitFor();
+  await gharib.first().click();
+  const pop = page.locator(".gh-pop");
+  await pop.waitFor();
+  assert.match(await pop.textContent(), /طَبَعَ اللهُ/);
+  /* اللمسة الثانية على الكلمة نفسها تغلق الفقاعة والزر ولا تحدد آية؛ واللمسة على غيرها تغلقهما فقط. */
+  await gharib.first().click();
+  await pop.waitFor({ state: "detached" });
+  await page.locator(".gh-all.show").waitFor({ state: "detached" }).catch(() => {});
+  assert.equal(await page.locator(".gh-all.show").count(), 0, "the all-meanings button goes with it");
+  assert.equal(await page.locator(".selected").count(), 0, "closing does not select");
+  await gharib.first().click();
+  await pop.waitFor();
+  await page.locator('.page[data-page="3"] .word:not(.gharib):not(.end)').nth(4).click();
+  await pop.waitFor({ state: "detached" });
+  assert.equal(await page.locator(".selected").count(), 0, "a tap elsewhere only closes the meaning");
+  const other = gharib.nth(3);
+  await gharib.first().click();
+  await pop.waitFor();
+  await other.click();
+  await pop.waitFor();
+  assert.doesNotMatch(await pop.textContent(), /طَبَعَ اللهُ/, "another gharib word opens its own meaning at once");
+  await gharib.first().click();   // وكلمة غريبة أخرى ثانيةً: معناها هي
+  await pop.waitFor();
+  assert.match(await pop.textContent(), /طَبَعَ اللهُ/);
+  await page.locator(".gh-all").click();
+  const sheet = page.locator(".backdrop .gh-list");
+  await sheet.waitFor();
+  assert.ok(await sheet.locator(".gh-row").count() >= 5, "the page's gharib list");
+  await page.locator(".backdrop .close-sheet").click();
+  /* التلوينان لا يجتمعان: التجويد يطفئ الغريب، وتشغيل الغريب يطفئ التجويد ويعيده. */
+  await page.evaluate(() => document.getElementById("tajweedBtn").click());
+  await page.waitForFunction(() => !document.querySelector('.page[data-page="3"] .word.gharib'));
+  assert.equal(await page.locator("#gharibBtn").getAttribute("aria-pressed"), "false");
+  await page.evaluate(() => document.getElementById("tajweedBtn").click());
+  await gharib.first().waitFor();
+  await page.evaluate(() => document.getElementById("tajweedBtn").click());
+  await page.waitForFunction(() => document.documentElement.dataset.tajweed === "on");
+  await page.evaluate(() => document.getElementById("gharibBtn").click());
+  await page.waitForFunction(() => document.documentElement.dataset.tajweed !== "on");
+  await gharib.first().waitFor();
+  /* المفتاح في قائمة المصحف: الصف كله يبدّله. */
+  await page.evaluate(() => document.getElementById("readerMenuBtn").click());
+  await page.locator('#readerMenu [data-rm-for="gharibBtn"]').click();
+  assert.equal(await page.locator("#gharibBtn").getAttribute("aria-pressed"), "false");
+  await page.keyboard.press("Escape");
+  await page.locator("#readerMenu").waitFor({ state: "hidden" });
+  await page.waitForFunction(() => !document.querySelector('.page[data-page="3"] .word.gharib'));
+  assert.equal(await page.evaluate(() => localStorage.getItem("zad:gharib")), "0");
+  const end = page.locator('.page[data-page="3"] .word.end').nth(2);
+  const key = await end.getAttribute("data-ayah");
+  await end.click();
+  await page.waitForFunction(k => JSON.parse(localStorage.getItem("zad:stop-mark") || "null")?.ayah === k, key);
+  assert.equal(await end.evaluate(el => el.classList.contains("stop-mark")), true);
+  await page.locator("#toast .toast-act").click();
+  await page.waitForFunction(() => !localStorage.getItem("zad:stop-mark"));
+  assert.equal(await end.evaluate(el => el.classList.contains("stop-mark")), false);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+/* التسميع: زر العين بجانب رقم الصفحة (أو مفتاحه في «قائمة المصحف») يخفي الكلمات وتبقى أرقام الآيات،
+   ولمس الآية يكشفها ثم يخفيها. الحالة تبقى عند إعادة التحميل، والعين ثانية تنهيه. */
+test("recitation hides the ayahs from the eye beside the page number, and a tap reveals one", async () => {
+  const { page, errors, context } = await readerPage();
+  try {
+    await page.goto(BASE + "/quran-read/?page=3");
+    const root = page.locator('.page[data-page="3"]');
+    await root.locator(".word.end").first().waitFor();
+    const eye = root.locator(".page-footer .rc-eye");
+    const opacity = () => root.locator(".word:not(.end)").first().evaluate(el => getComputedStyle(el).opacity);
+    assert.equal(await eye.getAttribute("aria-pressed"), "false");
+    await eye.click();
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.page[data-page="3"] .word:not(.end)')).opacity === "0");
+    assert.equal(await eye.getAttribute("aria-pressed"), "true");
+    assert.equal(await page.locator("#reciteBtn").getAttribute("aria-pressed"), "true", "the menu switch follows");
+    assert.notEqual(await root.locator(".word.end").first().evaluate(el => getComputedStyle(el).opacity), "0", "ayah numbers stay");
+    assert.equal(await page.locator("body.hidden-tools").count(), 1, "the eye does not toggle the tools");
+    const end = root.locator(".word.end").nth(1), key = await end.getAttribute("data-ayah");
+    await end.click();
+    assert.ok(await root.locator(`.word.rc-shown[data-ayah="${key}"]`).count() > 1, "the tapped ayah shows");
+    assert.equal(await root.locator(".rc-shown").count(), await root.locator(`[data-ayah="${key}"][data-gi]`).count(), "only that ayah");
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:stop-mark")), null, "a tap reveals instead of setting the stop mark");
+    assert.equal(await page.locator(".selected").count(), 0, "and does not select");
+    await end.click();
+    assert.equal(await root.locator(".rc-shown").count(), 0, "a second tap hides it again");
+    /* الضغطة المطوّلة لا أثر لها في التسميع */
+    const w = await root.locator(".word:not(.end)").nth(5).boundingBox();
+    await page.mouse.move(w.x + w.width / 2, w.y + w.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+    assert.equal(await page.locator(".ayah-menu.show").count(), 0, "no menu");
+    assert.equal(await page.locator(".selected").count(), 0, "no selection");
+    await page.reload();
+    await root.locator(".word.end").first().waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.recite), "on", "the session survives a reload");
+    await page.evaluate(() => document.getElementById("readerMenuBtn").click());
+    await page.locator('#readerMenu [data-rm-for="reciteBtn"]').click();
+    assert.equal(await page.locator("#reciteBtn").getAttribute("aria-pressed"), "false", "the menu switch ends it");
+    assert.equal(await eye.getAttribute("aria-pressed"), "false");
+    assert.equal(await opacity(), "1", "ending restores the page");
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+/* العرض الشاقولي: مفتاحه في «قائمة المصحف». الصفحات متتابعة بارتفاع واحد، والتمرير يغيّر الصفحة الحالية
+   ويحفظ الموضع، والانتقال إلى صفحة يمرّر إليها، والسحب الأفقي لا يقلّب، وإطفاؤه يعيد التقليب عند الصفحة نفسها. */
+test("the vertical view scrolls through pages, follows the reading position, and switches back in place", async () => {
+  const { page, errors, context } = await readerPage();
+  try {
+    await page.goto(BASE + "/quran-read/?page=9");
+    await page.locator('.page[data-page="9"] .word.end').first().waitFor();
+    const pagedSize = await page.locator('.page[data-page="9"] .line-inner').first().evaluate(el => el.style.fontSize);
+    await page.evaluate(() => document.getElementById("readerMenuBtn").click());
+    await page.locator('#readerMenu [data-rm-for="viewBtn"]').click();
+    assert.equal(await page.locator("#viewBtn").getAttribute("aria-pressed"), "true");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:view")), "scroll");
+    const geo = () => page.evaluate(() => {
+      const t = document.getElementById("track"), h = document.querySelector(".page").offsetHeight;
+      return { top: t.scrollTop, h, client: t.clientHeight, page9: document.querySelector('.page[data-page="9"]').getBoundingClientRect().top,
+        same: [1, 9, 300, 604].every(p => document.querySelector(`.page[data-page="${p}"]`).offsetHeight === h),
+        last: JSON.parse(localStorage.getItem("zad:qcf4:last-position")).page };
+    });
+    let g = await geo();
+    assert.ok(g.same, "pages share one height");
+    assert.ok(Math.abs(g.page9) <= 1, `page 9 opens at the top (${g.page9})`);
+    assert.equal(g.h, g.client, "each page is the screen's height, as in the paged view");
+    await page.waitForFunction(px => document.querySelector('.page[data-page="9"] .line-inner').style.fontSize === px, pagedSize);
+    await page.evaluate(() => document.getElementById("track").scrollBy(0, document.querySelector(".page").offsetHeight));
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("zad:qcf4:last-position")).page === 10);
+    await page.locator('.page[data-page="10"] .word.end').first().waitFor();
+    /* السحب الأفقي لا يقلّب في هذا العرض */
+    const area = await page.locator("#track").boundingBox();
+    await page.mouse.move(area.x + area.width * .2, area.y + area.height * .5);
+    await page.mouse.down();
+    await page.mouse.move(area.x + area.width * .8, area.y + area.height * .5, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:qcf4:last-position")).page), 10);
+    /* الانتقال إلى صفحة بعيدة يمرّر إليها */
+    await page.locator('.page[data-page="10"] .page-no').click();
+    await page.locator(".ps-step").nth(1).click();
+    await page.waitForFunction(() => Math.abs(document.querySelector('.page[data-page="11"]').getBoundingClientRect().top) <= 1);
+    await page.keyboard.press("Escape");
+    /* الإطفاء يعيد التقليب عند الصفحة نفسها */
+    await page.evaluate(() => { document.getElementById("readerMenuBtn").click(); });
+    await page.locator('#readerMenu [data-rm-for="viewBtn"]').click();
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => Math.abs(document.querySelector('.page[data-page="11"]').getBoundingClientRect().left) <= 1);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.view), "pages");
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+/* القراءة التلقائية: خيار مستقل في القائمة. لا تبدأ قبل تنزيل المصحف (تعرض «تنزيل»). حين تبدأ تشغّل العرض
+   الشاقولي دون أن تغيّر اختيار القارئ، وتنزلق الصفحات، ولا يظهر إلا زر الإيقاف. الإيقاف (أو لمس الصفحة) يفتح
+   السرعة بالدقائق للجزء، وتُحفظ. والإنهاء يعيد التقليب عند الصفحة نفسها. */
+test("auto reading is its own option: it turns on the vertical view, scrolls, pauses into its speed panel and ends back in paged view", async () => {
+  const { page, errors, context } = await readerPage();
+  try {
+    await page.goto(BASE + "/quran-read/?page=9");
+    await page.locator('.page[data-page="9"] .word.end').first().waitFor();
+    await page.evaluate(() => document.getElementById("readerMenuBtn").click());
+    await page.locator("#autoReadBtn").click();
+    await page.locator("#toast", { hasText: "المصحف المنزّل" }).waitFor();
+    assert.equal(await page.locator("#autoReadBar").isVisible(), false, "not before the mushaf is downloaded");
+    /* كأن حزمة الأساس نزلت: حالتها كما يرسلها عامل الخدمة */
+    await page.evaluate(() => { localStorage.setItem("zad:packs-status-v1", JSON.stringify({ packs: { base: { state: "ready" } }, at: Date.now() })); });
+    await page.reload();
+    await page.locator('.page[data-page="9"] .word.end').first().waitFor();
+    /* كبعض الهواتف: scrollTop يُقرأ أقل قليلًا مما كُتب (تقريب إلى بكسل الجهاز). كان هذا يُنهيها فورًا. */
+    await page.evaluate(() => {
+      const d = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop"), t = document.getElementById("track");
+      Object.defineProperty(t, "scrollTop", { configurable: true, get() { return Math.max(0, d.get.call(this) - .364); }, set(v) { d.set.call(this, v); } });
+    });
+    await page.evaluate(() => document.getElementById("readerMenuBtn").click());
+    await page.locator("#autoReadBtn").click();
+    await page.locator("#autoReadBar .ar-main").waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.view), "scroll", "it turns on the vertical view");
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:view")), null, "without changing the saved choice");
+    await page.locator("#autoReadBar .ar-panel").waitFor({ state: "hidden" });   // أثناء الانزلاق زر الإيقاف وحده
+    const top = await page.evaluate(() => document.getElementById("track").scrollTop);
+    await page.waitForFunction(t => document.getElementById("track").scrollTop > t + 3, top);
+    await page.locator("#autoReadBar .ar-main").click();
+    await page.locator('#autoReadBar [data-ar="settings"]').waitFor();
+    assert.equal(await page.locator("#autoReadBar .ar-panel").isVisible(), false, "pausing alone does not open the speed");
+    await page.locator('#autoReadBar [data-ar="settings"]').click();
+    await page.locator("#autoReadBar .ar-panel").waitFor();
+    assert.match(await page.locator("#autoReadBar .ar-speed").textContent(), /٢٠\s*دقيقة للجزء/);
+    const held = await page.evaluate(() => document.getElementById("track").scrollTop);
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => document.getElementById("track").scrollTop), held, "a pause holds the page");
+    /* «−» ينقص الدقائق و«+» يزيدها، كما يقرأ الرقم */
+    await page.locator('#autoReadBar [data-ar="less"]').click();
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:auto-read-minutes")), "18");
+    await page.evaluate(() => { const b = document.querySelector('#autoReadBar [data-ar="less"]'); for (let i = 0; i < 9 && !b.disabled; i++) b.click(); });
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:auto-read-minutes")), "10", "ten minutes is the least");
+    await page.evaluate(() => { const b = document.querySelector('#autoReadBar [data-ar="more"]'); for (let i = 0; i < 15 && !b.disabled; i++) b.click(); });
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:auto-read-minutes")), "60", "sixty minutes is the most");
+    await page.evaluate(() => localStorage.setItem("zad:auto-read-minutes", "10"));
+    for (let i = 0; i < 11; i++) await page.locator('#autoReadBar [data-ar="less"]').click();
+    await page.locator("#autoReadBar .ar-main").click();
+    await page.waitForFunction(t => document.getElementById("track").scrollTop > t + 2, held);
+    await page.locator("#autoReadBar .ar-panel").waitFor({ state: "hidden" });   // المتابعة تطوي السرعة
+    await page.mouse.move(200, 400); await page.mouse.down(); await page.mouse.up();
+    await page.locator('#autoReadBar[data-state="paused"]').waitFor();
+    const at = await page.evaluate(() => JSON.parse(localStorage.getItem("zad:qcf4:last-position")).page);
+    await page.locator('#autoReadBar [data-ar="close"]').click();
+    assert.equal(await page.locator("#autoReadBar").isVisible(), false);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.view), "pages", "ending returns to paged view");
+    await page.waitForFunction(p => Math.abs(document.querySelector(`.page[data-page="${p}"]`).getBoundingClientRect().left) <= 1, at);
+    /* عند آخر المصحف تنتهي وحدها، ولا تنتهي قبله. */
+    await page.goto(BASE + "/quran-read/?page=604");
+    await page.locator('.page[data-page="604"] .word.end').first().waitFor();
+    await page.evaluate(() => { localStorage.setItem("zad:auto-read-minutes", "10"); document.getElementById("readerMenuBtn").click(); });
+    await page.locator("#autoReadBtn").click();
+    await page.locator("#toast", { hasText: "عند آخر المصحف" }).waitFor({ timeout: 15000 });
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+/* القائمة العائمة لا تغطي الآية: فوقها إن اتسع، وإلا تحتها. */
+test("the long-press menu never covers its ayah, even at the top of the page", async () => {
+  const { page, errors, context } = await readerPage();
+  try {
+    await page.goto(BASE + "/quran-read/?page=9");
+    const root = page.locator('.page[data-page="9"]');
+    await root.locator(".word.end").first().waitFor();
+    for (const pick of ["first", "last"]) {
+      const word = root.locator(".word:not(.end)")[pick]();
+      const key = await word.getAttribute("data-ayah"), w = await word.boundingBox();
+      await page.mouse.move(w.x + w.width / 2, w.y + w.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+      await page.locator(".ayah-menu.show").waitFor();
+      const overlap = await page.evaluate(k => {
+        const m = document.querySelector(".ayah-menu.show").getBoundingClientRect();
+        return [...document.querySelectorAll(`.page[data-page="9"] [data-ayah="${k}"]`)].some(el => {
+          const r = el.getBoundingClientRect();
+          return r.height && r.top < m.bottom - 1 && r.bottom > m.top + 1 && r.left < m.right && r.right > m.left;
+        }) || m.top < 0 || m.bottom > innerHeight;
+      }, key);
+      assert.equal(overlap, false, `the menu stays clear of the ${pick} ayah and on screen`);
+      await page.keyboard.press("Escape");
+      await page.mouse.click(5, 420);
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
 });
 
 /* ربط تيليغرام بحساب دخل بـGoogle: زر البوت نفسه، ثم رمز الهوية مع link_identity بجلسة الحساب،

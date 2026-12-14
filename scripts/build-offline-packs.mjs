@@ -48,13 +48,14 @@ const files = list => list.map(f => entry(f));
 const PACKS = [
   {
     id: "base", title: "الأساس", optional: false,
-    items: ["المصحف", "التفسير المختصر والوجيز", "معاني الكلمات وتصريفها وإعرابها", "إعراب الآيات", "القراءات (بطاقة الكلمة)", "المتشابهات والجذور", "فوائد الصفحات وأسباب النزول ومقاصد السور"],
+    items: ["المصحف", "التفسير المختصر والوجيز", "معاني الكلمات وتصريفها وإعرابها", "إعراب الآيات", "القراءات (بطاقة الكلمة)", "غريب القرآن (السراج)", "المتشابهات والجذور", "فوائد الصفحات وأسباب النزول ومقاصد السور"],
     files: [
       ...mushaf,
       ...files(listDir("data/quran-uthmani")),
       ...files(listDir("data/tafsir/al-wajeez")),
       ...files(listDir("data/tafsir/al-mukhtasar")),
       ...files(["data/words/index.json", "data/words/mutashabihat.json", "data/words/roots.json", ...listDir("data/words/pages")]),
+      ...files(listDir("data/gharib/pages")),
       ...files(listDir("data/i3rab/markaz-tafsir")),
       ...files(["data/qiraat/index.json", "data/qiraat/statements.json", ...listDir("data/qiraat/pages")]),
       ...files(["data/qiraat-src/ayah-count.json", "data/riwaya-audio.json", "data/fawaed.json", "data/nuzool.json", "data/surah-goals.json"]),

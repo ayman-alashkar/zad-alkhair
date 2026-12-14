@@ -1,5 +1,5 @@
-/* حالة السحب بين الصفحات: موضع بدء الإصبع. خاصة بهذا الملف.
-   الضغطات على الكلمات في gestures.mjs. */
+/* أدوات القراءة: التحديد، والقائمة العائمة، والتنقل بين الصفحات، والعلامات.
+   الضغطات على الكلمات في gestures.mjs، والتقليب بالسحب في bindPageSwipe هنا. */
 import { nextAyahRef, previousAyahRef, startSelected } from "./audio-playback.mjs";
 import { ayahAt, ayahElements, clearAyahHighlight, highlightAyah } from "./ayah-marks.mjs";
 import { hasMutashabihat, wordText } from "./card/index.mjs";
@@ -15,11 +15,14 @@ import { isSurahOnly, RECITERS } from "./reciters.mjs";
 import { shownAyah } from "./riwaya-player.mjs";
 import { riwaya } from "./riwaya.mjs";
 import { STORAGE_KEYS, storageJsonGet, storageJsonSet, storageSet } from "./storage.mjs";
+import { setStopMark, stopMark } from "./stop-mark.mjs";
+import { reciteOn, toggleRecitedAyah } from "./recite.mjs";
+import { initScrollView, isScrollView, showPage } from "./scroll-view.mjs";
+import { GHARIB_SOURCE, gharibAt, gharibOfPage } from "./gharib.mjs";
 import { tafsirAyahRecord, tafsirFadlForSurah } from "./tafsir.mjs";
 import { cleanSimpleQuranText, uthmaniLoad, uthmaniVerse, uthmaniVerseNow } from "./uthmani.mjs";
 import { ar, escapeHtml } from "./util.mjs";
 import { openCard, reportTarget } from "./card/index.mjs";
-let downX=0,downY=0,swipeActive=false;
 
 function clearVerseContext(){
   const context=document.getElementById("readerContext");if(!context)return;
@@ -35,6 +38,7 @@ function showVerseContext(v){
   context._t=setTimeout(clearVerseContext,5000);
 }
 export function clearVerseSelection(){
+  closeGharibPop();
   clearVerseContext();
   clearAyahHighlight();
   reading.selectedKey=null;reading.selectedAnchor=null;pendingReveal=null;closeMenu();
@@ -289,9 +293,18 @@ export function enterReaderSurface({consumeTarget=true,fromHome=false}={}){
   if(fromHome){reading.readerReturnToListen=false;reading.readerReturnToQuranHome=true;storageSet(STORAGE_KEYS.readerParent,"quran-home")}
   if(consumeTarget)cleanConsumedReaderTarget();
 }
+/* إظهار الصفحة الحالية ثم ما يتبع تغيّرها. الإظهار يختلف بالعرض: الأفقي يحرّك المسار، والشاقولي يمرّر
+   إليها (scroll-view.mjs). وما يتبع التغيّر واحد في العرضين (pageChanged). */
 export function updatePage(animate=true,savePosition=true){
+  placeCurrentPage(animate);
+  pageChanged(savePosition);
+}
+function placeCurrentPage(animate){
+  if(isScrollView()){showPage(reading.currentPage,animate);return}
   track.style.transition=animate?"transform .31s cubic-bezier(.2,.78,.2,1)":"none";
   track.style.transform=`translateX(${-(TOTAL_PAGES-reading.currentPage)*100}vw)`;
+}
+function pageChanged(savePosition){
   document.getElementById("prevBtn").disabled=reading.currentPage===1;
   document.getElementById("nextBtn").disabled=reading.currentPage===TOTAL_PAGES;
   document.getElementById("desktopPrevBtn").disabled=reading.currentPage===1;
@@ -312,8 +325,10 @@ export async function go(p){
     await ensurePage(target);
     clearVerseSelection();
     /* قفزة لا تقليب: الموضع المتروك يُحفظ في «آخر الزيارات». */
-    if(reading.readerBooted&&Math.abs(target-reading.currentPage)>2)archivePreviousVisit({page:reading.currentPage,savedAt:Date.now()});
-    reading.currentPage=target;updatePage(true);enterReaderSurface({consumeTarget:true});
+    const from=reading.currentPage,jump=reading.readerBooted&&Math.abs(target-from)>2;
+    if(jump)archivePreviousVisit({page:from,savedAt:Date.now()});
+    reading.currentPage=target;
+    noteReturnPoint(from,target,jump);updatePage(true);enterReaderSurface({consumeTarget:true});
     /* لا يعود التمرير معلّقًا على نوع المؤشّر: أي صفحة قد تصير قابلة للتمرير،
        فتُفتح من أعلاها دائمًا. وهو بلا أثر على الصفحات التي تكتمل. */
     requestAnimationFrame(()=>{
@@ -325,13 +340,180 @@ export async function go(p){
   finally{reading.navigationBusy=false;if(reading.readerGoPending){reading.readerGoPending=false;loading.classList.add("hide")}}
 }
 
+/* ---------- التقليب بالسحب ----------
+   الصفحة تتبع الإصبع لحظة بلحظة (كتقليب الورق)، ثم تكمل إلى الصفحة المجاورة إن تجاوز السحب
+   خُمس الشاشة أو كان سريعًا، وإلا ترتد إلى مكانها. الاتجاه يُحسم من أول ١٠ بكسل: الأفقي تقليب،
+   والرأسي يبقى لتمرير الصفحات الطويلة (touch-action: pan-y على المسار). الصفحتان المجاورتان
+   محمّلتان مسبقًا (prefetchAround)، فلا فراغ خلف الصفحة المسحوبة.
+   كتاب عربي: السحب إلى اليمين يُظهر الصفحة التالية من اليسار. */
+const SWIPE_DECIDE_PX=10;      // قبلها لا نعرف أهو سحب أفقي أم رأسي أم ضغطة
+const SWIPE_COMMIT_RATIO=.2;   // نسبة عرض الشاشة التي تكفي لإكمال التقليب
+const SWIPE_FLICK=.45;         // سرعة (بكسل/ملّي ثانية) تكفي لإكماله وإن كان السحب قصيرًا
+const trackBase=()=>-(TOTAL_PAGES-reading.currentPage)*100;
+function snapBack(){
+  track.style.transition="transform .26s cubic-bezier(.2,.78,.2,1)";
+  track.style.transform=`translateX(${trackBase()}vw)`;
+}
+function bindPageSwipe(){
+  let s=null;   // {id, x, y, dx, horiz, recent:[{x,t}]}
+  track.addEventListener("pointerdown",e=>{
+    if(s||isScrollView()||(e.pointerType==="mouse"&&e.button!==0))return;   // في العرض الشاقولي لا تقليب بالسحب
+    s={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,horiz:null,recent:[{x:e.clientX,t:e.timeStamp}]};
+  });
+  track.addEventListener("pointermove",e=>{
+    if(!s||e.pointerId!==s.id)return;
+    const dx=e.clientX-s.x,dy=e.clientY-s.y;
+    if(s.horiz===null){
+      if(Math.hypot(dx,dy)<SWIPE_DECIDE_PX)return;
+      s.horiz=Math.abs(dx)>Math.abs(dy)*1.15&&!reading.navigationBusy;
+      if(!s.horiz)return;
+      /* يبدأ تتبع الصفحة من هذه النقطة، فلا تقفز بمقدار عتبة الحسم. */
+      s.x=e.clientX;
+      track.style.transition="none";
+      try{track.setPointerCapture(e.pointerId)}catch(_){}
+      closeMenu();
+      return;
+    }
+    if(!s.horiz)return;
+    /* عند أول المصحف وآخره تقاوم الصفحة السحب ولا تنتقل. */
+    const edge=(dx>0&&reading.currentPage>=TOTAL_PAGES)||(dx<0&&reading.currentPage<=1);
+    s.dx=edge?dx/3:dx;
+    s.recent.push({x:e.clientX,t:e.timeStamp});if(s.recent.length>5)s.recent.shift();
+    track.style.transform=`translateX(calc(${trackBase()}vw + ${s.dx}px))`;
+  });
+  const end=e=>{
+    if(!s||e.pointerId!==s.id)return;
+    const st=s;s=null;
+    if(!st.horiz)return;
+    const a=st.recent[0],b=st.recent[st.recent.length-1];
+    /* إصبع توقف ثم رُفع ليس دفعة سريعة، وإن كان قد أسرع قبل توقفه. */
+    const v=b.t>a.t&&e.timeStamp-b.t<90?(b.x-a.x)/(b.t-a.t):0;
+    const dir=Math.sign(st.dx),target=reading.currentPage+dir;
+    const far=Math.abs(st.dx)>innerWidth*SWIPE_COMMIT_RATIO;
+    const flick=Math.abs(v)>SWIPE_FLICK&&Math.sign(v)===dir&&Math.abs(st.dx)>24;
+    if(e.type==="pointercancel"||!dir||!(far||flick)||target<1||target>TOTAL_PAGES){snapBack();return}
+    const before=reading.currentPage;
+    go(target).then(()=>{if(reading.currentPage===before)snapBack()});
+  };
+  track.addEventListener("pointerup",end);
+  track.addEventListener("pointercancel",end);
+}
+
+/* ---------- «الرجوع إلى موضع القراءة» ----------
+   بعد أي قفزة لأكثر من صفحتين (التصفّح، الفهرس، البحث، العلامة، رابط) يخرج من حافة الشاشة زر
+   فيه رقم الصفحة المتروكة، فيستكشف القارئ دون أن يضيع موضعه. بعد ثوانٍ ينطوي إلى لسان صغير على
+   الحافة، ولمس اللسان يُخرجه ثانية. يختفي كليًّا بالضغط عليه (فيرجع)، أو على ×، أو حين يرجع
+   القارئ بنفسه، أو بعد ثلاث صفحات متتالية من الموضع الجديد (بدأ القراءة هنا). */
+const RETURN_AFTER_TURNS=3,RETURN_OPEN_MS=5000;
+let returnPoint=null,returnBtn=null,returningNow=false;
+function returnPill(){
+  if(returnBtn)return returnBtn;
+  returnBtn=document.createElement("div");
+  returnBtn.className="zk-return";
+  returnBtn.innerHTML=`<button type="button" class="zk-return-tab" aria-label="الرجوع إلى موضع القراءة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><div class="zk-return-more"><button type="button" class="zk-return-go"><span>الرجوع إلى</span><b></b></button><button type="button" class="zk-return-x" aria-label="إخفاء"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
+  returnBtn.querySelector(".zk-return-tab").onclick=()=>returnBtn.classList.contains("open")?foldReturnPill():openReturnPill();
+  returnBtn.querySelector(".zk-return-go").onclick=()=>{
+    const p=returnPoint?.page;hideReturnPill();
+    if(p){returningNow=true;go(p).finally(()=>{returningNow=false})}
+  };
+  returnBtn.querySelector(".zk-return-x").onclick=hideReturnPill;
+  document.body.append(returnBtn);
+  return returnBtn;
+}
+function openReturnPill(){
+  const el=returnPill();
+  clearTimeout(el._t);
+  el.classList.add("show","open");
+  el._t=setTimeout(foldReturnPill,RETURN_OPEN_MS);
+}
+function foldReturnPill(){if(returnBtn){clearTimeout(returnBtn._t);returnBtn.classList.remove("open")}}
+function hideReturnPill(){returnPoint=null;if(returnBtn){clearTimeout(returnBtn._t);returnBtn.classList.remove("show","open")}}
+function noteReturnPoint(from,to,jump){
+  if(jump&&!returningNow){
+    /* قفزة ثانية قبل الرجوع: يبقى الرجوع إلى الموضع الأول الذي بدأ منه الاستكشاف. */
+    const page=returnPoint?.page||from;
+    if(page===to){hideReturnPill();return}
+    returnPoint={page,turns:0};
+    const el=returnPill(),bottom=document.querySelector(".bottom");
+    if(bottom)document.documentElement.style.setProperty("--reader-bottom-h",bottom.offsetHeight+"px");
+    el.querySelector(".zk-return-go b").textContent=ar(page);
+    el.querySelector(".zk-return-go").setAttribute("aria-label",`الرجوع إلى الصفحة ${ar(page)}`);
+    requestAnimationFrame(openReturnPill);
+    return;
+  }
+  if(!returnPoint)return;
+  if(to===returnPoint.page||++returnPoint.turns>=RETURN_AFTER_TURNS)hideReturnPill();
+}
+
+/* ---------- غريب الكلمة (gharib.mjs) ----------
+   لمسة على كلمة ذهبية: فقاعة تحتها فيها العبارة ومعناها فقط، ومعها في هامش التذييل «جميع معاني الصفحة».
+   والفقاعة مفتوحة، اللمسة التالية تغلقها مع الزر ولا تفعل غير ذلك (لا تحدد آية)، إلا لمسة على كلمة غريبة
+   أخرى فتفتح معناها مباشرة. وتُغلق كذلك بالانتقال إلى صفحة أخرى. */
+let ghPop=null,ghAll=null,ghPage=0,ghDismiss=null;
+function closeGharibPop(){
+  ghPop?.remove();ghPop=null;
+  if(ghAll){clearTimeout(ghAll._t);ghAll.classList.remove("show")}
+}
+function showGharibAll(page){
+  ghPage=page;
+  const bottom=document.querySelector(".bottom");
+  if(bottom)document.documentElement.style.setProperty("--reader-bottom-h",bottom.offsetHeight+"px");
+  if(!ghAll){
+    ghAll=document.createElement("button");
+    ghAll.type="button";ghAll.className="gh-all";ghAll.textContent="جميع معاني الصفحة";
+    ghAll.onclick=()=>{ghAll.classList.remove("show");closeGharibPop();openGharibSheet(ghPage)};
+    document.body.append(ghAll);
+  }
+  clearTimeout(ghAll._t);
+  requestAnimationFrame(()=>ghAll.classList.add("show"));
+}
+function openGharibPop(g,word,page){
+  clearVerseSelection();
+  const el=document.createElement("div");
+  el.className="gh-pop";el.setAttribute("role","dialog");el.setAttribute("aria-label","معنى الكلمة");
+  el.dataset.from=String(g.from);   // العبارة كلها: لمس أي كلمة منها ثانيةً يغلقها
+  el.innerHTML=`<p><b></b><span class="gh-sep">:</span><span class="gh-m"></span></p>`;
+  el.querySelector("b").textContent=g.text;
+  el.querySelector(".gh-m").textContent=g.meaning;
+  document.body.append(el);
+  /* تحت الكلمة، وفوقها إن لم يتسع ما تحتها؛ والسهم يشير إلى الكلمة. */
+  const r=word.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight;
+  const x=Math.max(10,Math.min(innerWidth-w-10,r.left+r.width/2-w/2));
+  const below=r.bottom+10+h<innerHeight-60;
+  el.style.left=x+"px";el.style.top=(below?r.bottom+10:r.top-10-h)+"px";
+  el.style.setProperty("--ax",Math.max(16,Math.min(w-16,r.left+r.width/2-x))+"px");
+  el.classList.add(below?"below":"above");
+  requestAnimationFrame(()=>el.classList.add("in"));
+  ghPop=el;
+  showGharibAll(page);
+}
+async function openGharibSheet(page){
+  const items=await gharibOfPage(page);
+  const rows=items.map(it=>{
+    const v=verseParts(it.ayah);
+    return `<div class="gh-row"><i aria-label="الآية ${ar(v.a)}">${ar(v.a)}</i><p><b>${escapeHtml(it.text)}</b><span class="gh-sep">:</span>${escapeHtml(it.meaning)}</p></div>`;
+  }).join("")||'<p class="gh-none">لا غريب في هذه الصفحة</p>';
+  sheet(`معاني الصفحة ${ar(page)}`,`<div class="gh-list">${rows}</div><div class="source zc-source"><div class="source-line"><span>المصدر: ${escapeHtml(GHARIB_SOURCE)}</span></div></div>`);
+}
+
 /* ---------- floating ayah menu ---------- */
+/* القائمة لا تغطي الآية: فوقها إن اتسع ما فوقها، وإلا تحتها (.below)، وإن لم يتسع هذا ولا ذاك (آية أطول
+   من الشاشة) فحول الكلمة المضغوطة. حدود الآية من كل أجزائها في الصفحة، لا من الكلمة وحدها. */
 function placeMenu(anchor){
   const r=anchor.getBoundingClientRect();
   menu.classList.add("show");
-  const half=Math.max(128,menu.offsetWidth/2+8),tall=Math.max(100,menu.offsetHeight+24);
+  menu.classList.remove("below");
+  const key=anchor.dataset?.ayah||anchor.closest?.("[data-ayah]")?.dataset.ayah,page=anchor.closest?.(".page");
+  let top=r.top,bottom=r.bottom;
+  if(key&&page)for(const el of page.querySelectorAll(`[data-ayah="${String(key).replace(/[^0-9:]/g,"")}"]`)){const b=el.getBoundingClientRect();if(b.height){top=Math.min(top,b.top);bottom=Math.max(bottom,b.bottom)}}
+  const half=Math.max(128,menu.offsetWidth/2+8),need=menu.offsetHeight*1.16+14;
   const x=Math.max(half,Math.min(innerWidth-half,r.left+r.width/2));
-  const y=Math.max(tall,r.top);
+  let y,below=false;
+  if(top>=need)y=top;
+  else if(innerHeight-bottom>=need){y=bottom;below=true}
+  else if(r.top>=need)y=r.top;
+  else{y=r.bottom;below=true}
+  menu.classList.toggle("below",below);
   menu.style.left=x+"px";menu.style.top=y+"px";
 }
 export function closeMenu(){menu.classList.remove("show","word");if(!document.body.classList.contains("hidden-tools"))showToolsFor(2800)}
@@ -352,7 +534,11 @@ function openPrimaryMenu(anchor,gi=null){
   const wordRow=gi==null?"":`<div class="menu-row word-row">${wordBtn("qiraat","القراءات")}${wordBtn("meaning","المعنى")}${wordBtn("highlight","تظليل")}${wordBtn("note","تعليق")}${wordBtn("more","المزيد")}</div>`;
   menu.classList.toggle("word",gi!=null);
   menu.classList.toggle("op-off",offlineBlocked("base"));
-  menu.innerHTML=ayahRow+wordRow;
+  /* الكلمة الغريبة (حفص): معناها تحت أفعال الآية، كما في «مصحف المدينة». */
+  const gh=gi!=null?gharibAt(pageOfElement(anchor),gi):null;
+  const meanRow=gh?`<div class="menu-mean"><b>${escapeHtml(gh.text)}</b><span class="gh-sep">:</span>${escapeHtml(gh.meaning)}</div>`:"";
+  menu.classList.toggle("has-mean",!!gh);
+  menu.innerHTML=ayahRow+wordRow+meanRow;
   bindPrimaryMenu();
   menu.querySelectorAll("[data-word]").forEach(b=>b.onclick=()=>{
     const k=b.dataset.word;
@@ -565,7 +751,11 @@ function openMarksPicker(){
   b.querySelectorAll(".mk-row").forEach(r=>r.onclick=()=>{
     const k=r.dataset.kind,here=r.classList.contains("on"),label=MARK_KINDS.find(([x])=>x===k)[1];
     b.remove();
-    if(setPageBookmark(page,!here,k))showToast(here?`أُزيلت ${label}`:`${label} على الصفحة ${ar(page)}`);
+    /* التراجع يعيد قائمة العلامات كما كانت قبل الضغطة (موضع العلامة السابق أو غيابها). */
+    const before=loadPageBookmarks();
+    if(setPageBookmark(page,!here,k))showToast(here?`أُزيلت ${label}`:`${label} على الصفحة ${ar(page)}`,{action:"تراجع",run:()=>{
+      if(saveList(STORAGE_KEYS.pageBookmarks,before))refreshPageBookmarks();
+    }});
   });
 }
 function togglePageBookmark(){openMarksPicker()}
@@ -587,12 +777,33 @@ function refreshPageBookmarks(){
   syncPageBookmarkButton();
 }
 /* «الانتقال إلى العلامة»: علامة واحدة يُنتقل إليها مباشرة، وأكثر يُختار منها. */
+/* كلمة فيها حرف ملوّن بخلاف القراءات (محرّك DigitalKhatt، الروايات غير حفص). */
+function isQiraatWord(word){
+  const r=document.documentElement.dataset.riwaya;
+  return !!(r&&r!=="hafs"&&word?.querySelector?.('[class^="dk-c"],[class*=" dk-c"]'));
+}
+/* علامة التوقف (stop-mark.mjs): لمسة على رقم الآية تضعها أو تزيلها، ومعها «تراجع». */
+function toggleStopMark(k,page){
+  const before=stopMark(),here=before?.ayah===k;
+  if(!setStopMark(here?null:{page,ayah:k})){showToast("تعذّر حفظ التغيير على هذا الجهاز");return}
+  const v=verseParts(k);
+  showToast(here?"أُزيلت علامة التوقف":`علامة التوقف عند الآية ${ar(shownAyah(v.s,v.a))}`,{action:"تراجع",run:()=>setStopMark(before)});
+}
+const stopRing='<svg class="mk-ribbon mk-stop" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/></svg>';
 async function jumpToPageBookmark(){
-  const marks=loadPageBookmarks();
-  if(!marks.length){showToast("لحفظ موضعك، اضغط «أضف علامة» من أدوات القراءة");return}
-  const goMark=async m=>{await go(m.page);showToolsFor(5400)};
+  const st=stopMark(),marks=[...(st?[{stop:true,page:Number(st.page),ayah:st.ayah}]:[]),...loadPageBookmarks()];
+  if(!marks.length){showToast("لحفظ موضعك، اضغط «أضف علامة» من أدوات القراءة، أو المس رقم الآية");return}
+  const goMark=async m=>{
+    await go(m.page);showToolsFor(5400);
+    /* علامة التوقف على آية: تتحدد الآية نفسها. */
+    if(m.stop){const a=ayahElements(m.ayah,document.querySelector(`.page[data-page="${m.page}"]`))[0];if(a)selectVerse(m.ayah,a,true)}
+  };
   if(marks.length===1)return goMark(marks[0]);
-  const b=sheet("الانتقال إلى العلامة",`<div class="mk-list">${marks.map((m,i)=>`<button type="button" class="mk-row" data-i="${i}">${ribbon(m.kind)}<span><b>${MARK_KINDS.find(([k])=>k===m.kind)[1]}</b><small>الصفحة ${ar(m.page)}</small></span></button>`).join("")}</div>`);
+  const row=(m,i)=>{
+    if(m.stop){const v=verseParts(m.ayah);return `<button type="button" class="mk-row" data-i="${i}">${stopRing}<span><b>علامة التوقف</b><small>الصفحة ${ar(m.page)} · سورة ${escapeHtml(v.sname)} · الآية ${ar(shownAyah(v.s,v.a))}</small></span></button>`}
+    return `<button type="button" class="mk-row" data-i="${i}">${ribbon(m.kind)}<span><b>${MARK_KINDS.find(([k])=>k===m.kind)[1]}</b><small>الصفحة ${ar(m.page)}</small></span></button>`;
+  };
+  const b=sheet("الانتقال إلى العلامة",`<div class="mk-list">${marks.map(row).join("")}</div>`);
   b.querySelectorAll(".mk-row").forEach(r=>r.onclick=()=>{b.remove();goMark(marks[Number(r.dataset.i)])});
 }
 
@@ -681,13 +892,32 @@ export function initReadingTools(){
      ضغطة مطوّلة: القائمة العائمة، وفيها سطر للآية (استماع، تفسير، مشاركة) وسطر للكلمة التي تحت
      الإصبع (القراءات، المعنى، تظليل، تعليق، والمتشابهات إن وُجدت). كل زر يفتح نافذة لموضوعه،
      وفي كل نافذة «المزيد» لبقية الأقسام (src/reader/card). */
-  onGesture("tap",({ayah,anchor,gi,point})=>{
+  onGesture("tap",({ayah,anchor,gi,point,event,word})=>{
     clearWordPick();
+    /* لمسة أغلقت فقاعة المعنى: لا تفعل غير الإغلاق، إلا على كلمة غريبة أخرى فتفتح معناها. */
+    const dismissed=ghDismiss&&performance.now()-ghDismiss.t<1200?ghDismiss:null;ghDismiss=null;
+    if(dismissed&&!reciteOn()){
+      const other=gharibAt(pageOfElement(anchor),gi);
+      if(other&&String(other.from)!==dismissed.from)openGharibPop(other,word||anchor,pageOfElement(anchor));
+      return;
+    }
+    /* التسميع: اللمسة تكشف الآية أو تخفيها، ولا شيء غير ذلك (recite.mjs). */
+    if(reciteOn()){toggleRecitedAyah(ayah);return}
+    /* لمسة على رقم الآية في حفص: علامة التوقف عندها، أو إزالتها إن كانت هنا. في الروايات تحدد الآية كبقية اللمسات. */
+    if(event?.target?.closest?.(".word.end")){toggleStopMark(ayah,pageOfElement(anchor));return}
     if(gi!=null&&markOf(gi)?.n){openNote(gi,anchor);return}
+    /* كلمة غريبة ملوّنة: معناها في فقاعة، بدل تحديد الآية. */
+    const gh=gharibAt(pageOfElement(anchor),gi);
+    if(gh){openGharibPop(gh,word||anchor,pageOfElement(anchor));return}
 
+    /* رواية غير حفص: كلمة ملوّنة بالخلاف تفتح بطاقة القراءات، كما تفتح الكلمة الغريبة معناها. */
+    if(gi!=null&&isQiraatWord(word)){openWordCard(gi,anchor,"qiraat");return}
+    /* غير ذلك: اللمسة تحدد الآية وتُظهر الأدوات، ولمسة ثانية تلغي التحديد. */
     const on=selectVerse(ayah,anchor,false,point);if(on)showToolsFor(2800);
   });
   onGesture("longPress",({ayah,anchor,gi,point,event})=>{
+    /* في التسميع لا أثر للضغطة المطوّلة: القارئ يسمّع فقط، واللمسة تكشف الآية (recite.mjs). */
+    if(reciteOn())return;
     clearTimeout(reading.toolsTimer);clearWordPick();
     /* على علامة الآية: نافذة رقمها في عدّ الرواية وسبب اختلافه عن حفص. */
     const end=event?.target?.closest?.(".dk-end,.word.end");
@@ -700,17 +930,17 @@ export function initReadingTools(){
   window.addEventListener("zad:tafsir-author",()=>openAuthorInfo());
   window.addEventListener("online",()=>reportTarget.flush());
   bindGestures(track);
-  track.addEventListener("pointerdown",e=>{
-    downX=e.clientX;downY=e.clientY;swipeActive=true;
+  bindPageSwipe();
+  /* العرض الشاقولي: التمرير يبلغ صفحة جديدة فتُعامَل كالتقليب (حفظ الموضع والعلامة ودورات الرجوع). */
+  initScrollView({
+    onPage:p=>{const from=reading.currentPage;reading.currentPage=p;noteReturnPoint(from,p,false);pageChanged(true)},
+    reposition:()=>{placeCurrentPage(false);if(!isScrollView())track.scrollTop=0}
   });
-  track.addEventListener("pointerup",e=>{
-    if(!swipeActive)return;swipeActive=false;
-    const dx=e.clientX-downX,dy=e.clientY-downY;
-    if(Math.abs(dx)<55||Math.abs(dx)<Math.abs(dy)*1.15)return;
-    // Arabic book: swipe RIGHT => next page enters from LEFT.
-    if(dx>0)go(reading.currentPage+1); else go(reading.currentPage-1);
-  });
-  track.addEventListener("pointercancel",()=>swipeActive=false);
+  document.addEventListener?.("pointerdown",e=>{
+    if(!ghPop||e.target.closest?.(".gh-pop,.gh-all"))return;
+    ghDismiss={from:ghPop.dataset.from,t:performance.now()};   // تقرؤها اللمسة التي تتبع هذا الضغط
+    closeGharibPop();
+  },{capture:true});
   document.getElementById("prevBtn").onclick=()=>go(reading.currentPage-1);
   document.getElementById("nextBtn").onclick=()=>go(reading.currentPage+1);
   document.getElementById("desktopPrevBtn").onclick=()=>go(reading.currentPage-1);
