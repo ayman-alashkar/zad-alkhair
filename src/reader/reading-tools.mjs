@@ -305,6 +305,7 @@ function placeCurrentPage(animate){
   track.style.transform=`translateX(${-(TOTAL_PAGES-reading.currentPage)*100}vw)`;
 }
 function pageChanged(savePosition){
+  document.dispatchEvent(new CustomEvent("zad:page-changed",{detail:reading.currentPage}));   // للتلميحات وغيرها
   document.getElementById("prevBtn").disabled=reading.currentPage===1;
   document.getElementById("nextBtn").disabled=reading.currentPage===TOTAL_PAGES;
   document.getElementById("desktopPrevBtn").disabled=reading.currentPage===1;

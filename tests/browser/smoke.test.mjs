@@ -52,7 +52,7 @@ async function appPage({ profile = PHONE, rpc = {}, storage = {}, realtime = () 
   await context.routeWebSocket(/\/realtime\/v1\/websocket/, realtime);
   await context.addInitScript(items => {
     for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
-  }, storage);
+  }, { "zad:hints-seen": "all", ...storage });   // تلميحات أول استعمال مقروءة في الفحوص، إلا فحصها
   await context.route(url => !url.href.startsWith(BASE), async route => {
     const m = route.request().url().match(/\/rest\/v1\/rpc\/([a-z_]+)/);
     if (m) {
@@ -82,8 +82,8 @@ function kstate({ me = "me", organizer = false, juz = () => ({ status: "free", o
 const json = body => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
 /* القارئ الحقيقي بصفحات المصحف وخطوطه المحلية (data/qcf-v4)، دون صوت أو بيانات خارجية. */
-async function readerPage({ profile = PHONE, theme = "light" } = {}) {
-  return appPage({ profile, storage: { "zad:qcf4:theme": theme } });
+async function readerPage({ profile = PHONE, theme = "light", hints = false } = {}) {
+  return appPage({ profile, storage: { "zad:qcf4:theme": theme, ...(hints ? { "zad:hints-seen": "" } : {}) } });
 }
 /* أول آية في السطر الأخير من صفحة، من بيانات الصفحة نفسها. */
 function lastLineVerse(p) {
@@ -1845,7 +1845,7 @@ test("gharib words show their meaning, and tapping an ayah number sets the stop 
   await page.route("**/functions/v1/report-notify", route => route.fulfill({ json: {} }));
   await page.locator('.backdrop .zc-source [aria-label="الإبلاغ عن خطأ"]').click();
   assert.equal(await page.locator(".backdrop .gh-row .zc-rep").count(), await page.locator(".backdrop .gh-row").count(), "a report mark beside every meaning");
-  assert.match(await page.locator(".backdrop .zc-rephint").textContent(), /للإبلاغ عن خطأ، اضغط العلامة\s*بجانب النص الذي فيه الخطأ/, "the same hint as in the cards");
+  assert.match(await page.locator(".backdrop .zc-rephint").textContent(), /للإبلاغ عن خطأ، اضغط\s*بجانب النص الخطأ/, "the same hint as in the cards");
   await page.locator(".backdrop .gh-row .zc-rep").first().click();
   await page.locator(".backdrop .zc-repform textarea").fill("المعنى ناقص");
   await page.locator(".backdrop .zc-repform button").click();
@@ -2158,6 +2158,29 @@ test("a memorization session plays its range with a pause after each ayah, then 
     await root.locator('.word.end[data-ayah="2:6"]').click();
     assert.ok(await root.locator('[data-ayah="2:6"].rc-shown').count() > 0, "a tap reveals a session ayah");
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:memorize")).group), 1, "the settings are kept");
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+/* تلميحات أول استعمال: واحدة، والتالية بعد تقليب صفحة؛ «حسنًا» يحفظها مقروءة. */
+test("first-use hints show one at a time, the next after a page turn, each only once", async () => {
+  const { page, errors, context } = await readerPage({ hints: true });
+  try {
+    await page.goto(BASE + "/quran-read/?page=3");
+    await page.locator('.page[data-page="3"] .word.end').first().waitFor();
+    const card = page.locator(".hint-card.in");
+    await card.waitFor();
+    assert.match(await card.textContent(), /المس الآية لتحديدها/);
+    await card.locator(".hn-ok").click();
+    await card.waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:hints-seen")), "tap");
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator(".hint-card").count(), 0, "the next waits for a page turn");
+    await page.evaluate(() => document.getElementById("nextBtn")?.click());
+    await card.waitFor();
+    assert.match(await card.textContent(), /اضغط مطوّلًا/);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

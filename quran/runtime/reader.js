@@ -186,14 +186,14 @@
     if (feature) add[feature] = secs;
     zuAdd(add);
   }
-  function zuTrackAudio(el3, isTayassar, featureOf) {
-    if (!el3) return;
+  function zuTrackAudio(el4, isTayassar, featureOf) {
+    if (!el4) return;
     if (typeof isTayassar === "function") zuAudioTayassar = isTayassar;
     if (typeof featureOf === "function") zuAudioFeature = featureOf;
-    el3.addEventListener("playing", () => {
+    el4.addEventListener("playing", () => {
       if (!zuAudioFrom) zuAudioFrom = Date.now();
     });
-    for (const type of ["pause", "ended", "waiting", "emptied", "error"]) el3.addEventListener(type, () => zuCommitAudio(false));
+    for (const type of ["pause", "ended", "waiting", "emptied", "error"]) el4.addEventListener(type, () => zuCommitAudio(false));
     setInterval(() => zuCommitAudio(true), 3e4);
   }
   var zuFlushing = false;
@@ -748,11 +748,11 @@
           <span class="op-sizes">${sizesLine(st)}</span>
           <span class="op-meta"><span class="op-state s-${st.state}">${STATE[st.state]}</span>${st.state !== "none" ? `<button type="button" class="op-del" data-del="${id}">حذف</button>` : ""}</span></div></div>`;
       };
-      const busy = !!job && !job.paused, paused = !!job && !!job.paused;
+      const busy2 = !!job && !job.paused, paused = !!job && !!job.paused;
       const pct = job ? Math.min(100, Math.round(job.done / Math.max(1, job.total) * 100)) : 0;
       const why = !paused ? "" : job.paused === "user" ? "متوقف مؤقتًا" : "توقف لانقطاع الاتصال، ويكمل وحده حين يعود";
-      const ctrl = busy ? `<button type="button" class="op-ctrl" data-ctrl="pause" aria-label="إيقاف مؤقت"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>إيقاف مؤقت</button>` : `<button type="button" class="op-ctrl" data-ctrl="resume" aria-label="إكمال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12 7 18V6z"/></svg>إكمال</button>`;
-      const key = JSON.stringify([ids.map((id) => [P[id].state, P[id].haveBytes]), [...pick], busy, paused, why, total, job && job.total]);
+      const ctrl = busy2 ? `<button type="button" class="op-ctrl" data-ctrl="pause" aria-label="إيقاف مؤقت"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>إيقاف مؤقت</button>` : `<button type="button" class="op-ctrl" data-ctrl="resume" aria-label="إكمال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12 7 18V6z"/></svg>إكمال</button>`;
+      const key = JSON.stringify([ids.map((id) => [P[id].state, P[id].haveBytes]), [...pick], busy2, paused, why, total, job && job.total]);
       const bar2 = body.querySelector(".op-bar i");
       if (key === lastKey && (!job || bar2)) {
         if (job) {
@@ -765,7 +765,7 @@
       lastKey = key;
       body.innerHTML = `${row("base")}<div class="op-h">بنود اختيارية</div>${ids.filter((id) => P[id].optional).map(row).join("")}
       ${job ? `<div class="op-progress${paused ? " paused" : ""}"><div class="op-bar"><i style="width:${pct}%"></i></div><div class="op-prow"><span class="op-ptext"><span class="op-pdone">نزل ${mb(job.done)} من ${mb(job.total)}</span><span class="op-ppct">⁦${pct}%⁩</span>${why ? `<span class="op-why">${why}</span>` : ""}</span>${ctrl}</div></div>` : ""}
-      ${paused ? "" : `<button type="button" class="op-primary" ${busy || !total ? "disabled" : ""}>${busy ? "جارٍ التنزيل…" : total ? `تنزيل (${mb(total)})` : "كل ما اخترته منزّل"}</button>`}
+      ${paused ? "" : `<button type="button" class="op-primary" ${busy2 || !total ? "disabled" : ""}>${busy2 ? "جارٍ التنزيل…" : total ? `تنزيل (${mb(total)})` : "كل ما اخترته منزّل"}</button>`}
       <div class="op-note op-used"></div>
       <div class="op-note">التلاوات منفصلة: تُنزَّل لكل سورة من زر التنزيل في مشغّل التلاوة.${navigator.onLine ? "" : " لا يوجد اتصال الآن؛ يمكن التنزيل حين يعود."}</div>`;
       body.querySelectorAll(".op-pack input").forEach((inp) => inp.onchange = () => {
@@ -1315,7 +1315,7 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
 .zc-act{width:38px;height:38px;border:0;border-radius:12px;background:transparent;color:var(--ui-accent);display:inline-flex;align-items:center;justify-content:center}
 .zc-act.on{background:color-mix(in srgb,#B3261E 14%,transparent);color:#C6413A}
 .zc-more{height:34px;border:1px solid var(--ui-line);border-radius:999px;background:var(--ui-surface-2);color:var(--ui-accent);display:inline-flex;align-items:center;gap:5px;padding:0 12px;font:600 11px Alexandria,system-ui,sans-serif}
-.zc-rephint{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:9px 12px;margin:8px 0;border-radius:12px;background:color-mix(in srgb,#B3261E 9%,transparent);color:var(--ui-text);font-size:12.5px}.zc-rephint svg{color:#C6413A;flex:none}
+.zc-rephint{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;padding:9px 12px;margin:8px 0;border-radius:12px;background:color-mix(in srgb,#B3261E 9%,transparent);color:var(--ui-text);font-size:12.5px}.zc-rephint svg{color:#C6413A;flex:none}
 .zc-rep{width:26px;height:26px;border:0;border-radius:999px;background:var(--ui-surface-3);color:var(--ui-text);display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin-inline-start:6px}
 .zc-occ .zc-rep,.zc-grp .zc-rep,.zc-counts .zc-rep{align-self:flex-start}
 .zc-rep.sent{background:var(--ui-accent);color:#FFF9EA}
@@ -1402,7 +1402,7 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
     const d = document.createElement("div");
     d.className = "zc-hint zc-rephint";
     d.setAttribute("role", "status");
-    d.innerHTML = `<span>للإبلاغ عن خطأ، اضغط العلامة</span>${icon("warn", 15)}<span>بجانب النص الذي فيه الخطأ</span>`;
+    d.innerHTML = `<span>للإبلاغ عن خطأ، اضغط</span>${icon("warn", 15)}<span>بجانب النص الخطأ</span>`;
     return d;
   }
   function reportButton(ctx, section, target) {
@@ -2338,10 +2338,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   });
   function decorateMarks(root) {
     const m = load();
-    for (const el3 of root.querySelectorAll("[data-gi]")) {
-      const k = m[el3.dataset.gi];
-      for (const h of HIGHLIGHTS) el3.classList.toggle("hz-c" + h.id, !!k && k.c === h.id);
-      el3.classList.toggle("hz-note", !!(k && k.n));
+    for (const el4 of root.querySelectorAll("[data-gi]")) {
+      const k = m[el4.dataset.gi];
+      for (const h of HIGHLIGHTS) el4.classList.toggle("hz-c" + h.id, !!k && k.c === h.id);
+      el4.classList.toggle("hz-note", !!(k && k.n));
     }
   }
 
@@ -2397,11 +2397,11 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       if (e.classList.contains("word")) medallion(e);
     });
   }
-  function medallion(el3) {
+  function medallion(el4) {
     ensureFilter();
-    el3.dataset.ink = el3.textContent;
+    el4.dataset.ink = el4.textContent;
     const draw = () => {
-      const cs = getComputedStyle(el3), fs = parseFloat(cs.fontSize), r = el3.getBoundingClientRect();
+      const cs = getComputedStyle(el4), fs = parseFloat(cs.fontSize), r = el4.getBoundingClientRect();
       if (!fs || !r.width) return;
       const k = 3, c = document.createElement("canvas");
       c.width = Math.ceil(r.width * k);
@@ -2409,12 +2409,12 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const x = c.getContext("2d");
       const probe = document.createElement("span");
       probe.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
-      el3.appendChild(probe);
+      el4.appendChild(probe);
       const base = probe.getBoundingClientRect().top - r.top;
       probe.remove();
       x.scale(k, k);
       x.font = `${cs.fontSize} ${cs.fontFamily}`;
-      x.fillText(el3.dataset.ink, 0, base);
+      x.fillText(el4.dataset.ink, 0, base);
       const d = x.getImageData(0, 0, c.width, c.height).data;
       let x0 = c.width, x1 = -1, y0 = c.height, y1 = -1;
       for (let y = 0; y < c.height; y++) for (let i = 0; i < c.width; i++)
@@ -2426,11 +2426,11 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         }
       if (x1 < 0) return;
       const em = (v) => (v / k / fs).toFixed(3) + "em";
-      el3.style.setProperty("--sm-x", em((x0 + x1) / 2));
-      el3.style.setProperty("--sm-y", em((y0 + y1) / 2));
-      el3.style.setProperty("--sm-r", em(Math.min(x1 - x0, y1 - y0) / 2 * 0.9));
+      el4.style.setProperty("--sm-x", em((x0 + x1) / 2));
+      el4.style.setProperty("--sm-y", em((y0 + y1) / 2));
+      el4.style.setProperty("--sm-r", em(Math.min(x1 - x0, y1 - y0) / 2 * 0.9));
     };
-    if (document.fonts?.check?.(`16px ${getComputedStyle(el3).fontFamily}`) === false) document.fonts.ready.then(() => requestAnimationFrame(draw));
+    if (document.fonts?.check?.(`16px ${getComputedStyle(el4).fontFamily}`) === false) document.fonts.ready.then(() => requestAnimationFrame(draw));
     else requestAnimationFrame(draw);
   }
   function ensureFilter() {
@@ -2447,10 +2447,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   });
 
   // src/reader/ayah-marks.mjs
-  var outermost = (el3, k) => !el3.parentElement?.closest(`[data-ayah="${k}"]`);
+  var outermost = (el4, k) => !el4.parentElement?.closest(`[data-ayah="${k}"]`);
   function ayahElements(k, root = document) {
     if (!k) return [];
-    return [...root.querySelectorAll(`[data-ayah="${k}"]`)].filter((el3) => outermost(el3, k));
+    return [...root.querySelectorAll(`[data-ayah="${k}"]`)].filter((el4) => outermost(el4, k));
   }
   function ayahAt(node2) {
     const word = node2?.closest?.("[data-ayah]");
@@ -2465,7 +2465,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     root.querySelectorAll("[data-ayah].selected").forEach((x) => x.classList.remove("selected"));
   }
   function highlightAyah(k, root = document) {
-    for (const el3 of ayahElements(k, root)) el3.classList.add("selected");
+    for (const el4 of ayahElements(k, root)) el4.classList.add("selected");
   }
 
   // src/reader/player-state.mjs
@@ -3029,8 +3029,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       return playback.repeatMode === "all" ? { s: L[0], a: 1 } : null;
     }
     if (playback.queueActive) {
-      const next = playback.queueIndex + 1;
-      if (next < playback.playbackQueue.length) return { s: playback.playbackQueue[next].s, a: 1 };
+      const next2 = playback.queueIndex + 1;
+      if (next2 < playback.playbackQueue.length) return { s: playback.playbackQueue[next2].s, a: 1 };
       return playback.repeatMode === "all" && playback.playbackQueue.length ? { s: playback.playbackQueue[0].s, a: 1 } : null;
     }
     return playback.play.surah < 114 ? { s: playback.play.surah + 1, a: 1 } : playback.repeatMode === "all" ? { s: 1, a: 1 } : null;
@@ -3068,10 +3068,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       showToast("توقف الاستماع بعد نهاية السورة");
       return;
     }
-    const next = playback.continuousMode ? nextSurahRef() : null;
-    if (next) {
+    const next2 = playback.continuousMode ? nextSurahRef() : null;
+    if (next2) {
       if (playback.queueActive && playback.repeatMode !== "one") playback.queueIndex = (playback.queueIndex + 1) % playback.playbackQueue.length;
-      playback.play.surah = next.s;
+      playback.play.surah = next2.s;
       await playCurrent(false);
       return;
     }
@@ -3395,9 +3395,9 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       function syncSettingsCapabilities() {
         const chosen = RECITERS.find((r) => r.id === b.querySelector("#qari").value) || defaultReciter(), whole = isSurahOnly(chosen);
         b.querySelector("#surahOnlySettingsHint").hidden = !whole;
-        b.querySelectorAll(".audio-verse-settings").forEach((el3) => {
-          el3.hidden = whole;
-          el3.querySelectorAll("select").forEach((input) => input.disabled = whole);
+        b.querySelectorAll(".audio-verse-settings").forEach((el4) => {
+          el4.hidden = whole;
+          el4.querySelectorAll("select").forEach((input) => input.disabled = whole);
         });
       }
       b.querySelector("#qari").onchange = syncSettingsCapabilities;
@@ -3642,12 +3642,12 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       }
       render4();
     };
-    function add(next) {
+    function add(next2) {
       if (playback.playbackQueue.length >= 300) {
         showToast("القائمة ممتلئة");
         return;
       }
-      if (next && !playback.queueActive && document.body.classList.contains("player-on")) {
+      if (next2 && !playback.queueActive && document.body.classList.contains("player-on")) {
         playback.playbackQueue.unshift({ id: typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2), s: playback.play.surah });
         playback.queueIndex = 0;
         playback.queueActive = true;
@@ -3656,12 +3656,12 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         storageSet(STORAGE_KEYS.continuous, "1");
       }
       const item = { id: typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2), s: Number(b.querySelector("#queueSurah").value) };
-      playback.playbackQueue.splice(next && playback.queueActive ? playback.queueIndex + 1 : playback.playbackQueue.length, 0, item);
+      playback.playbackQueue.splice(next2 && playback.queueActive ? playback.queueIndex + 1 : playback.playbackQueue.length, 0, item);
       savePlaybackQueue();
       render4();
       primeNextEveryAyah();
       primeNextTimedSurah();
-      b.querySelector("#queueStatus").textContent = next ? "أُضيفت السورة للتشغيل تالياً" : "أُضيفت السورة إلى نهاية القائمة";
+      b.querySelector("#queueStatus").textContent = next2 ? "أُضيفت السورة للتشغيل تالياً" : "أُضيفت السورة إلى نهاية القائمة";
     }
     b.querySelector("#queueEnabled").onchange = (e) => {
       setQueuePlayback(e.target.checked);
@@ -3901,9 +3901,9 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const tyBtn = card.querySelector(".zl-tayassur");
     tyBtn.classList.toggle("on", ty);
     tyBtn.setAttribute("aria-pressed", String(ty));
-    const up = card.querySelector(".zl-upnext"), next = ty ? tayassurNext() : null;
-    up.hidden = !next;
-    up.textContent = next ? `التالي: ${tayassurRefLabel(next)}` : "";
+    const up = card.querySelector(".zl-upnext"), next2 = ty ? tayassurNext() : null;
+    up.hidden = !next2;
+    up.textContent = next2 ? `التالي: ${tayassurRefLabel(next2)}` : "";
     const rep = card.querySelector(".zl-repeat");
     rep.classList.toggle("on", playback.repeatMode !== "off");
     rep.dataset.badge = playback.repeatMode === "one" ? "١" : playback.repeatMode === "all" ? "∞" : "";
@@ -4079,26 +4079,26 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       if (!listenDrag) return;
       listenDrag.f = listenArcFraction(e, svg);
       listenPaintArc(listenDrag.f);
-      const el3 = label3();
-      if (el3 && !listenActive()) {
-        el3.textContent = listenIdleLabel(listenCardState(), listenDrag.f);
+      const el4 = label3();
+      if (el4 && !listenActive()) {
+        el4.textContent = listenIdleLabel(listenCardState(), listenDrag.f);
         return;
       }
-      if (el3 && tayassurActive()) {
+      if (el4 && tayassurActive()) {
         const seg = tayassurSegment(), a = tayassurAyahAt(listenDrag.f);
-        el3.textContent = listenDrag.f >= TAYASSUR_NEXT_AT ? "المقطع التالي" : `الآية ${ar(a)}، من ${ar(seg.from)} إلى ${ar(seg.to)}`;
+        el4.textContent = listenDrag.f >= TAYASSUR_NEXT_AT ? "المقطع التالي" : `الآية ${ar(a)}، من ${ar(seg.from)} إلى ${ar(seg.to)}`;
         return;
       }
-      if (el3) {
+      if (el4) {
         if (isSurahOnly() || audio.dataset.playMode === "surah") {
           const d = Number(audio.duration);
-          if (d > 0) el3.textContent = formatAudioTime(listenDrag.f * d);
+          if (d > 0) el4.textContent = formatAudioTime(listenDrag.f * d);
         } else if (audio.dataset.playMode === "gapless" && Number(audio.duration) > 0) {
           const row = timingRowAt(listenDrag.f * audio.duration);
-          if (row) el3.textContent = `الآية ${ar(row.ayah)} من ${ar(maxAyah(playback.play.surah))}`;
+          if (row) el4.textContent = `الآية ${ar(row.ayah)} من ${ar(maxAyah(playback.play.surah))}`;
         } else {
           const max = maxAyah(playback.play.surah);
-          el3.textContent = `الآية ${ar(Math.min(max, Math.floor(listenDrag.f * max) + 1))} من ${ar(max)}`;
+          el4.textContent = `الآية ${ar(Math.min(max, Math.floor(listenDrag.f * max) + 1))} من ${ar(max)}`;
         }
       }
     });
@@ -4416,10 +4416,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     panel.querySelector(".zl-search input").addEventListener("input", listenFilter);
     const mini = panel.querySelector(".zl-mini");
     listenObserver = new IntersectionObserver(([entry]) => {
-      const show = !entry.isIntersecting;
-      mini.classList.toggle("show", show);
-      mini.setAttribute("aria-hidden", String(!show));
-      mini.querySelector(".zl-mini-play").tabIndex = show ? 0 : -1;
+      const show2 = !entry.isIntersecting;
+      mini.classList.toggle("show", show2);
+      mini.setAttribute("aria-hidden", String(!show2));
+      mini.querySelector(".zl-mini-play").tabIndex = show2 ? 0 : -1;
     }, { root: scroll, threshold: 0, rootMargin: "-40px 0px 0px 0px" });
     listenObserver.observe(card.querySelector(".zl-controls"));
     bindListenTabs(panel);
@@ -4621,25 +4621,31 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       wrap2.classList.toggle("moving", distance > 2);
     });
   }
-  function openPanelReciters() {
+  function openReciterSheet({ current: current3, blocked = () => null, onPick }) {
     const offline = audioOfflinePackages(), count = (id) => Object.keys(offline).filter((k) => k.startsWith(id + ":")).length;
-    const ty = tayassurActive();
     const rows = RECITERS.map((r) => {
-      const whole = isSurahOnly(r), n = count(r.id), on = r.id === playback.reciter.id, off = ty && whole;
+      const whole = isSurahOnly(r), n = count(r.id), on = r.id === current3, why = blocked(r);
       const meta = [whole ? "السورة كاملة" : "تتبع الآيات"];
       if (n) meta.push(n === 1 ? "سورة منزّلة" : `${ar(n)} سور منزّلة`);
-      if (off) meta.splice(0, meta.length, "غير متاح في «ما تيسّر»");
-      return `<button type="button" class="zl-qrow${on ? " on" : ""}" data-qari="${escapeHtml(r.id)}" aria-pressed="${on}"${off ? " disabled" : ""}><span class="zl-qmono">${escapeHtml(listenMonogram(r))}</span><span class="zl-qcopy"><b>${escapeHtml(listenReciterName(r))}</b><small><i class="zl-dot${whole ? " whole" : ""}"></i>${meta.join("، ")}</small></span>${on ? `<span class="zl-qcheck">${LISTEN_ICONS.check}</span>` : ""}</button>`;
+      if (why) meta.splice(0, meta.length, why);
+      return `<button type="button" class="zl-qrow${on ? " on" : ""}" data-qari="${escapeHtml(r.id)}" aria-pressed="${on}"${why ? " disabled" : ""}><span class="zl-qmono">${escapeHtml(listenMonogram(r))}</span><span class="zl-qcopy"><b>${escapeHtml(listenReciterName(r))}</b><small><i class="zl-dot${whole ? " whole" : ""}"></i>${meta.join("، ")}</small></span>${on ? `<span class="zl-qcheck">${LISTEN_ICONS.check}</span>` : ""}</button>`;
     }).join("");
     const b = sheet("اختر القارئ", `<div class="zl-legend"><span><i class="zl-dot"></i>تتبع الآيات في المصحف</span><span><i class="zl-dot whole"></i>السورة كاملة</span></div><div class="zl-qlist">${rows}</div>`);
     b.classList.add("player-backdrop", "zl-sheet");
     b.querySelectorAll("[data-qari]").forEach((btn) => btn.onclick = () => {
       b.remove();
-      if (btn.dataset.qari === playback.reciter.id) return;
-      const q = document.getElementById("panelQari");
-      q.value = btn.dataset.qari;
-      q.dispatchEvent(new Event("change"));
+      onPick(btn.dataset.qari);
     });
+    return b;
+  }
+  function openPanelReciters() {
+    const ty = tayassurActive();
+    openReciterSheet({ current: playback.reciter.id, blocked: (r) => ty && isSurahOnly(r) ? "غير متاح في «ما تيسّر»" : null, onPick: (id) => {
+      if (id === playback.reciter.id) return;
+      const q = document.getElementById("panelQari");
+      q.value = id;
+      q.dispatchEvent(new Event("change"));
+    } });
   }
   function showPlayer(expand = true) {
     document.body.classList.add("player-on");
@@ -4907,7 +4913,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const r = riwaya();
     const want = r === "hafs" ? null : r;
     if ((playback.reciter.riwaya || null) === want) return;
-    let next;
+    let next2;
     if (want) {
       try {
         riwayaAudioData = await loadRiwayaAudio();
@@ -4918,8 +4924,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       if (riwaya() !== want) return;
       const rec = riwayaAudioData.reciters[want];
       if (!playback.reciter.riwaya) hafsReciter = playback.reciter;
-      next = { id: "riwaya:" + want, name: `${rec.name} — برواية ${riwayaName(want)}`, provider: "ayah", riwaya: want };
-    } else next = hafsReciter || RECITERS.find((x) => x.id === storageJsonGet(STORAGE_KEYS.qari, null)?.id) || defaultReciter();
+      next2 = { id: "riwaya:" + want, name: `${rec.name} — برواية ${riwayaName(want)}`, provider: "ayah", riwaya: want };
+    } else next2 = hafsReciter || RECITERS.find((x) => x.id === storageJsonGet(STORAGE_KEYS.qari, null)?.id) || defaultReciter();
     const wasPlaying = document.body.classList.contains("player-on") && !audio.paused;
     playback.playbackRequestId++;
     audio.pause();
@@ -4929,7 +4935,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     delete audio.dataset.playMode;
     audio.removeAttribute("src");
     audio.load();
-    playback.reciter = next;
+    playback.reciter = next2;
     document.documentElement.classList.toggle("riwaya-audio", !!want);
     updateReciterMarquee();
     if (wasPlaying) syncPlay();
@@ -5108,9 +5114,9 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
   async function primeNextTimedSurah() {
     if (!playback.continuousMode || !isTimedProvider() && !isSurahOnly() || !["gapless", "surah"].includes(audio.dataset.playMode) || !document.body.classList.contains("player-on")) return;
-    const next = nextTimedSourceRef();
-    if (!next || playback.sleepAfterSurah) return;
-    const nextSurah = next.s;
+    const next2 = nextTimedSourceRef();
+    if (!next2 || playback.sleepAfterSurah) return;
+    const nextSurah = next2.s;
     const guard = `${playback.reciter.id}:${playback.play.surah}`;
     try {
       let src = "";
@@ -5894,13 +5900,13 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
   function pickWord(ayah, anchor, gi, point) {
     selectVerse(ayah, anchor, true, point);
-    const el3 = wordElement(pageOfElement(anchor), gi) || anchor?.closest?.("[data-gi]");
-    if (!el3) return;
-    if (el3.classList.contains("word")) {
+    const el4 = wordElement(pageOfElement(anchor), gi) || anchor?.closest?.("[data-gi]");
+    if (!el4) return;
+    if (el4.classList.contains("word")) {
       ensureGoldFilter();
-      el3.dataset.ink = el3.textContent;
+      el4.dataset.ink = el4.textContent;
     }
-    el3.classList.add("word-picked");
+    el4.classList.add("word-picked");
   }
   function ensureGoldFilter() {
     if (document.getElementById("zk-gold")) return;
@@ -5910,8 +5916,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     box.innerHTML = `<svg width="0" height="0"><filter id="zk-gold" color-interpolation-filters="sRGB"><feFlood flood-color="#C59A4A"/><feComposite in2="SourceAlpha" operator="in"/></filter><filter id="zk-gold-d" color-interpolation-filters="sRGB"><feFlood flood-color="#E4C980"/><feComposite in2="SourceAlpha" operator="in"/></filter></svg>`;
     document.body.appendChild(box);
   }
-  function pageOfElement(el3) {
-    return Number(el3?.closest?.(".page")?.dataset.page) || reading.currentPage;
+  function pageOfElement(el4) {
+    return Number(el4?.closest?.(".page")?.dataset.page) || reading.currentPage;
   }
   function wordElement(page, gi) {
     return document.querySelector(`.page[data-page="${page}"] [data-gi="${gi}"]`);
@@ -5926,7 +5932,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       section,
       toast: showToast,
       onNavigate: (page, g) => go(page).then(() => {
-        const el3 = wordElement(page, g), at = el3 && ayahAt(el3);
+        const el4 = wordElement(page, g), at = el4 && ayahAt(el4);
         if (at) selectVerse(at.ayah, at.anchor, true);
       })
     });
@@ -5946,12 +5952,12 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
   function openAyahCard() {
     const page = reading.currentPage, root = document.querySelector(`.page[data-page="${page}"]`);
-    const el3 = reading.selectedKey ? root?.querySelector(`[data-ayah="${reading.selectedKey}"][data-gi]`) : root?.querySelector("[data-gi]");
-    if (!el3) return openTafsir();
-    return openWordCard(Number(el3.dataset.gi), el3, "tafsir");
+    const el4 = reading.selectedKey ? root?.querySelector(`[data-ayah="${reading.selectedKey}"][data-gi]`) : root?.querySelector("[data-gi]");
+    if (!el4) return openTafsir();
+    return openWordCard(Number(el4.dataset.gi), el4, "tafsir");
   }
   async function markMeta(gi, anchor) {
-    const page = pageOfElement(anchor), el3 = wordElement(page, gi) || anchor, at = el3 && ayahAt(el3);
+    const page = pageOfElement(anchor), el4 = wordElement(page, gi) || anchor, at = el4 && ayahAt(el4);
     return { p: page, k: at?.ayah || reading.selectedKey || "", w: await wordText(page, gi).catch(() => "") };
   }
   function openHighlightPicker(gi, anchor) {
@@ -5966,7 +5972,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
   function openNote(gi, anchor) {
     closeMenu();
-    const page = pageOfElement(anchor), m = markOf(gi) || {}, el3 = wordElement(page, gi) || anchor, at = el3 && ayahAt(el3);
+    const page = pageOfElement(anchor), m = markOf(gi) || {}, el4 = wordElement(page, gi) || anchor, at = el4 && ayahAt(el4);
     let color = m.c || 0;
     const k = at?.ayah || m.k || reading.selectedKey || "", v = k ? verseParts(k) : null;
     const when = m.t && m.n ? new Intl.DateTimeFormat("ar", { day: "numeric", month: "long", year: "numeric" }).format(new Date(m.t)) : "";
@@ -6113,6 +6119,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     track.style.transform = `translateX(${-(TOTAL_PAGES - reading.currentPage) * 100}vw)`;
   }
   function pageChanged(savePosition) {
+    document.dispatchEvent(new CustomEvent("zad:page-changed", { detail: reading.currentPage }));
     document.getElementById("prevBtn").disabled = reading.currentPage === 1;
     document.getElementById("nextBtn").disabled = reading.currentPage === TOTAL_PAGES;
     document.getElementById("desktopPrevBtn").disabled = reading.currentPage === 1;
@@ -6247,10 +6254,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     return returnBtn;
   }
   function openReturnPill() {
-    const el3 = returnPill();
-    clearTimeout(el3._t);
-    el3.classList.add("show", "open");
-    el3._t = setTimeout(foldReturnPill, RETURN_OPEN_MS);
+    const el4 = returnPill();
+    clearTimeout(el4._t);
+    el4.classList.add("show", "open");
+    el4._t = setTimeout(foldReturnPill, RETURN_OPEN_MS);
   }
   function foldReturnPill() {
     if (returnBtn) {
@@ -6273,10 +6280,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         return;
       }
       returnPoint = { page, turns: 0 };
-      const el3 = returnPill(), bottom = document.querySelector(".bottom");
+      const el4 = returnPill(), bottom = document.querySelector(".bottom");
       if (bottom) document.documentElement.style.setProperty("--reader-bottom-h", bottom.offsetHeight + "px");
-      el3.querySelector(".zk-return-go b").textContent = ar(page);
-      el3.querySelector(".zk-return-go").setAttribute("aria-label", `الرجوع إلى الصفحة ${ar(page)}`);
+      el4.querySelector(".zk-return-go b").textContent = ar(page);
+      el4.querySelector(".zk-return-go").setAttribute("aria-label", `الرجوع إلى الصفحة ${ar(page)}`);
       requestAnimationFrame(openReturnPill);
       return;
     }
@@ -6316,24 +6323,24 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
   function openGharibPop(g, word, page) {
     clearVerseSelection();
-    const el3 = document.createElement("div");
-    el3.className = "gh-pop";
-    el3.setAttribute("role", "dialog");
-    el3.setAttribute("aria-label", "معنى الكلمة");
-    el3.dataset.from = String(g.from);
-    el3.innerHTML = `<p><b></b><span class="gh-sep">:</span><span class="gh-m"></span></p>`;
-    el3.querySelector("b").textContent = g.text;
-    el3.querySelector(".gh-m").textContent = g.meaning;
-    document.body.append(el3);
-    const r = word.getBoundingClientRect(), w = el3.offsetWidth, h = el3.offsetHeight;
+    const el4 = document.createElement("div");
+    el4.className = "gh-pop";
+    el4.setAttribute("role", "dialog");
+    el4.setAttribute("aria-label", "معنى الكلمة");
+    el4.dataset.from = String(g.from);
+    el4.innerHTML = `<p><b></b><span class="gh-sep">:</span><span class="gh-m"></span></p>`;
+    el4.querySelector("b").textContent = g.text;
+    el4.querySelector(".gh-m").textContent = g.meaning;
+    document.body.append(el4);
+    const r = word.getBoundingClientRect(), w = el4.offsetWidth, h = el4.offsetHeight;
     const x = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w / 2));
     const below = r.bottom + 10 + h < innerHeight - 60;
-    el3.style.left = x + "px";
-    el3.style.top = (below ? r.bottom + 10 : r.top - 10 - h) + "px";
-    el3.style.setProperty("--ax", Math.max(16, Math.min(w - 16, r.left + r.width / 2 - x)) + "px");
-    el3.classList.add(below ? "below" : "above");
-    requestAnimationFrame(() => el3.classList.add("in"));
-    ghPop = el3;
+    el4.style.left = x + "px";
+    el4.style.top = (below ? r.bottom + 10 : r.top - 10 - h) + "px";
+    el4.style.setProperty("--ax", Math.max(16, Math.min(w - 16, r.left + r.width / 2 - x)) + "px");
+    el4.classList.add(below ? "below" : "above");
+    requestAnimationFrame(() => el4.classList.add("in"));
+    ghPop = el4;
     showGharibAll(page);
   }
   async function openGharibSheet(page) {
@@ -6354,8 +6361,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     menu.classList.remove("below");
     const key = anchor.dataset?.ayah || anchor.closest?.("[data-ayah]")?.dataset.ayah, page = anchor.closest?.(".page");
     let top = r.top, bottom = r.bottom;
-    if (key && page) for (const el3 of page.querySelectorAll(`[data-ayah="${String(key).replace(/[^0-9:]/g, "")}"]`)) {
-      const b = el3.getBoundingClientRect();
+    if (key && page) for (const el4 of page.querySelectorAll(`[data-ayah="${String(key).replace(/[^0-9:]/g, "")}"]`)) {
+      const b = el4.getBoundingClientRect();
       if (b.height) {
         top = Math.min(top, b.top);
         bottom = Math.max(bottom, b.bottom);
@@ -6468,12 +6475,12 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const indexedStart = await getVersePage(k).catch(() => null);
       start = indexedStart || Math.max(1, reading.currentPage - 1);
     }
-    let seen = false;
+    let seen2 = false;
     for (let p = start; p <= Math.min(TOTAL_PAGES, start + 3); p++) {
       try {
         const data = await getPageData(p), found = collectVerseWords(data, k, out);
-        if (seen && !found) break;
-        seen = seen || found;
+        if (seen2 && !found) break;
+        seen2 = seen2 || found;
       } catch (_) {
         break;
       }
@@ -6763,13 +6770,13 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         <summary>${escapeHtml("فضل سورة " + v.sname)}</summary>
         <div class="tafsir-fadl-text">${escapeHtml(fadl.text || "")}</div>
       </details>` : "";
-        const prev = previousAyahRef(v.s, v.a), next = nextAyahRef(v.s, v.a);
+        const prev = previousAyahRef(v.s, v.a), next2 = nextAyahRef(v.s, v.a);
         view.innerHTML = `<div class="ref">سورة ${escapeHtml(v.sname)} · الآية ${ar(v.a)}</div>
         <div class="tafsir">${escapeHtml(record.text)}</div>
         ${fadlHtml}
         <div class="tafsir-nav">
           <button class="tafsir-nav-btn" type="button" data-tafsir-nav="prev" ${prev ? "" : "disabled"}>‹ الآية السابقة</button>
-          <button class="tafsir-nav-btn" type="button" data-tafsir-nav="next" ${next ? "" : "disabled"}>الآية التالية ›</button>
+          <button class="tafsir-nav-btn" type="button" data-tafsir-nav="next" ${next2 ? "" : "disabled"}>الآية التالية ›</button>
         </div>
         <div class="source"><div class="source-line"><span>د. وهبة الزحيلي</span><button class="tafsir-more" type="button">اقرأ المزيد</button></div></div>`;
         const sheetEl = b.querySelector(".sheet");
@@ -7104,23 +7111,23 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     let focus = Number(reading.currentPage) || 1;
     const scrim = document.createElement("div");
     scrim.className = "ps-scrim";
-    const el3 = document.createElement("div");
-    el3.className = "ps-sheet";
-    el3.setAttribute("role", "dialog");
-    el3.setAttribute("aria-label", "تصفّح الصفحات");
+    const el4 = document.createElement("div");
+    el4.className = "ps-sheet";
+    el4.setAttribute("role", "dialog");
+    el4.setAttribute("aria-label", "تصفّح الصفحات");
     const ticks = JUZ_PAGES.slice(1).map(([from]) => `<i style="right:${((from - 1) / (TOTAL_PAGES - 1) * 100).toFixed(2)}%"></i>`).join("");
     const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-    el3.innerHTML = `<div class="ps-head">
+    el4.innerHTML = `<div class="ps-head">
       <button type="button" class="ps-step" data-d="-1" aria-label="الصفحة السابقة">${arrow("m9 6 6 6-6 6")}</button>
       <div class="ps-now" aria-live="polite"><b></b><span></span></div>
       <button type="button" class="ps-step" data-d="1" aria-label="الصفحة التالية">${arrow("m15 6-6 6 6 6")}</button>
     </div>
     <div class="ps-bar"><div class="ps-ticks" aria-hidden="true">${ticks}</div><input type="range" min="1" max="${TOTAL_PAGES}" step="1" dir="rtl" aria-label="رقم الصفحة"></div>
     <div class="ps-juzrow"><button type="button" class="ps-juz" data-dir="-1"></button><button type="button" class="ps-juz" data-dir="1"></button></div>`;
-    document.body.append(scrim, el3);
-    const range = el3.querySelector("input"), now = el3.querySelector(".ps-now");
-    const [prevJ, nextJ] = el3.querySelectorAll(".ps-juz");
-    const [prevP, nextP] = el3.querySelectorAll(".ps-step");
+    document.body.append(scrim, el4);
+    const range = el4.querySelector("input"), now = el4.querySelector(".ps-now");
+    const [prevJ, nextJ] = el4.querySelectorAll(".ps-juz");
+    const [prevP, nextP] = el4.querySelectorAll(".ps-step");
     const mark = (p) => {
       focus = Math.max(1, Math.min(TOTAL_PAGES, p));
       const j = juzForPage(focus);
@@ -7141,20 +7148,20 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     };
     range.addEventListener("input", () => mark(Number(range.value)));
     range.addEventListener("change", () => open(Number(range.value)));
-    el3.querySelectorAll(".ps-step").forEach((b) => b.onclick = () => open(focus + Number(b.dataset.d)));
-    el3.querySelectorAll(".ps-juz").forEach((b) => b.onclick = () => {
+    el4.querySelectorAll(".ps-step").forEach((b) => b.onclick = () => open(focus + Number(b.dataset.d)));
+    el4.querySelectorAll(".ps-juz").forEach((b) => b.onclick = () => {
       const j = juzForPage(focus) + Number(b.dataset.dir);
       if (j >= 1 && j <= 30) open(Number(JUZ_PAGES[j - 1][0]));
     });
     const close = () => {
       scrim.remove();
-      el3.remove();
+      el4.remove();
       document.removeEventListener("keydown", onKey2);
     };
     const onKey2 = (e) => {
       if (e.key === "Escape") close();
     };
-    el3._close = close;
+    el4._close = close;
     scrim.onclick = close;
     document.addEventListener("keydown", onKey2);
     mark(focus);
@@ -7896,8 +7903,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     }
     j = Math.max(1, Math.min(30, Number(j) || 1));
     const start = LOCAL_HIZB_QUARTERS[(j - 1) * 8];
-    const next = j < 30 ? LOCAL_HIZB_QUARTERS[j * 8] : null;
-    const stop = next ? previousAyahRef(Number(next[0]), Number(next[1])) : { s: 114, a: maxAyah(114) };
+    const next2 = j < 30 ? LOCAL_HIZB_QUARTERS[j * 8] : null;
+    const stop = next2 ? previousAyahRef(Number(next2[0]), Number(next2[1])) : { s: 114, a: maxAyah(114) };
     setIndexPlaybackBoundary(stop);
     playback.continuousMode = true;
     storageSet(STORAGE_KEYS.continuous, "1");
@@ -8027,7 +8034,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       row.type = "button";
       row.className = "quran-index-row quran-index-quarter-row";
       row.dataset.verseKey = key;
-      const next = LOCAL_HIZB_QUARTERS[info.rub] || null, nextPage = next ? Number(next[2]) : TOTAL_PAGES + 1;
+      const next2 = LOCAL_HIZB_QUARTERS[info.rub] || null, nextPage = next2 ? Number(next2[2]) : TOTAL_PAGES + 1;
       if (reading.currentPage >= info.page && reading.currentPage < nextPage) row.classList.add("current");
       const ringClass = info.phase === 0 ? "start" : `q${info.phase}`, cached = indexExcerptCache[key] || "";
       row.innerHTML = `<span class="hizb-ring ${ringClass}">${info.phase === 0 ? ar(info.hizb) : ""}</span><span class="quran-index-main"><span class="quran-index-quarter-title ${cached ? "" : "index-excerpt-placeholder"}" data-excerpt>${escapeHtml(cached || "بداية ربع الحزب")}</span><span class="quran-index-meta">سورة ${escapeHtml(reading.chapterMap.get(info.surah)?.name_arabic || ar(info.surah))}، آية ${ar(info.ayah)}</span></span><span class="quran-index-page">${ar(info.page)}</span>`;
@@ -8161,8 +8168,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
             leaveHubForReader();
             if (m.p) await go(m.p);
             if (m.n) {
-              const el3 = document.querySelector(`.page[data-page="${m.p}"] [data-gi="${m.gi}"]`);
-              openNote(m.gi, el3);
+              const el4 = document.querySelector(`.page[data-page="${m.p}"] [data-gi="${m.gi}"]`);
+              openNote(m.gi, el4);
             }
           };
           sec.appendChild(row);
@@ -9138,16 +9145,29 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const stepper = (k) => `<div class="mz-row"><span>${{ group: "تكرار نطاق الآيات", each: "تكرار الآية الواحدة", silence: "السكتة بقدر الآية" }[k]}</span>
     <div class="mz-step" data-k="${k}"><button type="button" data-d="1" aria-label="زيادة">+</button><b></b><button type="button" data-d="-1" aria-label="إنقاص">−</button></div></div>`;
     const b = sheet("جلسة التحفيظ", `<div class="settings mz">
-    <div class="field"><label>القارئ</label><select id="mzQari">${list.map((r) => `<option value="${escapeHtml(r.id)}" ${r === r0 ? "selected" : ""}>${escapeHtml(r.name)}</option>`).join("")}</select></div>
+    <div class="field"><label>القارئ</label><button type="button" class="mz-qari" id="mzQari"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
     <div class="field"><label>السورة</label><select id="mzSurah">${playerSurahOptions(range.s)}</select></div>
     <div class="grid2"><div class="field"><label>من الآية</label><select id="mzFrom"></select></div><div class="field"><label>إلى الآية</label><select id="mzTo"></select></div></div>
-    <div class="mz-head"><h4>التكرار</h4><button type="button" class="mz-help-btn">ما هذه؟</button></div>
+    <div class="mz-head"><h4>التكرار</h4><button type="button" class="mz-help-btn" aria-label="شرح أنواع التكرار">؟</button></div>
     ${stepper("group")}${stepper("each")}${stepper("silence")}
     <div class="mz-row mz-test"><span>اختبار بعد الجلسة<small>تُخفى آيات الجلسة حين تنتهي لتسمّعها</small></span><button type="button" class="iconbtn rm-sw" id="mzTest" aria-label="اختبار بعد الجلسة" aria-pressed="false"></button></div>
     <button type="button" class="apply" id="mzStart">ابدأ جلسة التحفيظ</button>
   </div>`);
     b.classList.add("player-backdrop");
     const $ = (s) => b.querySelector(s);
+    let reciter = r0;
+    const showQari = () => {
+      $("#mzQari span").textContent = reciter.name;
+    };
+    showQari();
+    $("#mzQari").onclick = () => openReciterSheet({
+      current: reciter.id,
+      blocked: (r) => isSurahOnly(r) ? "لا يصلح للتحفيظ: السورة كاملة دون توقيت للآيات" : null,
+      onPick: (id) => {
+        reciter = list.find((r) => r.id === id) || reciter;
+        showQari();
+      }
+    });
     const fill = (s, from, to) => {
       $("#mzFrom").innerHTML = audioAyahOptions(s, from);
       $("#mzTo").innerHTML = opts(maxAyah(s), Math.min(to, maxAyah(s)));
@@ -9157,11 +9177,11 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const s = Number($("#mzSurah").value) || 1;
       fill(s, 1, maxAyah(s));
     };
-    const paint = () => b.querySelectorAll(".mz-step").forEach((el3) => {
-      const k = el3.dataset.k, [lo, hi] = LIMITS[k];
-      el3.querySelector("b").textContent = label2[k](val[k]);
-      el3.querySelector('[data-d="-1"]').disabled = val[k] <= lo;
-      el3.querySelector('[data-d="1"]').disabled = val[k] >= hi;
+    const paint = () => b.querySelectorAll(".mz-step").forEach((el4) => {
+      const k = el4.dataset.k, [lo, hi] = LIMITS[k];
+      el4.querySelector("b").textContent = label2[k](val[k]);
+      el4.querySelector('[data-d="-1"]').disabled = val[k] <= lo;
+      el4.querySelector('[data-d="1"]').disabled = val[k] >= hi;
     });
     b.querySelectorAll(".mz-step button").forEach((btn) => btn.onclick = () => {
       const k = btn.closest(".mz-step").dataset.k, [lo, hi] = LIMITS[k];
@@ -9182,7 +9202,6 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         showToast("اختر نهاية بعد البداية");
         return;
       }
-      const reciter = list.find((r) => r.id === $("#mzQari").value) || list[0];
       storageJsonSet(KEY7, { reciter: reciter.id, group: val.group, each: val.each, silence: val.silence, test: val.test });
       b.remove();
       const p = await getVersePage(`${s}:${start.ayah}`).catch(() => null);
@@ -9195,6 +9214,64 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
   function initMemorize() {
     document.getElementById("memorizeBtn")?.addEventListener("click", openMemorize);
+  }
+
+  // src/reader/hints.mjs
+  var KEY8 = "zad:hints-seen";
+  var HINTS = [
+    { id: "tap", gesture: "tap", text: "المس الآية لتحديدها وإظهار أدوات القراءة." },
+    { id: "hold", gesture: "hold", text: "اضغط مطوّلًا على كلمة لترى قائمة الآية والكلمة: التفسير والمعنى والقراءات وغيرها." },
+    { id: "gharib", gesture: "tap", gold: true, text: "الكلمات الذهبية لها معنى: المسها لتراه." },
+    { id: "stop", gesture: "tap", ring: true, text: "المس رقم الآية لتضع عندها علامة التوقف، وتجدها في «الانتقال إلى»." },
+    { id: "eye", gesture: "tap", eye: true, text: "العين بجانب رقم الصفحة تخفي الآيات للتسميع، والمس الآية لتكشفها." }
+  ];
+  var HAND = '<svg class="hn-hand" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0V14c0 3.3-2.2 6-5.5 6h-.7c-1.8 0-3.4-.9-4.3-2.4L4.6 14a1.5 1.5 0 0 1 2.5-1.6L9 14"/></svg>';
+  var el3 = null;
+  var waiting = false;
+  var seen = () => {
+    const v = storageGet(KEY8, "");
+    return v === "all" ? HINTS.map((h) => h.id) : v.split(",").filter(Boolean);
+  };
+  var next = () => {
+    const s = seen();
+    return HINTS.find((h) => !s.includes(h.id)) || null;
+  };
+  var busy = () => document.querySelector(".backdrop, .reader-menu:not([hidden])") || document.documentElement.dataset.recite === "on" || document.documentElement.classList.contains("auto-reading");
+  function dismiss(h) {
+    storageSet(KEY8, [.../* @__PURE__ */ new Set([...seen(), h.id])].join(","));
+    el3?.classList.remove("in");
+    const gone = el3;
+    el3 = null;
+    setTimeout(() => gone?.remove(), 250);
+    waiting = true;
+  }
+  function show() {
+    const h = next();
+    if (!h || el3) return;
+    if (busy()) {
+      setTimeout(show, 3e3);
+      return;
+    }
+    el3 = document.createElement("div");
+    el3.className = "hint-card";
+    el3.setAttribute("role", "status");
+    const left = HINTS.length - seen().length;
+    el3.innerHTML = `<div class="hn-art${h.gesture === "hold" ? " hold" : ""}${h.gold ? " gold" : ""}${h.ring ? " ring" : ""}${h.eye ? " eye" : ""}"><i class="hn-dot"></i>${HAND}</div>
+    <p></p><button type="button" class="hn-ok">حسنًا</button>${left > 1 ? `<small class="hn-left" aria-hidden="true">${"•".repeat(left - 1)}</small>` : ""}`;
+    el3.querySelector("p").textContent = h.text;
+    el3.querySelector(".hn-ok").onclick = () => dismiss(h);
+    document.body.appendChild(el3);
+    requestAnimationFrame(() => el3?.classList.add("in"));
+  }
+  function initHints() {
+    if (!next()) return;
+    setTimeout(show, 1400);
+    document.addEventListener("zad:page-changed", () => {
+      if (waiting) {
+        waiting = false;
+        setTimeout(show, 900);
+      }
+    });
   }
 
   // src/reader/offline.mjs
@@ -9851,6 +9928,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   initRecite();
   initAutoRead();
   initMemorize();
+  initHints();
   initReadingTools();
   initLibrary();
   initPlayerUi();

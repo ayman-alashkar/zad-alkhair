@@ -13,6 +13,7 @@
 import { getVersePage, showToast } from "./mushaf.mjs";
 import { maxAyah } from "./audio-sources.mjs";
 import { playback, playbackHooks } from "./player-state.mjs";
+import { openReciterSheet } from "./player-ui.mjs";
 import { verseParts } from "./quran-structure.mjs";
 import { audio } from "./reader-dom.mjs";
 import { reading } from "./reader-state.mjs";
@@ -99,16 +100,25 @@ export function openMemorize() {
   const stepper = k => `<div class="mz-row"><span>${{ group: "تكرار نطاق الآيات", each: "تكرار الآية الواحدة", silence: "السكتة بقدر الآية" }[k]}</span>
     <div class="mz-step" data-k="${k}"><button type="button" data-d="1" aria-label="زيادة">+</button><b></b><button type="button" data-d="-1" aria-label="إنقاص">−</button></div></div>`;
   const b = sheet("جلسة التحفيظ", `<div class="settings mz">
-    <div class="field"><label>القارئ</label><select id="mzQari">${list.map(r => `<option value="${escapeHtml(r.id)}" ${r === r0 ? "selected" : ""}>${escapeHtml(r.name)}</option>`).join("")}</select></div>
+    <div class="field"><label>القارئ</label><button type="button" class="mz-qari" id="mzQari"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
     <div class="field"><label>السورة</label><select id="mzSurah">${playerSurahOptions(range.s)}</select></div>
     <div class="grid2"><div class="field"><label>من الآية</label><select id="mzFrom"></select></div><div class="field"><label>إلى الآية</label><select id="mzTo"></select></div></div>
-    <div class="mz-head"><h4>التكرار</h4><button type="button" class="mz-help-btn">ما هذه؟</button></div>
+    <div class="mz-head"><h4>التكرار</h4><button type="button" class="mz-help-btn" aria-label="شرح أنواع التكرار">؟</button></div>
     ${stepper("group")}${stepper("each")}${stepper("silence")}
     <div class="mz-row mz-test"><span>اختبار بعد الجلسة<small>تُخفى آيات الجلسة حين تنتهي لتسمّعها</small></span><button type="button" class="iconbtn rm-sw" id="mzTest" aria-label="اختبار بعد الجلسة" aria-pressed="false"></button></div>
     <button type="button" class="apply" id="mzStart">ابدأ جلسة التحفيظ</button>
   </div>`);
   b.classList.add("player-backdrop");
   const $ = s => b.querySelector(s);
+  /* القارئ من نافذة القرّاء نفسها في المشغّل؛ من يقرأ السورة كاملة دون توقيت للآيات معطّل هنا. */
+  let reciter = r0;
+  const showQari = () => { $("#mzQari span").textContent = reciter.name; };
+  showQari();
+  $("#mzQari").onclick = () => openReciterSheet({
+    current: reciter.id,
+    blocked: r => isSurahOnly(r) ? "لا يصلح للتحفيظ: السورة كاملة دون توقيت للآيات" : null,
+    onPick: id => { reciter = list.find(r => r.id === id) || reciter; showQari(); },
+  });
   const fill = (s, from, to) => {
     $("#mzFrom").innerHTML = audioAyahOptions(s, from);
     $("#mzTo").innerHTML = opts(maxAyah(s), Math.min(to, maxAyah(s)));
@@ -134,7 +144,6 @@ export function openMemorize() {
   $("#mzStart").onclick = async () => {
     const s = Number($("#mzSurah").value) || 1, start = audioStartSelection(s, $("#mzFrom").value), to = Number($("#mzTo").value);
     if (to < start.ayah) { showToast("اختر نهاية بعد البداية"); return; }
-    const reciter = list.find(r => r.id === $("#mzQari").value) || list[0];
     storageJsonSet(KEY, { reciter: reciter.id, group: val.group, each: val.each, silence: val.silence, test: val.test });
     b.remove();
     const p = await getVersePage(`${s}:${start.ayah}`).catch(() => null);

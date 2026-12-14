@@ -47,7 +47,7 @@ export function reportHint() {
   const d = document.createElement("div");
   d.className = "zc-hint zc-rephint";
   d.setAttribute("role", "status");
-  d.innerHTML = `<span>للإبلاغ عن خطأ، اضغط العلامة</span>${icon("warn", 15)}<span>بجانب النص الذي فيه الخطأ</span>`;
+  d.innerHTML = `<span>للإبلاغ عن خطأ، اضغط</span>${icon("warn", 15)}<span>بجانب النص الخطأ</span>`;
   return d;
 }
 
