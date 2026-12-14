@@ -22,7 +22,7 @@ import { GHARIB_SOURCE, gharibAt, gharibOfPage } from "./gharib.mjs";
 import { tafsirAyahRecord, tafsirFadlForSurah } from "./tafsir.mjs";
 import { cleanSimpleQuranText, uthmaniLoad, uthmaniVerse, uthmaniVerseNow } from "./uthmani.mjs";
 import { ar, escapeHtml } from "./util.mjs";
-import { openCard, reportTarget } from "./card/index.mjs";
+import { openCard, reportTarget, reportToggle } from "./card/index.mjs";
 
 function clearVerseContext(){
   const context=document.getElementById("readerContext");if(!context)return;
@@ -489,11 +489,17 @@ function openGharibPop(g,word,page){
 }
 async function openGharibSheet(page){
   const items=await gharibOfPage(page);
+  /* كل معنى قابل للإبلاغ (card/report.mjs) كما في البطاقة: زر «الإبلاغ عن خطأ» بجانب المصدر يُظهر علامة
+     بجانب كل معنى، والبلاغ يحمل الصفحة والآية وأول كلمة في العبارة. */
   const rows=items.map(it=>{
     const v=verseParts(it.ayah);
-    return `<div class="gh-row"><i aria-label="الآية ${ar(v.a)}">${ar(v.a)}</i><p><b>${escapeHtml(it.text)}</b><span class="gh-sep">:</span>${escapeHtml(it.meaning)}</p></div>`;
+    return `<div class="gh-row" data-report="${escapeHtml(`غريب الصفحة ${page}، الآية ${it.ayah}: ${it.text}`)}" data-ayah="${escapeHtml(it.ayah)}" data-gi="${it.from}"><i aria-label="الآية ${ar(v.a)}">${ar(v.a)}</i><p><b>${escapeHtml(it.text)}</b><span class="gh-sep">:</span>${escapeHtml(it.meaning)}</p></div>`;
   }).join("")||'<p class="gh-none">لا غريب في هذه الصفحة</p>';
-  sheet(`معاني الصفحة ${ar(page)}`,`<div class="gh-list">${rows}</div><div class="source zc-source"><div class="source-line"><span>المصدر: ${escapeHtml(GHARIB_SOURCE)}</span></div></div>`);
+  const b=sheet(`معاني الصفحة ${ar(page)}`,`<div class="gh-list">${rows}</div><div class="source zc-source"><div class="source-line"><span>المصدر: ${escapeHtml(GHARIB_SOURCE)}</span></div></div>`);
+  if(items.length)b.querySelector(".zc-source").appendChild(reportToggle(b.querySelector(".gh-list"),{id:"gharib"},row=>{
+    const v=verseParts(row.dataset.ayah);
+    return {page,gi:Number(row.dataset.gi),surah:v.s,ayah:v.a,riwaya:"hafs"};
+  }));
 }
 
 /* ---------- floating ayah menu ---------- */

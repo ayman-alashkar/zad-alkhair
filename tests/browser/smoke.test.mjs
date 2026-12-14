@@ -1839,6 +1839,22 @@ test("gharib words show their meaning, and tapping an ayah number sets the stop 
   const sheet = page.locator(".backdrop .gh-list");
   await sheet.waitFor();
   assert.ok(await sheet.locator(".gh-row").count() >= 5, "the page's gharib list");
+  /* الإبلاغ عن معنى: الزر بجانب المصدر يُظهر علامة لكل معنى، والبلاغ يحمل الصفحة والآية والعبارة. */
+  const reports = [];
+  await page.route("**/rest/v1/rpc/submit_content_report", async route => { reports.push(route.request().postDataJSON()); await route.fulfill({ json: 7 }); });
+  await page.route("**/functions/v1/report-notify", route => route.fulfill({ json: {} }));
+  await page.locator('.backdrop .zc-source [aria-label="الإبلاغ عن خطأ"]').click();
+  assert.equal(await page.locator(".backdrop .gh-row .zc-rep").count(), await page.locator(".backdrop .gh-row").count(), "a report mark beside every meaning");
+  await page.locator(".backdrop .gh-row .zc-rep").first().click();
+  await page.locator(".backdrop .zc-repform textarea").fill("المعنى ناقص");
+  await page.locator(".backdrop .zc-repform button").click();
+  await page.locator(".backdrop .zc-repdone", { hasText: "وصل البلاغ" }).waitFor();
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].p_section, "gharib");
+  assert.equal(reports[0].p_page, 3);
+  assert.equal(reports[0].p_riwaya, "hafs");
+  assert.equal(reports[0].p_note, "المعنى ناقص");
+  assert.match(reports[0].p_location, /^غريب الصفحة 3، الآية 2:7: /);
   await page.locator(".backdrop .close-sheet").click();
   /* التلوينان لا يجتمعان: التجويد يطفئ الغريب، وتشغيل الغريب يطفئ التجويد ويعيده. */
   await page.evaluate(() => document.getElementById("tajweedBtn").click());

@@ -6,6 +6,7 @@ import "./sections/ayah.mjs";
 import "./sections/page.mjs";
 import "./sections/count.mjs";
 export { openCard, closeCard, reportTarget } from "./card.mjs";
+export { reportToggle } from "./report.mjs";
 import { mutashabihatFor, wordLayers } from "./data.mjs";
 /** نص الكلمة بالرسم العثماني (لنافذة التعليق). */
 export const wordText = async (page, gi) => (await wordLayers(page, gi))?.text || "";

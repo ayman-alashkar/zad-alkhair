@@ -4,6 +4,7 @@
    submit_content_report في القاعدة (تحدّ عدد البلاغات من الجهاز)، ثم report-notify
    التي ترسله إلى المشرف في تيليغرام. إن فشل الإرسال يُحفظ في المتصفح ويُعاد لاحقًا. */
 import { icon } from "./card.mjs";
+import { injectStyles } from "./style.mjs";
 import { SUPABASE_URL, SUPABASE_KEY } from "../../home/config.mjs";
 import { zuDeviceId } from "../../shared/usage.mjs";
 
@@ -69,5 +70,26 @@ export function reportButton(ctx, section, target) {
     target.appendChild(form);
     form.querySelector("textarea").focus();
   };
+  return b;
+}
+
+/** زر «الإبلاغ عن خطأ» لقائمة خارج البطاقة (مثل «معاني الصفحة»): يشغّل وضع الإبلاغ فتظهر العلامة بجانب كل
+    عنصر يحمل data-report داخل root، كما في البطاقة. ctxOf(عنصر) يعطي موضعه: {page, gi, surah, ayah, riwaya}. */
+export function reportToggle(root, section, ctxOf) {
+  injectStyles();
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "zc-act";
+  b.innerHTML = icon("warn", 19);
+  let on = false;
+  const label = () => { const t = on ? "إنهاء الإبلاغ" : "الإبلاغ عن خطأ"; b.title = t; b.setAttribute("aria-label", t); b.classList.toggle("on", on); };
+  b.onclick = () => {
+    on = !on; label();
+    for (const t of root.querySelectorAll("[data-report]")) {
+      t.querySelectorAll(".zc-rep,.zc-repform,.zc-repdone").forEach(x => x.remove());
+      if (on) t.appendChild(reportButton(ctxOf(t), section, t));
+    }
+  };
+  label();
   return b;
 }

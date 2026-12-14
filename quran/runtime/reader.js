@@ -1434,6 +1434,30 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
     };
     return b;
   }
+  function reportToggle(root, section, ctxOf) {
+    injectStyles();
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "zc-act";
+    b.innerHTML = icon("warn", 19);
+    let on = false;
+    const label2 = () => {
+      const t = on ? "إنهاء الإبلاغ" : "الإبلاغ عن خطأ";
+      b.title = t;
+      b.setAttribute("aria-label", t);
+      b.classList.toggle("on", on);
+    };
+    b.onclick = () => {
+      on = !on;
+      label2();
+      for (const t of root.querySelectorAll("[data-report]")) {
+        t.querySelectorAll(".zc-rep,.zc-repform,.zc-repdone").forEach((x) => x.remove());
+        if (on) t.appendChild(reportButton(ctxOf(t), section, t));
+      }
+    };
+    label2();
+    return b;
+  }
 
   // src/reader/card/card.mjs
   var LEVELS = [
@@ -6296,9 +6320,13 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const items = await gharibOfPage(page);
     const rows = items.map((it) => {
       const v = verseParts(it.ayah);
-      return `<div class="gh-row"><i aria-label="الآية ${ar(v.a)}">${ar(v.a)}</i><p><b>${escapeHtml(it.text)}</b><span class="gh-sep">:</span>${escapeHtml(it.meaning)}</p></div>`;
+      return `<div class="gh-row" data-report="${escapeHtml(`غريب الصفحة ${page}، الآية ${it.ayah}: ${it.text}`)}" data-ayah="${escapeHtml(it.ayah)}" data-gi="${it.from}"><i aria-label="الآية ${ar(v.a)}">${ar(v.a)}</i><p><b>${escapeHtml(it.text)}</b><span class="gh-sep">:</span>${escapeHtml(it.meaning)}</p></div>`;
     }).join("") || '<p class="gh-none">لا غريب في هذه الصفحة</p>';
-    sheet(`معاني الصفحة ${ar(page)}`, `<div class="gh-list">${rows}</div><div class="source zc-source"><div class="source-line"><span>المصدر: ${escapeHtml(GHARIB_SOURCE)}</span></div></div>`);
+    const b = sheet(`معاني الصفحة ${ar(page)}`, `<div class="gh-list">${rows}</div><div class="source zc-source"><div class="source-line"><span>المصدر: ${escapeHtml(GHARIB_SOURCE)}</span></div></div>`);
+    if (items.length) b.querySelector(".zc-source").appendChild(reportToggle(b.querySelector(".gh-list"), { id: "gharib" }, (row) => {
+      const v = verseParts(row.dataset.ayah);
+      return { page, gi: Number(row.dataset.gi), surah: v.s, ayah: v.a, riwaya: "hafs" };
+    }));
   }
   function placeMenu(anchor) {
     const r = anchor.getBoundingClientRect();
