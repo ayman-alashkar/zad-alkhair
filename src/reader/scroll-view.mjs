@@ -88,8 +88,9 @@ function apply(on, { keepPage = true } = {}) {
   if (keepPage) hooks.reposition?.(p);
 }
 
-export function setScrollView(on) {
-  storageSet(KEY, on ? "scroll" : "pages");
+/** يشغّل العرض أو يطفئه. remember=false لتشغيل مؤقت لا يغيّر اختيار القارئ المحفوظ (القراءة التلقائية). */
+export function setScrollView(on, { remember = true } = {}) {
+  if (remember) storageSet(KEY, on ? "scroll" : "pages");
   apply(on);
 }
 

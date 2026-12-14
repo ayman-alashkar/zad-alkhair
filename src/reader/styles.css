@@ -3064,19 +3064,30 @@ html[data-view="scroll"] .track{width:100%!important;height:100%;flex-direction:
 html[data-view="scroll"] .track::-webkit-scrollbar{display:none}
 html[data-view="scroll"] .page{flex:0 0 auto;width:100%;height:var(--vpage-h,100%);box-shadow:inset 0 -1px 0 var(--reader-line)}
 
-/* القراءة التلقائية (auto-read.mjs): صفّها في القائمة يظهر في العرض الشاقولي فقط، وشريطها عند حافة الشاشة السفلى
-   (الصفحات تمرّ تحته، فأقل ما يغطيه أن يكون في الأسفل حيث انتهت القراءة). */
-html:not([data-view="scroll"]) #autoReadBtn{display:none}
-.auto-read-bar{position:fixed;z-index:36;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);
-  display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;direction:rtl;
-  background:var(--reader-surface);border:1px solid var(--reader-line);box-shadow:0 8px 24px var(--reader-shadow);
-  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+/* القراءة التلقائية (auto-read.mjs). أثناء الانزلاق: زر إيقاف صغير في زاوية الشاشة فقط. عند الإيقاف يمتد منه
+   شريط: أسرع، الدقائق للجزء، أبطأ، إنهاء. وكسر البكسل من الموضع إزاحةٌ على الصفحات المرسومة (--ar-shift). */
+html.auto-reading .track .page[data-loaded="1"]{transform:translateY(var(--ar-shift,0px));will-change:transform}
+.auto-read-bar{position:fixed;z-index:36;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));direction:rtl;
+  display:flex;align-items:center;gap:6px}
 .auto-read-bar[hidden]{display:none}
-.auto-read-bar button{width:38px;height:38px;border-radius:50%;border:0;background:none;color:var(--reader-ink);cursor:pointer;display:grid;place-items:center}
-.auto-read-bar button:disabled{opacity:.3;cursor:default}
-.auto-read-bar svg{width:19px;height:19px}
-.auto-read-bar .ar-main{background:var(--reader-gold);color:var(--paper,#FFFBF2);margin-inline:4px}
-.auto-read-bar .ar-play,.auto-read-bar.paused .ar-pause{display:none}
-.auto-read-bar.paused .ar-play{display:block}
-.ar-speed{min-width:64px;text-align:center;font:500 12px Alexandria,system-ui,sans-serif;color:var(--reader-muted);white-space:nowrap}
+.auto-read-bar button{border:0;cursor:pointer;display:grid;place-items:center;padding:0}
+.ar-main{width:46px;height:46px;border-radius:50%;flex:none;background:var(--reader-gold);color:var(--paper,#FFFBF2);
+  box-shadow:0 6px 18px var(--reader-shadow);transition:transform .2s}
+.ar-main:active{transform:scale(.94)}
+.ar-main svg{width:20px;height:20px}
+.auto-read-bar[data-state="running"] .ar-main{width:40px;height:40px;opacity:.82}
+.auto-read-bar[data-state="running"] .ar-main svg{width:17px;height:17px}
+.ar-play,.auto-read-bar[data-state="paused"] .ar-pause{display:none}
+.auto-read-bar[data-state="paused"] .ar-play{display:block}
+.ar-panel{display:flex;align-items:center;gap:2px;height:46px;padding:0 4px;border-radius:999px;overflow:hidden;
+  background:var(--reader-surface);border:1px solid var(--reader-line);box-shadow:0 6px 18px var(--reader-shadow);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  transition:max-width .3s cubic-bezier(.2,.8,.2,1),opacity .2s;max-width:320px}
+.auto-read-bar[data-state="running"] .ar-panel{max-width:0;opacity:0;padding:0;border-width:0;pointer-events:none;visibility:hidden;
+  transition:max-width .3s cubic-bezier(.2,.8,.2,1),opacity .2s,visibility 0s .3s}
+.ar-panel button{width:36px;height:36px;border-radius:50%;background:none;color:var(--reader-ink)}
+.ar-panel button:disabled{opacity:.3;cursor:default}
+.ar-panel svg{width:18px;height:18px}
+.ar-panel .ar-close{color:var(--reader-muted);margin-inline-start:2px;border-inline-start:1px solid var(--reader-line);border-radius:0;width:40px}
+.ar-speed{padding:0 4px;text-align:center;font:500 12px Alexandria,system-ui,sans-serif;color:var(--reader-muted);white-space:nowrap}
 .ar-speed b{font:700 15px Alexandria,system-ui,sans-serif;color:var(--reader-gold)}

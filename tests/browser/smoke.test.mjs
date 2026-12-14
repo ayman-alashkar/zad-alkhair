@@ -1942,17 +1942,15 @@ test("the vertical view scrolls through pages, follows the reading position, and
   }
 });
 
-/* القراءة التلقائية: صفّها في القائمة يظهر في العرض الشاقولي فقط، ولا تبدأ قبل تنزيل المصحف (تعرض «تنزيل»).
-   حين تبدأ تنزلق الصفحات ويتغير موضع القراءة، ولمس الصفحة يوقفها، والسرعة تُحفظ، والإغلاق ينهيها. */
-test("auto reading scrolls the vertical view once the mushaf is downloaded, pauses on touch and remembers its speed", async () => {
+/* القراءة التلقائية: خيار مستقل في القائمة. لا تبدأ قبل تنزيل المصحف (تعرض «تنزيل»). حين تبدأ تشغّل العرض
+   الشاقولي دون أن تغيّر اختيار القارئ، وتنزلق الصفحات، ولا يظهر إلا زر الإيقاف. الإيقاف (أو لمس الصفحة) يفتح
+   السرعة بالدقائق للجزء، وتُحفظ. والإنهاء يعيد التقليب عند الصفحة نفسها. */
+test("auto reading is its own option: it turns on the vertical view, scrolls, pauses into its speed panel and ends back in paged view", async () => {
   const { page, errors, context } = await readerPage();
   try {
     await page.goto(BASE + "/quran-read/?page=9");
     await page.locator('.page[data-page="9"] .word.end').first().waitFor();
     await page.evaluate(() => document.getElementById("readerMenuBtn").click());
-    assert.equal(await page.locator("#autoReadBtn").isVisible(), false, "only in the vertical view");
-    await page.locator('#readerMenu [data-rm-for="viewBtn"]').click();
-    assert.equal(await page.locator("#autoReadBtn").isVisible(), true);
     await page.locator("#autoReadBtn").click();
     await page.locator("#toast", { hasText: "المصحف المنزّل" }).waitFor();
     assert.equal(await page.locator("#autoReadBar").isVisible(), false, "not before the mushaf is downloaded");
@@ -1962,23 +1960,29 @@ test("auto reading scrolls the vertical view once the mushaf is downloaded, paus
     await page.locator('.page[data-page="9"] .word.end').first().waitFor();
     await page.evaluate(() => document.getElementById("readerMenuBtn").click());
     await page.locator("#autoReadBtn").click();
-    await page.locator("#autoReadBar").waitFor();
-    for (let i = 0; i < 4; i++) await page.locator('#autoReadBar [data-ar="faster"]').click();
-    assert.equal(await page.evaluate(() => localStorage.getItem("zad:auto-read-speed")), "8");
-    assert.equal(await page.locator('#autoReadBar [data-ar="faster"]').isDisabled(), true, "the fastest step");
+    await page.locator("#autoReadBar .ar-main").waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.view), "scroll", "it turns on the vertical view");
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:view")), null, "without changing the saved choice");
+    await page.locator("#autoReadBar .ar-panel").waitFor({ state: "hidden" });   // أثناء الانزلاق زر الإيقاف وحده
     const top = await page.evaluate(() => document.getElementById("track").scrollTop);
-    await page.waitForFunction(t => document.getElementById("track").scrollTop > t + 20, top);
+    await page.waitForFunction(t => document.getElementById("track").scrollTop > t + 3, top);
     await page.locator("#autoReadBar .ar-main").click();
-    assert.equal(await page.locator("#autoReadBar.paused").count(), 1, "paused");
+    await page.locator("#autoReadBar .ar-panel").waitFor();
+    assert.match(await page.locator("#autoReadBar .ar-speed").textContent(), /٢٠\s*دقيقة للجزء/);
     const held = await page.evaluate(() => document.getElementById("track").scrollTop);
     await page.waitForTimeout(400);
     assert.equal(await page.evaluate(() => document.getElementById("track").scrollTop), held, "a pause holds the page");
+    await page.locator('#autoReadBar [data-ar="faster"]').click();
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:auto-read-minutes")), "18");
     await page.locator("#autoReadBar .ar-main").click();
-    await page.waitForFunction(t => document.getElementById("track").scrollTop > t + 5, held);
+    await page.waitForFunction(t => document.getElementById("track").scrollTop > t + 2, held);
     await page.mouse.move(200, 400); await page.mouse.down(); await page.mouse.up();
-    assert.equal(await page.locator("#autoReadBar.paused").count(), 1, "touching the page pauses it");
+    await page.locator("#autoReadBar .ar-panel").waitFor();
+    const at = await page.evaluate(() => JSON.parse(localStorage.getItem("zad:qcf4:last-position")).page);
     await page.locator('#autoReadBar [data-ar="close"]').click();
     assert.equal(await page.locator("#autoReadBar").isVisible(), false);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.view), "pages", "ending returns to paged view");
+    await page.waitForFunction(p => Math.abs(document.querySelector(`.page[data-page="${p}"]`).getBoundingClientRect().left) <= 1, at);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

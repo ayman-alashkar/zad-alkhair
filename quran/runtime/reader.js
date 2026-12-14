@@ -5703,8 +5703,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     refit();
     if (keepPage) hooks.reposition?.(p);
   }
-  function setScrollView(on) {
-    storageSet(KEY5, on ? "scroll" : "pages");
+  function setScrollView(on, { remember = true } = {}) {
+    if (remember) storageSet(KEY5, on ? "scroll" : "pages");
     apply(on);
   }
   function initScrollView(h) {
@@ -8816,43 +8816,52 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
 
   // src/reader/auto-read.mjs
-  var SECONDS_PER_PAGE = [240, 180, 140, 110, 90, 70, 55, 42, 30];
-  var SPEED_KEY = "zad:auto-read-speed";
+  var MINUTES = [6, 8, 10, 12, 15, 18, 20, 25, 30, 35, 40, 50, 60];
+  var PAGES_PER_JUZ = 20;
+  var MINUTES_KEY = "zad:auto-read-minutes";
   var ar2 = (n) => n.toLocaleString("ar-EG");
-  var run2 = { on: false, paused: false, level: 4, last: 0, carry: 0, raf: 0, lock: null };
+  var run2 = { on: false, paused: false, minutes: 20, pos: 0, last: 0, raf: 0, lock: null, switched: false, ahead: 0 };
   var isHafs2 = () => (document.documentElement.dataset.riwaya || "hafs") === "hafs";
-  function bar() {
-    return document.getElementById("autoReadBar");
-  }
+  var bar = () => document.getElementById("autoReadBar");
   function render3() {
     const b = bar();
     if (!b) return;
     b.hidden = !run2.on;
-    b.classList.toggle("paused", run2.paused);
-    b.querySelector(".ar-speed b").textContent = ar2(run2.level + 1);
-    b.querySelector('[data-ar="slower"]').disabled = run2.level <= 0;
-    b.querySelector('[data-ar="faster"]').disabled = run2.level >= SECONDS_PER_PAGE.length - 1;
-    b.querySelector('[data-ar="pause"]').setAttribute("aria-label", run2.paused ? "متابعة" : "إيقاف مؤقت");
-    document.documentElement.classList.toggle("auto-reading", run2.on && !run2.paused);
+    b.dataset.state = run2.paused ? "paused" : "running";
+    b.querySelector(".ar-speed b").textContent = ar2(run2.minutes);
+    b.querySelector('[data-ar="faster"]').disabled = run2.minutes <= MINUTES[0];
+    b.querySelector('[data-ar="slower"]').disabled = run2.minutes >= MINUTES[MINUTES.length - 1];
+    b.querySelector('[data-ar="toggle"]').setAttribute("aria-label", run2.paused ? "متابعة القراءة التلقائية" : "إيقاف القراءة التلقائية");
+    document.documentElement.classList.toggle("auto-reading", run2.on);
+  }
+  function setShift(px) {
+    track.style.setProperty("--ar-shift", px ? `${-px}px` : "0px");
+  }
+  function renderAhead() {
+    const p = reading.currentPage;
+    if (p === run2.ahead) return;
+    run2.ahead = p;
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
+    for (const n of [p + 1, p + 2]) if (n <= TOTAL_PAGES) idle(() => ensurePage(n).catch(() => {
+    }));
   }
   function step2(now) {
-    if (!run2.on) return;
-    if (!run2.paused && run2.last) {
-      const page = track.querySelector(".page")?.offsetHeight || innerHeight;
-      run2.carry += (now - run2.last) * page / (SECONDS_PER_PAGE[run2.level] * 1e3);
-      const px = Math.floor(run2.carry);
-      if (px >= 1) {
-        run2.carry -= px;
-        const before = track.scrollTop;
-        track.scrollTop = before + px;
-        if (track.scrollTop === before) {
-          stopAutoRead();
-          showToast("انتهت القراءة التلقائية عند آخر المصحف");
-          return;
-        }
+    if (!run2.on || run2.paused) return;
+    const page = track.querySelector(".page")?.offsetHeight || innerHeight;
+    if (Math.abs(track.scrollTop - Math.floor(run2.pos)) > 2) run2.pos = track.scrollTop;
+    if (run2.last) run2.pos += (now - run2.last) * page * PAGES_PER_JUZ / (run2.minutes * 6e4);
+    run2.last = now;
+    const whole = Math.floor(run2.pos);
+    if (track.scrollTop !== whole) {
+      track.scrollTop = whole;
+      if (track.scrollTop < whole) {
+        stopAutoRead();
+        showToast("انتهت القراءة التلقائية عند آخر المصحف");
+        return;
       }
     }
-    run2.last = now;
+    setShift(run2.pos - whole);
+    renderAhead();
     run2.raf = requestAnimationFrame(step2);
   }
   async function keepAwake(on) {
@@ -8871,18 +8880,17 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     }
   }
   function setPaused(p) {
-    if (!run2.on) return;
+    if (!run2.on || run2.paused === p) return;
     run2.paused = p;
+    cancelAnimationFrame(run2.raf);
+    setShift(0);
+    run2.pos = track.scrollTop;
     run2.last = 0;
-    run2.carry = 0;
+    if (!p) run2.raf = requestAnimationFrame(step2);
     keepAwake(!p);
     render3();
   }
   function startAutoRead() {
-    if (!isScrollView()) {
-      showToast("القراءة التلقائية في العرض الشاقولي");
-      return false;
-    }
     if (!isHafs2()) {
       showToast("القراءة التلقائية لرواية حفص فقط");
       return false;
@@ -8891,38 +8899,40 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       showToast("القراءة التلقائية تعمل في المصحف المنزّل", { action: "تنزيل", run: openDownloads });
       return false;
     }
+    run2.switched = !isScrollView();
+    if (run2.switched) setScrollView(true, { remember: false });
+    const saved = Number(storageGet(MINUTES_KEY, "20"));
+    run2.minutes = MINUTES.includes(saved) ? saved : 20;
     run2.on = true;
-    run2.paused = false;
-    run2.last = 0;
-    run2.carry = 0;
-    run2.level = Math.max(0, Math.min(SECONDS_PER_PAGE.length - 1, Number(storageGet(SPEED_KEY, "4")) || 0));
+    run2.paused = true;
+    run2.ahead = 0;
     hideTools();
-    keepAwake(true);
     render3();
-    cancelAnimationFrame(run2.raf);
-    run2.raf = requestAnimationFrame(step2);
+    setPaused(false);
     return true;
   }
   function stopAutoRead() {
     if (!run2.on) return;
     run2.on = false;
-    run2.paused = false;
     cancelAnimationFrame(run2.raf);
+    setShift(0);
     keepAwake(false);
     render3();
+    if (run2.switched && isScrollView()) setScrollView(false, { remember: false });
+    run2.switched = false;
   }
-  function setLevel(d) {
-    run2.level = Math.max(0, Math.min(SECONDS_PER_PAGE.length - 1, run2.level + d));
-    storageSet(SPEED_KEY, String(run2.level));
+  function changeSpeed(faster) {
+    const i = MINUTES.indexOf(run2.minutes) + (faster ? -1 : 1);
+    run2.minutes = MINUTES[Math.max(0, Math.min(MINUTES.length - 1, i))];
+    storageSet(MINUTES_KEY, String(run2.minutes));
     render3();
   }
   function initAutoRead() {
-    const b = bar();
-    b?.addEventListener("click", (e) => {
+    bar()?.addEventListener("click", (e) => {
       const a = e.target.closest("[data-ar]")?.dataset.ar;
-      if (a === "slower") setLevel(-1);
-      else if (a === "faster") setLevel(1);
-      else if (a === "pause") setPaused(!run2.paused);
+      if (a === "faster") changeSpeed(true);
+      else if (a === "slower") changeSpeed(false);
+      else if (a === "toggle") setPaused(!run2.paused);
       else if (a === "close") stopAutoRead();
     });
     document.getElementById("autoReadBtn")?.addEventListener("click", startAutoRead);
@@ -8930,7 +8940,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       if (run2.on && !run2.paused) setPaused(true);
     }, { passive: true });
     new MutationObserver(() => {
-      if (run2.on && (!isScrollView() || !isHafs2())) stopAutoRead();
+      if (run2.on && (!isScrollView() || !isHafs2())) {
+        run2.switched = false;
+        stopAutoRead();
+      }
     }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-view", "data-riwaya"] });
     document.addEventListener("visibilitychange", () => {
       if (run2.on && !run2.paused) keepAwake(true);
