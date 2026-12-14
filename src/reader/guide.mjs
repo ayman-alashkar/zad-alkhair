@@ -19,8 +19,8 @@ import { setStopMark, stopMark } from "./stop-mark.mjs";
 import { storageGet, storageSet } from "./storage.mjs";
 import { ar } from "./util.mjs";
 
-/* v2: يظهر مرة أخرى للجميع بعد إصلاح بقائه على صفحته (#262). */
-const DONE = "zad:guide-v2", RESTORE = "zad:guide-restore";
+/* v3: يظهر مرة أخرى للجميع بعد إصلاح بقائه على صفحته (#262) وعودته إلى سورة المستخدم (#263). */
+const DONE = "zad:guide-v3", RESTORE = "zad:guide-restore";
 const PAGE = 3;
 const P = () => document.querySelector(`.page[data-page="${PAGE}"]`);
 const closeAll = () => { closeGharibPop(); closeMenu(); document.querySelector(".ps-sheet")?._close?.(); clearVerseSelection(); };
@@ -67,6 +67,8 @@ function layout() {
   /* الصفحة ثابتة: إن انتقل شيء إلى غيرها (انتقال متأخر عند فتح رابط، أو تمرير)، يعود الدليل إليها،
      إلا ومسطرة الصفحات مفتوحة للمشاهدة. */
   if (reading.currentPage !== PAGE && !document.querySelector(".ps-sheet") && !g.returning) {
+    /* هذه الصفحة هي التي أرادها القارئ (فتح سورة أو رابطًا والدليل قائم): إليها يعود بعد الدليل. */
+    g.saved.page = reading.currentPage;
     g.returning = true;
     go(PAGE).finally(() => { if (g) { g.returning = false; requestAnimationFrame(layout); } });
     return;
@@ -198,7 +200,9 @@ export function initGuide() {
   /* يبدأ بعد أن يستقر الإقلاع: أول صفحة ظاهرة ثم لحظة هدوء، فلا يسبقه انتقالٌ متأخر إلى الصفحة المطلوبة. */
   if (storageGet(DONE, "") !== "1") {
     let t = 0;
-    const start = () => { clearTimeout(t); t = setTimeout(() => { document.removeEventListener("zad:page-changed", start); if (!document.querySelector(".backdrop")) openGuide(); }, 1200); };
+    /* لا يبدأ فوق الصفحة الرئيسية أو الفهرس أو صفحة الاستماع: ينتظر أن يكون القارئ نفسه ظاهرًا. */
+    const ready = () => !document.querySelector(".backdrop, .quran-index, .zad-listen");
+    const start = () => { clearTimeout(t); t = setTimeout(() => { if (!ready()) { start(); return; } document.removeEventListener("zad:page-changed", start); openGuide(); }, 1200); };
     document.addEventListener("zad:page-changed", start);
     start();
   }
