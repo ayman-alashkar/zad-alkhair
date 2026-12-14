@@ -52,7 +52,7 @@ async function appPage({ profile = PHONE, rpc = {}, storage = {}, realtime = () 
   await context.routeWebSocket(/\/realtime\/v1\/websocket/, realtime);
   await context.addInitScript(items => {
     for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
-  }, { "zad:guide-v2": "1", ...storage });   // دليل الاستخدام مقروء في الفحوص، إلا فحصه
+  }, { "zad:guide-v3": "1", ...storage });   // دليل الاستخدام مقروء في الفحوص، إلا فحصه
   await context.route(url => !url.href.startsWith(BASE), async route => {
     const m = route.request().url().match(/\/rest\/v1\/rpc\/([a-z_]+)/);
     if (m) {
@@ -85,7 +85,7 @@ const json = body => ({ status: 200, contentType: "application/json", body: JSON
 
 /* القارئ الحقيقي بصفحات المصحف وخطوطه المحلية (data/qcf-v4)، دون صوت أو بيانات خارجية. */
 async function readerPage({ profile = PHONE, theme = "light", guide = false } = {}) {
-  return appPage({ profile, storage: { "zad:qcf4:theme": theme, ...(guide ? { "zad:guide-v2": "" } : {}) } });
+  return appPage({ profile, storage: { "zad:qcf4:theme": theme, ...(guide ? { "zad:guide-v3": "" } : {}) } });
 }
 /* أول آية في السطر الأخير من صفحة، من بيانات الصفحة نفسها. */
 function lastLineVerse(p) {
@@ -2220,7 +2220,7 @@ test("the first-use guide runs on page 3 in Hafs, advances when each gesture is 
     await page.locator(".guide").waitFor({ state: "detached", timeout: 8000 });
     assert.equal(await page.locator(".reader-menu:not([hidden])").count(), 0, "the menu closes with the guide");
     await page.locator('.page[data-page="200"] .dk-end').first().waitFor();
-    assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.riwaya, JSON.parse(localStorage.getItem("zad:stop-mark")).ayah, localStorage.getItem("zad:guide-v2")]), ["warsh", "3:13", "1"]);
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.riwaya, JSON.parse(localStorage.getItem("zad:stop-mark")).ayah, localStorage.getItem("zad:guide-v3")]), ["warsh", "3:13", "1"]);
     /* ومن القائمة متى شاء */
     await page.evaluate(() => document.getElementById("readerMenuBtn").click());
     await page.locator("#guideBtn").click();

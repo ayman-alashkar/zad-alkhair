@@ -9220,7 +9220,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
 
   // src/reader/guide.mjs
-  var DONE = "zad:guide-v2";
+  var DONE = "zad:guide-v3";
   var RESTORE = "zad:guide-restore";
   var PAGE = 3;
   var P = () => document.querySelector(`.page[data-page="${PAGE}"]`);

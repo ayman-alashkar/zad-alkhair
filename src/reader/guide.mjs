@@ -19,8 +19,8 @@ import { setStopMark, stopMark } from "./stop-mark.mjs";
 import { storageGet, storageSet } from "./storage.mjs";
 import { ar } from "./util.mjs";
 
-/* v2: يظهر مرة أخرى للجميع بعد إصلاح بقائه على صفحته (#262). */
-const DONE = "zad:guide-v2", RESTORE = "zad:guide-restore";
+/* v3: يظهر مرة أخرى للجميع بعد إصلاح بقائه على صفحته (#262) وعودته إلى سورة المستخدم (#263). */
+const DONE = "zad:guide-v3", RESTORE = "zad:guide-restore";
 const PAGE = 3;
 const P = () => document.querySelector(`.page[data-page="${PAGE}"]`);
 const closeAll = () => { closeGharibPop(); closeMenu(); document.querySelector(".ps-sheet")?._close?.(); clearVerseSelection(); };
