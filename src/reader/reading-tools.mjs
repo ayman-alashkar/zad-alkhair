@@ -451,8 +451,8 @@ function noteReturnPoint(from,to,jump){
    والفقاعة مفتوحة، اللمسة التالية تغلقها مع الزر ولا تفعل غير ذلك (لا تحدد آية)، إلا لمسة على كلمة غريبة
    أخرى فتفتح معناها مباشرة. وتُغلق كذلك بالانتقال إلى صفحة أخرى. */
 let ghPop=null,ghAll=null,ghPage=0,ghDismiss=null;
-function closeGharibPop(){
-  ghPop?.remove();ghPop=null;
+export function closeGharibPop(){
+  ghPop?.remove();ghPop=null;ghDismiss=null;
   if(ghAll){clearTimeout(ghAll._t);ghAll.classList.remove("show")}
 }
 function showGharibAll(page){
@@ -948,8 +948,9 @@ export function initReadingTools(){
   });
   document.addEventListener?.("pointerdown",e=>{
     if(!ghPop||e.target.closest?.(".gh-pop,.gh-all"))return;
-    ghDismiss={from:ghPop.dataset.from,t:performance.now()};   // تقرؤها اللمسة التي تتبع هذا الضغط
+    const from=ghPop.dataset.from;
     closeGharibPop();
+    ghDismiss={from,t:performance.now()};   // تقرؤها اللمسة التي تتبع هذا الضغط (بعد الإغلاق، الذي يمحو القديمة)
   },{capture:true});
   document.getElementById("prevBtn").onclick=()=>go(reading.currentPage-1);
   document.getElementById("nextBtn").onclick=()=>go(reading.currentPage+1);

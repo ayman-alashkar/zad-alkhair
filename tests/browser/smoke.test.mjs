@@ -52,7 +52,7 @@ async function appPage({ profile = PHONE, rpc = {}, storage = {}, realtime = () 
   await context.routeWebSocket(/\/realtime\/v1\/websocket/, realtime);
   await context.addInitScript(items => {
     for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
-  }, { "zad:hints-seen": "all", ...storage });   // تلميحات أول استعمال مقروءة في الفحوص، إلا فحصها
+  }, { "zad:guide-v1": "1", ...storage });   // دليل الاستخدام مقروء في الفحوص، إلا فحصه
   await context.route(url => !url.href.startsWith(BASE), async route => {
     const m = route.request().url().match(/\/rest\/v1\/rpc\/([a-z_]+)/);
     if (m) {
@@ -82,8 +82,8 @@ function kstate({ me = "me", organizer = false, juz = () => ({ status: "free", o
 const json = body => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
 /* القارئ الحقيقي بصفحات المصحف وخطوطه المحلية (data/qcf-v4)، دون صوت أو بيانات خارجية. */
-async function readerPage({ profile = PHONE, theme = "light", hints = false } = {}) {
-  return appPage({ profile, storage: { "zad:qcf4:theme": theme, ...(hints ? { "zad:hints-seen": "" } : {}) } });
+async function readerPage({ profile = PHONE, theme = "light", guide = false } = {}) {
+  return appPage({ profile, storage: { "zad:qcf4:theme": theme, ...(guide ? { "zad:guide-v1": "" } : {}) } });
 }
 /* أول آية في السطر الأخير من صفحة، من بيانات الصفحة نفسها. */
 function lastLineVerse(p) {
@@ -2164,23 +2164,48 @@ test("a memorization session plays its range with a pause after each ayah, then 
   }
 });
 
-/* تلميحات أول استعمال: واحدة، والتالية بعد تقليب صفحة؛ «حسنًا» يحفظها مقروءة. */
-test("first-use hints show one at a time, the next after a page turn, each only once", async () => {
-  const { page, errors, context } = await readerPage({ hints: true });
+/* دليل الاستخدام: في أول فتح، على الصفحة ٣ برواية حفص، والخطوة تتقدم حين يجرّبها المستخدم. ولا أثر له:
+   تعود الرواية وعلامة التوقف والصفحة كما كانت، ولا يظهر ثانية إلا من «قائمة المصحف». */
+test("the first-use guide runs on page 3 in Hafs, advances when each gesture is tried, and leaves no trace", async () => {
+  const { page, errors, context } = await readerPage({ guide: true });
   try {
-    await page.goto(BASE + "/quran-read/?page=3");
-    await page.locator('.page[data-page="3"] .word.end').first().waitFor();
-    const card = page.locator(".hint-card.in");
+    await page.addInitScript(() => { if (!sessionStorage.getItem("g")) { sessionStorage.setItem("g", "1"); localStorage.setItem("zad:riwaya", "warsh"); localStorage.setItem("zad:stop-mark", JSON.stringify({ page: 51, ayah: "3:13", savedAt: 5 })); } });
+    await page.goto(BASE + "/quran-read/?page=200");
+    const card = page.locator(".gd-card.in"), step = () => card.locator(".gd-count").textContent();
     await card.waitFor();
-    assert.match(await card.textContent(), /المس الآية لتحديدها/);
-    await card.locator(".hn-ok").click();
-    await card.waitFor({ state: "detached" });
-    assert.equal(await page.evaluate(() => localStorage.getItem("zad:hints-seen")), "tap");
-    await page.waitForTimeout(1500);
-    assert.equal(await page.locator(".hint-card").count(), 0, "the next waits for a page turn");
-    await page.evaluate(() => document.getElementById("nextBtn")?.click());
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.riwaya), "hafs");
+    assert.equal(await step(), "١ من ٨");
+    const P = '.page[data-page="3"]';
+    await page.locator(`${P} .word[data-ayah="2:9"]`).first().click();
+    await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٢ من ٨");
+    const w = await page.locator(`${P} .word[data-ayah="2:10"]:not(.end):not(.gharib)`).first().boundingBox();
+    await page.mouse.move(w.x + w.width / 2, w.y + w.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٣ من ٨");
+    assert.equal(await page.locator(".ayah-menu.show").count(), 0, "the menu closes before the next step");
+    await page.locator(`${P} .word.gharib`).first().click();
+    await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٤ من ٨");
+    await page.locator(`${P} .word.end[data-ayah="2:8"]`).click();
+    await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٥ من ٨");
+    /* اللمس خارج العنصر المقصود لا يصل إلى الصفحة */
+    await page.mouse.click(200, 420);
+    assert.equal(await page.locator(".selected").count(), 0);
+    await page.locator(`${P} .rc-eye`).click();
+    await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٦ من ٨");
+    assert.notEqual(await page.evaluate(() => document.documentElement.dataset.recite), "on", "recitation turns off again");
+    await card.locator(".gd-next").click();
+    await page.locator(`${P} .page-no`).click();
+    await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٨ من ٨");
+    assert.equal(await page.locator(".gd-skip").textContent(), "حسنًا");
+    await page.locator(".gd-skip").click();
+    await page.locator(".guide").waitFor({ state: "detached" });
+    await page.locator('.page[data-page="200"] .dk-end').first().waitFor();
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.riwaya, JSON.parse(localStorage.getItem("zad:stop-mark")).ayah, localStorage.getItem("zad:guide-v1")]), ["warsh", "3:13", "1"]);
+    /* ومن القائمة متى شاء */
+    await page.evaluate(() => document.getElementById("readerMenuBtn").click());
+    await page.locator("#guideBtn").click();
     await card.waitFor();
-    assert.match(await card.textContent(), /اضغط مطوّلًا/);
+    await page.locator(".gd-skip").click();
+    await page.locator(".guide").waitFor({ state: "detached" });
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
