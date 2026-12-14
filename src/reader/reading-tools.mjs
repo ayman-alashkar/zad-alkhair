@@ -17,6 +17,7 @@ import { riwaya } from "./riwaya.mjs";
 import { STORAGE_KEYS, storageJsonGet, storageJsonSet, storageSet } from "./storage.mjs";
 import { setStopMark, stopMark } from "./stop-mark.mjs";
 import { reciteOn, toggleRecitedAyah } from "./recite.mjs";
+import { initScrollView, isScrollView, showPage } from "./scroll-view.mjs";
 import { GHARIB_SOURCE, gharibAt, gharibOfPage } from "./gharib.mjs";
 import { tafsirAyahRecord, tafsirFadlForSurah } from "./tafsir.mjs";
 import { cleanSimpleQuranText, uthmaniLoad, uthmaniVerse, uthmaniVerseNow } from "./uthmani.mjs";
@@ -292,9 +293,18 @@ export function enterReaderSurface({consumeTarget=true,fromHome=false}={}){
   if(fromHome){reading.readerReturnToListen=false;reading.readerReturnToQuranHome=true;storageSet(STORAGE_KEYS.readerParent,"quran-home")}
   if(consumeTarget)cleanConsumedReaderTarget();
 }
+/* إظهار الصفحة الحالية ثم ما يتبع تغيّرها. الإظهار يختلف بالعرض: الأفقي يحرّك المسار، والشاقولي يمرّر
+   إليها (scroll-view.mjs). وما يتبع التغيّر واحد في العرضين (pageChanged). */
 export function updatePage(animate=true,savePosition=true){
+  placeCurrentPage(animate);
+  pageChanged(savePosition);
+}
+function placeCurrentPage(animate){
+  if(isScrollView()){showPage(reading.currentPage,animate);return}
   track.style.transition=animate?"transform .31s cubic-bezier(.2,.78,.2,1)":"none";
   track.style.transform=`translateX(${-(TOTAL_PAGES-reading.currentPage)*100}vw)`;
+}
+function pageChanged(savePosition){
   document.getElementById("prevBtn").disabled=reading.currentPage===1;
   document.getElementById("nextBtn").disabled=reading.currentPage===TOTAL_PAGES;
   document.getElementById("desktopPrevBtn").disabled=reading.currentPage===1;
@@ -347,7 +357,7 @@ function snapBack(){
 function bindPageSwipe(){
   let s=null;   // {id, x, y, dx, horiz, recent:[{x,t}]}
   track.addEventListener("pointerdown",e=>{
-    if(s||(e.pointerType==="mouse"&&e.button!==0))return;
+    if(s||isScrollView()||(e.pointerType==="mouse"&&e.button!==0))return;   // في العرض الشاقولي لا تقليب بالسحب
     s={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,horiz:null,recent:[{x:e.clientX,t:e.timeStamp}]};
   });
   track.addEventListener("pointermove",e=>{
@@ -899,6 +909,11 @@ export function initReadingTools(){
   window.addEventListener("online",()=>reportTarget.flush());
   bindGestures(track);
   bindPageSwipe();
+  /* العرض الشاقولي: التمرير يبلغ صفحة جديدة فتُعامَل كالتقليب (حفظ الموضع والعلامة ودورات الرجوع). */
+  initScrollView({
+    onPage:p=>{const from=reading.currentPage;reading.currentPage=p;noteReturnPoint(from,p,false);pageChanged(true)},
+    reposition:()=>{placeCurrentPage(false);if(!isScrollView())track.scrollTop=0}
+  });
   document.addEventListener?.("pointerdown",e=>{if(ghPop&&!e.target.closest?.(".gh-pop,.gh-all"))closeGharibPop()},{capture:true});
   document.getElementById("prevBtn").onclick=()=>go(reading.currentPage-1);
   document.getElementById("nextBtn").onclick=()=>go(reading.currentPage+1);

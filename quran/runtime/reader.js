@@ -2313,20 +2313,20 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
 
   // src/reader/page-layers.mjs
   var layers = /* @__PURE__ */ new Map();
-  function addPageLayer(name, apply) {
-    layers.set(name, apply);
+  function addPageLayer(name, apply2) {
+    layers.set(name, apply2);
   }
   var loadedPages = () => [...document.querySelectorAll('.page[data-loaded="1"]')];
   function applyPageLayers(root) {
-    for (const [name, apply] of layers) run(name, apply, root);
+    for (const [name, apply2] of layers) run(name, apply2, root);
   }
   function refreshPageLayer(name) {
-    const apply = layers.get(name);
-    if (apply) loadedPages().forEach((root) => run(name, apply, root));
+    const apply2 = layers.get(name);
+    if (apply2) loadedPages().forEach((root) => run(name, apply2, root));
   }
-  function run(name, apply, root) {
+  function run(name, apply2, root) {
     try {
-      const r = apply(root);
+      const r = apply2(root);
       if (r && typeof r.catch === "function") r.catch((e) => console.warn(`page layer ${name}:`, e));
     } catch (e) {
       console.warn(`page layer ${name}:`, e);
@@ -5641,6 +5641,80 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     render2();
   }
 
+  // src/reader/scroll-view.mjs
+  var KEY5 = "zad:view";
+  var READ_AT = 0.35;
+  var hooks = { onPage() {
+  } };
+  var raf = 0;
+  var settling = 0;
+  var recheck = 0;
+  var isScrollView = () => document.documentElement.dataset.view === "scroll";
+  var SHAPE = 1.42;
+  var CHROME_PX = 89;
+  function sizePages() {
+    const w = Math.min(innerWidth * 0.992, 780);
+    track.style.setProperty("--vpage-core", Math.round(w * SHAPE + CHROME_PX) + "px");
+  }
+  var pageHeight = () => track.querySelector(".page")?.offsetHeight || innerHeight;
+  var pageAt = (y) => Math.max(1, Math.min(TOTAL_PAGES, Math.floor(y / pageHeight()) + 1));
+  function showPage(p, animate = true) {
+    const top = (p - 1) * pageHeight();
+    const near = Math.abs(track.scrollTop - top) <= pageHeight() * 1.5;
+    settling = performance.now() + (animate && near ? 700 : 120);
+    track.scrollTo({ top, behavior: animate && near ? "smooth" : "auto" });
+  }
+  function onScroll() {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      if (!isScrollView()) return;
+      const top = track.scrollTop, h = track.clientHeight;
+      const first = pageAt(top), last = pageAt(top + h - 1);
+      for (let p2 = Math.max(1, first - 1); p2 <= Math.min(TOTAL_PAGES, last + 1); p2++) ensurePage(p2).catch(() => {
+      });
+      const p = pageAt(top + h * READ_AT);
+      if (p === reading.currentPage) return;
+      const wait = settling - performance.now();
+      if (wait > 0) {
+        clearTimeout(recheck);
+        recheck = setTimeout(onScroll, wait + 16);
+        return;
+      }
+      hooks.onPage(p);
+      prefetchAround(p).then(() => trimPageDom(p));
+    });
+  }
+  var refit = () => requestAnimationFrame(() => loadedPages().forEach((root) => fitPage(Number(root.dataset.page))));
+  function onResize() {
+    if (!isScrollView()) return;
+    const h = pageHeight(), at = track.scrollTop / h;
+    sizePages();
+    settling = performance.now() + 200;
+    track.scrollTop = at * pageHeight();
+    onScroll();
+  }
+  function apply(on, { keepPage = true } = {}) {
+    const p = reading.currentPage;
+    if (on) sizePages();
+    document.documentElement.dataset.view = on ? "scroll" : "pages";
+    const sw = document.getElementById("viewBtn");
+    if (sw) sw.setAttribute("aria-pressed", String(on));
+    refit();
+    if (keepPage) hooks.reposition?.(p);
+  }
+  function setScrollView(on) {
+    storageSet(KEY5, on ? "scroll" : "pages");
+    apply(on);
+  }
+  function initScrollView(h) {
+    hooks = { ...hooks, ...h };
+    apply(storageGet(KEY5, "pages") === "scroll", { keepPage: false });
+    track.addEventListener("scroll", onScroll, { passive: true });
+    addEventListener("resize", onResize, { passive: true });
+    const sw = document.getElementById("viewBtn");
+    if (sw) sw.onclick = () => setScrollView(!isScrollView());
+  }
+
   // src/reader/uthmani.mjs
   var UTHMANI_BASE = "/data/quran-uthmani/";
   var uthmaniSurahs = /* @__PURE__ */ new Map();
@@ -5982,8 +6056,18 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     if (consumeTarget) cleanConsumedReaderTarget();
   }
   function updatePage(animate = true, savePosition = true) {
+    placeCurrentPage(animate);
+    pageChanged(savePosition);
+  }
+  function placeCurrentPage(animate) {
+    if (isScrollView()) {
+      showPage(reading.currentPage, animate);
+      return;
+    }
     track.style.transition = animate ? "transform .31s cubic-bezier(.2,.78,.2,1)" : "none";
     track.style.transform = `translateX(${-(TOTAL_PAGES - reading.currentPage) * 100}vw)`;
+  }
+  function pageChanged(savePosition) {
     document.getElementById("prevBtn").disabled = reading.currentPage === 1;
     document.getElementById("nextBtn").disabled = reading.currentPage === TOTAL_PAGES;
     document.getElementById("desktopPrevBtn").disabled = reading.currentPage === 1;
@@ -6044,7 +6128,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function bindPageSwipe() {
     let s = null;
     track.addEventListener("pointerdown", (e) => {
-      if (s || e.pointerType === "mouse" && e.button !== 0) return;
+      if (s || isScrollView() || e.pointerType === "mouse" && e.button !== 0) return;
       s = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, horiz: null, recent: [{ x: e.clientX, t: e.timeStamp }] };
     });
     track.addEventListener("pointermove", (e) => {
@@ -6687,6 +6771,18 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     window.addEventListener("online", () => reportTarget.flush());
     bindGestures(track);
     bindPageSwipe();
+    initScrollView({
+      onPage: (p) => {
+        const from = reading.currentPage;
+        reading.currentPage = p;
+        noteReturnPoint(from, p, false);
+        pageChanged(true);
+      },
+      reposition: () => {
+        placeCurrentPage(false);
+        if (!isScrollView()) track.scrollTop = 0;
+      }
+    });
     document.addEventListener?.("pointerdown", (e) => {
       if (ghPop && !e.target.closest?.(".gh-pop,.gh-all")) closeGharibPop();
     }, { capture: true });
@@ -7495,14 +7591,14 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     };
     b.querySelector("#qsJumpGo").onclick = () => goKey(`${Number(ss.value) || 1}:${Number(aa.value) || 1}`);
     const pr = b.querySelector("#qsPageRange"), pno = b.querySelector("#qsPageNo"), psu = b.querySelector("#qsPageSurah");
-    const showPage = (p) => {
+    const showPage2 = (p) => {
       pno.textContent = `الصفحة ${ar(p)}`;
       const n = surahNameOfPage(p);
       psu.textContent = n ? `سورة ${n}` : "";
     };
     pr.value = String(reading.currentPage || 1);
-    showPage(Number(pr.value));
-    pr.addEventListener("input", () => showPage(Number(pr.value)));
+    showPage2(Number(pr.value));
+    pr.addEventListener("input", () => showPage2(Number(pr.value)));
     pr.addEventListener("change", () => goKey(null, Number(pr.value)));
     const drawRecent = () => {
       const list = recentSearches();
@@ -8592,10 +8688,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
 
   // src/reader/gharib.mjs
-  var KEY5 = "zad:gharib";
+  var KEY6 = "zad:gharib";
   var GHARIB_SOURCE = "السراج في بيان غريب القرآن — محمد بن عبد العزيز الخضيري";
   var byPage2 = /* @__PURE__ */ new Map();
-  var wanted = () => storageGet(KEY5, "1") !== "0";
+  var wanted = () => storageGet(KEY6, "1") !== "0";
   var tajweedOn = () => document.documentElement.dataset.tajweed === "on";
   var gharibOn = () => wanted() && !tajweedOn();
   var isHafs = () => {
@@ -8665,7 +8761,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         return;
       }
       const on = !gharibOn();
-      storageSet(KEY5, on ? "1" : "0");
+      storageSet(KEY6, on ? "1" : "0");
       if (on && tajweedOn()) document.getElementById("tajweedBtn")?.click();
       syncButton();
       decorateAll();

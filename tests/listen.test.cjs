@@ -52,7 +52,7 @@ test("sharing a verse, a juz or a recitation uses its direct Quran route",()=>{
     track:eventTarget,window:eventTarget,audio:eventTarget,
     readerValues:{READER_APP_TABS:"",HUB_SHARE_ICON:""},
     reading:{chapterMap:new Map([[112,{name_arabic:"الإخلاص"}]])},
-    onGesture(){},bindGestures(){},
+    onGesture(){},bindGestures(){},initScrollView(){},
     shareHubPayload:payload=>shared.push(payload)
   });
   vm.runInContext(readerScript("reading-tools"),ctx);

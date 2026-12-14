@@ -1890,6 +1890,56 @@ test("recitation hides the ayahs from the eye beside the page number, and a tap 
   }
 });
 
+/* العرض الشاقولي: مفتاحه في «قائمة المصحف». الصفحات متتابعة بارتفاع واحد، والتمرير يغيّر الصفحة الحالية
+   ويحفظ الموضع، والانتقال إلى صفحة يمرّر إليها، والسحب الأفقي لا يقلّب، وإطفاؤه يعيد التقليب عند الصفحة نفسها. */
+test("the vertical view scrolls through pages, follows the reading position, and switches back in place", async () => {
+  const { page, errors, context } = await readerPage();
+  try {
+    await page.goto(BASE + "/quran-read/?page=9");
+    await page.locator('.page[data-page="9"] .word.end').first().waitFor();
+    await page.evaluate(() => document.getElementById("readerMenuBtn").click());
+    await page.locator('#readerMenu [data-rm-for="viewBtn"]').click();
+    assert.equal(await page.locator("#viewBtn").getAttribute("aria-pressed"), "true");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:view")), "scroll");
+    const geo = () => page.evaluate(() => {
+      const t = document.getElementById("track"), h = document.querySelector(".page").offsetHeight;
+      return { top: t.scrollTop, h, client: t.clientHeight, page9: document.querySelector('.page[data-page="9"]').getBoundingClientRect().top,
+        same: [1, 9, 300, 604].every(p => document.querySelector(`.page[data-page="${p}"]`).offsetHeight === h),
+        last: JSON.parse(localStorage.getItem("zad:qcf4:last-position")).page };
+    });
+    let g = await geo();
+    assert.ok(g.same, "pages share one height");
+    assert.ok(Math.abs(g.page9) <= 1, `page 9 opens at the top (${g.page9})`);
+    assert.ok(g.h < g.client * 1.2, "a portrait phone sees more than one page per two screens");
+    await page.evaluate(() => document.getElementById("track").scrollBy(0, document.querySelector(".page").offsetHeight));
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("zad:qcf4:last-position")).page === 10);
+    await page.locator('.page[data-page="10"] .word.end').first().waitFor();
+    /* السحب الأفقي لا يقلّب في هذا العرض */
+    const area = await page.locator("#track").boundingBox();
+    await page.mouse.move(area.x + area.width * .2, area.y + area.height * .5);
+    await page.mouse.down();
+    await page.mouse.move(area.x + area.width * .8, area.y + area.height * .5, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:qcf4:last-position")).page), 10);
+    /* الانتقال إلى صفحة بعيدة يمرّر إليها */
+    await page.locator('.page[data-page="10"] .page-no').click();
+    await page.locator(".ps-step").nth(1).click();
+    await page.waitForFunction(() => Math.abs(document.querySelector('.page[data-page="11"]').getBoundingClientRect().top) <= 1);
+    await page.keyboard.press("Escape");
+    /* الإطفاء يعيد التقليب عند الصفحة نفسها */
+    await page.evaluate(() => { document.getElementById("readerMenuBtn").click(); });
+    await page.locator('#readerMenu [data-rm-for="viewBtn"]').click();
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => Math.abs(document.querySelector('.page[data-page="11"]').getBoundingClientRect().left) <= 1);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.view), "pages");
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 /* ربط تيليغرام بحساب دخل بـGoogle: زر البوت نفسه، ثم رمز الهوية مع link_identity بجلسة الحساب،
    فتظهر طريقتا الدخول ويختفي زر الربط. */
 /* «التذكيرات» في «حسابي»: مخفي حتى تُضبط مفاتيح الإشعارات في الخادم، ثم يقول أين تصل التذكيرات

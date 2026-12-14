@@ -33,6 +33,7 @@ import "./gharib.mjs";
 import "./reader-menu.mjs";
 import "./page-layers.mjs";
 import "./recite.mjs";
+import "./scroll-view.mjs";
 import "./ayah-marks.mjs";
 import "./gestures.mjs";
 import "./search-text.mjs";

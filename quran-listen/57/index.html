@@ -39,7 +39,7 @@
 <meta name="twitter:image" content="https://zad-alkhair.net/social/surah/surah-057-listen-v2.jpg">
 
 
-<link rel="stylesheet" href="/quran/runtime/reader.css?v=5d563a91f5af">
+<link rel="stylesheet" href="/quran/runtime/reader.css?v=67d90441d01f">
 </head>
 <body class="hidden-tools zad-identity">
 <div class="reader" id="reader">
@@ -95,6 +95,7 @@
     <div class="sheethead"><h3 id="readerMenuTitle">المصحف</h3><button type="button" class="close-sheet" data-rm-close>إغلاق</button></div>
     <div class="rm-list">
       <button type="button" class="rm-row" id="jumpBookmarkBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 18.212V8.23515C4.5 5.53157 4.5 4.17979 5.32376 3.33989C6.14752 2.5 7.47335 2.5 10.125 2.5H13.875C16.5267 2.5 17.8525 2.5 18.6762 3.33989C19.5 4.17979 19.5 5.53158 19.5 8.23515V18.212C19.5 20.1274 19.5 21.0852 18.8987 21.4076C18.2975 21.7301 17.5234 21.1875 15.9753 20.1024L14.1245 18.805C13.0964 18.0843 12.5824 17.724 12 17.724C11.4176 17.724 10.9036 18.0843 9.87552 18.805L8.02469 20.1024C6.47657 21.1875 5.70252 21.7301 5.10126 21.4076C4.5 21.0852 4.5 20.1274 4.5 18.212Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/><path d="M10 7H14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg><span>الانتقال إلى العلامة</span></button>
+      <div class="rm-row" data-rm-for="viewBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="2.5" width="14" height="8" rx="2" stroke="currentColor" stroke-width="1.5"/><rect x="5" y="13.5" width="14" height="8" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.5H15M9 17.5H13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>العرض الشاقولي<small>الصفحات متتابعة بالتمرير</small></span><button type="button" class="iconbtn rm-sw" id="viewBtn" aria-label="العرض الشاقولي" aria-pressed="false"></button></div>
       <div class="rm-row" data-rm-for="themeBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21.5 14.0784C20.3003 14.7189 18.9301 15.0821 17.4751 15.0821C12.7491 15.0821 8.91792 11.2509 8.91792 6.52485C8.91792 5.06986 9.28105 3.69968 9.92163 2.5C5.66765 3.49698 2.5 7.31513 2.5 11.8731C2.5 17.1899 6.8101 21.5 12.1269 21.5C16.6849 21.5 20.503 18.3324 21.5 14.0784Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg><span>الوضع الليلي</span><button type="button" class="iconbtn rm-sw" id="themeBtn" aria-label="تفعيل الوضع الليلي"></button></div>
       <div class="rm-row" data-rm-for="tajweedBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C12.8417 22 14 22.1163 14 21C14 20.391 13.6832 19.9212 13.3686 19.4544C12.9082 18.7715 12.4523 18.0953 13 17C13.6667 15.6667 14.7778 15.6667 16.4815 15.6667C17.3334 15.6667 18.3334 15.6667 19.5 15.5C21.601 15.1999 22 13.9084 22 12Z" stroke="currentColor" stroke-width="1.5"/><circle cx="9.5" cy="8.5" r="1.5" stroke="currentColor" stroke-width="1.5"/><circle cx="16.5" cy="9.5" r="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M7.125 15H7M7.25 15C7.25 15.1381 7.13807 15.25 7 15.25C6.86193 15.25 6.75 15.1381 6.75 15C6.75 14.8619 6.86193 14.75 7 14.75C7.13807 14.75 7.25 14.8619 7.25 15Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg><span>التجويد<small>ألوان أحكام التلاوة · لرواية حفص</small></span><button type="button" class="iconbtn tj-btn rm-sw" id="tajweedBtn" aria-label="ألوان التجويد" aria-pressed="false" hidden>تجويد</button></div>
       <div class="rm-row" data-rm-for="gharibBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 19L11.1069 10.7479C9.76348 6.91597 9.09177 5 8 5C6.90823 5 6.23652 6.91597 4.89309 10.7479L2 19M4.5 12H11.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/><path d="M21.9692 13.9392V18.4392M21.9692 13.9392C22.0164 13.1161 22.0182 12.4891 21.9194 11.9773C21.6864 10.7709 20.4258 10.0439 19.206 9.89599C18.0385 9.75447 17.1015 10.055 16.1535 11.4363M21.9692 13.9392L19.1256 13.9392C18.6887 13.9392 18.2481 13.9603 17.8272 14.0773C15.2545 14.7925 15.4431 18.4003 18.0233 18.845C18.3099 18.8944 18.6025 18.9156 18.8927 18.9026C19.5703 18.8724 20.1955 18.545 20.7321 18.1301C21.3605 17.644 21.9692 16.9655 21.9692 15.9392V13.9392Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg><span>المعاني<small>السراج في بيان غريب القرآن · لرواية حفص</small></span><button type="button" class="iconbtn rm-sw" id="gharibBtn" aria-label="معاني الكلمات الغريبة" aria-pressed="true"></button></div>
@@ -171,7 +172,7 @@
 
 <!-- التفسير الوجيز: بيانات الإنتاج المحققة مضمّنة محليًا للاختبار Offline -->
 
-<script src="/quran/runtime/reader.js?v=5d563a91f5af"></script>
+<script src="/quran/runtime/reader.js?v=67d90441d01f"></script>
 <noscript><p>فعّل JavaScript لفتح المصحف ومشغّل التلاوة. <a href="/quran-index/">فهرس القرآن</a></p></noscript>
 </body>
 </html>
