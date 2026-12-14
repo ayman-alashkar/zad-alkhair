@@ -1815,6 +1815,26 @@ test("gharib words show their meaning, and tapping an ayah number sets the stop 
   const pop = page.locator(".gh-pop");
   await pop.waitFor();
   assert.match(await pop.textContent(), /طَبَعَ اللهُ/);
+  /* اللمسة الثانية على الكلمة نفسها تغلق الفقاعة والزر ولا تحدد آية؛ واللمسة على غيرها تغلقهما فقط. */
+  await gharib.first().click();
+  await pop.waitFor({ state: "detached" });
+  await page.locator(".gh-all.show").waitFor({ state: "detached" }).catch(() => {});
+  assert.equal(await page.locator(".gh-all.show").count(), 0, "the all-meanings button goes with it");
+  assert.equal(await page.locator(".selected").count(), 0, "closing does not select");
+  await gharib.first().click();
+  await pop.waitFor();
+  await page.locator('.page[data-page="3"] .word:not(.gharib):not(.end)').nth(4).click();
+  await pop.waitFor({ state: "detached" });
+  assert.equal(await page.locator(".selected").count(), 0, "a tap elsewhere only closes the meaning");
+  const other = gharib.nth(3);
+  await gharib.first().click();
+  await pop.waitFor();
+  await other.click();
+  await pop.waitFor();
+  assert.doesNotMatch(await pop.textContent(), /طَبَعَ اللهُ/, "another gharib word opens its own meaning at once");
+  await gharib.first().click();   // وكلمة غريبة أخرى ثانيةً: معناها هي
+  await pop.waitFor();
+  assert.match(await pop.textContent(), /طَبَعَ اللهُ/);
   await page.locator(".gh-all").click();
   const sheet = page.locator(".backdrop .gh-list");
   await sheet.waitFor();

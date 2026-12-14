@@ -446,12 +446,13 @@ function noteReturnPoint(from,to,jump){
 }
 
 /* ---------- غريب الكلمة (gharib.mjs) ----------
-   لمسة على كلمة ذهبية: فقاعة تحتها فيها العبارة ومعناها فقط. ومعها يظهر في هامش التذييل «جميع معاني
-   الصفحة»، ويبقى بعد إغلاق الفقاعة ثوانيَ ثم يختفي. تُغلق الفقاعة بأي لمسة خارجها، وبالانتقال إلى صفحة أخرى. */
-let ghPop=null,ghAll=null,ghPage=0;
+   لمسة على كلمة ذهبية: فقاعة تحتها فيها العبارة ومعناها فقط، ومعها في هامش التذييل «جميع معاني الصفحة».
+   والفقاعة مفتوحة، اللمسة التالية تغلقها مع الزر ولا تفعل غير ذلك (لا تحدد آية)، إلا لمسة على كلمة غريبة
+   أخرى فتفتح معناها مباشرة. وتُغلق كذلك بالانتقال إلى صفحة أخرى. */
+let ghPop=null,ghAll=null,ghPage=0,ghDismiss=null;
 function closeGharibPop(){
   ghPop?.remove();ghPop=null;
-  if(ghAll){clearTimeout(ghAll._t);ghAll._t=setTimeout(()=>ghAll.classList.remove("show"),4000)}
+  if(ghAll){clearTimeout(ghAll._t);ghAll.classList.remove("show")}
 }
 function showGharibAll(page){
   ghPage=page;
@@ -470,6 +471,7 @@ function openGharibPop(g,word,page){
   clearVerseSelection();
   const el=document.createElement("div");
   el.className="gh-pop";el.setAttribute("role","dialog");el.setAttribute("aria-label","معنى الكلمة");
+  el.dataset.from=String(g.from);   // العبارة كلها: لمس أي كلمة منها ثانيةً يغلقها
   el.innerHTML=`<p><b></b><span class="gh-sep">:</span><span class="gh-m"></span></p>`;
   el.querySelector("b").textContent=g.text;
   el.querySelector(".gh-m").textContent=g.meaning;
@@ -892,6 +894,13 @@ export function initReadingTools(){
      وفي كل نافذة «المزيد» لبقية الأقسام (src/reader/card). */
   onGesture("tap",({ayah,anchor,gi,point,event,word})=>{
     clearWordPick();
+    /* لمسة أغلقت فقاعة المعنى: لا تفعل غير الإغلاق، إلا على كلمة غريبة أخرى فتفتح معناها. */
+    const dismissed=ghDismiss&&performance.now()-ghDismiss.t<1200?ghDismiss:null;ghDismiss=null;
+    if(dismissed&&!reciteOn()){
+      const other=gharibAt(pageOfElement(anchor),gi);
+      if(other&&String(other.from)!==dismissed.from)openGharibPop(other,word||anchor,pageOfElement(anchor));
+      return;
+    }
     /* التسميع: اللمسة تكشف الآية أو تخفيها، ولا شيء غير ذلك (recite.mjs). */
     if(reciteOn()){toggleRecitedAyah(ayah);return}
     /* لمسة على رقم الآية في حفص: علامة التوقف عندها، أو إزالتها إن كانت هنا. في الروايات تحدد الآية كبقية اللمسات. */
@@ -927,7 +936,11 @@ export function initReadingTools(){
     onPage:p=>{const from=reading.currentPage;reading.currentPage=p;noteReturnPoint(from,p,false);pageChanged(true)},
     reposition:()=>{placeCurrentPage(false);if(!isScrollView())track.scrollTop=0}
   });
-  document.addEventListener?.("pointerdown",e=>{if(ghPop&&!e.target.closest?.(".gh-pop,.gh-all"))closeGharibPop()},{capture:true});
+  document.addEventListener?.("pointerdown",e=>{
+    if(!ghPop||e.target.closest?.(".gh-pop,.gh-all"))return;
+    ghDismiss={from:ghPop.dataset.from,t:performance.now()};   // تقرؤها اللمسة التي تتبع هذا الضغط
+    closeGharibPop();
+  },{capture:true});
   document.getElementById("prevBtn").onclick=()=>go(reading.currentPage-1);
   document.getElementById("nextBtn").onclick=()=>go(reading.currentPage+1);
   document.getElementById("desktopPrevBtn").onclick=()=>go(reading.currentPage-1);

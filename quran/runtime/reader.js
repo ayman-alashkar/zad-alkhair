@@ -6242,12 +6242,13 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   var ghPop = null;
   var ghAll = null;
   var ghPage = 0;
+  var ghDismiss = null;
   function closeGharibPop() {
     ghPop?.remove();
     ghPop = null;
     if (ghAll) {
       clearTimeout(ghAll._t);
-      ghAll._t = setTimeout(() => ghAll.classList.remove("show"), 4e3);
+      ghAll.classList.remove("show");
     }
   }
   function showGharibAll(page) {
@@ -6275,6 +6276,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     el3.className = "gh-pop";
     el3.setAttribute("role", "dialog");
     el3.setAttribute("aria-label", "معنى الكلمة");
+    el3.dataset.from = String(g.from);
     el3.innerHTML = `<p><b></b><span class="gh-sep">:</span><span class="gh-m"></span></p>`;
     el3.querySelector("b").textContent = g.text;
     el3.querySelector(".gh-m").textContent = g.meaning;
@@ -6753,6 +6755,13 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function initReadingTools() {
     onGesture("tap", ({ ayah, anchor, gi, point, event, word }) => {
       clearWordPick();
+      const dismissed = ghDismiss && performance.now() - ghDismiss.t < 1200 ? ghDismiss : null;
+      ghDismiss = null;
+      if (dismissed && !reciteOn()) {
+        const other = gharibAt(pageOfElement(anchor), gi);
+        if (other && String(other.from) !== dismissed.from) openGharibPop(other, word || anchor, pageOfElement(anchor));
+        return;
+      }
       if (reciteOn()) {
         toggleRecitedAyah(ayah);
         return;
@@ -6806,7 +6815,9 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       }
     });
     document.addEventListener?.("pointerdown", (e) => {
-      if (ghPop && !e.target.closest?.(".gh-pop,.gh-all")) closeGharibPop();
+      if (!ghPop || e.target.closest?.(".gh-pop,.gh-all")) return;
+      ghDismiss = { from: ghPop.dataset.from, t: performance.now() };
+      closeGharibPop();
     }, { capture: true });
     document.getElementById("prevBtn").onclick = () => go(reading.currentPage - 1);
     document.getElementById("nextBtn").onclick = () => go(reading.currentPage + 1);
