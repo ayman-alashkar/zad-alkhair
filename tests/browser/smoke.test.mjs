@@ -2081,6 +2081,31 @@ test("the long-press menu never covers its ayah, even at the top of the page", a
   }
 });
 
+/* علامة التوقف في تبويب «الانتقال إلى» في الفهرس: أول القائمة، وتفتح آيتها، وتُزال من هنا. */
+test("the stop mark is listed first under «الانتقال إلى» in the index, opens its ayah and can be removed there", async () => {
+  const { page, errors, context } = await readerPage();
+  try {
+    await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("zad:stop-mark", JSON.stringify({ page: 51, ayah: "3:13", savedAt: Date.now() })); } });
+    await page.goto(BASE + "/quran-read/?page=3");
+    await page.locator('.page[data-page="3"] .word.end').first().waitFor();
+    await page.evaluate(() => document.querySelector('.page[data-page="3"] .page-meta-link[data-index-tab]').click());
+    await page.locator('.quran-index-tab[data-tab="m"]').click();
+    const row = page.locator(".ref-stop .quran-bookmark-row");
+    await row.waitFor();
+    assert.match(await row.textContent(), /سورة آل عمران · الآية ١٣/);
+    await row.locator(".quran-bookmark-open").click();
+    await page.locator('.page[data-page="51"] [data-ayah="3:13"].selected').first().waitFor();
+    await page.evaluate(() => document.querySelector('.page[data-page="51"] .page-meta-link[data-index-tab]').click());
+    await page.locator('.quran-index-tab[data-tab="m"]').click();
+    await page.locator(".ref-stop .quran-bookmark-del").click();
+    await page.locator(".ref-stop").waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:stop-mark")), null);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 /* ربط تيليغرام بحساب دخل بـGoogle: زر البوت نفسه، ثم رمز الهوية مع link_identity بجلسة الحساب،
    فتظهر طريقتا الدخول ويختفي زر الربط. */
 /* «التذكيرات» في «حسابي»: مخفي حتى تُضبط مفاتيح الإشعارات في الخادم، ثم يقول أين تصل التذكيرات

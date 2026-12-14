@@ -6649,6 +6649,14 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     showToast(here ? "أُزيلت علامة التوقف" : `علامة التوقف عند الآية ${ar(shownAyah(v.s, v.a))}`, { action: "تراجع", run: () => setStopMark(before) });
   }
   var stopRing = '<svg class="mk-ribbon mk-stop" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/></svg>';
+  async function openStopMark() {
+    const st = stopMark();
+    if (!st) return;
+    await go(Number(st.page));
+    showToolsFor(5400);
+    const a = ayahElements(st.ayah, document.querySelector(`.page[data-page="${Number(st.page)}"]`))[0];
+    if (a) selectVerse(st.ayah, a, true);
+  }
   async function jumpToPageBookmark() {
     const st = stopMark(), marks2 = [...st ? [{ stop: true, page: Number(st.page), ayah: st.ayah }] : [], ...loadPageBookmarks()];
     if (!marks2.length) {
@@ -6656,12 +6664,9 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       return;
     }
     const goMark = async (m) => {
+      if (m.stop) return openStopMark();
       await go(m.page);
       showToolsFor(5400);
-      if (m.stop) {
-        const a = ayahElements(m.ayah, document.querySelector(`.page[data-page="${m.page}"]`))[0];
-        if (a) selectVerse(m.ayah, a, true);
-      }
     };
     if (marks2.length === 1) return goMark(marks2[0]);
     const row = (m, i) => {
@@ -8098,8 +8103,29 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         }
         groups.push({ name, kind, rows });
       }
+      const st = stopMark(), stopInfo = st ? await pageDisplayInfo(Number(st.page)) : null;
       if (!alive) return;
       bookmarkHost.replaceChildren();
+      if (st && stopInfo) {
+        const v = verseParts(st.ayah), sec = document.createElement("section");
+        sec.className = "quran-bookmark-group ref-stop";
+        sec.innerHTML = "<h4>علامة التوقف</h4>";
+        const row = document.createElement("div");
+        row.className = "quran-bookmark-row";
+        row.innerHTML = `<button type="button" class="quran-bookmark-open"><b>${stopRing}سورة ${escapeHtml(v.sname)} · الآية ${ar(shownAyah(v.s, v.a))}</b><small>الصفحة ${ar(stopInfo.page)}، الجزء ${ar(stopInfo.juz)}</small></button><button type="button" class="quran-bookmark-del" aria-label="إزالة علامة التوقف">×</button>`;
+        row.querySelector(".quran-bookmark-open").onclick = () => {
+          leaveHubForReader();
+          openStopMark();
+        };
+        row.querySelector(".quran-bookmark-del").onclick = () => {
+          setStopMark(null);
+          bookmarkHost.dataset.ready = "";
+          drawBookmarks();
+          showToast("أُزيلت علامة التوقف");
+        };
+        sec.appendChild(row);
+        bookmarkHost.appendChild(sec);
+      }
       const marks2 = allMarks();
       let marksSec = null;
       if (marks2.length) {

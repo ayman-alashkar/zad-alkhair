@@ -13,7 +13,8 @@ import { JUZ_PAGES, juzForPage, LOCAL_HIZB_QUARTERS, TOTAL_PAGES, verseParts } f
 import { audio, audioPreload, loading } from "./reader-dom.mjs";
 import { reading } from "./reader-state.mjs";
 import { surahNameOfPage } from "./page-scrubber.mjs";
-import { copyText, enterReaderSurface, go, loadList, loadPageBookmarks, MARK_KINDS, openNote, publicJuzUrl, publicSurahUrl, RECENT_VISITS_LIMIT, saveReaderSurface, selectVerse, setPageBookmark, sheet } from "./reading-tools.mjs";
+import { setStopMark, stopMark } from "./stop-mark.mjs";
+import { copyText, enterReaderSurface, go, loadList, loadPageBookmarks, MARK_KINDS, openNote, openStopMark, stopRing, publicJuzUrl, publicSurahUrl, RECENT_VISITS_LIMIT, saveReaderSurface, selectVerse, setPageBookmark, sheet } from "./reading-tools.mjs";
 import { isSurahOnly, RECITERS, wholeSurahAudioUrl } from "./reciters.mjs";
 import { shownAyah } from "./riwaya-player.mjs";
 import { searchMatcher, searchNormalize } from "./search-text.mjs";
@@ -536,8 +537,19 @@ export function openQuranIndex(initialTab="s",options={}){
       for(const x of items){const info=await pageDisplayInfo(x.page),mk=MARK_KINDS.find(([k])=>k===x.kind);rows.push({kind,mark:x.kind,page:info.page,title:mk?`${mk[1]}: سورة ${info.sname}`:`سورة ${info.sname}`,meta:`الصفحة ${ar(info.page)}، الجزء ${ar(info.juz)}`})}
       groups.push({name,kind,rows});
     }
+    /* علامة التوقف (stop-mark.mjs): أول القائمة، بسورتها وآيتها، وتُزال من هنا أيضًا. */
+    const st=stopMark(),stopInfo=st?await pageDisplayInfo(Number(st.page)):null;
     if(!alive)return;
     bookmarkHost.replaceChildren();
+    if(st&&stopInfo){
+      const v=verseParts(st.ayah),sec=document.createElement("section");
+      sec.className="quran-bookmark-group ref-stop";sec.innerHTML="<h4>علامة التوقف</h4>";
+      const row=document.createElement("div");row.className="quran-bookmark-row";
+      row.innerHTML=`<button type="button" class="quran-bookmark-open"><b>${stopRing}سورة ${escapeHtml(v.sname)} · الآية ${ar(shownAyah(v.s,v.a))}</b><small>الصفحة ${ar(stopInfo.page)}، الجزء ${ar(stopInfo.juz)}</small></button><button type="button" class="quran-bookmark-del" aria-label="إزالة علامة التوقف">×</button>`;
+      row.querySelector(".quran-bookmark-open").onclick=()=>{leaveHubForReader();openStopMark()};
+      row.querySelector(".quran-bookmark-del").onclick=()=>{setStopMark(null);bookmarkHost.dataset.ready="";drawBookmarks();showToast("أُزيلت علامة التوقف")};
+      sec.appendChild(row);bookmarkHost.appendChild(sec);
+    }
     /* تظليلات الحافظ وتعليقاته (hafiz.mjs)، بترتيب المصحف. */
     const marks=allMarks();let marksSec=null;
     if(marks.length){

@@ -795,15 +795,18 @@ function toggleStopMark(k,page){
   const v=verseParts(k);
   showToast(here?"أُزيلت علامة التوقف":`علامة التوقف عند الآية ${ar(shownAyah(v.s,v.a))}`,{action:"تراجع",run:()=>setStopMark(before)});
 }
-const stopRing='<svg class="mk-ribbon mk-stop" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/></svg>';
+export const stopRing='<svg class="mk-ribbon mk-stop" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/></svg>';
+/** يفتح صفحة علامة التوقف ويحدد آيتها (من «الانتقال إلى العلامة» ومن تبويب «الانتقال إلى» في الفهرس). */
+export async function openStopMark(){
+  const st=stopMark();if(!st)return;
+  await go(Number(st.page));showToolsFor(5400);
+  const a=ayahElements(st.ayah,document.querySelector(`.page[data-page="${Number(st.page)}"]`))[0];
+  if(a)selectVerse(st.ayah,a,true);
+}
 async function jumpToPageBookmark(){
   const st=stopMark(),marks=[...(st?[{stop:true,page:Number(st.page),ayah:st.ayah}]:[]),...loadPageBookmarks()];
   if(!marks.length){showToast("لحفظ موضعك، اضغط «أضف علامة» من أدوات القراءة، أو المس رقم الآية");return}
-  const goMark=async m=>{
-    await go(m.page);showToolsFor(5400);
-    /* علامة التوقف على آية: تتحدد الآية نفسها. */
-    if(m.stop){const a=ayahElements(m.ayah,document.querySelector(`.page[data-page="${m.page}"]`))[0];if(a)selectVerse(m.ayah,a,true)}
-  };
+  const goMark=async m=>{if(m.stop)return openStopMark();await go(m.page);showToolsFor(5400)};
   if(marks.length===1)return goMark(marks[0]);
   const row=(m,i)=>{
     if(m.stop){const v=verseParts(m.ayah);return `<button type="button" class="mk-row" data-i="${i}">${stopRing}<span><b>علامة التوقف</b><small>الصفحة ${ar(m.page)} · سورة ${escapeHtml(v.sname)} · الآية ${ar(shownAyah(v.s,v.a))}</small></span></button>`}
