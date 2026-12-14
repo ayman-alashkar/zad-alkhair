@@ -8,8 +8,9 @@ import { playback } from "./player-state.mjs";
 import { verseParts } from "./quran-structure.mjs";
 import { audio, audioPreload } from "./reader-dom.mjs";
 import { reading } from "./reader-state.mjs";
-import { isSurahOnly, RECITERS } from "./reciters.mjs";
-import { shownAyah } from "./riwaya-player.mjs";
+import { isSurahOnly } from "./reciters.mjs";
+import { findReciter, heardAyah, missingSurahs, pickReaderReciter, recitersOf, reciterRiwaya } from "./riwaya-player.mjs";
+import { IMAMS, riwayaName } from "./riwaya.mjs";
 import { tayassurActive, tayassurStop } from "./tayassar.mjs";
 import { clearSleepTimer } from "./transport-controls.mjs";
 import { ar, escapeHtml } from "./util.mjs";
@@ -96,14 +97,10 @@ export function seekAudioProgress(value){
   paintAudioProgress(p);
 }
 
-export function populateReciters(){
-  const q=document.getElementById("panelQari");
-  q.innerHTML=RECITERS.map(r=>`<option value="${escapeHtml(r.id)}" ${r.id===playback.reciter.id?"selected":""}>${escapeHtml(r.name)}</option>`).join("");
-}
 export function updateReciterMarquee(){
   const label=document.getElementById("qariName"),wrap=label.parentElement;
   if(label.textContent!==playback.reciter.name){label.textContent=playback.reciter.name;wrap.classList.remove("moving")}
-  document.getElementById("panelQari").title=playback.reciter.name;
+  document.getElementById("panelQariBtn").title=playback.reciter.name;
   requestAnimationFrame(()=>{
     const distance=Math.max(0,label.scrollWidth-wrap.clientWidth);
     label.style.setProperty("--qari-distance",distance+"px");
@@ -111,34 +108,56 @@ export function updateReciterMarquee(){
     wrap.classList.toggle("moving",distance>2);
   });
 }
-/* اختيار القارئ في المشغّل الداخلي: نافذة القرّاء نفسها في صفحة الاستماع، بدل قائمة الجهاز.
-   الاختيار يمرّ بالقائمة المخفية (change)، فيبقى منطق التبديل في audio-playback.js كما هو. */
-/** نافذة القرّاء (نفسها في المشغّل وصفحة الاستماع وجلسة التحفيظ). current: معرّف المختار؛
-    blocked(r): سبب تعطيل قارئ أو لا شيء؛ onPick(id) بعد الاختيار. */
-export function openReciterSheet({current,blocked=()=>null,onPick}){
+/* ---------- نافذة القرّاء (نفسها في المشغّل وتبويب الاستماع وجلسة التحفيظ) ----------
+   صف الروايات في أعلاها، وتحته قرّاء الرواية المختارة. current: معرّف القارئ المختار؛
+   riwayas: إظهار صف الروايات (لا في التحفيظ)؛ blocked(r): سبب تعطيل قارئ أو لا شيء؛
+   onPick(r) بعد الاختيار، بالقارئ نفسه. */
+const riwayaChips=()=>[["hafs","حفص","عاصم"],...IMAMS.flatMap(([imam,rs])=>rs.filter(([id])=>id!=="hafs").map(([id,name])=>[id,name,imam]))];
+function reciterRow(r,{current,blocked,count}){
+  const whole=isSurahOnly(r),n=r.riwaya?0:count(r.id),on=r.id===current,why=blocked(r);
+  const meta=r.riwaya?[`برواية ${riwayaName(r.riwaya)}`]:[whole?"السورة كاملة":"تتبع الآيات"];
+  const miss=missingSurahs(r).map(x=>reading.chapterMap.get(Number(x))?.name_arabic).filter(Boolean);
+  if(miss.length)meta.push(`دون سورة ${miss.join(" و")}`);
+  if(n)meta.push(n===1?"سورة منزّلة":`${ar(n)} سور منزّلة`);
+  if(why)meta.splice(0,meta.length,why);
+  const name=r.shortName||listenReciterName(r);
+  return `<button type="button" class="zl-qrow${on?" on":""}" data-qari="${escapeHtml(r.id)}" aria-pressed="${on}"${why?" disabled":""}><span class="zl-qmono">${escapeHtml(listenMonogram({name}))}</span><span class="zl-qcopy"><b>${escapeHtml(name)}</b><small><i class="zl-dot${whole?" whole":""}"></i>${meta.join("، ")}</small></span>${on?`<span class="zl-qcheck">${LISTEN_ICONS.check}</span>`:""}</button>`;
+}
+export function openReciterSheet({current,riwayas=true,blocked=()=>null,onPick}){
   const offline=audioOfflinePackages(),count=id=>Object.keys(offline).filter(k=>k.startsWith(id+":")).length;
-  const rows=RECITERS.map(r=>{
-    const whole=isSurahOnly(r),n=count(r.id),on=r.id===current,why=blocked(r);
-    const meta=[whole?"السورة كاملة":"تتبع الآيات"];if(n)meta.push(n===1?"سورة منزّلة":`${ar(n)} سور منزّلة`);
-    if(why)meta.splice(0,meta.length,why);
-    return `<button type="button" class="zl-qrow${on?" on":""}" data-qari="${escapeHtml(r.id)}" aria-pressed="${on}"${why?" disabled":""}><span class="zl-qmono">${escapeHtml(listenMonogram(r))}</span><span class="zl-qcopy"><b>${escapeHtml(listenReciterName(r))}</b><small><i class="zl-dot${whole?" whole":""}"></i>${meta.join("، ")}</small></span>${on?`<span class="zl-qcheck">${LISTEN_ICONS.check}</span>`:""}</button>`;
-  }).join("");
-  const b=sheet("اختر القارئ",`<div class="zl-legend"><span><i class="zl-dot"></i>تتبع الآيات في المصحف</span><span><i class="zl-dot whole"></i>السورة كاملة</span></div><div class="zl-qlist">${rows}</div>`);
+  let rw=riwayas?reciterRiwaya(findReciter(current)):"hafs";
+  const chips=riwayas?`<div class="zl-riwayas" role="tablist" aria-label="الرواية">${riwayaChips().map(([id,name,imam])=>`<button type="button" class="zl-rchip" role="tab" data-rw="${id}" aria-selected="${id===rw}"><b>${name}</b><small>${imam}</small></button>`).join("")}</div>`:"";
+  const b=sheet("اختر القارئ",`${chips}<div class="zl-legend"><span><i class="zl-dot"></i>تتبع الآيات في المصحف</span><span><i class="zl-dot whole"></i>السورة كاملة</span></div><div class="zl-qlist"></div>`);
   b.classList.add("player-backdrop","zl-sheet");
-  b.querySelectorAll("[data-qari]").forEach(btn=>btn.onclick=()=>{b.remove();onPick(btn.dataset.qari)});
+  const list=b.querySelector(".zl-qlist"),legend=b.querySelector(".zl-legend");
+  let shown=[],draw=0;
+  const render=async()=>{
+    const ticket=++draw;
+    b.querySelectorAll("[data-rw]").forEach(x=>x.setAttribute("aria-selected",String(x.dataset.rw===rw)));
+    legend.hidden=rw!=="hafs";
+    if(rw!=="hafs"&&!navigator.onLine){shown=[];list.innerHTML=`<div class="zl-empty"><b>تلاوات الروايات تحتاج اتصالًا</b><span>اتصل بالإنترنت لتستمع برواية ${riwayaName(rw)}.</span></div>`;return}
+    try{shown=await recitersOf(rw)}catch(_){shown=[]}
+    if(ticket!==draw)return;
+    list.innerHTML=shown.length?shown.map(r=>reciterRow(r,{current,blocked,count})).join(""):`<div class="zl-empty"><b>تعذّر تحميل تلاوة الرواية</b><span>حاول مرة أخرى بعد قليل.</span></div>`;
+  };
+  b.querySelectorAll("[data-rw]").forEach(x=>x.onclick=()=>{if(x.dataset.rw===rw)return;rw=x.dataset.rw;render()});
+  list.addEventListener("click",e=>{
+    const btn=e.target.closest("[data-qari]");if(!btn||btn.disabled)return;
+    const r=shown.find(x=>x.id===btn.dataset.qari);if(!r)return;
+    b.remove();onPick(r);
+  });
+  render().then(()=>b.querySelector('.zl-rchip[aria-selected="true"]')?.scrollIntoView({inline:"center",block:"nearest"}));
   return b;
 }
+/* في المصحف: رواية المصحف ورواية القارئ واحدة، فاختيار قارئ رواية أخرى يغيّر المصحف معه. */
 function openPanelReciters(){
   const ty=tayassurActive();
-  openReciterSheet({current:playback.reciter.id,blocked:r=>ty&&isSurahOnly(r)?"غير متاح في «ما تيسّر»":null,onPick:id=>{
-    if(id===playback.reciter.id)return;
-    const q=document.getElementById("panelQari");q.value=id;q.dispatchEvent(new Event("change"));
-  }});
+  openReciterSheet({current:playback.reciter.id,blocked:r=>ty&&isSurahOnly(r)?"غير متاح في «ما تيسّر»":null,onPick:r=>pickReaderReciter(r)});
 }
 export function showPlayer(expand=true){
   document.body.classList.add("player-on");
   document.body.classList.toggle("player-expanded",!!expand);
-  populateReciters();updateReciterMarquee();
+  updateReciterMarquee();
 }
 export function collapsePlayer(){document.body.classList.remove("player-expanded")}
 function expandPlayer(){if(document.body.classList.contains("player-on"))document.body.classList.add("player-expanded")}
@@ -201,7 +220,7 @@ function updateMediaSessionMetadata(){
   const v=verseParts(`${playback.play.surah}:${playback.play.current}`);
   try{
     navigator.mediaSession.metadata=new MediaMetadata({
-      title:isSurahOnly()?`سورة ${v.sname} · استماع للسورة كاملة`:`سورة ${v.sname} · الآية ${ar(shownAyah(playback.play.surah,playback.play.current))}`,
+      title:isSurahOnly()?`سورة ${v.sname} · استماع للسورة كاملة`:`سورة ${v.sname} · الآية ${ar(heardAyah(playback.play.surah,playback.play.current))}`,
       artist:playback.reciter.name,
       album:"القرآن العظيم · زاد الخير",
       artwork:[
@@ -248,7 +267,7 @@ export function syncReciterCapabilities(){
 }
 export function updatePlayer(){
   const v=verseParts(`${playback.play.surah}:${playback.play.current}`);
-  document.getElementById("audioNow").innerHTML=`<span class="audio-surah-title">سورة ${escapeHtml(v.sname)}</span><span class="audio-ayah-label">${isSurahOnly()?"استماع للسورة كاملة":"الآية "+ar(shownAyah(playback.play.surah,playback.play.current))}</span>`;
+  document.getElementById("audioNow").innerHTML=`<span class="audio-surah-title">سورة ${escapeHtml(v.sname)}</span><span class="audio-ayah-label">${isSurahOnly()?"استماع للسورة كاملة":"الآية "+ar(heardAyah(playback.play.surah,playback.play.current))}</span>`;
   document.getElementById("speedBtn").textContent=(playback.play.speed===1?"1.0":String(playback.play.speed))+"×";
   const rb=document.getElementById("repeatBtn"),labels={off:"التكرار متوقف",one:"تكرار السورة باستمرار",all:seqWord()?`تكرار ${seqWord()}`:"تكرار المصحف"};
   rb.classList.toggle("active",playback.repeatMode!=="off");

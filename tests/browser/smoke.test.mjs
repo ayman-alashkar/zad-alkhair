@@ -2588,3 +2588,75 @@ test("the player opens memorization for repeats, and an old playlist moves into 
     await context.close();
   }
 });
+
+/* الروايات في المشغّل: نافذة القرّاء فيها صف الروايات ثم قرّاء الرواية. في المصحف اختيار قارئ رواية
+   يغيّر رواية المصحف معه، واختيار قارئ حفص يعيده إلى حفص. */
+test("the reader's reciter sheet picks a riwaya and its reciter, and the mushaf follows the recitation", async () => {
+  const { page, errors, context } = await readerPage();
+  try {
+    await page.goto(BASE + "/quran-read/?page=3");
+    await page.locator('.page[data-page="3"] .word.end').first().waitFor();
+    await page.evaluate(() => document.body.classList.add("player-on", "player-expanded"));
+    await page.locator("#panelQariBtn").click();
+    const sheet = page.locator(".zl-sheet");
+    assert.equal(await sheet.locator(".zl-rchip").count(), 20);
+    assert.equal(await sheet.locator('.zl-rchip[aria-selected="true"] b').innerText(), "حفص");
+    await sheet.locator('.zl-rchip[data-rw="warsh"]').click();
+    const row = sheet.locator('.zl-qrow[data-qari="riwaya:warsh"]');
+    await row.waitFor();
+    assert.match(await row.innerText(), /الحصري[\s\S]*برواية ورش/);
+    await row.click();
+    await page.waitForFunction(() => document.documentElement.dataset.riwaya === "warsh" && /برواية ورش/.test(document.getElementById("qariName").textContent));
+    await page.locator("#panelQariBtn").click();
+    assert.equal(await sheet.locator('.zl-rchip[aria-selected="true"]').getAttribute("data-rw"), "warsh");
+    await sheet.locator('.zl-rchip[data-rw="hafs"]').click();
+    await sheet.locator('.zl-qrow[data-qari="Husary_128kbps"]').click();
+    await page.waitForFunction(() => document.documentElement.dataset.riwaya === "hafs" && /الحصري/.test(document.getElementById("qariName").textContent) && !/برواية/.test(document.getElementById("qariName").textContent));
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+/* في تبويب الاستماع يُختار قارئ الرواية دون أن يتغيّر المصحف، وزر التنزيل معطّل معه؛
+   و«اقرأ مع التلاوة» يفتح المصحف بروايته. */
+test("the listen tab picks a riwaya reciter without touching the mushaf, and read-along opens the mushaf in that riwaya", async () => {
+  const { page, errors, context } = await readerPage();
+  try {
+    await page.goto(BASE + "/quran-listen/?from=zad", { waitUntil: "load" });
+    await page.waitForSelector(".zl-row-main");
+    await page.locator(".zl-qari").click();
+    await page.locator('.zl-sheet .zl-rchip[data-rw="qalun"]').click();
+    await page.locator('.zl-sheet .zl-qrow[data-qari="riwaya:qalun"]').click();
+    await page.waitForFunction(() => /الحصري/.test(document.querySelector(".zl-qari-name").textContent));
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.riwaya), "hafs");
+    await page.waitForFunction(() => document.querySelector(".zl-dl").disabled && document.querySelector(".zl-row-dl").disabled);
+    await page.locator(".zl-read").click();
+    await page.waitForFunction(() => document.documentElement.dataset.riwaya === "qalun" && !document.querySelector(".zad-listen"));
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+/* «المنزّلة»: زر حذف لكل سورة، يحذفها بعد التأكيد فتختفي من القائمة. */
+test("a downloaded surah can be deleted from the downloaded list", async () => {
+  const { page, errors, context } = await readerPage();
+  try {
+    await page.goto(BASE + "/quran-listen/?from=zad", { waitUntil: "load" });
+    await page.waitForSelector(".zl-row-main");
+    const url = "https://audio.test/husary/112.mp3";
+    await page.evaluate(async url => {
+      await (await caches.open("zad-audio-v1")).put(url, new Response("x"));
+      localStorage.setItem("zad:qcf4:audio-offline-v1", JSON.stringify({ "Husary_128kbps:112": { version: 2, key: "Husary_128kbps:112", reciterId: "Husary_128kbps", surah: 112, urls: [url], ownedUrls: [url], sharedUrls: [], resources: [{ url, kind: "audio" }] } }));
+    }, url);
+    await page.locator('.zl-seg [data-tab="d"]').click();
+    await page.locator('.zl-row[data-surah="112"] .zl-row-del').click();
+    await page.locator(".backdrop .audio-offline-actions .delete").click();
+    await page.waitForFunction(() => /لا توجد سور منزّلة بعد/.test(document.querySelector(".zl-list").textContent));
+    assert.equal(await page.evaluate(async url => !!(await (await caches.open("zad-audio-v1")).match(url)), url), false);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});

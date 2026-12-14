@@ -1,6 +1,6 @@
 /* ---------- Quran-style index: smooth panes + local collapsible Juz ---------- */
 import { setTheme } from "./appearance.mjs";
-import { playCurrent, previousAyahRef, releaseAudioPreload } from "./audio-playback.mjs";
+import { playCurrent, previousAyahRef, switchReciter } from "./audio-playback.mjs";
 import { ayahAudioSourceId, getMp3Timing, maxAyah } from "./audio-sources.mjs";
 import { ayahElements } from "./ayah-marks.mjs";
 import { allMarks } from "./hafiz.mjs";
@@ -11,7 +11,7 @@ import { openDownloads } from "./offline-packs.mjs";
 import { playback } from "./player-state.mjs";
 import { showPlayer, updatePlayer } from "./player-ui.mjs";
 import { JUZ_PAGES, juzForPage, LOCAL_HIZB_QUARTERS, TOTAL_PAGES, verseParts } from "./quran-structure.mjs";
-import { audio, audioPreload, loading } from "./reader-dom.mjs";
+import { loading } from "./reader-dom.mjs";
 import { reading } from "./reader-state.mjs";
 import { surahNameOfPage } from "./page-scrubber.mjs";
 import { setStopMark, stopMark } from "./stop-mark.mjs";
@@ -84,8 +84,10 @@ export function setAudioDownloadButton(btn,state,pct=0){
   if(!btn)return;
   btn.classList.toggle("downloaded",state==="downloaded");
   btn.classList.toggle("downloading",state==="downloading");
-  btn.disabled=state==="downloading";
-  if(state==="downloaded"){btn.innerHTML=HUB_CHECK_ICON;btn.setAttribute("aria-label","إدارة تنزيل السورة للاستماع دون اتصال")}
+  btn.classList.toggle("unavailable",state==="unavailable");
+  btn.disabled=state==="downloading"||state==="unavailable";
+  if(state==="unavailable"){btn.innerHTML=HUB_DOWNLOAD_ICON;btn.setAttribute("aria-label","التنزيل دون اتصال متاح لرواية حفص")}
+  else if(state==="downloaded"){btn.innerHTML=HUB_CHECK_ICON;btn.setAttribute("aria-label","إدارة تنزيل السورة للاستماع دون اتصال")}
   else if(state==="downloading"){btn.textContent=`${ar(Math.max(0,Math.min(100,Number(pct)||0)))}٪`;btn.setAttribute("aria-label","جارٍ تنزيل السورة للاستماع دون اتصال")}
   else{btn.innerHTML=HUB_DOWNLOAD_ICON;btn.setAttribute("aria-label","تنزيل السورة للاستماع دون اتصال")}
 }
@@ -125,15 +127,7 @@ async function downloadedAudioPackagesForSurah(s,verify=true){
      choose from the downloaded copies instead of blocking playback. */
 function activateOfflineReciter(r){
   if(!r||r.id===playback.reciter.id)return false;
-  playback.playbackRequestId++;
-  try{audio.pause();audioPreload.pause()}catch(_){ }
-  playback.activeSegment=null;playback.activeTimingRows=null;playback.segmentAdvancing=false;
-  try{releaseAudioPreload()}catch(_){ }
-  try{delete audio.dataset.source;delete audio.dataset.playMode;audio.removeAttribute("src");audio.load()}catch(_){ }
-  playback.reciter=r;
-  storageJsonSet(STORAGE_KEYS.qari,playback.reciter);
-  const q=document.getElementById("panelQari");if(q)q.value=playback.reciter.id;
-  try{updatePlayer()}catch(_){ }
+  switchReciter(r,{play:false});
   return true;
 }
 function chooseOfflineReciterForSurah(s,rows){
@@ -167,6 +161,8 @@ export async function ensureOfflinePlaybackReciter(s,{chooseWhenMultiple=false,c
   activateOfflineReciter(chosen);return true;
 }
 export async function refreshAudioDownloadButton(btn,s){
+  /* تلاوات الروايات لا تُنزَّل: الزر معطّل ما دام القارئ قارئ رواية. */
+  if(playback.reciter.riwaya){setAudioDownloadButton(btn,"unavailable");return}
   const rows=await downloadedAudioPackagesForSurah(s,true);
   setAudioDownloadButton(btn,rows.length?"downloaded":"available");
 }
@@ -203,12 +199,21 @@ async function deleteSurahAudioPackages(s,reciterIds,btn){
     }
   }catch(_){for(const key of deleteKeys)delete all[key]}
   storageJsonSet(STORAGE_KEYS.audioOffline,all);
-  await refreshAudioDownloadButton(btn,s);
+  if(btn)await refreshAudioDownloadButton(btn,s);
+  window.dispatchEvent(new CustomEvent("zad:audio-downloads"));
   showToast(ids.size>1?"حُذفت التنزيلات المحددة":"حُذف تنزيل السورة");
 }
-async function openDeleteSurahAudio(s,btn){
+/** حذف تنزيلات السورة: قارئ واحد يُحذف بعد تأكيد، وأكثر من قارئ يُختار منهم. */
+export async function openDeleteSurahAudio(s,btn=null){
   const rows=await downloadedAudioPackagesForSurah(s,true);
-  if(!rows.length){setAudioDownloadButton(btn,"available");return}
+  if(!rows.length){if(btn)setAudioDownloadButton(btn,"available");window.dispatchEvent(new CustomEvent("zad:audio-downloads"));return}
+  if(rows.length===1){
+    const name=reading.chapterMap.get(Number(s))?.name_arabic||ar(s),r=rows[0].r;
+    const c=sheet("حذف التنزيل",`<div class="audio-offline-message">حذف سورة ${escapeHtml(name)} بصوت ${escapeHtml(r.name)} من التنزيلات؟</div><div class="audio-offline-actions"><button type="button" class="ok">إلغاء</button><button type="button" class="delete">حذف</button></div>`);
+    c.querySelector(".ok").onclick=()=>c.remove();
+    c.querySelector(".delete").onclick=async()=>{c.remove();await deleteSurahAudioPackages(s,[r.id],btn)};
+    return;
+  }
   const items=rows.map(({r})=>`<label class="audio-offline-checkrow"><input type="checkbox" value="${escapeHtml(r.id)}"><span>${escapeHtml(r.name)}</span></label>`).join("");
   const b=sheet("حذف التنزيل",`<div class="audio-offline-delete-list"><label class="audio-offline-checkrow select-all"><input type="checkbox" id="audioDeleteAll"><span>تحديد الكل</span></label>${items}</div><div class="audio-offline-actions"><button type="button" class="ok">إلغاء</button><button type="button" class="delete">حذف المحدد</button></div>`);
   const all=b.querySelector("#audioDeleteAll"),checks=[...b.querySelectorAll('.audio-offline-checkrow:not(.select-all) input[type="checkbox"]')];
@@ -261,7 +266,7 @@ async function downloadSurahAudio(s,btn,r=playback.reciter){
 }
 export function bindSurahDownloadButton(btn,s){
   btn.dataset.audioDownload=String(s);setAudioDownloadButton(btn,"available");
-  btn.onclick=async()=>{if(playback.reciter.riwaya){showToast("تنزيل تلاوات الروايات للاستماع دون اتصال لاحقًا");return}const rows=await downloadedAudioPackagesForSurah(s,true);if(rows.length)await openDownloadedSurahAudio(s,btn);else await openAudioDownloadPicker(s,btn)};
+  btn.onclick=async()=>{if(playback.reciter.riwaya)return;const rows=await downloadedAudioPackagesForSurah(s,true);if(rows.length)await openDownloadedSurahAudio(s,btn);else await openAudioDownloadPicker(s,btn)};
   refreshAudioDownloadButton(btn,s).catch(()=>{});
 }
 let quranSearchIndex=storageJsonGet(STORAGE_KEYS.searchIndex,null);

@@ -6,7 +6,7 @@ import { collapsePlayer, installAudioFabDrag, mediaReady, resetAudioProgress, sh
 import { verseParts } from "./quran-structure.mjs";
 import { audio, audioPreload } from "./reader-dom.mjs";
 import { reading } from "./reader-state.mjs";
-import { defaultReciter, isSurahOnly, normalizeWholeSurahPlayback, RECITERS, wholeSurahAudioUrl } from "./reciters.mjs";
+import { isSurahOnly, normalizeWholeSurahPlayback, wholeSurahAudioUrl } from "./reciters.mjs";
 import { riwayaFilesFor, riwayaSurahMissing } from "./riwaya-player.mjs";
 import { riwayaName } from "./riwaya.mjs";
 import { STORAGE_KEYS, storageJsonSet, storageSet } from "./storage.mjs";
@@ -194,6 +194,19 @@ export function handleAudioFailure(error,requestId){
     syncPlay();
   }
 }
+/** تبديل القارئ (من حفص أو من رواية): تتوقف التلاوة الجارية وتُستأنف من الآية نفسها بالصوت الجديد.
+    قارئ حفص يُحفظ اختيارًا للمستخدم؛ وقارئ الرواية لا يُحفظ، فهو يتبع الرواية المختارة. */
+export async function switchReciter(r,{play=document.body.classList.contains("player-on")}={}){
+  if(!r)return;
+  playback.reciter=r;
+  playback.playbackRequestId++;audio.pause();
+  playback.activeSegment=null;playback.activeTimingRows=null;playback.riwayaRest=[];releaseAudioPreload();
+  playback.pendingSurahBasmala=false;playback.basmalaFallbackTarget=null;
+  delete audio.dataset.source;delete audio.dataset.playMode;audio.removeAttribute("src");audio.load();
+  if(!r.riwaya)storageJsonSet(STORAGE_KEYS.qari,r);
+  updatePlayer();
+  if(play)await playCurrent(false);else syncPlay();
+}
 export async function playCurrent(expand=false){
   playback.playbackWanted=true;
   clearTimeout(playback.audioRetryTimer);playback.audioRetryTimer=null;
@@ -379,16 +392,6 @@ export function initAudioPlayback(){
     playback.play.repeatAyah=1;playback.play.repeatAyahLeft=1;playback.play.repeatSurah=1;playback.play.repeatSurahLeft=1;
     updatePlayer();primeNextEveryAyah();if(playback.continuousMode)primeNextTimedSurah();
     showToast(isSurahOnly()?(playback.continuousMode?"ستتابع التلاوة حسب ترتيب السور":"ستتوقف التلاوة عند نهاية السورة"):(playback.continuousMode?"ستستمر التلاوة بعد الآية المحددة":"ستتوقف التلاوة عند نهاية التحديد"));
-  };
-  document.getElementById("panelQari").onchange=async e=>{
-    playback.reciter=RECITERS.find(r=>r.id===e.target.value)||defaultReciter();
-    playback.playbackRequestId++;audio.pause();
-    playback.activeSegment=null;playback.activeTimingRows=null;releaseAudioPreload();
-    playback.pendingSurahBasmala=false;playback.basmalaFallbackTarget=null;
-    delete audio.dataset.source;delete audio.dataset.playMode;audio.removeAttribute("src");audio.load();
-    storageJsonSet(STORAGE_KEYS.qari,playback.reciter);
-    updatePlayer();
-    if(document.body.classList.contains("player-on"))await playCurrent(false);
   };
   document.getElementById("speedBtn").onclick=()=>{
     let i=speeds.indexOf(playback.play.speed);playback.play.speed=speeds[(i+1)%speeds.length];

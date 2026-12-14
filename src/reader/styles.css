@@ -367,11 +367,6 @@ body.player-on.player-expanded .audio-panel{display:block}
   display:grid;place-items:center;padding:0
 }
 .audio-round svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.audio-qari{
-  height:42px;min-width:0;border:1px solid var(--border);border-radius:999px;
-  background:color-mix(in srgb,var(--chrome-text) 5%,transparent);color:var(--chrome-text);
-  padding:0 14px;outline:none;text-align:right
-}
 .audio-now{
   margin:11px 2px 3px;font-size:10px;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
 }
@@ -576,7 +571,7 @@ html[data-theme="dark"]{color-scheme:dark}
 .iconbtn,.tool,.navbtn{color:var(--brand);border-color:var(--line);background:color-mix(in srgb,var(--paper2,#FFFCF4) 76%,transparent)}
 .tool.primary,.zad-identity .tool.primary,.audio-main,.audio-fab{background:linear-gradient(135deg,var(--gold-hi),var(--gold));color:#19332C;border-color:var(--gold);box-shadow:0 15px 32px -18px rgba(132,89,22,.48)}
 .audio-panel{background:var(--ui-surface);border-color:color-mix(in srgb,var(--gold) 24%,var(--ui-line));color:var(--ui-text)}
-.audio-collapse,.audio-round,.audio-control,.audio-pill,.audio-qari{background:color-mix(in srgb,var(--ui-surface) 88%,var(--ui-surface-2));color:var(--ui-text);border-color:var(--ui-line)}
+.audio-collapse,.audio-round,.audio-control,.audio-pill{background:color-mix(in srgb,var(--ui-surface) 88%,var(--ui-surface-2));color:var(--ui-text);border-color:var(--ui-line)}
 .audio-progress:before{background:color-mix(in srgb,var(--ui-line) 62%,transparent)}
 .audio-progress i{background:var(--gold-hi)}
 .audio-repeat.active,.audio-continuous.active{color:var(--brand);background:var(--brand-soft);box-shadow:inset 0 0 0 1px rgba(15,92,80,.24)}
@@ -602,7 +597,7 @@ html[data-theme="dark"] .topbar{background:linear-gradient(180deg,rgba(8,45,41,.
 html[data-theme="dark"] .bottom{background:linear-gradient(0deg,rgba(8,45,41,.99) 0%,rgba(8,45,41,.96) 60%,rgba(8,45,41,.74) 84%,transparent 100%)}
 html[data-theme="dark"] .iconbtn,html[data-theme="dark"] .tool,html[data-theme="dark"] .navbtn{color:rgba(255,249,234,.82);border-color:rgba(255,249,234,.14);background:rgba(255,249,234,.045)}
 html[data-theme="dark"] .tool.primary,html[data-theme="dark"] .audio-main,html[data-theme="dark"] .audio-fab{color:#19332C}
-html[data-theme="dark"] .audio-collapse,html[data-theme="dark"] .audio-round,html[data-theme="dark"] .audio-control,html[data-theme="dark"] .audio-pill,html[data-theme="dark"] .audio-qari{background:rgba(255,249,234,.055);color:var(--ivory);border-color:rgba(228,201,128,.18)}
+html[data-theme="dark"] .audio-collapse,html[data-theme="dark"] .audio-round,html[data-theme="dark"] .audio-control,html[data-theme="dark"] .audio-pill{background:rgba(255,249,234,.055);color:var(--ivory);border-color:rgba(228,201,128,.18)}
 html[data-theme="dark"] .audio-repeat.active,html[data-theme="dark"] .audio-continuous.active{color:var(--gold-hi);background:rgba(228,201,128,.08);box-shadow:inset 0 0 0 1px rgba(228,201,128,.28)}
 html[data-theme="dark"] .sheethead h3,html[data-theme="dark"] .bookmark-title h4,html[data-theme="dark"] .quran-index-title,html[data-theme="dark"] .quran-index-tab.active{color:var(--gold-hi)}
 html[data-theme="dark"] .quran-index-tab.active:after{background:var(--gold-hi)}
@@ -913,8 +908,7 @@ html:not([data-theme="dark"]) .hizb-ring.start{
     border-color:rgba(228,201,128,.30)
   }
   .iconbtn:focus-visible,.tool:focus-visible,.navbtn:focus-visible,
-  .audio-round:focus-visible,.audio-control:focus-visible,.audio-pill:focus-visible,
-  .audio-qari:focus-visible{
+  .audio-round:focus-visible,.audio-control:focus-visible,.audio-pill:focus-visible{
     outline:3px solid color-mix(in srgb,var(--gold) 34%,transparent);
     outline-offset:3px;
   }
@@ -997,11 +991,6 @@ html:not([data-theme="dark"]) .hizb-ring.start{
     grid-template-columns:46px 46px minmax(0,1fr) 46px 46px;gap:8px;
   }
   .audio-round{width:46px;height:46px}
-  .audio-qari{
-    height:46px;border-radius:14px;padding-inline:15px;
-    font-size:12.5px;font-weight:500;
-    cursor:pointer;
-  }
   .audio-now{
     grid-column:1;grid-row:2;
     margin:3px 3px 1px;font-size:11.5px;line-height:1.6;
@@ -1079,20 +1068,6 @@ html:not([data-theme="dark"]) .hizb-ring.start{
   .bottom{width:min(680px,calc(100vw - 80px))}
 }
 
-/* ---------- v37 · native reciter menu contrast ----------
-   Native option popups are painted by the browser/OS, so give the option
-   surface explicit colors instead of inheriting the player's night palette. */
-.audio-qari{color-scheme:light}
-.audio-qari option{
-  background:#FFFCF4 !important;
-  color:#132823 !important;
-}
-html[data-theme="dark"] .audio-qari{color-scheme:dark}
-html[data-theme="dark"] .audio-qari option{
-  background:#0D3C35 !important;
-  color:#FFF9EA !important;
-}
-
 /* ---------- v42 · true glass player ----------
    Strongly transparent in light mode; controls keep a light veil
    for readability while the Mushaf remains clearly visible below. */
@@ -1106,7 +1081,6 @@ html[data-theme="dark"] .audio-qari option{
 .audio-collapse,
 .audio-round,
 .audio-pill,
-.audio-qari,
 .audio-control:not(.audio-main){
   background:rgba(255,252,244,.36) !important;
   border-color:rgba(114,76,43,.13);
@@ -1119,7 +1093,6 @@ html[data-theme="dark"] .audio-panel{
 html[data-theme="dark"] .audio-collapse,
 html[data-theme="dark"] .audio-round,
 html[data-theme="dark"] .audio-pill,
-html[data-theme="dark"] .audio-qari,
 html[data-theme="dark"] .audio-control:not(.audio-main){
   background:rgba(255,249,234,.055) !important;
   border-color:rgba(228,201,128,.15);
@@ -1196,7 +1169,6 @@ html:not([data-theme="dark"]) .audio-panel{
 html:not([data-theme="dark"]) .audio-collapse,
 html:not([data-theme="dark"]) .audio-round,
 html:not([data-theme="dark"]) .audio-pill,
-html:not([data-theme="dark"]) .audio-qari,
 html:not([data-theme="dark"]) .audio-control:not(.audio-main){
   color:#18362F;
   background:rgba(255,253,247,.34) !important;
@@ -1899,8 +1871,7 @@ html:not([data-theme="dark"]) .audio-offline-prompt,
 html:not([data-theme="dark"]) .audio-offline-message,
 html:not([data-theme="dark"]) .audio-offline-checkrow,
 html:not([data-theme="dark"]) .quran-hub-menu button,
-html:not([data-theme="dark"]) .field select,
-html:not([data-theme="dark"]) .audio-qari{color:#0F5C50}
+html:not([data-theme="dark"]) .field select{color:#0F5C50}
 html:not([data-theme="dark"]) .sheethead h3,
 html:not([data-theme="dark"]) .quran-options-intro,
 html:not([data-theme="dark"]) .audio-offline-prompt{color:#0A473E}
@@ -2051,8 +2022,6 @@ html:not([data-theme="dark"]) .quran-index-head-action:active{
 .quran-option-copy strong{color:var(--brand-strong);font-weight:600}
 .quran-option-arrow{color:var(--gold)}
 
-/* Native reciter/select controls: same identity even where the OS renders the popup. */
-html:not([data-theme="dark"]) .audio-qari,
 html:not([data-theme="dark"]) .field select{
   color:var(--brand-strong);
   background:color-mix(in srgb,var(--brand) 2.5%,var(--ui-surface));
@@ -2103,11 +2072,9 @@ html[data-theme="dark"] .field label{color:rgba(255,249,234,.62)}
 html[data-theme="dark"] .quran-option-copy strong{color:var(--ivory)}
 html[data-theme="dark"] .quran-index-head-action{color:var(--ivory)}
 
-/* Player transport and readable reciter name. Native select stays accessible. */
+/* Player transport and readable reciter name. */
 .audio-qari-wrap{position:relative;flex:1;min-width:0;overflow:hidden;height:38px;border-radius:10px;background:var(--brand-soft,rgba(15,92,80,.08))}
-.audio-qari-wrap .audio-qari{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
-/* اختيار القارئ بنافذة زاد الخير نفسها (openPanelReciters)، لا بقائمة الجهاز؛ والقائمة الأصلية
-   مخفية تحفظ الاختيار لبقية الكود. */
+/* اختيار القارئ بنافذة زاد الخير نفسها (openPanelReciters): الرواية ثم القارئ. */
 .audio-qari-btn{position:absolute;inset:0;width:100%;height:100%;border:0;margin:0;padding:0;background:transparent;border-radius:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .audio-qari-btn:focus{outline:none}
 .qari-marquee{position:absolute;inset:0 10px;overflow:hidden;display:flex;align-items:center;direction:rtl;pointer-events:none}
@@ -2698,6 +2665,24 @@ html[data-theme="dark"] .zl-tag{color:#8E6A28}
 .zl-upnext[hidden]{display:none}
 html[data-theme="dark"] .zl-upnext{color:#6B6350}
 .zl-qrow:disabled{opacity:.45;cursor:default}
+/* نافذة القرّاء: صف الروايات، يُمرَّر أفقيًا، وتحته قرّاء الرواية المختارة. */
+.zl-riwayas{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:10px -4px 2px;padding:2px 4px 6px;scroll-snap-type:x proximity}
+.zl-riwayas::-webkit-scrollbar{display:none}
+.zl-rchip{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:58px;padding:7px 11px;border:1px solid var(--ui-line);border-radius:14px;background:transparent;color:var(--ui-text);font:inherit;cursor:pointer;scroll-snap-align:center;-webkit-tap-highlight-color:transparent}
+.zl-rchip b{font-size:13px;font-weight:600;line-height:1.3}
+.zl-rchip small{font-size:9.5px;color:var(--ui-muted);line-height:1.3}
+.zl-rchip[aria-selected="true"]{border-color:#C59A4A;background:rgba(197,154,74,.14)}
+.zl-rchip[aria-selected="true"] b{color:#8C5F1E}
+html[data-theme="dark"] .zl-rchip[aria-selected="true"] b{color:#E4C980}
+.zl-sheet .zl-empty{color:var(--ui-muted)}
+.zl-sheet .zl-empty b{color:var(--ui-text)}
+.zl-legend[hidden]{display:none}
+/* «المنزّلة»: زر الحذف مكان زر التنزيل. */
+.zl-row-del{width:40px;height:40px;border-radius:12px;border:1px solid var(--zl-line);display:grid;place-items:center;background:transparent;color:var(--zl-muted);padding:0;cursor:pointer}
+.zl-row-del svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.zl-row-del:active{transform:scale(.95)}
+/* زر التنزيل معطّل مع تلاوات الروايات. */
+.quran-index-action.download.unavailable{opacity:.35;cursor:default}
 /* التنزيل معطّل في «ما تيسّر»؛ setAudioDownloadButton قد يعيد تفعيل الزر نفسه، فاللمس يُمنع من الحاوية. */
 .zl-act-dl.off{opacity:.4;pointer-events:none}
 
@@ -2767,7 +2752,6 @@ html[data-riwaya]:not([data-riwaya="hafs"]) #tajweedBtn{opacity:.38}
 html[data-riwaya]:not([data-riwaya="hafs"]) #tajweedStrip{display:none!important}
 
 /* قارئ الرواية وحده: لا اختيار للقارئ ولا تنزيل في غير حفص */
-html.riwaya-audio #panelQariBtn,html.riwaya-audio #panelQari{pointer-events:none}
 
 /* القائمة العائمة بسطرين: الآية، ثم الكلمة التي تحت الإصبع */
 .ayah-menu.word.show{flex-direction:column}
