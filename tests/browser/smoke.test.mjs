@@ -1938,7 +1938,10 @@ test("the vertical view scrolls through pages, follows the reading position, and
   try {
     await page.goto(BASE + "/quran-read/?page=9");
     await page.locator('.page[data-page="9"] .word.end').first().waitFor();
-    const pagedSize = await page.locator('.page[data-page="9"] .line-inner').first().evaluate(el => el.style.fontSize);
+    /* حجم الخط بعد أن تستقر ملاءمة الصفحة (تحت الحمل قد تُضبط مرتين: قبل اكتمال الخط وبعده). */
+    const sizeNow = () => page.locator('.page[data-page="9"] .line-inner').first().evaluate(el => el.style.fontSize);
+    let pagedSize = await sizeNow();
+    for (let i = 0; i < 20; i++) { await page.waitForTimeout(150); const s = await sizeNow(); if (s === pagedSize) break; pagedSize = s; }
     await page.evaluate(() => document.getElementById("readerMenuBtn").click());
     await page.locator('#readerMenu [data-rm-for="viewBtn"]').click();
     assert.equal(await page.locator("#viewBtn").getAttribute("aria-pressed"), "true");
