@@ -3031,12 +3031,12 @@ html body .bottom .tj-strip{grid-column:1/-1}
 .rm-row>span{display:flex;flex-direction:column;gap:2px;flex:1}
 .rm-row small{font-size:10.5px;color:var(--ui-muted);font-weight:400}
 .rm-row:active{background:var(--reader-selected)}
-html .rm-row .rm-sw{flex:none;width:46px;height:28px;border-radius:999px;border:0;padding:0;font-size:0;position:relative;
+html :is(.rm-row,.mz-row) .rm-sw{flex:none;width:46px;height:28px;border-radius:999px;border:0;padding:0;font-size:0;position:relative;
   background:var(--ui-line);box-shadow:none;transition:background .18s}
-html .rm-row .rm-sw[hidden]{display:block}
+html :is(.rm-row,.mz-row) .rm-sw[hidden]{display:block}
 .rm-sw>*{display:none}
 .rm-sw::after{content:"";position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:right .18s}
-html .rm-row .rm-sw[aria-pressed="true"],html[data-theme="dark"] .rm-row #themeBtn{background:var(--ui-accent)}
+html :is(.rm-row,.mz-row) .rm-sw[aria-pressed="true"],html[data-theme="dark"] .rm-row #themeBtn{background:var(--ui-accent)}
 .rm-sw[aria-pressed="true"]::after,html[data-theme="dark"] #themeBtn::after{right:21px}
 html[data-riwaya]:not([data-riwaya="hafs"]) .rm-row[data-rm-for="tajweedBtn"],
 html[data-riwaya]:not([data-riwaya="hafs"]) .rm-row[data-rm-for="gharibBtn"]{opacity:.45}
@@ -3102,3 +3102,72 @@ html.auto-reading .track .page[data-loaded="1"]{transform:translateY(var(--ar-sh
 .ayah-menu.below:after,html .ayah-menu.below:after{top:-8px;bottom:auto;border-top:0;border-bottom:8px solid var(--reader-surface)}
 /* أثناء القراءة التلقائية يعلو «جميع معاني الصفحة» فوق أزرارها، فلا يغطي أحدهما الآخر. */
 html.auto-reading .gh-all{bottom:calc(66px + env(safe-area-inset-bottom))}
+/* الإبلاغ في «معاني الصفحة»: العلامة آخر السطر، وحقل الملاحظة تحته بعرضه كله. */
+.gh-row{flex-wrap:wrap}
+.gh-row p{flex:1;min-width:0}
+.gh-row .zc-rep{align-self:center}
+.gh-row .zc-repform,.gh-row .zc-repdone{flex-basis:100%}
+
+/* جلسة التحفيظ (memorize.mjs): لوحة من لوحات القارئ؛ عدّادات «+ القيمة −» كأزرار السرعة في القراءة التلقائية. */
+.mz-head{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.mz-head h4{margin:0;font:700 14px Alexandria,system-ui,sans-serif;color:var(--ui-text)}
+.mz-help-btn{width:30px;height:30px;border:1.5px solid var(--reader-gold);background:none;color:var(--reader-gold);border-radius:50%;padding:0;font:700 15px/1 Alexandria,system-ui,sans-serif;cursor:pointer}
+.mz-qari{display:flex;align-items:center;justify-content:space-between;gap:8px;height:43px;padding:0 12px;border:1px solid var(--ui-line);border-radius:12px;background:var(--ui-surface);color:var(--ui-text);font:inherit;font-size:14px;cursor:pointer;text-align:right}
+.mz-qari svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;opacity:.6}
+.mz-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:0 12px;border-radius:14px;background:var(--ui-surface-2,rgba(0,0,0,.03))}
+.mz-row>span{font-size:13.5px;color:var(--ui-text);display:grid;gap:2px}
+.mz-row small{font-size:11px;color:var(--ui-muted,#786C59)}
+.mz-step{display:flex;align-items:center;gap:4px}
+.mz-step button{width:34px;height:34px;border-radius:50%;border:1px solid var(--ui-line);background:var(--ui-surface);color:var(--ui-text);font:600 18px/1 system-ui;cursor:pointer}
+.mz-step button:disabled{opacity:.3;cursor:default}
+.mz-step b{min-width:64px;text-align:center;font:600 13px Alexandria,system-ui,sans-serif;color:var(--reader-gold)}
+
+.mz-help{display:grid;gap:10px;margin-top:10px}
+.mz-help section{padding:12px 14px;border-radius:14px;background:var(--ui-surface-2,rgba(0,0,0,.03))}
+.mz-help h4{margin:0 0 4px;font:700 13.5px Alexandria,system-ui,sans-serif;color:var(--ui-text)}
+.mz-help p{margin:0;font-size:13px;line-height:1.8;color:var(--ui-text)}
+
+/* دليل الاستخدام (guide.mjs): تعتيم الشاشة إلا الفتحة على العنصر المقصود (ظل الفتحة)، وحواجز شفافة حولها
+   تمنع اللمس خارجها، وبطاقة من بطاقات القارئ. تحت القائمة العائمة وفقاعة المعنى واللوحات، فتظهر نتيجة التجربة فوقه. */
+.guide{position:fixed;inset:0;z-index:78;opacity:0;transition:opacity .25s;pointer-events:none}
+.guide.in{opacity:1}
+/* أثناء الدليل لا شيء من أدوات الصفحة الثانوية: «الرجوع إلى…» و«جميع معاني الصفحة». */
+html.guide-on .zk-return,html.guide-on .gh-all,html.guide-on #toast{display:none}
+/* ما يُفتح للمشاهدة داخل الدليل لا يُختار منه شيء: الروايات، ومسطرة الصفحات، ومفاتيح القائمة. */
+html.guide-on .riwaya-sheet,html.guide-on .ps-sheet,html.guide-on .reader-menu .sheet{pointer-events:none}
+html.guide-on .riwaya-scrim,html.guide-on .ps-scrim,html.guide-on .reader-menu{pointer-events:none}
+.gd-block{position:fixed;pointer-events:auto;background:transparent}
+.gd-hole{position:fixed;border-radius:16px;pointer-events:none;box-shadow:0 0 0 200vmax rgba(4,18,15,.74),0 0 0 2px var(--reader-gold) inset,0 0 24px color-mix(in srgb,var(--reader-gold) 45%,transparent);
+  transition:left .38s cubic-bezier(.2,.8,.2,1),top .38s cubic-bezier(.2,.8,.2,1),width .38s cubic-bezier(.2,.8,.2,1),height .38s cubic-bezier(.2,.8,.2,1)}
+.gd-pulse{position:fixed;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;pointer-events:none;background:transparent;border:2px solid var(--reader-gold);
+  box-shadow:0 0 0 0 color-mix(in srgb,var(--reader-gold) 60%,transparent);animation:gd-pulse 1.6s ease-out infinite;transition:left .38s,top .38s}
+.gd-pulse[hidden]{display:none}
+@keyframes gd-pulse{0%{transform:scale(.7);box-shadow:0 0 0 0 color-mix(in srgb,var(--reader-gold) 55%,transparent)}70%{transform:scale(1);box-shadow:0 0 0 18px transparent}100%{transform:scale(.7);box-shadow:0 0 0 0 transparent}}
+.gd-top{position:fixed;top:calc(10px + env(safe-area-inset-top));left:14px;right:14px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;direction:rtl}
+.gd-skip{pointer-events:auto}
+.gd-brand{font:700 20px "Aref Ruqaa",serif;color:#F3E3B5;text-shadow:0 1px 8px rgba(0,0,0,.4)}
+.gd-skip{height:34px;padding:0 16px;border-radius:999px;border:1px solid rgba(243,227,181,.45);background:rgba(255,255,255,.08);color:#F3E3B5;
+  font:500 13px Alexandria,system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.gd-card{position:fixed;left:14px;right:14px;max-width:440px;margin:0 auto;pointer-events:auto;direction:rtl;padding:16px 18px 14px;border-radius:22px;
+  background:var(--reader-surface);color:var(--reader-ink);border:1px solid var(--reader-line);box-shadow:0 18px 44px rgba(0,0,0,.35);
+  opacity:0;transform:translateY(10px) scale(.98);transition:opacity .28s,transform .34s cubic-bezier(.2,.8,.2,1),border-color .3s}
+.gd-card.in{opacity:1;transform:none}
+.gd-card.ok{border-color:var(--reader-gold)}
+.gd-card::before{content:"";position:absolute;top:0;right:22px;left:22px;height:2px;border-radius:0 0 2px 2px;background:linear-gradient(90deg,transparent,var(--reader-gold),transparent)}
+.gd-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.gd-count{font:500 11.5px Alexandria,system-ui,sans-serif;color:var(--reader-muted)}
+.gd-dots{display:flex;gap:4px}
+.gd-dots i{width:6px;height:6px;border-radius:999px;background:var(--reader-line);transition:width .3s,background .3s}
+.gd-dots i.done{background:color-mix(in srgb,var(--reader-gold) 55%,transparent)}
+.gd-dots i.on{width:18px;background:var(--reader-gold)}
+.gd-card h3{margin:2px 0 4px;font:700 22px/1.35 "Aref Ruqaa",serif;color:var(--reader-gold)}
+.gd-card p{margin:0;font:400 13.5px/1.85 Alexandria,system-ui,sans-serif}
+.gd-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.gd-try{display:inline-flex;align-items:center;gap:6px;font:500 12px Alexandria,system-ui,sans-serif;color:var(--reader-muted)}
+.gd-try::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--reader-gold);animation:gd-blink 1.4s ease-in-out infinite}
+.gd-card.ok .gd-try{color:var(--reader-gold)}
+.gd-card.ok .gd-try::before{animation:none}
+.gd-try[hidden]{visibility:hidden;display:inline-flex}
+@keyframes gd-blink{50%{opacity:.25}}
+.gd-next{height:40px;padding:0 20px;border:0;border-radius:999px;background:var(--reader-gold);color:var(--paper,#FFFBF2);font:600 13.5px Alexandria,system-ui,sans-serif;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.gd-pulse,.gd-try::before{animation:none}.gd-hole,.gd-card{transition:none}}

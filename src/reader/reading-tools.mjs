@@ -16,13 +16,13 @@ import { shownAyah } from "./riwaya-player.mjs";
 import { riwaya } from "./riwaya.mjs";
 import { STORAGE_KEYS, storageJsonGet, storageJsonSet, storageSet } from "./storage.mjs";
 import { setStopMark, stopMark } from "./stop-mark.mjs";
-import { reciteOn, toggleRecitedAyah } from "./recite.mjs";
+import { reciteCovers, toggleRecitedAyah } from "./recite.mjs";
 import { initScrollView, isScrollView, showPage } from "./scroll-view.mjs";
 import { GHARIB_SOURCE, gharibAt, gharibOfPage } from "./gharib.mjs";
 import { tafsirAyahRecord, tafsirFadlForSurah } from "./tafsir.mjs";
 import { cleanSimpleQuranText, uthmaniLoad, uthmaniVerse, uthmaniVerseNow } from "./uthmani.mjs";
 import { ar, escapeHtml } from "./util.mjs";
-import { openCard, reportTarget } from "./card/index.mjs";
+import { openCard, reportTarget, reportToggle } from "./card/index.mjs";
 
 function clearVerseContext(){
   const context=document.getElementById("readerContext");if(!context)return;
@@ -305,6 +305,7 @@ function placeCurrentPage(animate){
   track.style.transform=`translateX(${-(TOTAL_PAGES-reading.currentPage)*100}vw)`;
 }
 function pageChanged(savePosition){
+  document.dispatchEvent(new CustomEvent("zad:page-changed",{detail:reading.currentPage}));   // للتلميحات وغيرها
   document.getElementById("prevBtn").disabled=reading.currentPage===1;
   document.getElementById("nextBtn").disabled=reading.currentPage===TOTAL_PAGES;
   document.getElementById("desktopPrevBtn").disabled=reading.currentPage===1;
@@ -450,8 +451,8 @@ function noteReturnPoint(from,to,jump){
    والفقاعة مفتوحة، اللمسة التالية تغلقها مع الزر ولا تفعل غير ذلك (لا تحدد آية)، إلا لمسة على كلمة غريبة
    أخرى فتفتح معناها مباشرة. وتُغلق كذلك بالانتقال إلى صفحة أخرى. */
 let ghPop=null,ghAll=null,ghPage=0,ghDismiss=null;
-function closeGharibPop(){
-  ghPop?.remove();ghPop=null;
+export function closeGharibPop(){
+  ghPop?.remove();ghPop=null;ghDismiss=null;
   if(ghAll){clearTimeout(ghAll._t);ghAll.classList.remove("show")}
 }
 function showGharibAll(page){
@@ -489,11 +490,17 @@ function openGharibPop(g,word,page){
 }
 async function openGharibSheet(page){
   const items=await gharibOfPage(page);
+  /* كل معنى قابل للإبلاغ (card/report.mjs) كما في البطاقة: زر «الإبلاغ عن خطأ» بجانب المصدر يُظهر علامة
+     بجانب كل معنى، والبلاغ يحمل الصفحة والآية وأول كلمة في العبارة. */
   const rows=items.map(it=>{
     const v=verseParts(it.ayah);
-    return `<div class="gh-row"><i aria-label="الآية ${ar(v.a)}">${ar(v.a)}</i><p><b>${escapeHtml(it.text)}</b><span class="gh-sep">:</span>${escapeHtml(it.meaning)}</p></div>`;
+    return `<div class="gh-row" data-report="${escapeHtml(`غريب الصفحة ${page}، الآية ${it.ayah}: ${it.text}`)}" data-ayah="${escapeHtml(it.ayah)}" data-gi="${it.from}"><i aria-label="الآية ${ar(v.a)}">${ar(v.a)}</i><p><b>${escapeHtml(it.text)}</b><span class="gh-sep">:</span>${escapeHtml(it.meaning)}</p></div>`;
   }).join("")||'<p class="gh-none">لا غريب في هذه الصفحة</p>';
-  sheet(`معاني الصفحة ${ar(page)}`,`<div class="gh-list">${rows}</div><div class="source zc-source"><div class="source-line"><span>المصدر: ${escapeHtml(GHARIB_SOURCE)}</span></div></div>`);
+  const b=sheet(`معاني الصفحة ${ar(page)}`,`<div class="gh-list">${rows}</div><div class="source zc-source"><div class="source-line"><span>المصدر: ${escapeHtml(GHARIB_SOURCE)}</span></div></div>`);
+  if(items.length)b.querySelector(".zc-source").appendChild(reportToggle(b.querySelector(".gh-list"),{id:"gharib"},row=>{
+    const v=verseParts(row.dataset.ayah);
+    return {page,gi:Number(row.dataset.gi),surah:v.s,ayah:v.a,riwaya:"hafs"};
+  }));
 }
 
 /* ---------- floating ayah menu ---------- */
@@ -531,7 +538,8 @@ function openPrimaryMenu(anchor,gi=null){
     <button type="button" class="menu-btn" data-act="tafsir"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path d="M5.333 3c2.46-.003 4.836.887 6.667 2.5V21a10.07 10.07 0 0 0-6.667-2.5c-1.562 0-2.343 0-2.688-.22a1.160 1.160 0 0 1-.424-.425C2 17.51 2 16.895 2 15.663v-9.26c0-1.428 0-2.141.549-2.72c.548-.579 1.11-.609 2.234-.668Q5.056 3 5.333 3m13.334 0A10.07 10.07 0 0 0 12 5.5V21a10.07 10.07 0 0 1 6.667-2.5c1.562 0 2.343 0 2.688-.22c.207-.133.291-.218.424-.425c.221-.345.221-.96.221-2.192v-9.26c0-1.428 0-2.141-.549-2.72s-1.11-.609-2.234-.668Q18.944 3 18.667 3"/></g></svg><span class="menu-label">التفسير</span></button>
     <button type="button" class="menu-btn" data-act="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.4"/><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="19" r="2.4"/><path d="M8.2 10.9l7.6-4.7M8.2 13.1l7.6 4.7"/></svg><span class="menu-label">مشاركة</span></button></div>`;
   const wordBtn=(k,label)=>`<button type="button" class="menu-btn" data-word="${k}"><svg viewBox="0 0 24 24">${WORD_ICONS[k]}</svg><span class="menu-label">${label}</span></button>`;
-  const wordRow=gi==null?"":`<div class="menu-row word-row">${wordBtn("qiraat","القراءات")}${wordBtn("meaning","المعنى")}${wordBtn("highlight","تظليل")}${wordBtn("note","تعليق")}${wordBtn("more","المزيد")}</div>`;
+  /* لا زر «القراءات» هنا: في الروايات تفتحها لمسة الكلمة الملوّنة، وفي حفص هي في «المزيد». */
+  const wordRow=gi==null?"":`<div class="menu-row word-row">${wordBtn("meaning","المعنى")}${wordBtn("highlight","تظليل")}${wordBtn("note","تعليق")}${wordBtn("more","المزيد")}</div>`;
   menu.classList.toggle("word",gi!=null);
   menu.classList.toggle("op-off",offlineBlocked("base"));
   /* الكلمة الغريبة (حفص): معناها تحت أفعال الآية، كما في «مصحف المدينة». */
@@ -789,15 +797,18 @@ function toggleStopMark(k,page){
   const v=verseParts(k);
   showToast(here?"أُزيلت علامة التوقف":`علامة التوقف عند الآية ${ar(shownAyah(v.s,v.a))}`,{action:"تراجع",run:()=>setStopMark(before)});
 }
-const stopRing='<svg class="mk-ribbon mk-stop" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/></svg>';
+export const stopRing='<svg class="mk-ribbon mk-stop" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/></svg>';
+/** يفتح صفحة علامة التوقف ويحدد آيتها (من «الانتقال إلى العلامة» ومن تبويب «الانتقال إلى» في الفهرس). */
+export async function openStopMark(){
+  const st=stopMark();if(!st)return;
+  await go(Number(st.page));showToolsFor(5400);
+  const a=ayahElements(st.ayah,document.querySelector(`.page[data-page="${Number(st.page)}"]`))[0];
+  if(a)selectVerse(st.ayah,a,true);
+}
 async function jumpToPageBookmark(){
   const st=stopMark(),marks=[...(st?[{stop:true,page:Number(st.page),ayah:st.ayah}]:[]),...loadPageBookmarks()];
   if(!marks.length){showToast("لحفظ موضعك، اضغط «أضف علامة» من أدوات القراءة، أو المس رقم الآية");return}
-  const goMark=async m=>{
-    await go(m.page);showToolsFor(5400);
-    /* علامة التوقف على آية: تتحدد الآية نفسها. */
-    if(m.stop){const a=ayahElements(m.ayah,document.querySelector(`.page[data-page="${m.page}"]`))[0];if(a)selectVerse(m.ayah,a,true)}
-  };
+  const goMark=async m=>{if(m.stop)return openStopMark();await go(m.page);showToolsFor(5400)};
   if(marks.length===1)return goMark(marks[0]);
   const row=(m,i)=>{
     if(m.stop){const v=verseParts(m.ayah);return `<button type="button" class="mk-row" data-i="${i}">${stopRing}<span><b>علامة التوقف</b><small>الصفحة ${ar(m.page)} · سورة ${escapeHtml(v.sname)} · الآية ${ar(shownAyah(v.s,v.a))}</small></span></button>`}
@@ -896,13 +907,13 @@ export function initReadingTools(){
     clearWordPick();
     /* لمسة أغلقت فقاعة المعنى: لا تفعل غير الإغلاق، إلا على كلمة غريبة أخرى فتفتح معناها. */
     const dismissed=ghDismiss&&performance.now()-ghDismiss.t<1200?ghDismiss:null;ghDismiss=null;
-    if(dismissed&&!reciteOn()){
+    if(dismissed&&!reciteCovers(ayah)){
       const other=gharibAt(pageOfElement(anchor),gi);
       if(other&&String(other.from)!==dismissed.from)openGharibPop(other,word||anchor,pageOfElement(anchor));
       return;
     }
     /* التسميع: اللمسة تكشف الآية أو تخفيها، ولا شيء غير ذلك (recite.mjs). */
-    if(reciteOn()){toggleRecitedAyah(ayah);return}
+    if(reciteCovers(ayah)){toggleRecitedAyah(ayah);return}
     /* لمسة على رقم الآية في حفص: علامة التوقف عندها، أو إزالتها إن كانت هنا. في الروايات تحدد الآية كبقية اللمسات. */
     if(event?.target?.closest?.(".word.end")){toggleStopMark(ayah,pageOfElement(anchor));return}
     if(gi!=null&&markOf(gi)?.n){openNote(gi,anchor);return}
@@ -917,7 +928,7 @@ export function initReadingTools(){
   });
   onGesture("longPress",({ayah,anchor,gi,point,event})=>{
     /* في التسميع لا أثر للضغطة المطوّلة: القارئ يسمّع فقط، واللمسة تكشف الآية (recite.mjs). */
-    if(reciteOn())return;
+    if(reciteCovers(ayah))return;
     clearTimeout(reading.toolsTimer);clearWordPick();
     /* على علامة الآية: نافذة رقمها في عدّ الرواية وسبب اختلافه عن حفص. */
     const end=event?.target?.closest?.(".dk-end,.word.end");
@@ -938,8 +949,9 @@ export function initReadingTools(){
   });
   document.addEventListener?.("pointerdown",e=>{
     if(!ghPop||e.target.closest?.(".gh-pop,.gh-all"))return;
-    ghDismiss={from:ghPop.dataset.from,t:performance.now()};   // تقرؤها اللمسة التي تتبع هذا الضغط
+    const from=ghPop.dataset.from;
     closeGharibPop();
+    ghDismiss={from,t:performance.now()};   // تقرؤها اللمسة التي تتبع هذا الضغط (بعد الإغلاق، الذي يمحو القديمة)
   },{capture:true});
   document.getElementById("prevBtn").onclick=()=>go(reading.currentPage-1);
   document.getElementById("nextBtn").onclick=()=>go(reading.currentPage+1);

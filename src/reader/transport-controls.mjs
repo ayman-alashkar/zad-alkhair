@@ -3,7 +3,7 @@ import { showToast } from "./mushaf.mjs";
 import { sheet } from "./reading-tools.mjs";
 import { advanceTimedSegmentWithoutPause, clearSurahBasmalaPrelude, handleAudioFailure, isFinalQuranAyah, nextAyahRef, playCurrent, releaseAudioPreload, syncPlaybackSelectionInBackground } from "./audio-playback.mjs";
 import { maxAyah } from "./audio-sources.mjs";
-import { playback } from "./player-state.mjs";
+import { playback, playbackHooks } from "./player-state.mjs";
 import { completeAudioProgress, formatAudioTime, installMediaSession, paintAudioProgress, seekAudioProgress, syncPlay, timingRowAt, updateMediaSessionPosition, updatePlayer, updateReciterMarquee } from "./player-ui.mjs";
 import { verseParts } from "./quran-structure.mjs";
 import { audio } from "./reader-dom.mjs";
@@ -49,6 +49,7 @@ async function finishWholeSurah(){
 }
 export async function finishCurrentAyah(){
   if(stopAtTimerBoundary())return;
+  if(playbackHooks.afterAyah&&!(await playbackHooks.afterAyah()))return;
   if(playback.continuousMode&&atSurahEnd()&&playback.repeatMode==="one"){
     playback.play.current=playback.play.from=playback.play.to=1;playback.pendingSurahBasmala=playback.play.surah!==1&&playback.play.surah!==9;
     await playCurrent(false);return;
@@ -83,6 +84,7 @@ export async function finishCurrentAyah(){
     }
   }
   playback.playbackWanted=false;audio.pause();syncPlay();completeAudioProgress();
+  playbackHooks.rangeEnd?.();
 }
 function reconcileTimedPosition(ended=false){
   if(audio.dataset.playMode!=="gapless"||!playback.activeTimingRows||!playback.continuousMode||playback.play.repeatAyah>1||playback.play.repeatGroup>1)return;
@@ -95,9 +97,17 @@ function reconcileTimedPosition(ended=false){
 }
 const progressSeek=document.getElementById("progressSeek");
 
+/** يشغّل مقطعًا من سورة: القارئ، ومن آية إلى آية، وتكرار المقطع وكل آية. يستعمله «إعدادات الاستماع»
+    وجلسة التحفيظ. start: {ayah, basmala} كما يعطيه audioStartSelection. */
+export async function playRange({reciter,surah,start,to,each=1,group=1,speed=playback.play.speed||1}){
+  playback.reciter=reciter||defaultReciter();playback.playbackRequestId++;audio.pause();playback.activeSegment=null;playback.activeTimingRows=null;releaseAudioPreload();playback.basmalaFallbackTarget=null;delete audio.dataset.source;delete audio.dataset.playMode;audio.removeAttribute("src");audio.load();storageJsonSet(STORAGE_KEYS.qari,playback.reciter);
+  detachQueue();playback.repeatMode="off";playback.pendingSurahBasmala=start.basmala;playback.continuousStopRef=null;
+  playback.play={surah,from:start.ayah,to,current:start.ayah,repeatAyah:each,repeatAyahLeft:each,repeatGroup:group,repeatGroupLeft:group,repeatSurah:1,repeatSurahLeft:1,speed};
+  await playCurrent(true);
+}
 export function opts(max,sel){let s="";for(let i=1;i<=max;i++)s+=`<option value="${i}" ${i===sel?"selected":""}>${ar(i)}</option>`;return s}
 const BASMALA_AUDIO_LABEL="بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";
-function audioAyahOptions(surah,selected=1){
+export function audioAyahOptions(surah,selected=1){
   const s=Math.max(1,Math.min(114,Number(surah)||1)),max=maxAyah(s);let out="";
   if(s===1){
     for(let i=1;i<=max;i++)out+=`<option value="${i}" ${Number(selected)===i?"selected":""}>${ar(i)}</option>`;
@@ -107,7 +117,7 @@ function audioAyahOptions(surah,selected=1){
   for(let i=1;i<=max;i++)out+=`<option value="${i}" ${Number(selected)===i?"selected":""}>${ar(i)}</option>`;
   return out;
 }
-function audioStartSelection(surah,value){
+export function audioStartSelection(surah,value){
   const s=Math.max(1,Math.min(114,Number(surah)||1));
   if(value==="basmala"&&s!==1&&s!==9)return {ayah:1,basmala:true};
   return {ayah:Math.max(1,Number(value)||1),basmala:false};
@@ -271,11 +281,10 @@ export function initTransportControls(){
     b.querySelector("#qari").onchange=syncSettingsCapabilities;syncSettingsCapabilities();
     b.querySelector("#grp").value=String(playback.play.repeatGroup);b.querySelector("#each").value=String(playback.play.repeatAyah);b.querySelector("#speed").value=String(playback.play.speed);
     b.querySelector("#applyAudio").onclick=async()=>{
-      playback.reciter=RECITERS.find(r=>r.id===b.querySelector("#qari").value)||defaultReciter();playback.playbackRequestId++;audio.pause();playback.activeSegment=null;playback.activeTimingRows=null;releaseAudioPreload();playback.basmalaFallbackTarget=null;delete audio.dataset.source;delete audio.dataset.playMode;audio.removeAttribute("src");audio.load();storageJsonSet(STORAGE_KEYS.qari,playback.reciter);
-      const start=isSurahOnly()?{ayah:1,basmala:false}:audioStartSelection(s,b.querySelector("#from").value),f=start.ayah,t=isSurahOnly()?1:+b.querySelector("#to").value;if(t<f){showToast("اختر نهاية بعد البداية");return}
-      detachQueue();playback.repeatMode="off";playback.pendingSurahBasmala=start.basmala;playback.continuousStopRef=null;
-      playback.play={surah:s,from:f,to:t,current:f,repeatAyah:+b.querySelector("#each").value,repeatAyahLeft:+b.querySelector("#each").value,repeatGroup:+b.querySelector("#grp").value,repeatGroupLeft:+b.querySelector("#grp").value,repeatSurah:1,repeatSurahLeft:1,speed:+b.querySelector("#speed").value};
-      b.remove();await playCurrent(true)
+      const reciter=RECITERS.find(r=>r.id===b.querySelector("#qari").value)||defaultReciter(),whole=isSurahOnly(reciter);
+      const start=whole?{ayah:1,basmala:false}:audioStartSelection(s,b.querySelector("#from").value),t=whole?1:+b.querySelector("#to").value;if(t<start.ayah){showToast("اختر نهاية بعد البداية");return}
+      b.remove();
+      await playRange({reciter,surah:s,start,to:t,each:+b.querySelector("#each").value,group:+b.querySelector("#grp").value,speed:+b.querySelector("#speed").value});
     }
   };
   document.addEventListener("visibilitychange",()=>{checkSleepTimer();if(!document.hidden)updateReciterMarquee()});

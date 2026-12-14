@@ -1,6 +1,6 @@
 /* التسميع: تُخفى كلمات الآيات وتبقى أرقامها وأسطرها في أماكنها، فيقرأ الحافظ من حفظه، ولمس الآية
    يكشفها أو يعيد إخفاءها. يُشغَّل ويُطفأ من زر العين بجانب رقم الصفحة (كما في «مصحف المدينة»)، أو من
-   مفتاحه في «قائمة المصحف». يعمل في كل الروايات: المحرّكان يضعان data-ayah وdata-gi على كل كلمة.
+   مفتاحه في «قائمة الأدوات». يعمل في كل الروايات: المحرّكان يضعان data-ayah وdata-gi على كل كلمة.
    الحالة للجلسة (sessionStorage): تبقى عند تقليب الصفحات وإعادة التحميل، وتنتهي بإغلاق التطبيق.
    الإخفاء طبقة صفحة (page-layers.mjs): html[data-recite="on"] يخفي الكلمات، و.rc-shown على كلمات
    الآيات المكشوفة. جلسة التحفيظ (لاحقًا) تستعمل startRecite بآيات محددة. */
@@ -8,12 +8,13 @@ import { addPageLayer, refreshPageLayer } from "./page-layers.mjs";
 
 const KEY = "zad:recite";
 /* الآية مكشوفة إن اختلفت عن الأصل: الأصل مخفي (all=false) أو مكشوف (all=true)، وflip الآيات التي لُمست. */
-const state = { on: false, all: false, flip: new Set() };
-const visible = key => state.all !== state.flip.has(key);
+/* scope: آيات بعينها تُسمَّع (جلسة التحفيظ)، وما عداها ظاهر كما هو؛ null: الصفحة كلها. */
+const state = { on: false, all: false, flip: new Set(), scope: null };
+const visible = key => (state.scope && !state.scope.has(key)) || state.all !== state.flip.has(key);
 
 function save() {
   try {
-    if (state.on) sessionStorage.setItem(KEY, JSON.stringify({ all: state.all, flip: [...state.flip] }));
+    if (state.on) sessionStorage.setItem(KEY, JSON.stringify({ all: state.all, flip: [...state.flip], scope: state.scope ? [...state.scope] : null }));
     else sessionStorage.removeItem(KEY);
   } catch { /* الجلسة تعمل دون حفظ */ }
 }
@@ -21,7 +22,7 @@ function restore() {
   try {
     const v = JSON.parse(sessionStorage.getItem(KEY) || "null");
     if (!v) return;
-    state.on = true; state.all = !!v.all; state.flip = new Set(Array.isArray(v.flip) ? v.flip : []);
+    state.on = true; state.all = !!v.all; state.flip = new Set(Array.isArray(v.flip) ? v.flip : []); state.scope = Array.isArray(v.scope) ? new Set(v.scope) : null;
   } catch { /* لا جلسة محفوظة */ }
 }
 
@@ -47,12 +48,14 @@ function render() {
   save();
 }
 
-export function startRecite() {
+/** keys: مفاتيح الآيات التي تُسمَّع وحدها (جلسة التحفيظ)؛ دونها تُسمَّع الصفحة كلها. */
+export function startRecite(keys = null) {
   state.on = true; state.all = false; state.flip.clear();
+  state.scope = Array.isArray(keys) && keys.length ? new Set(keys) : null;
   render();
 }
 export function endRecite() {
-  state.on = false; state.all = false; state.flip.clear();
+  state.on = false; state.all = false; state.flip.clear(); state.scope = null;
   render();
 }
 /** لمسة على آية أثناء التسميع: تكشفها، أو تخفيها إن كانت مكشوفة. */
@@ -62,6 +65,8 @@ export function toggleRecitedAyah(key) {
   render();
 }
 export const toggleRecite = () => (state.on ? endRecite() : startRecite());
+/** هل الآية داخل التسميع الآن؟ (خارج آيات الجلسة تعمل اللمسات كالمعتاد.) */
+export const reciteCovers = key => state.on && (!state.scope || state.scope.has(key));
 
 export function initRecite() {
   restore();

@@ -52,7 +52,7 @@ async function appPage({ profile = PHONE, rpc = {}, storage = {}, realtime = () 
   await context.routeWebSocket(/\/realtime\/v1\/websocket/, realtime);
   await context.addInitScript(items => {
     for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
-  }, storage);
+  }, { "zad:guide-v1": "1", ...storage });   // دليل الاستخدام مقروء في الفحوص، إلا فحصه
   await context.route(url => !url.href.startsWith(BASE), async route => {
     const m = route.request().url().match(/\/rest\/v1\/rpc\/([a-z_]+)/);
     if (m) {
@@ -82,8 +82,8 @@ function kstate({ me = "me", organizer = false, juz = () => ({ status: "free", o
 const json = body => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
 /* القارئ الحقيقي بصفحات المصحف وخطوطه المحلية (data/qcf-v4)، دون صوت أو بيانات خارجية. */
-async function readerPage({ profile = PHONE, theme = "light" } = {}) {
-  return appPage({ profile, storage: { "zad:qcf4:theme": theme } });
+async function readerPage({ profile = PHONE, theme = "light", guide = false } = {}) {
+  return appPage({ profile, storage: { "zad:qcf4:theme": theme, ...(guide ? { "zad:guide-v1": "" } : {}) } });
 }
 /* أول آية في السطر الأخير من صفحة، من بيانات الصفحة نفسها. */
 function lastLineVerse(p) {
@@ -1839,6 +1839,23 @@ test("gharib words show their meaning, and tapping an ayah number sets the stop 
   const sheet = page.locator(".backdrop .gh-list");
   await sheet.waitFor();
   assert.ok(await sheet.locator(".gh-row").count() >= 5, "the page's gharib list");
+  /* الإبلاغ عن معنى: الزر بجانب المصدر يُظهر علامة لكل معنى، والبلاغ يحمل الصفحة والآية والعبارة. */
+  const reports = [];
+  await page.route("**/rest/v1/rpc/submit_content_report", async route => { reports.push(route.request().postDataJSON()); await route.fulfill({ json: 7 }); });
+  await page.route("**/functions/v1/report-notify", route => route.fulfill({ json: {} }));
+  await page.locator('.backdrop .zc-source [aria-label="الإبلاغ عن خطأ"]').click();
+  assert.equal(await page.locator(".backdrop .gh-row .zc-rep").count(), await page.locator(".backdrop .gh-row").count(), "a report mark beside every meaning");
+  assert.match(await page.locator(".backdrop .zc-rephint").textContent(), /للإبلاغ عن خطأ، اضغط\s*بجانب النص الخطأ/, "the same hint as in the cards");
+  await page.locator(".backdrop .gh-row .zc-rep").first().click();
+  await page.locator(".backdrop .zc-repform textarea").fill("المعنى ناقص");
+  await page.locator(".backdrop .zc-repform button").click();
+  await page.locator(".backdrop .zc-repdone", { hasText: "وصل البلاغ" }).waitFor();
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].p_section, "gharib");
+  assert.equal(reports[0].p_page, 3);
+  assert.equal(reports[0].p_riwaya, "hafs");
+  assert.equal(reports[0].p_note, "المعنى ناقص");
+  assert.match(reports[0].p_location, /^غريب الصفحة 3، الآية 2:7: /);
   await page.locator(".backdrop .close-sheet").click();
   /* التلوينان لا يجتمعان: التجويد يطفئ الغريب، وتشغيل الغريب يطفئ التجويد ويعيده. */
   await page.evaluate(() => document.getElementById("tajweedBtn").click());
@@ -1922,7 +1939,10 @@ test("the vertical view scrolls through pages, follows the reading position, and
   try {
     await page.goto(BASE + "/quran-read/?page=9");
     await page.locator('.page[data-page="9"] .word.end').first().waitFor();
-    const pagedSize = await page.locator('.page[data-page="9"] .line-inner').first().evaluate(el => el.style.fontSize);
+    /* حجم الخط بعد أن تستقر ملاءمة الصفحة (تحت الحمل قد تُضبط مرتين: قبل اكتمال الخط وبعده). */
+    const sizeNow = () => page.locator('.page[data-page="9"] .line-inner').first().evaluate(el => el.style.fontSize);
+    let pagedSize = await sizeNow();
+    for (let i = 0; i < 20; i++) { await page.waitForTimeout(150); const s = await sizeNow(); if (s === pagedSize) break; pagedSize = s; }
     await page.evaluate(() => document.getElementById("readerMenuBtn").click());
     await page.locator('#readerMenu [data-rm-for="viewBtn"]').click();
     assert.equal(await page.locator("#viewBtn").getAttribute("aria-pressed"), "true");
@@ -2043,6 +2063,9 @@ test("the long-press menu never covers its ayah, even at the top of the page", a
     await page.goto(BASE + "/quran-read/?page=9");
     const root = page.locator('.page[data-page="9"]');
     await root.locator(".word.end").first().waitFor();
+    /* تحت الحمل قد تُضبط الصفحة مرة ثانية بعد اكتمال الخط: تُقاس الحدود بعد استقرارها. */
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(400);
     for (const pick of ["first", "last"]) {
       const word = root.locator(".word:not(.end)")[pick]();
       const key = await word.getAttribute("data-ayah"), w = await word.boundingBox();
@@ -2059,6 +2082,143 @@ test("the long-press menu never covers its ayah, even at the top of the page", a
       await page.keyboard.press("Escape");
       await page.mouse.click(5, 420);
     }
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+/* علامة التوقف في تبويب «الانتقال إلى» في الفهرس: أول القائمة، وتفتح آيتها، وتُزال من هنا. */
+test("the stop mark is listed first under «الانتقال إلى» in the index, opens its ayah and can be removed there", async () => {
+  const { page, errors, context } = await readerPage();
+  try {
+    await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("zad:stop-mark", JSON.stringify({ page: 51, ayah: "3:13", savedAt: Date.now() })); } });
+    await page.goto(BASE + "/quran-read/?page=3");
+    await page.locator('.page[data-page="3"] .word.end').first().waitFor();
+    await page.evaluate(() => document.querySelector('.page[data-page="3"] .page-meta-link[data-index-tab]').click());
+    await page.locator('.quran-index-tab[data-tab="m"]').click();
+    const row = page.locator(".ref-stop .quran-bookmark-row");
+    await row.waitFor();
+    assert.match(await row.textContent(), /سورة آل عمران · الآية ١٣/);
+    await row.locator(".quran-bookmark-open").click();
+    await page.locator('.page[data-page="51"] [data-ayah="3:13"].selected').first().waitFor();
+    await page.evaluate(() => document.querySelector('.page[data-page="51"] .page-meta-link[data-index-tab]').click());
+    await page.locator('.quran-index-tab[data-tab="m"]').click();
+    await page.locator(".ref-stop .quran-bookmark-del").click();
+    await page.locator(".ref-stop").waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:stop-mark")), null);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+/* جلسة التحفيظ: من «قائمة المصحف». النطاق يُقترح من الصفحة، والعدّادات محدودة، والسكتة تُنتظر بعد كل آية
+   بقدرها، وحين تنتهي الجلسة مع «اختبار بعد الجلسة» تُخفى آياتها وحدها للتسميع. */
+test("a memorization session plays its range with a pause after each ayah, then hides only its ayahs for recitation", async () => {
+  const { page, errors, context } = await readerPage();
+  try {
+    await page.addInitScript(() => {
+      localStorage.setItem("zad:qcf4:qari", JSON.stringify({ id: "Ayman_Sowaid_64kbps" }));
+      const paused = new WeakMap();
+      Object.defineProperty(HTMLMediaElement.prototype, "paused", { get() { return paused.get(this) !== false; } });
+      Object.defineProperty(HTMLMediaElement.prototype, "duration", { get() { return .4; } });
+      HTMLMediaElement.prototype.play = async function () { paused.set(this, false); window.__plays = (window.__plays || []).concat([[this.id, this.getAttribute("src"), performance.now()]]); };
+      HTMLMediaElement.prototype.pause = function () { paused.set(this, true); };
+    });
+    await page.goto(BASE + "/quran-read/?page=3");
+    await page.locator('.page[data-page="3"] .word.end').first().waitFor();
+    await page.evaluate(() => document.getElementById("readerMenuBtn").click());
+    await page.locator("#memorizeBtn").click();
+    const sh = page.locator(".backdrop", { hasText: "جلسة التحفيظ" });
+    await sh.waitFor();
+    assert.equal(await sh.locator("#mzSurah").inputValue(), "2");
+    assert.equal(await sh.locator("#mzFrom").inputValue(), "6", "the range starts at the page's first ayah");
+    assert.equal(await sh.locator("#mzTo").inputValue(), "16", "and ends at its last");
+    const step = k => sh.locator(`.mz-step[data-k="${k}"]`);
+    assert.equal(await step("group").locator("b").textContent(), "٣ مرات");
+    await step("group").locator('[data-d="-1"]').click(); await step("group").locator('[data-d="-1"]').click();
+    assert.equal(await step("group").locator("b").textContent(), "مرة");
+    assert.equal(await step("group").locator('[data-d="-1"]').isDisabled(), true, "at least once");
+    assert.equal(await step("each").locator("b").textContent(), "بدون");
+    assert.equal(await step("silence").locator("b").textContent(), "مرة");
+    await sh.locator("#mzTo").selectOption("7");
+    assert.equal(await sh.locator("#mzTest").getAttribute("aria-pressed"), "true");
+    await sh.locator(".mz-help-btn").click();
+    await page.locator(".backdrop", { hasText: "أنواع التكرار" }).locator(".close-sheet").click();
+    await sh.locator("#mzStart").click();
+    await page.waitForFunction(() => (window.__plays || []).some(p => p[0] === "audio" && /002006\.mp3$/.test(p[1])));
+    /* نهاية الآية الأولى: سكتة بقدرها (٠٫٤ ث) ثم الثانية */
+    const ended = await page.evaluate(() => { document.getElementById("audio").dispatchEvent(new Event("ended")); return performance.now(); });
+    await page.waitForFunction(() => window.__plays.some(p => p[0] === "audio" && /002007\.mp3$/.test(p[1])));
+    const gap = await page.evaluate(t => window.__plays.find(p => p[0] === "audio" && /002007\.mp3$/.test(p[1]))[2] - t, ended);
+    assert.ok(gap >= 380, `the second ayah waits for the pause (${Math.round(gap)}ms)`);
+    await page.evaluate(() => document.getElementById("audio").dispatchEvent(new Event("ended")));
+    await page.waitForFunction(() => document.documentElement.dataset.recite === "on");
+    const root = page.locator('.page[data-page="3"]');
+    assert.equal(await root.locator('[data-ayah="2:6"][data-gi]:not(.rc-shown)').count() > 0, true, "the session's ayahs are hidden");
+    assert.equal(await root.locator('[data-ayah="2:8"][data-gi]:not(.rc-shown)').count(), 0, "others stay");
+    await root.locator('.word.end[data-ayah="2:6"]').click();
+    assert.ok(await root.locator('[data-ayah="2:6"].rc-shown').count() > 0, "a tap reveals a session ayah");
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:memorize")).group), 1, "the settings are kept");
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+/* دليل الاستخدام: في أول فتح، على الصفحة ٣ برواية حفص، والخطوة تتقدم حين يجرّبها المستخدم. ولا أثر له:
+   تعود الرواية وعلامة التوقف والصفحة كما كانت، ولا يظهر ثانية إلا من «قائمة المصحف». */
+test("the first-use guide runs on page 3 in Hafs, advances when each gesture is tried, and leaves no trace", async () => {
+  const { page, errors, context } = await readerPage({ guide: true });
+  try {
+    await page.addInitScript(() => { if (!sessionStorage.getItem("g")) { sessionStorage.setItem("g", "1"); localStorage.setItem("zad:riwaya", "warsh"); localStorage.setItem("zad:stop-mark", JSON.stringify({ page: 51, ayah: "3:13", savedAt: 5 })); } });
+    await page.goto(BASE + "/quran-read/?page=200");
+    const card = page.locator(".gd-card.in"), step = () => card.locator(".gd-count").textContent();
+    await card.waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.riwaya), "hafs");
+    assert.equal(await step(), "١ من ٨");
+    const P = '.page[data-page="3"]';
+    await page.locator(`${P} .word[data-ayah="2:9"]`).first().click();
+    await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٢ من ٨");
+    const w = await page.locator(`${P} .word[data-ayah="2:10"][data-text="قُلُوبِهِم"]`).boundingBox();
+    assert.ok(Math.abs(await page.locator(".gd-hole").evaluate(h => h.getBoundingClientRect().top + h.offsetHeight / 2)) - (w.y + w.height / 2) < 30, "the long-press step points at «قلوبهم»");
+    await page.mouse.move(w.x + w.width / 2, w.y + w.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٣ من ٨");
+    assert.equal(await page.locator(".ayah-menu.show").count(), 0, "the menu closes before the next step");
+    await page.locator(`${P} .word.gharib`).first().click();
+    await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٤ من ٨");
+    await page.locator(`${P} .word.end[data-ayah="2:8"]`).click();
+    await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٥ من ٨");
+    /* اللمس خارج العنصر المقصود لا يصل إلى الصفحة */
+    await page.mouse.click(200, 420);
+    assert.equal(await page.locator(".selected").count(), 0);
+    await page.locator(`${P} .rc-eye`).click();
+    await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٦ من ٨");
+    assert.notEqual(await page.evaluate(() => document.documentElement.dataset.recite), "on", "recitation turns off again");
+    /* ما يُفتح للمشاهدة يُرى ولا يُختار منه: بطاقة الروايات، ومسطرة الصفحات، والقائمة. */
+    await page.locator(`${P} .riwaya-btn`).click();
+    await page.locator(".riwaya-sheet").waitFor();
+    assert.equal(await page.locator(".riwaya-sheet").evaluate(el => getComputedStyle(el).pointerEvents), "none", "no riwaya is chosen inside the guide");
+    await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٧ من ٨", null, { timeout: 8000 });
+    assert.equal(await page.locator(".riwaya-sheet").count(), 0);
+    await page.locator(`${P} .page-no`).click();
+    await page.locator(".ps-sheet").waitFor();
+    await page.waitForFunction(() => document.querySelector(".gd-count")?.textContent === "٨ من ٨", null, { timeout: 8000 });
+    assert.ok(await page.evaluate(() => Math.abs(document.querySelector('.page[data-page="3"]').getBoundingClientRect().left) < innerWidth / 4), "still on page 3");
+    assert.equal(await page.locator(".gd-skip").textContent(), "حسنًا");
+    await page.locator("#readerMenuBtn").click();
+    await page.locator(".reader-menu:not([hidden])").waitFor();
+    await page.locator(".guide").waitFor({ state: "detached", timeout: 8000 });
+    assert.equal(await page.locator(".reader-menu:not([hidden])").count(), 0, "the menu closes with the guide");
+    await page.locator('.page[data-page="200"] .dk-end').first().waitFor();
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.riwaya, JSON.parse(localStorage.getItem("zad:stop-mark")).ayah, localStorage.getItem("zad:guide-v1")]), ["warsh", "3:13", "1"]);
+    /* ومن القائمة متى شاء */
+    await page.evaluate(() => document.getElementById("readerMenuBtn").click());
+    await page.locator("#guideBtn").click();
+    await card.waitFor();
+    await page.locator(".gd-skip").click();
+    await page.locator(".guide").waitFor({ state: "detached" });
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
