@@ -2677,9 +2677,8 @@ html[data-theme="dark"] .zl-rchip[aria-selected="true"] b{color:#E4C980}
 .zl-sheet .zl-empty{color:var(--ui-muted)}
 .zl-sheet .zl-empty b{color:var(--ui-text)}
 .zl-legend[hidden]{display:none}
-/* «المنزّلة»: زر الحذف مكان زر التنزيل. */
-.zl-row-del{width:40px;height:40px;border-radius:12px;border:1px solid var(--zl-line);display:grid;place-items:center;background:transparent;color:var(--zl-muted);padding:0;cursor:pointer}
-.zl-row-del svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* «المنزّلة»: زر «حذف» مكان زر التنزيل. */
+.zl-row-del{height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--zl-line);background:transparent;color:var(--zl-muted);font:500 13px/1 Alexandria,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .zl-row-del:active{transform:scale(.95)}
 /* زر التنزيل معطّل مع تلاوات الروايات. */
 .quran-index-action.download.unavailable{opacity:.35;cursor:default}
@@ -2913,6 +2912,9 @@ html[data-theme="dark"] .op-del{color:#F2A49E}
 
 /* ترتيب «المفضلة» و«المنزّلة» بالسحب */
 .zl-row.zl-sortable{grid-template-columns:26px 36px minmax(0,1fr) 40px 40px;padding-inline-start:4px}
+/* في «المنزّلة» زر «حذف» مكتوب، فعموده بعرض نصّه. */
+.zl-row:has(.zl-row-del){grid-template-columns:36px minmax(0,1fr) auto 40px}
+.zl-row.zl-sortable:has(.zl-row-del){grid-template-columns:26px 36px minmax(0,1fr) auto 40px}
 .zl-handle{width:26px;height:44px;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--zl-muted,#8a8a8a);cursor:grab;touch-action:none}
 .zl-handle svg{width:20px;height:20px;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;fill:none}
 .zl-row.dragging{background:color-mix(in srgb,var(--zl-gold,#C59A4A) 14%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.12);position:relative;z-index:2}

@@ -36,8 +36,7 @@ export const LISTEN_ICONS={
   check:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg>',
   heart:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2s-7.5-4.4-9.1-9.3C1.8 7.4 4 4.3 7.3 4.3c2 0 3.5 1.1 4.7 2.8 1.2-1.7 2.7-2.8 4.7-2.8 3.3 0 5.5 3.1 4.4 6.6-1.6 4.9-9.1 9.3-9.1 9.3Z"/></svg>',
   tayassur:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 4.8c1.1 1.6 2.3 2.6 4.3 2.6H21M3 17h3.5c1.6 0 2.7-.6 3.6-1.7M14 8.7c.9-1.1 2-1.7 3.5-1.7H21M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>',
-  headphones:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.6" height="6.6" rx="2"/><rect x="16.4" y="14" width="4.6" height="6.6" rx="2"/></svg>',
-  trash:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5L18 7M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7"/></svg>'
+  headphones:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.6" height="6.6" rx="2"/><rect x="16.4" y="14" width="4.6" height="6.6" rx="2"/></svg>'
 };
 /* ما يُشغَّل بعد التحميل والموضع المطلوب في playback (listenPending وlistenSeekAfterLoad وlistenTarget). */
 let listenReturnUrl=null;
@@ -479,10 +478,10 @@ function listenDrawDownloaded(host){
       listenPlaySurah(s,1,{seq,kind:"d"});listenPaint();
     };
     row.querySelector(".zl-row-main").onclick=go;
-    /* في «المنزّلة» زر الحذف مكان زر التنزيل. */
+    /* في «المنزّلة» زر «حذف» مكان زر التنزيل. */
     const del=document.createElement("button");
-    del.type="button";del.className="zl-row-del";del.innerHTML=LISTEN_ICONS.trash;
-    del.setAttribute("aria-label",`حذف سورة ${ch.name_arabic} من التنزيلات`);
+    del.type="button";del.className="zl-row-del";del.textContent="حذف";
+    del.setAttribute("aria-label",`حذف تنزيل سورة ${ch.name_arabic}`);
     del.onclick=()=>openDeleteSurahAudio(s);
     row.querySelector(".zl-row-dl").replaceWith(del);
     listenSortable(row,s,"d");
