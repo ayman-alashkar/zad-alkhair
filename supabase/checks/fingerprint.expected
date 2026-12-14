@@ -2,7 +2,7 @@ function private.account_claims() 2ec621fae400cb106c3ef30d79ae837e
 function private.account_clean_display_name(p text) 9f4389284f4057c45897b27bfb444b1a
 function private.account_display_name(p_uid uuid) eeec83a4efb76a57bd8a9a981efe25c1
 function private.account_uid() f7523778c14c1d9df79ca25ed60cdff0
-function private.adopt_telegram(p_uid uuid) 8dd2e24c48adeacea8585fde34625705
+function private.adopt_telegram(p_uid uuid) 2f02ca509448e4a016e3d0585a6692bf
 function private.attach_device(p_chat bigint, p_device text) b5909153253c40832739da375813d6cc
 function private.broadcast_khatmah_change() 6f334352a085ea6b2cd735523d704b94
 function private.capture_khatmah_completion() 2c44ca91e1b52e8a43b395a168f34302
