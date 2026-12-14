@@ -27,8 +27,8 @@ export function initReaderMenu() {
     const row = e.target.closest(".rm-row[data-rm-for]");
     if (row && !e.target.closest(".rm-sw")) document.getElementById(row.dataset.rmFor)?.click();
   });
-  /* الانتقال إلى العلامة والتنزيل يفتحان شيئًا آخر: تُغلق القائمة قبلهما. */
-  document.getElementById("jumpBookmarkBtn")?.addEventListener("click", closeReaderMenu, { capture: true });
+  /* الانتقال إلى العلامة والقراءة التلقائية والتنزيل تنقل إلى شيء آخر: تُغلق القائمة قبلها. */
+  for (const id of ["jumpBookmarkBtn", "autoReadBtn"]) document.getElementById(id)?.addEventListener("click", closeReaderMenu, { capture: true });
   const dl = document.getElementById("readerDownloadsBtn");
   if (dl) dl.onclick = () => { closeReaderMenu(); openDownloads(); };
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeReaderMenu(); });

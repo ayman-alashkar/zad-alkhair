@@ -753,10 +753,10 @@
       const why = !paused ? "" : job.paused === "user" ? "متوقف مؤقتًا" : "توقف لانقطاع الاتصال، ويكمل وحده حين يعود";
       const ctrl = busy ? `<button type="button" class="op-ctrl" data-ctrl="pause" aria-label="إيقاف مؤقت"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>إيقاف مؤقت</button>` : `<button type="button" class="op-ctrl" data-ctrl="resume" aria-label="إكمال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12 7 18V6z"/></svg>إكمال</button>`;
       const key = JSON.stringify([ids.map((id) => [P[id].state, P[id].haveBytes]), [...pick], busy, paused, why, total, job && job.total]);
-      const bar = body.querySelector(".op-bar i");
-      if (key === lastKey && (!job || bar)) {
+      const bar2 = body.querySelector(".op-bar i");
+      if (key === lastKey && (!job || bar2)) {
         if (job) {
-          bar.style.width = pct + "%";
+          bar2.style.width = pct + "%";
           body.querySelector(".op-pdone").textContent = `نزل ${mb(job.done)} من ${mb(job.total)}`;
           body.querySelector(".op-ppct").textContent = `⁦${pct}%⁩`;
         }
@@ -842,16 +842,16 @@
     if (location.pathname.startsWith("/quran-listen")) return;
     if (packReady("base")) return;
     noticeShown = true;
-    const bar = document.createElement("div");
-    bar.className = "op-notice";
-    bar.setAttribute("role", "status");
-    bar.innerHTML = `<span>تقرأ الآن متصلًا بالإنترنت. للقراءة دون اتصال اختر ما تنزّله.</span><button type="button" class="op-notice-go">التنزيل</button><button type="button" class="op-notice-x" aria-label="إغلاق">×</button>`;
-    bar.querySelector(".op-notice-go").onclick = () => {
-      bar.remove();
+    const bar2 = document.createElement("div");
+    bar2.className = "op-notice";
+    bar2.setAttribute("role", "status");
+    bar2.innerHTML = `<span>تقرأ الآن متصلًا بالإنترنت. للقراءة دون اتصال اختر ما تنزّله.</span><button type="button" class="op-notice-go">التنزيل</button><button type="button" class="op-notice-x" aria-label="إغلاق">×</button>`;
+    bar2.querySelector(".op-notice-go").onclick = () => {
+      bar2.remove();
       openDownloads();
     };
-    bar.querySelector(".op-notice-x").onclick = () => bar.remove();
-    document.body.appendChild(bar);
+    bar2.querySelector(".op-notice-x").onclick = () => bar2.remove();
+    document.body.appendChild(bar2);
   }
 
   // data/qiraat-src/terms.json
@@ -3547,7 +3547,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   </div>`);
     b.classList.add("player-backdrop");
     const list = b.querySelector("#queueList");
-    function render3() {
+    function render4() {
       syncQueueControls();
       list.innerHTML = playback.playbackQueue.length ? playback.playbackQueue.map((item, i) => `<li class="queue-row ${playback.queueActive && i === playback.queueIndex ? "current" : ""}" data-index="${i}">
       <button type="button" class="queue-handle" aria-label="اسحب لترتيب سورة ${escapeHtml(verseParts(item.s + ":1").sname)}">⠿</button>
@@ -3570,7 +3570,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
             handle.onpointermove = null;
             handle.onpointerup = null;
             reorderQueue(from, target);
-            render3();
+            render4();
             b.querySelector("#queueStatus").textContent = "تم ترتيب القائمة";
           };
           handle.onpointercancel = () => {
@@ -3599,7 +3599,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         playback.playbackQueue.splice(i, 1);
         savePlaybackQueue();
       }
-      render3();
+      render4();
     };
     function add(next) {
       if (playback.playbackQueue.length >= 300) {
@@ -3617,14 +3617,14 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const item = { id: typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2), s: Number(b.querySelector("#queueSurah").value) };
       playback.playbackQueue.splice(next && playback.queueActive ? playback.queueIndex + 1 : playback.playbackQueue.length, 0, item);
       savePlaybackQueue();
-      render3();
+      render4();
       primeNextEveryAyah();
       primeNextTimedSurah();
       b.querySelector("#queueStatus").textContent = next ? "أُضيفت السورة للتشغيل تالياً" : "أُضيفت السورة إلى نهاية القائمة";
     }
     b.querySelector("#queueEnabled").onchange = (e) => {
       setQueuePlayback(e.target.checked);
-      render3();
+      render4();
       b.querySelector("#queueStatus").textContent = playback.queueActive ? "فُعّل التشغيل من القائمة دون تغيير السورة الحالية" : "أُوقف التشغيل من القائمة. قائمتك محفوظة";
     };
     b.querySelector("#queueNext").onclick = () => add(true);
@@ -3637,10 +3637,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       playback.playbackQueue = [];
       detachQueue();
       savePlaybackQueue();
-      render3();
+      render4();
       b.querySelector("#queueStatus").textContent = "مُسحت القائمة";
     };
-    render3();
+    render4();
   }
   function initPlaylistUi() {
     document.getElementById("queueBtn").onclick = openPlaybackQueue;
@@ -3805,8 +3805,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     if (!listenIsOpen() || listenDrag) return;
     const p = listenActive() ? listenProgress() : { f: listenIdleFraction(), timed: false };
     listenPaintArc(p.f);
-    const bar = listenPanel.querySelector(".zl-mini-bar i");
-    if (bar) bar.style.transform = `scaleX(${p.f.toFixed(4)})`;
+    const bar2 = listenPanel.querySelector(".zl-mini-bar i");
+    if (bar2) bar2.style.transform = `scaleX(${p.f.toFixed(4)})`;
     const time = listenPanel.querySelector(".zl-time");
     if (time) {
       time.hidden = !p.timed;
@@ -4744,16 +4744,16 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     set("previoustrack", () => stepPlayer(-1));
     set("nexttrack", () => stepPlayer(1));
     set("seekbackward", (details) => {
-      const step2 = Number(details?.seekOffset) || 10;
+      const step3 = Number(details?.seekOffset) || 10;
       try {
-        audio.currentTime = Math.max(0, (audio.currentTime || 0) - step2);
+        audio.currentTime = Math.max(0, (audio.currentTime || 0) - step3);
       } catch (_) {
       }
     });
     set("seekforward", (details) => {
-      const step2 = Number(details?.seekOffset) || 10;
+      const step3 = Number(details?.seekOffset) || 10;
       try {
-        audio.currentTime = Math.min(Number.isFinite(audio.duration) ? audio.duration : Infinity, (audio.currentTime || 0) + step2);
+        audio.currentTime = Math.min(Number.isFinite(audio.duration) ? audio.duration : Infinity, (audio.currentTime || 0) + step3);
       } catch (_) {
       }
     });
@@ -6668,7 +6668,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const b = sheet("التفسير الوجيز", `<div class="tafsir-view"></div>`);
     const view = b.querySelector(".tafsir-view");
     let renderRequest = 0;
-    async function render3(key) {
+    async function render4(key) {
       const request = ++renderRequest, v = verseParts(key);
       try {
         const record = await tafsirAyahRecord(key);
@@ -6710,7 +6710,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
           view.querySelectorAll("[data-tafsir-nav]").forEach((x) => x.disabled = true);
           try {
             await focusVerseForTafsir(nextKey);
-            if (b.isConnected) await render3(nextKey);
+            if (b.isConnected) await render4(nextKey);
           } catch (err) {
             console.error(err);
             showToast("تعذر الانتقال إلى الآية");
@@ -6721,7 +6721,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         if (b.isConnected) showToast("تعذر فتح التفسير");
       }
     }
-    await render3(reading.selectedKey);
+    await render4(reading.selectedKey);
   }
   var zadReturnBtn = document.getElementById("backBtn");
   var zadReturnHoldTimer = null;
@@ -7608,7 +7608,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         const x = list[Number(c.dataset.i)];
         setMode(x.m);
         input.value = x.q;
-        run2();
+        run3();
       });
     };
     const idle = () => {
@@ -7627,7 +7627,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     };
     b.querySelectorAll(".qs-mode").forEach((x) => x.onclick = () => {
       setMode(x.dataset.mode);
-      run2();
+      run3();
     });
     const resultRow = (key, s, a, page, extra = "") => {
       const btn = document.createElement("button");
@@ -7652,7 +7652,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       });
     };
     let token = 0;
-    async function run2() {
+    async function run3() {
       const mine = ++token;
       idle();
       if (!input.value.trim()) return;
@@ -7681,7 +7681,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
           box.innerHTML = near.map((r) => `<button type="button" class="qs-chip" data-r="${r}">${r}</button>`).join("");
           box.querySelectorAll("[data-r]").forEach((c) => c.onclick = () => {
             input.value = c.dataset.r;
-            run2();
+            run3();
           });
           results.appendChild(box);
           return;
@@ -7735,7 +7735,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     let timer = 0;
     input.addEventListener("input", () => {
       clearTimeout(timer);
-      timer = setTimeout(run2, 180);
+      timer = setTimeout(run3, 180);
     });
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && input.value.trim()) {
@@ -8804,7 +8804,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const row = e.target.closest(".rm-row[data-rm-for]");
       if (row && !e.target.closest(".rm-sw")) document.getElementById(row.dataset.rmFor)?.click();
     });
-    document.getElementById("jumpBookmarkBtn")?.addEventListener("click", closeReaderMenu, { capture: true });
+    for (const id of ["jumpBookmarkBtn", "autoReadBtn"]) document.getElementById(id)?.addEventListener("click", closeReaderMenu, { capture: true });
     const dl = document.getElementById("readerDownloadsBtn");
     if (dl) dl.onclick = () => {
       closeReaderMenu();
@@ -8813,6 +8813,129 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") closeReaderMenu();
     });
+  }
+
+  // src/reader/auto-read.mjs
+  var SECONDS_PER_PAGE = [240, 180, 140, 110, 90, 70, 55, 42, 30];
+  var SPEED_KEY = "zad:auto-read-speed";
+  var ar2 = (n) => n.toLocaleString("ar-EG");
+  var run2 = { on: false, paused: false, level: 4, last: 0, carry: 0, raf: 0, lock: null };
+  var isHafs2 = () => (document.documentElement.dataset.riwaya || "hafs") === "hafs";
+  function bar() {
+    return document.getElementById("autoReadBar");
+  }
+  function render3() {
+    const b = bar();
+    if (!b) return;
+    b.hidden = !run2.on;
+    b.classList.toggle("paused", run2.paused);
+    b.querySelector(".ar-speed b").textContent = ar2(run2.level + 1);
+    b.querySelector('[data-ar="slower"]').disabled = run2.level <= 0;
+    b.querySelector('[data-ar="faster"]').disabled = run2.level >= SECONDS_PER_PAGE.length - 1;
+    b.querySelector('[data-ar="pause"]').setAttribute("aria-label", run2.paused ? "متابعة" : "إيقاف مؤقت");
+    document.documentElement.classList.toggle("auto-reading", run2.on && !run2.paused);
+  }
+  function step2(now) {
+    if (!run2.on) return;
+    if (!run2.paused && run2.last) {
+      const page = track.querySelector(".page")?.offsetHeight || innerHeight;
+      run2.carry += (now - run2.last) * page / (SECONDS_PER_PAGE[run2.level] * 1e3);
+      const px = Math.floor(run2.carry);
+      if (px >= 1) {
+        run2.carry -= px;
+        const before = track.scrollTop;
+        track.scrollTop = before + px;
+        if (track.scrollTop === before) {
+          stopAutoRead();
+          showToast("انتهت القراءة التلقائية عند آخر المصحف");
+          return;
+        }
+      }
+    }
+    run2.last = now;
+    run2.raf = requestAnimationFrame(step2);
+  }
+  async function keepAwake(on) {
+    try {
+      if (on && !run2.lock && navigator.wakeLock && document.visibilityState === "visible") {
+        run2.lock = await navigator.wakeLock.request("screen");
+        run2.lock.addEventListener?.("release", () => {
+          run2.lock = null;
+        });
+      } else if (!on && run2.lock) {
+        await run2.lock.release();
+        run2.lock = null;
+      }
+    } catch {
+      run2.lock = null;
+    }
+  }
+  function setPaused(p) {
+    if (!run2.on) return;
+    run2.paused = p;
+    run2.last = 0;
+    run2.carry = 0;
+    keepAwake(!p);
+    render3();
+  }
+  function startAutoRead() {
+    if (!isScrollView()) {
+      showToast("القراءة التلقائية في العرض الشاقولي");
+      return false;
+    }
+    if (!isHafs2()) {
+      showToast("القراءة التلقائية لرواية حفص فقط");
+      return false;
+    }
+    if (!packReady("base")) {
+      showToast("القراءة التلقائية تعمل في المصحف المنزّل", { action: "تنزيل", run: openDownloads });
+      return false;
+    }
+    run2.on = true;
+    run2.paused = false;
+    run2.last = 0;
+    run2.carry = 0;
+    run2.level = Math.max(0, Math.min(SECONDS_PER_PAGE.length - 1, Number(storageGet(SPEED_KEY, "4")) || 0));
+    hideTools();
+    keepAwake(true);
+    render3();
+    cancelAnimationFrame(run2.raf);
+    run2.raf = requestAnimationFrame(step2);
+    return true;
+  }
+  function stopAutoRead() {
+    if (!run2.on) return;
+    run2.on = false;
+    run2.paused = false;
+    cancelAnimationFrame(run2.raf);
+    keepAwake(false);
+    render3();
+  }
+  function setLevel(d) {
+    run2.level = Math.max(0, Math.min(SECONDS_PER_PAGE.length - 1, run2.level + d));
+    storageSet(SPEED_KEY, String(run2.level));
+    render3();
+  }
+  function initAutoRead() {
+    const b = bar();
+    b?.addEventListener("click", (e) => {
+      const a = e.target.closest("[data-ar]")?.dataset.ar;
+      if (a === "slower") setLevel(-1);
+      else if (a === "faster") setLevel(1);
+      else if (a === "pause") setPaused(!run2.paused);
+      else if (a === "close") stopAutoRead();
+    });
+    document.getElementById("autoReadBtn")?.addEventListener("click", startAutoRead);
+    track.addEventListener("pointerdown", () => {
+      if (run2.on && !run2.paused) setPaused(true);
+    }, { passive: true });
+    new MutationObserver(() => {
+      if (run2.on && (!isScrollView() || !isHafs2())) stopAutoRead();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-view", "data-riwaya"] });
+    document.addEventListener("visibilitychange", () => {
+      if (run2.on && !run2.paused) keepAwake(true);
+    });
+    render3();
   }
 
   // src/reader/offline.mjs
@@ -9425,17 +9548,17 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       if (!res || !res.ok) return;
       const again = [];
       for (const it of res.items || []) {
-        const step2 = plan.find((p) => p.g.key === it.key);
-        if (!step2) continue;
+        const step3 = plan.find((p) => p.g.key === it.key);
+        if (!step3) continue;
         if (!it.conflict) {
           state2.groups[it.key].at = it.updated_at;
           continue;
         }
         const remote = { map: isObj(it.value) ? it.value : {}, at: it.updated_at };
-        const merged = mergeMaps(step2.g, remote.map, step2.changes, now);
-        step2.g.apply(values(merged));
+        const merged = mergeMaps(step3.g, remote.map, step3.changes, now);
+        step3.g.apply(values(merged));
         state2.groups[it.key] = { map: merged, at: remote.at };
-        if (!same(merged, remote.map)) again.push({ ...step2, remote });
+        if (!same(merged, remote.map)) again.push({ ...step3, remote });
       }
       saveState(state2);
       plan = again;
@@ -9467,6 +9590,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   initGharib();
   initReaderMenu();
   initRecite();
+  initAutoRead();
   initReadingTools();
   initLibrary();
   initPlayerUi();

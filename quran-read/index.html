@@ -3104,6 +3104,23 @@ html[data-view="scroll"] .track{width:100%!important;height:100%;flex-direction:
   touch-action:pan-y;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 html[data-view="scroll"] .track::-webkit-scrollbar{display:none}
 html[data-view="scroll"] .page{flex:0 0 auto;width:100%;height:var(--vpage-h,100%);box-shadow:inset 0 -1px 0 var(--reader-line)}
+
+/* القراءة التلقائية (auto-read.mjs): صفّها في القائمة يظهر في العرض الشاقولي فقط، وشريطها عند حافة الشاشة السفلى
+   (الصفحات تمرّ تحته، فأقل ما يغطيه أن يكون في الأسفل حيث انتهت القراءة). */
+html:not([data-view="scroll"]) #autoReadBtn{display:none}
+.auto-read-bar{position:fixed;z-index:36;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;direction:rtl;
+  background:var(--reader-surface);border:1px solid var(--reader-line);box-shadow:0 8px 24px var(--reader-shadow);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.auto-read-bar[hidden]{display:none}
+.auto-read-bar button{width:38px;height:38px;border-radius:50%;border:0;background:none;color:var(--reader-ink);cursor:pointer;display:grid;place-items:center}
+.auto-read-bar button:disabled{opacity:.3;cursor:default}
+.auto-read-bar svg{width:19px;height:19px}
+.auto-read-bar .ar-main{background:var(--reader-gold);color:var(--paper,#FFFBF2);margin-inline:4px}
+.auto-read-bar .ar-play,.auto-read-bar.paused .ar-pause{display:none}
+.auto-read-bar.paused .ar-play{display:block}
+.ar-speed{min-width:64px;text-align:center;font:500 12px Alexandria,system-ui,sans-serif;color:var(--reader-muted);white-space:nowrap}
+.ar-speed b{font:700 15px Alexandria,system-ui,sans-serif;color:var(--reader-gold)}
 </style>
 </head>
 <body class="hidden-tools zad-identity">
@@ -3161,6 +3178,7 @@ html[data-view="scroll"] .page{flex:0 0 auto;width:100%;height:var(--vpage-h,100
     <div class="rm-list">
       <button type="button" class="rm-row" id="jumpBookmarkBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 18.212V8.23515C4.5 5.53157 4.5 4.17979 5.32376 3.33989C6.14752 2.5 7.47335 2.5 10.125 2.5H13.875C16.5267 2.5 17.8525 2.5 18.6762 3.33989C19.5 4.17979 19.5 5.53158 19.5 8.23515V18.212C19.5 20.1274 19.5 21.0852 18.8987 21.4076C18.2975 21.7301 17.5234 21.1875 15.9753 20.1024L14.1245 18.805C13.0964 18.0843 12.5824 17.724 12 17.724C11.4176 17.724 10.9036 18.0843 9.87552 18.805L8.02469 20.1024C6.47657 21.1875 5.70252 21.7301 5.10126 21.4076C4.5 21.0852 4.5 20.1274 4.5 18.212Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/><path d="M10 7H14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg><span>الانتقال إلى العلامة</span></button>
       <div class="rm-row" data-rm-for="viewBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="2.5" width="14" height="8" rx="2" stroke="currentColor" stroke-width="1.5"/><rect x="5" y="13.5" width="14" height="8" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.5H15M9 17.5H13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>العرض الشاقولي<small>الصفحات متتابعة بالتمرير</small></span><button type="button" class="iconbtn rm-sw" id="viewBtn" aria-label="العرض الشاقولي" aria-pressed="false"></button></div>
+      <button type="button" class="rm-row" id="autoReadBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18.89 12.85C18.54 14.19 16.87 15.13 13.53 17.02C10.3 18.85 8.69 19.76 7.39 19.39C6.85 19.24 6.36 18.95 5.97 18.55C5 17.58 5 15.72 5 12C5 8.28 5 6.42 5.97 5.45C6.36 5.05 6.85 4.76 7.39 4.61C8.69 4.24 10.3 5.15 13.53 6.98C16.87 8.87 18.54 9.81 18.89 11.15C19.04 11.71 19.04 12.29 18.89 12.85Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>القراءة التلقائية<small>تنزلق الصفحات وأنت تقرأ · لحفص في المصحف المنزّل</small></span></button>
       <div class="rm-row" data-rm-for="themeBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21.5 14.0784C20.3003 14.7189 18.9301 15.0821 17.4751 15.0821C12.7491 15.0821 8.91792 11.2509 8.91792 6.52485C8.91792 5.06986 9.28105 3.69968 9.92163 2.5C5.66765 3.49698 2.5 7.31513 2.5 11.8731C2.5 17.1899 6.8101 21.5 12.1269 21.5C16.6849 21.5 20.503 18.3324 21.5 14.0784Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg><span>الوضع الليلي</span><button type="button" class="iconbtn rm-sw" id="themeBtn" aria-label="تفعيل الوضع الليلي"></button></div>
       <div class="rm-row" data-rm-for="tajweedBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C12.8417 22 14 22.1163 14 21C14 20.391 13.6832 19.9212 13.3686 19.4544C12.9082 18.7715 12.4523 18.0953 13 17C13.6667 15.6667 14.7778 15.6667 16.4815 15.6667C17.3334 15.6667 18.3334 15.6667 19.5 15.5C21.601 15.1999 22 13.9084 22 12Z" stroke="currentColor" stroke-width="1.5"/><circle cx="9.5" cy="8.5" r="1.5" stroke="currentColor" stroke-width="1.5"/><circle cx="16.5" cy="9.5" r="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M7.125 15H7M7.25 15C7.25 15.1381 7.13807 15.25 7 15.25C6.86193 15.25 6.75 15.1381 6.75 15C6.75 14.8619 6.86193 14.75 7 14.75C7.13807 14.75 7.25 14.8619 7.25 15Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg><span>التجويد<small>ألوان أحكام التلاوة · لرواية حفص</small></span><button type="button" class="iconbtn tj-btn rm-sw" id="tajweedBtn" aria-label="ألوان التجويد" aria-pressed="false" hidden>تجويد</button></div>
       <div class="rm-row" data-rm-for="gharibBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 19L11.1069 10.7479C9.76348 6.91597 9.09177 5 8 5C6.90823 5 6.23652 6.91597 4.89309 10.7479L2 19M4.5 12H11.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/><path d="M21.9692 13.9392V18.4392M21.9692 13.9392C22.0164 13.1161 22.0182 12.4891 21.9194 11.9773C21.6864 10.7709 20.4258 10.0439 19.206 9.89599C18.0385 9.75447 17.1015 10.055 16.1535 11.4363M21.9692 13.9392L19.1256 13.9392C18.6887 13.9392 18.2481 13.9603 17.8272 14.0773C15.2545 14.7925 15.4431 18.4003 18.0233 18.845C18.3099 18.8944 18.6025 18.9156 18.8927 18.9026C19.5703 18.8724 20.1955 18.545 20.7321 18.1301C21.3605 17.644 21.9692 16.9655 21.9692 15.9392V13.9392Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg><span>المعاني<small>السراج في بيان غريب القرآن · لرواية حفص</small></span><button type="button" class="iconbtn rm-sw" id="gharibBtn" aria-label="معاني الكلمات الغريبة" aria-pressed="true"></button></div>
@@ -3168,6 +3186,15 @@ html[data-view="scroll"] .page{flex:0 0 auto;width:100%;height:var(--vpage-h,100
       <button type="button" class="rm-row" id="readerDownloadsBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M16.9504 12.1817C17.1981 12.814 16.5076 13.5726 15.1267 15.0899C13.6702 16.6902 12.9201 17.4904 12 17.5C11.0799 17.4904 10.3298 16.6902 8.87331 15.0899C7.49239 13.5726 6.80193 12.814 7.04964 12.1817C7.05868 12.1586 7.06851 12.1359 7.0791 12.1135C7.34928 11.542 8.24477 11.5029 10 11.5002V4.99998C10 4.53501 10 4.30253 10.0511 4.11179C10.1898 3.59414 10.5941 3.1898 11.1118 3.05111C11.3025 3 11.535 3 12 3C12.4649 3 12.6974 3 12.8882 3.05111C13.4058 3.1898 13.8102 3.59414 13.9489 4.11179C14 4.30253 14 4.53501 14 4.99998V11.5002C15.7552 11.5029 16.6507 11.542 16.9209 12.1135C16.9315 12.1359 16.9413 12.1586 16.9504 12.1817Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/><path d="M5.00006 21H19.0001" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg><span>التنزيل للقراءة دون اتصال</span></button>
     </div>
   </section>
+</div>
+
+<!-- شريط القراءة التلقائية (auto-read.mjs) -->
+<div class="auto-read-bar" id="autoReadBar" role="toolbar" aria-label="القراءة التلقائية" hidden>
+  <button type="button" data-ar="slower" aria-label="أبطأ"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12H4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <span class="ar-speed" aria-live="polite">السرعة <b></b></span>
+  <button type="button" data-ar="faster" aria-label="أسرع"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4V20M20 12H4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <button type="button" data-ar="pause" class="ar-main" aria-label="إيقاف مؤقت"><svg class="ar-pause" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5V19M16 5V19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><svg class="ar-play" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18.89 12.85C18.54 14.19 16.87 15.13 13.53 17.02C10.3 18.85 8.69 19.76 7.39 19.39C6.85 19.24 6.36 18.95 5.97 18.55C5 17.58 5 15.72 5 12C5 8.28 5 6.42 5.97 5.45C6.36 5.05 6.85 4.76 7.39 4.61C8.69 4.24 10.3 5.15 13.53 6.98C16.87 8.87 18.54 9.81 18.89 11.15C19.04 11.71 19.04 12.29 18.89 12.85Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
+  <button type="button" data-ar="close" aria-label="إنهاء القراءة التلقائية"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
 </div>
 
 <div class="ayah-menu" id="ayahMenu"></div>
@@ -3992,10 +4019,10 @@ html[data-view="scroll"] .page{flex:0 0 auto;width:100%;height:var(--vpage-h,100
       const why = !paused ? "" : job.paused === "user" ? "متوقف مؤقتًا" : "توقف لانقطاع الاتصال، ويكمل وحده حين يعود";
       const ctrl = busy ? `<button type="button" class="op-ctrl" data-ctrl="pause" aria-label="إيقاف مؤقت"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>إيقاف مؤقت</button>` : `<button type="button" class="op-ctrl" data-ctrl="resume" aria-label="إكمال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12 7 18V6z"/></svg>إكمال</button>`;
       const key = JSON.stringify([ids.map((id) => [P[id].state, P[id].haveBytes]), [...pick], busy, paused, why, total, job && job.total]);
-      const bar = body.querySelector(".op-bar i");
-      if (key === lastKey && (!job || bar)) {
+      const bar2 = body.querySelector(".op-bar i");
+      if (key === lastKey && (!job || bar2)) {
         if (job) {
-          bar.style.width = pct + "%";
+          bar2.style.width = pct + "%";
           body.querySelector(".op-pdone").textContent = `نزل ${mb(job.done)} من ${mb(job.total)}`;
           body.querySelector(".op-ppct").textContent = `⁦${pct}%⁩`;
         }
@@ -4081,16 +4108,16 @@ html[data-view="scroll"] .page{flex:0 0 auto;width:100%;height:var(--vpage-h,100
     if (location.pathname.startsWith("/quran-listen")) return;
     if (packReady("base")) return;
     noticeShown = true;
-    const bar = document.createElement("div");
-    bar.className = "op-notice";
-    bar.setAttribute("role", "status");
-    bar.innerHTML = `<span>تقرأ الآن متصلًا بالإنترنت. للقراءة دون اتصال اختر ما تنزّله.</span><button type="button" class="op-notice-go">التنزيل</button><button type="button" class="op-notice-x" aria-label="إغلاق">×</button>`;
-    bar.querySelector(".op-notice-go").onclick = () => {
-      bar.remove();
+    const bar2 = document.createElement("div");
+    bar2.className = "op-notice";
+    bar2.setAttribute("role", "status");
+    bar2.innerHTML = `<span>تقرأ الآن متصلًا بالإنترنت. للقراءة دون اتصال اختر ما تنزّله.</span><button type="button" class="op-notice-go">التنزيل</button><button type="button" class="op-notice-x" aria-label="إغلاق">×</button>`;
+    bar2.querySelector(".op-notice-go").onclick = () => {
+      bar2.remove();
       openDownloads();
     };
-    bar.querySelector(".op-notice-x").onclick = () => bar.remove();
-    document.body.appendChild(bar);
+    bar2.querySelector(".op-notice-x").onclick = () => bar2.remove();
+    document.body.appendChild(bar2);
   }
 
   // data/qiraat-src/terms.json
@@ -6786,7 +6813,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   </div>`);
     b.classList.add("player-backdrop");
     const list = b.querySelector("#queueList");
-    function render3() {
+    function render4() {
       syncQueueControls();
       list.innerHTML = playback.playbackQueue.length ? playback.playbackQueue.map((item, i) => `<li class="queue-row ${playback.queueActive && i === playback.queueIndex ? "current" : ""}" data-index="${i}">
       <button type="button" class="queue-handle" aria-label="اسحب لترتيب سورة ${escapeHtml(verseParts(item.s + ":1").sname)}">⠿</button>
@@ -6809,7 +6836,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
             handle.onpointermove = null;
             handle.onpointerup = null;
             reorderQueue(from, target);
-            render3();
+            render4();
             b.querySelector("#queueStatus").textContent = "تم ترتيب القائمة";
           };
           handle.onpointercancel = () => {
@@ -6838,7 +6865,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         playback.playbackQueue.splice(i, 1);
         savePlaybackQueue();
       }
-      render3();
+      render4();
     };
     function add(next) {
       if (playback.playbackQueue.length >= 300) {
@@ -6856,14 +6883,14 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const item = { id: typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2), s: Number(b.querySelector("#queueSurah").value) };
       playback.playbackQueue.splice(next && playback.queueActive ? playback.queueIndex + 1 : playback.playbackQueue.length, 0, item);
       savePlaybackQueue();
-      render3();
+      render4();
       primeNextEveryAyah();
       primeNextTimedSurah();
       b.querySelector("#queueStatus").textContent = next ? "أُضيفت السورة للتشغيل تالياً" : "أُضيفت السورة إلى نهاية القائمة";
     }
     b.querySelector("#queueEnabled").onchange = (e) => {
       setQueuePlayback(e.target.checked);
-      render3();
+      render4();
       b.querySelector("#queueStatus").textContent = playback.queueActive ? "فُعّل التشغيل من القائمة دون تغيير السورة الحالية" : "أُوقف التشغيل من القائمة. قائمتك محفوظة";
     };
     b.querySelector("#queueNext").onclick = () => add(true);
@@ -6876,10 +6903,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       playback.playbackQueue = [];
       detachQueue();
       savePlaybackQueue();
-      render3();
+      render4();
       b.querySelector("#queueStatus").textContent = "مُسحت القائمة";
     };
-    render3();
+    render4();
   }
   function initPlaylistUi() {
     document.getElementById("queueBtn").onclick = openPlaybackQueue;
@@ -7044,8 +7071,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     if (!listenIsOpen() || listenDrag) return;
     const p = listenActive() ? listenProgress() : { f: listenIdleFraction(), timed: false };
     listenPaintArc(p.f);
-    const bar = listenPanel.querySelector(".zl-mini-bar i");
-    if (bar) bar.style.transform = `scaleX(${p.f.toFixed(4)})`;
+    const bar2 = listenPanel.querySelector(".zl-mini-bar i");
+    if (bar2) bar2.style.transform = `scaleX(${p.f.toFixed(4)})`;
     const time = listenPanel.querySelector(".zl-time");
     if (time) {
       time.hidden = !p.timed;
@@ -7983,16 +8010,16 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     set("previoustrack", () => stepPlayer(-1));
     set("nexttrack", () => stepPlayer(1));
     set("seekbackward", (details) => {
-      const step2 = Number(details?.seekOffset) || 10;
+      const step3 = Number(details?.seekOffset) || 10;
       try {
-        audio.currentTime = Math.max(0, (audio.currentTime || 0) - step2);
+        audio.currentTime = Math.max(0, (audio.currentTime || 0) - step3);
       } catch (_) {
       }
     });
     set("seekforward", (details) => {
-      const step2 = Number(details?.seekOffset) || 10;
+      const step3 = Number(details?.seekOffset) || 10;
       try {
-        audio.currentTime = Math.min(Number.isFinite(audio.duration) ? audio.duration : Infinity, (audio.currentTime || 0) + step2);
+        audio.currentTime = Math.min(Number.isFinite(audio.duration) ? audio.duration : Infinity, (audio.currentTime || 0) + step3);
       } catch (_) {
       }
     });
@@ -9907,7 +9934,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const b = sheet("التفسير الوجيز", `<div class="tafsir-view"></div>`);
     const view = b.querySelector(".tafsir-view");
     let renderRequest = 0;
-    async function render3(key) {
+    async function render4(key) {
       const request = ++renderRequest, v = verseParts(key);
       try {
         const record = await tafsirAyahRecord(key);
@@ -9949,7 +9976,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
           view.querySelectorAll("[data-tafsir-nav]").forEach((x) => x.disabled = true);
           try {
             await focusVerseForTafsir(nextKey);
-            if (b.isConnected) await render3(nextKey);
+            if (b.isConnected) await render4(nextKey);
           } catch (err) {
             console.error(err);
             showToast("تعذر الانتقال إلى الآية");
@@ -9960,7 +9987,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         if (b.isConnected) showToast("تعذر فتح التفسير");
       }
     }
-    await render3(reading.selectedKey);
+    await render4(reading.selectedKey);
   }
   var zadReturnBtn = document.getElementById("backBtn");
   var zadReturnHoldTimer = null;
@@ -10847,7 +10874,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         const x = list[Number(c.dataset.i)];
         setMode(x.m);
         input.value = x.q;
-        run2();
+        run3();
       });
     };
     const idle = () => {
@@ -10866,7 +10893,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     };
     b.querySelectorAll(".qs-mode").forEach((x) => x.onclick = () => {
       setMode(x.dataset.mode);
-      run2();
+      run3();
     });
     const resultRow = (key, s, a, page, extra = "") => {
       const btn = document.createElement("button");
@@ -10891,7 +10918,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       });
     };
     let token = 0;
-    async function run2() {
+    async function run3() {
       const mine = ++token;
       idle();
       if (!input.value.trim()) return;
@@ -10920,7 +10947,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
           box.innerHTML = near.map((r) => `<button type="button" class="qs-chip" data-r="${r}">${r}</button>`).join("");
           box.querySelectorAll("[data-r]").forEach((c) => c.onclick = () => {
             input.value = c.dataset.r;
-            run2();
+            run3();
           });
           results.appendChild(box);
           return;
@@ -10974,7 +11001,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     let timer = 0;
     input.addEventListener("input", () => {
       clearTimeout(timer);
-      timer = setTimeout(run2, 180);
+      timer = setTimeout(run3, 180);
     });
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && input.value.trim()) {
@@ -12043,7 +12070,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const row = e.target.closest(".rm-row[data-rm-for]");
       if (row && !e.target.closest(".rm-sw")) document.getElementById(row.dataset.rmFor)?.click();
     });
-    document.getElementById("jumpBookmarkBtn")?.addEventListener("click", closeReaderMenu, { capture: true });
+    for (const id of ["jumpBookmarkBtn", "autoReadBtn"]) document.getElementById(id)?.addEventListener("click", closeReaderMenu, { capture: true });
     const dl = document.getElementById("readerDownloadsBtn");
     if (dl) dl.onclick = () => {
       closeReaderMenu();
@@ -12052,6 +12079,129 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") closeReaderMenu();
     });
+  }
+
+  // src/reader/auto-read.mjs
+  var SECONDS_PER_PAGE = [240, 180, 140, 110, 90, 70, 55, 42, 30];
+  var SPEED_KEY = "zad:auto-read-speed";
+  var ar2 = (n) => n.toLocaleString("ar-EG");
+  var run2 = { on: false, paused: false, level: 4, last: 0, carry: 0, raf: 0, lock: null };
+  var isHafs2 = () => (document.documentElement.dataset.riwaya || "hafs") === "hafs";
+  function bar() {
+    return document.getElementById("autoReadBar");
+  }
+  function render3() {
+    const b = bar();
+    if (!b) return;
+    b.hidden = !run2.on;
+    b.classList.toggle("paused", run2.paused);
+    b.querySelector(".ar-speed b").textContent = ar2(run2.level + 1);
+    b.querySelector('[data-ar="slower"]').disabled = run2.level <= 0;
+    b.querySelector('[data-ar="faster"]').disabled = run2.level >= SECONDS_PER_PAGE.length - 1;
+    b.querySelector('[data-ar="pause"]').setAttribute("aria-label", run2.paused ? "متابعة" : "إيقاف مؤقت");
+    document.documentElement.classList.toggle("auto-reading", run2.on && !run2.paused);
+  }
+  function step2(now) {
+    if (!run2.on) return;
+    if (!run2.paused && run2.last) {
+      const page = track.querySelector(".page")?.offsetHeight || innerHeight;
+      run2.carry += (now - run2.last) * page / (SECONDS_PER_PAGE[run2.level] * 1e3);
+      const px = Math.floor(run2.carry);
+      if (px >= 1) {
+        run2.carry -= px;
+        const before = track.scrollTop;
+        track.scrollTop = before + px;
+        if (track.scrollTop === before) {
+          stopAutoRead();
+          showToast("انتهت القراءة التلقائية عند آخر المصحف");
+          return;
+        }
+      }
+    }
+    run2.last = now;
+    run2.raf = requestAnimationFrame(step2);
+  }
+  async function keepAwake(on) {
+    try {
+      if (on && !run2.lock && navigator.wakeLock && document.visibilityState === "visible") {
+        run2.lock = await navigator.wakeLock.request("screen");
+        run2.lock.addEventListener?.("release", () => {
+          run2.lock = null;
+        });
+      } else if (!on && run2.lock) {
+        await run2.lock.release();
+        run2.lock = null;
+      }
+    } catch {
+      run2.lock = null;
+    }
+  }
+  function setPaused(p) {
+    if (!run2.on) return;
+    run2.paused = p;
+    run2.last = 0;
+    run2.carry = 0;
+    keepAwake(!p);
+    render3();
+  }
+  function startAutoRead() {
+    if (!isScrollView()) {
+      showToast("القراءة التلقائية في العرض الشاقولي");
+      return false;
+    }
+    if (!isHafs2()) {
+      showToast("القراءة التلقائية لرواية حفص فقط");
+      return false;
+    }
+    if (!packReady("base")) {
+      showToast("القراءة التلقائية تعمل في المصحف المنزّل", { action: "تنزيل", run: openDownloads });
+      return false;
+    }
+    run2.on = true;
+    run2.paused = false;
+    run2.last = 0;
+    run2.carry = 0;
+    run2.level = Math.max(0, Math.min(SECONDS_PER_PAGE.length - 1, Number(storageGet(SPEED_KEY, "4")) || 0));
+    hideTools();
+    keepAwake(true);
+    render3();
+    cancelAnimationFrame(run2.raf);
+    run2.raf = requestAnimationFrame(step2);
+    return true;
+  }
+  function stopAutoRead() {
+    if (!run2.on) return;
+    run2.on = false;
+    run2.paused = false;
+    cancelAnimationFrame(run2.raf);
+    keepAwake(false);
+    render3();
+  }
+  function setLevel(d) {
+    run2.level = Math.max(0, Math.min(SECONDS_PER_PAGE.length - 1, run2.level + d));
+    storageSet(SPEED_KEY, String(run2.level));
+    render3();
+  }
+  function initAutoRead() {
+    const b = bar();
+    b?.addEventListener("click", (e) => {
+      const a = e.target.closest("[data-ar]")?.dataset.ar;
+      if (a === "slower") setLevel(-1);
+      else if (a === "faster") setLevel(1);
+      else if (a === "pause") setPaused(!run2.paused);
+      else if (a === "close") stopAutoRead();
+    });
+    document.getElementById("autoReadBtn")?.addEventListener("click", startAutoRead);
+    track.addEventListener("pointerdown", () => {
+      if (run2.on && !run2.paused) setPaused(true);
+    }, { passive: true });
+    new MutationObserver(() => {
+      if (run2.on && (!isScrollView() || !isHafs2())) stopAutoRead();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-view", "data-riwaya"] });
+    document.addEventListener("visibilitychange", () => {
+      if (run2.on && !run2.paused) keepAwake(true);
+    });
+    render3();
   }
 
   // src/reader/offline.mjs
@@ -12664,17 +12814,17 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       if (!res || !res.ok) return;
       const again = [];
       for (const it of res.items || []) {
-        const step2 = plan.find((p) => p.g.key === it.key);
-        if (!step2) continue;
+        const step3 = plan.find((p) => p.g.key === it.key);
+        if (!step3) continue;
         if (!it.conflict) {
           state2.groups[it.key].at = it.updated_at;
           continue;
         }
         const remote = { map: isObj(it.value) ? it.value : {}, at: it.updated_at };
-        const merged = mergeMaps(step2.g, remote.map, step2.changes, now);
-        step2.g.apply(values(merged));
+        const merged = mergeMaps(step3.g, remote.map, step3.changes, now);
+        step3.g.apply(values(merged));
         state2.groups[it.key] = { map: merged, at: remote.at };
-        if (!same(merged, remote.map)) again.push({ ...step2, remote });
+        if (!same(merged, remote.map)) again.push({ ...step3, remote });
       }
       saveState(state2);
       plan = again;
@@ -12706,6 +12856,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   initGharib();
   initReaderMenu();
   initRecite();
+  initAutoRead();
   initReadingTools();
   initLibrary();
   initPlayerUi();

@@ -3063,3 +3063,20 @@ html[data-view="scroll"] .track{width:100%!important;height:100%;flex-direction:
   touch-action:pan-y;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 html[data-view="scroll"] .track::-webkit-scrollbar{display:none}
 html[data-view="scroll"] .page{flex:0 0 auto;width:100%;height:var(--vpage-h,100%);box-shadow:inset 0 -1px 0 var(--reader-line)}
+
+/* القراءة التلقائية (auto-read.mjs): صفّها في القائمة يظهر في العرض الشاقولي فقط، وشريطها عند حافة الشاشة السفلى
+   (الصفحات تمرّ تحته، فأقل ما يغطيه أن يكون في الأسفل حيث انتهت القراءة). */
+html:not([data-view="scroll"]) #autoReadBtn{display:none}
+.auto-read-bar{position:fixed;z-index:36;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;direction:rtl;
+  background:var(--reader-surface);border:1px solid var(--reader-line);box-shadow:0 8px 24px var(--reader-shadow);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.auto-read-bar[hidden]{display:none}
+.auto-read-bar button{width:38px;height:38px;border-radius:50%;border:0;background:none;color:var(--reader-ink);cursor:pointer;display:grid;place-items:center}
+.auto-read-bar button:disabled{opacity:.3;cursor:default}
+.auto-read-bar svg{width:19px;height:19px}
+.auto-read-bar .ar-main{background:var(--reader-gold);color:var(--paper,#FFFBF2);margin-inline:4px}
+.auto-read-bar .ar-play,.auto-read-bar.paused .ar-pause{display:none}
+.auto-read-bar.paused .ar-play{display:block}
+.ar-speed{min-width:64px;text-align:center;font:500 12px Alexandria,system-ui,sans-serif;color:var(--reader-muted);white-space:nowrap}
+.ar-speed b{font:700 15px Alexandria,system-ui,sans-serif;color:var(--reader-gold)}
