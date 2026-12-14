@@ -2311,6 +2311,28 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     }
   }
 
+  // src/reader/page-layers.mjs
+  var layers = /* @__PURE__ */ new Map();
+  function addPageLayer(name, apply) {
+    layers.set(name, apply);
+  }
+  var loadedPages = () => [...document.querySelectorAll('.page[data-loaded="1"]')];
+  function applyPageLayers(root) {
+    for (const [name, apply] of layers) run(name, apply, root);
+  }
+  function refreshPageLayer(name) {
+    const apply = layers.get(name);
+    if (apply) loadedPages().forEach((root) => run(name, apply, root));
+  }
+  function run(name, apply, root) {
+    try {
+      const r = apply(root);
+      if (r && typeof r.catch === "function") r.catch((e) => console.warn(`page layer ${name}:`, e));
+    } catch (e) {
+      console.warn(`page layer ${name}:`, e);
+    }
+  }
+
   // src/reader/stop-mark.mjs
   var KEY3 = "zad:stop-mark";
   function stopMark() {
@@ -2328,7 +2350,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     } catch {
       return false;
     }
-    decorateAllStopMarks();
+    refreshPageLayer("stop-mark");
     return true;
   }
   function decorateStopMark(root) {
@@ -2385,11 +2407,9 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     box.innerHTML = '<svg width="0" height="0"><filter id="zk-stop" color-interpolation-filters="sRGB"><feFlood flood-color="#E4C980"/><feComposite in2="SourceAlpha" operator="in"/></filter></svg>';
     document.body.append(box);
   }
-  function decorateAllStopMarks() {
-    document.querySelectorAll('.page[data-loaded="1"]').forEach(decorateStopMark);
-  }
+  addPageLayer("stop-mark", decorateStopMark);
   window.addEventListener("storage", (e) => {
-    if (e.key === KEY3 || e.key === null) decorateAllStopMarks();
+    if (e.key === KEY3 || e.key === null) refreshPageLayer("stop-mark");
   });
 
   // src/reader/ayah-marks.mjs
@@ -3527,7 +3547,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   </div>`);
     b.classList.add("player-backdrop");
     const list = b.querySelector("#queueList");
-    function render2() {
+    function render3() {
       syncQueueControls();
       list.innerHTML = playback.playbackQueue.length ? playback.playbackQueue.map((item, i) => `<li class="queue-row ${playback.queueActive && i === playback.queueIndex ? "current" : ""}" data-index="${i}">
       <button type="button" class="queue-handle" aria-label="اسحب لترتيب سورة ${escapeHtml(verseParts(item.s + ":1").sname)}">⠿</button>
@@ -3550,7 +3570,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
             handle.onpointermove = null;
             handle.onpointerup = null;
             reorderQueue(from, target);
-            render2();
+            render3();
             b.querySelector("#queueStatus").textContent = "تم ترتيب القائمة";
           };
           handle.onpointercancel = () => {
@@ -3579,7 +3599,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         playback.playbackQueue.splice(i, 1);
         savePlaybackQueue();
       }
-      render2();
+      render3();
     };
     function add(next) {
       if (playback.playbackQueue.length >= 300) {
@@ -3597,14 +3617,14 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const item = { id: typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2), s: Number(b.querySelector("#queueSurah").value) };
       playback.playbackQueue.splice(next && playback.queueActive ? playback.queueIndex + 1 : playback.playbackQueue.length, 0, item);
       savePlaybackQueue();
-      render2();
+      render3();
       primeNextEveryAyah();
       primeNextTimedSurah();
       b.querySelector("#queueStatus").textContent = next ? "أُضيفت السورة للتشغيل تالياً" : "أُضيفت السورة إلى نهاية القائمة";
     }
     b.querySelector("#queueEnabled").onchange = (e) => {
       setQueuePlayback(e.target.checked);
-      render2();
+      render3();
       b.querySelector("#queueStatus").textContent = playback.queueActive ? "فُعّل التشغيل من القائمة دون تغيير السورة الحالية" : "أُوقف التشغيل من القائمة. قائمتك محفوظة";
     };
     b.querySelector("#queueNext").onclick = () => add(true);
@@ -3617,10 +3637,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       playback.playbackQueue = [];
       detachQueue();
       savePlaybackQueue();
-      render2();
+      render3();
       b.querySelector("#queueStatus").textContent = "مُسحت القائمة";
     };
-    render2();
+    render3();
   }
   function initPlaylistUi() {
     document.getElementById("queueBtn").onclick = openPlaybackQueue;
@@ -3714,7 +3734,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     h.setAttribute("aria-label", `اسحب لترتيب سورة ${listenSurahName(s)}`);
     h.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/></svg>';
     row.prepend(h);
-    const save2 = () => {
+    const save3 = () => {
       const host = row.parentElement;
       if (!host) return;
       const order = [...host.querySelectorAll(".zl-row[data-surah]")].map((r) => Number(r.dataset.surah));
@@ -3741,7 +3761,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         document.removeEventListener("pointerup", up);
         document.removeEventListener("pointercancel", up);
         row.classList.remove("dragging");
-        save2();
+        save3();
       };
       document.addEventListener("pointermove", move);
       document.addEventListener("pointerup", up);
@@ -3752,7 +3772,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       if (!sib) return;
       e.preventDefault();
       row.parentElement.insertBefore(row, e.key === "ArrowUp" ? sib : sib.nextSibling);
-      save2();
+      save3();
       h.focus();
     });
   }
@@ -5549,6 +5569,78 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     });
   }
 
+  // src/reader/recite.mjs
+  var KEY4 = "zad:recite";
+  var state = { on: false, all: false, flip: /* @__PURE__ */ new Set() };
+  var visible = (key) => state.all !== state.flip.has(key);
+  function save2() {
+    try {
+      if (state.on) sessionStorage.setItem(KEY4, JSON.stringify({ all: state.all, flip: [...state.flip] }));
+      else sessionStorage.removeItem(KEY4);
+    } catch {
+    }
+  }
+  function restore() {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(KEY4) || "null");
+      if (!v) return;
+      state.on = true;
+      state.all = !!v.all;
+      state.flip = new Set(Array.isArray(v.flip) ? v.flip : []);
+    } catch {
+    }
+  }
+  var reciteOn = () => state.on;
+  addPageLayer("recite", (root) => {
+    for (const w of root.querySelectorAll("[data-gi][data-ayah]"))
+      w.classList.toggle("rc-shown", state.on && visible(w.dataset.ayah));
+  });
+  function render2() {
+    document.documentElement.dataset.recite = state.on ? "on" : "off";
+    const bar = document.getElementById("reciteBar");
+    if (bar) {
+      bar.hidden = !state.on;
+      const t = bar.querySelector("[data-rc=all]");
+      if (t) t.textContent = state.all || state.flip.size ? "أخفِ الكل" : "اكشف الكل";
+    }
+    refreshPageLayer("recite");
+    save2();
+  }
+  function startRecite() {
+    state.on = true;
+    state.all = false;
+    state.flip.clear();
+    render2();
+  }
+  function endRecite() {
+    state.on = false;
+    state.all = false;
+    state.flip.clear();
+    render2();
+  }
+  function toggleRecitedAyah(key) {
+    if (!state.on || !key) return;
+    if (state.flip.has(key)) state.flip.delete(key);
+    else state.flip.add(key);
+    render2();
+  }
+  function toggleAll() {
+    state.all = !(state.all || state.flip.size > 0);
+    state.flip.clear();
+    render2();
+  }
+  function initRecite() {
+    restore();
+    document.getElementById("reciteBtn")?.addEventListener("click", startRecite);
+    const bar = document.getElementById("reciteBar");
+    bar?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-rc]");
+      if (b?.dataset.rc === "all") toggleAll();
+      else if (b?.dataset.rc === "end") endRecite();
+    });
+    render2();
+  }
+
   // src/reader/uthmani.mjs
   var UTHMANI_BASE = "/data/quran-uthmani/";
   var uthmaniSurahs = /* @__PURE__ */ new Map();
@@ -6491,7 +6583,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const b = sheet("التفسير الوجيز", `<div class="tafsir-view"></div>`);
     const view = b.querySelector(".tafsir-view");
     let renderRequest = 0;
-    async function render2(key) {
+    async function render3(key) {
       const request = ++renderRequest, v = verseParts(key);
       try {
         const record = await tafsirAyahRecord(key);
@@ -6533,7 +6625,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
           view.querySelectorAll("[data-tafsir-nav]").forEach((x) => x.disabled = true);
           try {
             await focusVerseForTafsir(nextKey);
-            if (b.isConnected) await render2(nextKey);
+            if (b.isConnected) await render3(nextKey);
           } catch (err) {
             console.error(err);
             showToast("تعذر الانتقال إلى الآية");
@@ -6544,7 +6636,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         if (b.isConnected) showToast("تعذر فتح التفسير");
       }
     }
-    await render2(reading.selectedKey);
+    await render3(reading.selectedKey);
   }
   var zadReturnBtn = document.getElementById("backBtn");
   var zadReturnHoldTimer = null;
@@ -6556,6 +6648,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function initReadingTools() {
     onGesture("tap", ({ ayah, anchor, gi, point, event, word }) => {
       clearWordPick();
+      if (reciteOn()) {
+        toggleRecitedAyah(ayah);
+        return;
+      }
       if (event?.target?.closest?.(".word.end")) {
         toggleStopMark(ayah, pageOfElement(anchor));
         return;
@@ -7002,15 +7098,15 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function audioDownloadTag(s, r = playback.reciter) {
     return `surah:${r.id}:${Number(s) || 1}`;
   }
-  function setAudioDownloadButton(btn, state, pct = 0) {
+  function setAudioDownloadButton(btn, state2, pct = 0) {
     if (!btn) return;
-    btn.classList.toggle("downloaded", state === "downloaded");
-    btn.classList.toggle("downloading", state === "downloading");
-    btn.disabled = state === "downloading";
-    if (state === "downloaded") {
+    btn.classList.toggle("downloaded", state2 === "downloaded");
+    btn.classList.toggle("downloading", state2 === "downloading");
+    btn.disabled = state2 === "downloading";
+    if (state2 === "downloaded") {
       btn.innerHTML = HUB_CHECK_ICON;
       btn.setAttribute("aria-label", "إدارة تنزيل السورة للاستماع دون اتصال");
-    } else if (state === "downloading") {
+    } else if (state2 === "downloading") {
       btn.textContent = `${ar(Math.max(0, Math.min(100, Number(pct) || 0)))}٪`;
       btn.setAttribute("aria-label", "جارٍ تنزيل السورة للاستماع دون اتصال");
     } else {
@@ -7415,7 +7511,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         const x = list[Number(c.dataset.i)];
         setMode(x.m);
         input.value = x.q;
-        run();
+        run2();
       });
     };
     const idle = () => {
@@ -7434,7 +7530,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     };
     b.querySelectorAll(".qs-mode").forEach((x) => x.onclick = () => {
       setMode(x.dataset.mode);
-      run();
+      run2();
     });
     const resultRow = (key, s, a, page, extra = "") => {
       const btn = document.createElement("button");
@@ -7459,7 +7555,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       });
     };
     let token = 0;
-    async function run() {
+    async function run2() {
       const mine = ++token;
       idle();
       if (!input.value.trim()) return;
@@ -7488,7 +7584,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
           box.innerHTML = near.map((r) => `<button type="button" class="qs-chip" data-r="${r}">${r}</button>`).join("");
           box.querySelectorAll("[data-r]").forEach((c) => c.onclick = () => {
             input.value = c.dataset.r;
-            run();
+            run2();
           });
           results.appendChild(box);
           return;
@@ -7542,7 +7638,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     let timer = 0;
     input.addEventListener("input", () => {
       clearTimeout(timer);
-      timer = setTimeout(run, 180);
+      timer = setTimeout(run2, 180);
     });
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && input.value.trim()) {
@@ -8351,9 +8447,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     decoratePageHeader(root.querySelector(".page-meta"), data.page);
     const host = root.querySelector(".mushaf");
     engine.renderLines(host, prepared, data);
-    decorateMarks(root);
-    decorateStopMark(root);
-    decorateGharib(root);
+    applyPageLayers(root);
     if (reading.selectedKey) highlightAyah(reading.selectedKey, root);
     renderPageBookmark(root);
     requestAnimationFrame(() => fitPage(data.page));
@@ -8486,7 +8580,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       riwaya
     }));
     initRiwaya();
-    onMarksChange(() => document.querySelectorAll('.page[data-loaded="1"]').forEach(decorateMarks));
+    addPageLayer("marks", decorateMarks);
+    onMarksChange(() => refreshPageLayer("marks"));
     onEngineChange(() => {
       document.querySelectorAll('.page[data-loaded="1"]').forEach((root) => {
         root.innerHTML = "";
@@ -8497,10 +8592,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
 
   // src/reader/gharib.mjs
-  var KEY4 = "zad:gharib";
+  var KEY5 = "zad:gharib";
   var GHARIB_SOURCE = "السراج في بيان غريب القرآن — محمد بن عبد العزيز الخضيري";
   var byPage2 = /* @__PURE__ */ new Map();
-  var wanted = () => storageGet(KEY4, "1") !== "0";
+  var wanted = () => storageGet(KEY5, "1") !== "0";
   var tajweedOn = () => document.documentElement.dataset.tajweed === "on";
   var gharibOn = () => wanted() && !tajweedOn();
   var isHafs = () => {
@@ -8552,7 +8647,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       w.classList.add("gharib");
     }
   }
-  var decorateAll = () => document.querySelectorAll('.page[data-loaded="1"]').forEach(decorateGharib);
+  addPageLayer("gharib", decorateGharib);
+  var decorateAll = () => refreshPageLayer("gharib");
   function syncButton() {
     const b = document.getElementById("gharibBtn");
     if (b) {
@@ -8569,7 +8665,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         return;
       }
       const on = !gharibOn();
-      storageSet(KEY4, on ? "1" : "0");
+      storageSet(KEY5, on ? "1" : "0");
       if (on && tajweedOn()) document.getElementById("tajweedBtn")?.click();
       syncButton();
       decorateAll();
@@ -8611,7 +8707,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const row = e.target.closest(".rm-row[data-rm-for]");
       if (row && !e.target.closest(".rm-sw")) document.getElementById(row.dataset.rmFor)?.click();
     });
-    document.getElementById("jumpBookmarkBtn")?.addEventListener("click", closeReaderMenu, { capture: true });
+    for (const id of ["jumpBookmarkBtn", "reciteBtn"]) document.getElementById(id)?.addEventListener("click", closeReaderMenu, { capture: true });
     const dl = document.getElementById("readerDownloadsBtn");
     if (dl) dl.onclick = () => {
       closeReaderMenu();
@@ -9190,8 +9286,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   async function syncOnce({ keepalive = false } = {}) {
     const session = accountSession();
     if (!session || document.prerendering) return false;
-    const state = stateFor(session), now = Date.now();
-    const pulled = await call("account_pull", { p_since: state.since }, keepalive);
+    const state2 = stateFor(session), now = Date.now();
+    const pulled = await call("account_pull", { p_since: state2.since }, keepalive);
     if (!pulled) return false;
     if (pulled.gone) {
       accountClear();
@@ -9205,22 +9301,22 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     for (const it of pulled.items || []) if (isObj(it.value)) remoteOf[it.key] = { map: it.value, at: it.updated_at };
     const plan = [];
     for (const g of GROUPS) {
-      const base = state.groups[g.key] || null;
+      const base = state2.groups[g.key] || null;
       const remote = remoteOf[g.key] || base || { map: {}, at: null };
       const changes = localChanges(g, g.local(), base ? base.map : {}, !base, now);
       const merged = mergeMaps(g, remote.map, changes, now);
       g.apply(values(merged));
-      state.groups[g.key] = { map: merged, at: remote.at };
+      state2.groups[g.key] = { map: merged, at: remote.at };
       if (!same(merged, remote.map)) plan.push({ g, changes, remote });
     }
-    state.since = pulled.now;
-    saveState(state);
-    await pushPlan(session, state, plan, now, keepalive);
+    state2.since = pulled.now;
+    saveState(state2);
+    await pushPlan(session, state2, plan, now, keepalive);
     return true;
   }
-  async function pushPlan(session, state, plan, now, keepalive) {
+  async function pushPlan(session, state2, plan, now, keepalive) {
     for (let round = 0; plan.length && round < 3; round++) {
-      const items = plan.map(({ g, remote }) => ({ key: g.key, value: state.groups[g.key].map, base: remote.at }));
+      const items = plan.map(({ g, remote }) => ({ key: g.key, value: state2.groups[g.key].map, base: remote.at }));
       let res = await call("account_push", { p_items: items }, keepalive);
       if (res && res.ok === false) {
         res = { ok: true, items: [] };
@@ -9235,16 +9331,16 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         const step2 = plan.find((p) => p.g.key === it.key);
         if (!step2) continue;
         if (!it.conflict) {
-          state.groups[it.key].at = it.updated_at;
+          state2.groups[it.key].at = it.updated_at;
           continue;
         }
         const remote = { map: isObj(it.value) ? it.value : {}, at: it.updated_at };
         const merged = mergeMaps(step2.g, remote.map, step2.changes, now);
         step2.g.apply(values(merged));
-        state.groups[it.key] = { map: merged, at: remote.at };
+        state2.groups[it.key] = { map: merged, at: remote.at };
         if (!same(merged, remote.map)) again.push({ ...step2, remote });
       }
-      saveState(state);
+      saveState(state2);
       plan = again;
     }
   }
@@ -9273,6 +9369,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   initQcfPalettes();
   initGharib();
   initReaderMenu();
+  initRecite();
   initReadingTools();
   initLibrary();
   initPlayerUi();

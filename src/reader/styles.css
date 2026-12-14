@@ -3041,3 +3041,18 @@ html .rm-row .rm-sw[aria-pressed="true"],html[data-theme="dark"] .rm-row #themeB
 html[data-riwaya]:not([data-riwaya="hafs"]) .rm-row[data-rm-for="tajweedBtn"],
 html[data-riwaya]:not([data-riwaya="hafs"]) .rm-row[data-rm-for="gharibBtn"]{opacity:.45}
 @media(prefers-reduced-motion:reduce){.rm-sw,.rm-sw::after{transition:none}}
+
+/* التسميع (recite.mjs): الكلمات مخفية والأسطر وأرقام الآيات في أماكنها؛ تحت كل سطر خط باهت يحفظ شكل
+   الصفحة. الآية الملموسة (.rc-shown) تظهر. الشريط أعلى الصفحة، تحت الرأس حين تظهر الأدوات. */
+html[data-recite="on"] .page [data-gi]:not(.rc-shown){opacity:0;transition:opacity .18s}
+html[data-recite="on"] .page [data-gi].rc-shown{transition:opacity .18s}
+html[data-recite="on"] .page .line,html[data-recite="on"] .page .dk-line{background:linear-gradient(to top,var(--reader-line) 0 1px,transparent 1px) 0 82%/100% 100% no-repeat}
+.recite-bar{position:fixed;z-index:34;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;
+  border-radius:999px;background:var(--reader-surface);border:1px solid var(--reader-line);box-shadow:0 6px 20px var(--reader-shadow);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:top .2s}
+.recite-bar[hidden]{display:none}
+body:not(.hidden-tools) .recite-bar{top:calc(64px + env(safe-area-inset-top))}
+.recite-bar span{padding:0 10px 0 6px;font:700 13px Alexandria,system-ui,sans-serif;color:var(--reader-gold)}
+.recite-bar button{height:32px;padding:0 13px;white-space:nowrap;border-radius:999px;border:0;cursor:pointer;font:500 12.5px Alexandria,system-ui,sans-serif;
+  background:var(--reader-raised);color:var(--reader-ink)}
+.recite-bar button[data-rc="end"]{background:var(--green,#0F5C50);color:#fff}

@@ -1851,6 +1851,47 @@ test("gharib words show their meaning, and tapping an ayah number sets the stop 
   await context.close();
 });
 
+/* التسميع: يبدأ من «قائمة المصحف» فتختفي الكلمات وتبقى أرقام الآيات، ولمس الآية يكشفها ثم يخفيها،
+   و«اكشف الكل» و«أخفِ الكل» و«إنهاء» في الشريط. الحالة تبقى عند تقليب الصفحات، وفي الروايات كذلك. */
+test("recitation hides the ayahs, a tap reveals one, and the bar reveals all or ends", async () => {
+  const { page, errors, context } = await readerPage();
+  try {
+    await page.goto(BASE + "/quran-read/?page=3");
+    const root = page.locator('.page[data-page="3"]');
+    await root.locator(".word.end").first().waitFor();
+    const hidden = () => root.locator(".word:not(.end)").first().evaluate(el => getComputedStyle(el).opacity);
+    await page.evaluate(() => document.getElementById("readerMenuBtn").click());
+    await page.locator("#reciteBtn").click();
+    await page.locator("#readerMenu").waitFor({ state: "hidden" });
+    await page.locator("#reciteBar").waitFor();
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.page[data-page="3"] .word:not(.end)')).opacity === "0");
+    assert.notEqual(await root.locator(".word.end").first().evaluate(el => getComputedStyle(el).opacity), "0", "ayah numbers stay");
+    const end = root.locator(".word.end").nth(1), key = await end.getAttribute("data-ayah");
+    await end.click();
+    assert.ok(await root.locator(`.word.rc-shown[data-ayah="${key}"]`).count() > 1, "the tapped ayah shows");
+    assert.equal(await root.locator(".rc-shown").count(), await root.locator(`[data-ayah="${key}"][data-gi]`).count(), "only that ayah");
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:stop-mark")), null, "a tap reveals instead of setting the stop mark");
+    assert.equal(await page.locator(".selected").count(), 0, "and does not select");
+    await end.click();
+    assert.equal(await root.locator(".rc-shown").count(), 0, "a second tap hides it again");
+    await page.locator('#reciteBar [data-rc="all"]').click();
+    assert.equal(await root.locator(".word:not(.end):not(.rc-shown)").count(), 0, "reveal all");
+    assert.equal(await page.locator('#reciteBar [data-rc="all"]').textContent(), "أخفِ الكل");
+    await page.locator('#reciteBar [data-rc="all"]').click();
+    assert.equal(await root.locator(".rc-shown").count(), 0, "hide all");
+    await page.reload();
+    await root.locator(".word.end").first().waitFor();
+    await page.locator("#reciteBar").waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.recite), "on", "the session survives a reload");
+    await page.locator('#reciteBar [data-rc="end"]').click();
+    assert.equal(await page.locator("#reciteBar").isVisible(), false);
+    assert.equal(await hidden(), "1", "ending restores the page");
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 /* ربط تيليغرام بحساب دخل بـGoogle: زر البوت نفسه، ثم رمز الهوية مع link_identity بجلسة الحساب،
    فتظهر طريقتا الدخول ويختفي زر الربط. */
 /* «التذكيرات» في «حسابي»: مخفي حتى تُضبط مفاتيح الإشعارات في الخادم، ثم يقول أين تصل التذكيرات

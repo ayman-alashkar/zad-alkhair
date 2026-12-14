@@ -2,8 +2,9 @@ import { highlightAyah } from "./ayah-marks.mjs";
 import { createDigitalKhattEngine } from "./engines/digitalkhatt.mjs";
 import { qcfRenderLines } from "./engines/qcf.mjs";
 import { decorateMarks, onMarksChange } from "./hafiz.mjs";
-import { decorateStopMark } from "./stop-mark.mjs";
-import { decorateGharib } from "./gharib.mjs";
+import "./stop-mark.mjs";
+import "./gharib.mjs";
+import { addPageLayer, applyPageLayers, refreshPageLayer } from "./page-layers.mjs";
 import { openQuranIndex } from "./library.mjs";
 import { openListenPage } from "./listen.mjs";
 import { activeEngine, decoratePageHeader, onEngineChange, registerEngine } from "./page-engine.mjs";
@@ -320,9 +321,7 @@ function renderPage(data,engine,prepared){
 
   const host=root.querySelector(".mushaf");
   engine.renderLines(host,prepared,data);
-  decorateMarks(root);
-  decorateStopMark(root);
-  decorateGharib(root);
+  applyPageLayers(root);   // تظليل الحافظ، علامة التوقف، الغريب، التسميع… (page-layers.mjs)
 
   if(reading.selectedKey)highlightAyah(reading.selectedKey,root);
   renderPageBookmark(root);
@@ -439,7 +438,8 @@ export function initMushaf(){
   }));
   initRiwaya();
   /* تظليل الحافظ وتعليقه: يُعاد وضعه على الصفحات المرسومة عند كل تغيير. */
-  onMarksChange(()=>document.querySelectorAll('.page[data-loaded="1"]').forEach(decorateMarks));
+  addPageLayer("marks",decorateMarks);
+  onMarksChange(()=>refreshPageLayer("marks"));
   /* حين يتغيّر المحرّك (رواية أخرى) تُرسم الصفحات المحمّلة من جديد بالمحرّك الجديد. */
   onEngineChange(()=>{
     document.querySelectorAll('.page[data-loaded="1"]').forEach(root=>{root.innerHTML="";delete root.dataset.loaded});

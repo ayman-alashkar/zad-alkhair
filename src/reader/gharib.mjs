@@ -7,6 +7,7 @@
 import { gharibPage } from "./card/data.mjs";
 import { showToast } from "./mushaf.mjs";
 import { storageGet, storageSet } from "./storage.mjs";
+import { addPageLayer, refreshPageLayer } from "./page-layers.mjs";
 
 const KEY = "zad:gharib";
 export const GHARIB_SOURCE = "السراج في بيان غريب القرآن — محمد بن عبد العزيز الخضيري";
@@ -50,7 +51,7 @@ function ensureFilters() {
 }
 
 /** يلوّن كلمات الغريب في الصفحة المرسومة (أو يزيل التلوين إن كان مطفأً أو الرواية غير حفص). */
-export async function decorateGharib(root) {
+async function decorateGharib(root) {
   const page = Number(root?.dataset.page);
   const clear = () => root.querySelectorAll(".word.gharib").forEach(w => w.classList.remove("gharib"));
   if (!page || !gharibOn() || !isHafs()) { clear(); return; }
@@ -64,7 +65,8 @@ export async function decorateGharib(root) {
     w.classList.add("gharib");
   }
 }
-const decorateAll = () => document.querySelectorAll('.page[data-loaded="1"]').forEach(decorateGharib);
+addPageLayer("gharib", decorateGharib);
+const decorateAll = () => refreshPageLayer("gharib");
 
 function syncButton() {
   const b = document.getElementById("gharibBtn");

@@ -3,6 +3,8 @@
    تُحفظ في zad:stop-mark بصيغة {page, ayah: «سورة:آية»، savedAt}، وتزامنها مجموعة bookmarks.pages
    في src/shared/account-sync.mjs. وهي لحفص وحدها: يصير رقم الآية وسامًا أخضر برقم وزخرفة ذهبية. */
 
+import { addPageLayer, refreshPageLayer } from "./page-layers.mjs";
+
 const KEY = "zad:stop-mark";
 
 export function stopMark() {
@@ -18,11 +20,11 @@ export function setStopMark(v) {
     if (v) localStorage.setItem(KEY, JSON.stringify({ page: Number(v.page), ayah: v.ayah, savedAt: Number(v.savedAt) || Date.now() }));
     else localStorage.removeItem(KEY);
   } catch { return false; }
-  decorateAllStopMarks();
+  refreshPageLayer("stop-mark");
   return true;
 }
 
-export function decorateStopMark(root) {
+function decorateStopMark(root) {
   root.querySelectorAll(".stop-mark").forEach(e => e.classList.remove("stop-mark"));
   const m = stopMark();
   if (!m) return;
@@ -70,9 +72,7 @@ function ensureFilter() {
   document.body.append(box);
 }
 
-function decorateAllStopMarks() {
-  document.querySelectorAll('.page[data-loaded="1"]').forEach(decorateStopMark);
-}
+addPageLayer("stop-mark", decorateStopMark);
 
 /* المزامنة أو تبويب آخر قد يغيّر العلامة. */
-window.addEventListener("storage", e => { if (e.key === KEY || e.key === null) decorateAllStopMarks(); });
+window.addEventListener("storage", e => { if (e.key === KEY || e.key === null) refreshPageLayer("stop-mark"); });

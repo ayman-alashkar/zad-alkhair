@@ -16,6 +16,7 @@ import { shownAyah } from "./riwaya-player.mjs";
 import { riwaya } from "./riwaya.mjs";
 import { STORAGE_KEYS, storageJsonGet, storageJsonSet, storageSet } from "./storage.mjs";
 import { setStopMark, stopMark } from "./stop-mark.mjs";
+import { reciteOn, toggleRecitedAyah } from "./recite.mjs";
 import { GHARIB_SOURCE, gharibAt, gharibOfPage } from "./gharib.mjs";
 import { tafsirAyahRecord, tafsirFadlForSurah } from "./tafsir.mjs";
 import { cleanSimpleQuranText, uthmaniLoad, uthmaniVerse, uthmaniVerseNow } from "./uthmani.mjs";
@@ -870,6 +871,8 @@ export function initReadingTools(){
      وفي كل نافذة «المزيد» لبقية الأقسام (src/reader/card). */
   onGesture("tap",({ayah,anchor,gi,point,event,word})=>{
     clearWordPick();
+    /* التسميع: اللمسة تكشف الآية أو تخفيها، ولا شيء غير ذلك (recite.mjs). */
+    if(reciteOn()){toggleRecitedAyah(ayah);return}
     /* لمسة على رقم الآية في حفص: علامة التوقف عندها، أو إزالتها إن كانت هنا. في الروايات تحدد الآية كبقية اللمسات. */
     if(event?.target?.closest?.(".word.end")){toggleStopMark(ayah,pageOfElement(anchor));return}
     if(gi!=null&&markOf(gi)?.n){openNote(gi,anchor);return}
