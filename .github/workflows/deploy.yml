@@ -52,9 +52,12 @@ jobs:
           if [ -z "$VAPID_PUBLIC_KEY" ] || [ -z "$VAPID_PRIVATE_KEY" ]; then echo "push keys not added yet"; exit 0; fi
           # بلا الرمز: تنبيه لا فشل، حتى لا يتوقف نشر الترحيلات والوظائف بعدها.
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then echo "::warning::SUPABASE_SECRETS_TOKEN is missing (Edge function secrets: Read and write)"; exit 0; fi
+          # والرمز المنتهي أو المرفوض كذلك: المفتاحان محفوظان في Supabase من آخر نشر نجح، فلا يتوقف بسببه
+          # نشر الترحيلات. يظهر تنبيه في صفحة النشر حتى يُجدَّد الرمز.
           supabase secrets set --project-ref "$PROJECT_REF" \
             VAPID_PUBLIC_KEY="$VAPID_PUBLIC_KEY" VAPID_PRIVATE_KEY="$VAPID_PRIVATE_KEY" \
-            VAPID_SUBJECT="mailto:support@zad-alkhair.net"
+            VAPID_SUBJECT="mailto:support@zad-alkhair.net" \
+            || echo "::warning::SUPABASE_SECRETS_TOKEN was rejected (expired?). Push keys were not updated; renew the token."
       - name: Database reachable
         run: psql -X -tA -c "select 'connected as ' || current_user"
       - name: Pending migrations
