@@ -5591,18 +5591,22 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     }
   }
   var reciteOn = () => state.on;
+  var EYE = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12C2 12 5.5 5 12 5C18.5 5 22 12 22 12C22 12 18.5 19 12 19C5.5 19 2 12 2 12Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/><path class="rc-slash" d="M3 3L21 21" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
   addPageLayer("recite", (root) => {
+    const foot = root.querySelector(".page-footer");
+    if (foot && !foot.querySelector(".rc-eye"))
+      foot.insertAdjacentHTML("beforeend", `<button type="button" class="rc-eye">${EYE}</button>`);
+    const eye = foot?.querySelector(".rc-eye");
+    if (eye) {
+      eye.setAttribute("aria-pressed", String(state.on));
+      eye.setAttribute("aria-label", state.on ? "إنهاء التسميع" : "التسميع: إخفاء الآيات");
+    }
     for (const w of root.querySelectorAll("[data-gi][data-ayah]"))
       w.classList.toggle("rc-shown", state.on && visible(w.dataset.ayah));
   });
   function render2() {
     document.documentElement.dataset.recite = state.on ? "on" : "off";
-    const bar = document.getElementById("reciteBar");
-    if (bar) {
-      bar.hidden = !state.on;
-      const t = bar.querySelector("[data-rc=all]");
-      if (t) t.textContent = state.all || state.flip.size ? "أخفِ الكل" : "اكشف الكل";
-    }
+    document.getElementById("reciteBtn")?.setAttribute("aria-pressed", String(state.on));
     refreshPageLayer("recite");
     save2();
   }
@@ -5624,20 +5628,16 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     else state.flip.add(key);
     render2();
   }
-  function toggleAll() {
-    state.all = !(state.all || state.flip.size > 0);
-    state.flip.clear();
-    render2();
-  }
+  var toggleRecite = () => state.on ? endRecite() : startRecite();
   function initRecite() {
     restore();
-    document.getElementById("reciteBtn")?.addEventListener("click", startRecite);
-    const bar = document.getElementById("reciteBar");
-    bar?.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-rc]");
-      if (b?.dataset.rc === "all") toggleAll();
-      else if (b?.dataset.rc === "end") endRecite();
-    });
+    document.getElementById("reciteBtn")?.addEventListener("click", toggleRecite);
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest?.(".rc-eye")) return;
+      e.stopPropagation();
+      e.preventDefault();
+      toggleRecite();
+    }, true);
     render2();
   }
 
@@ -8707,7 +8707,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const row = e.target.closest(".rm-row[data-rm-for]");
       if (row && !e.target.closest(".rm-sw")) document.getElementById(row.dataset.rmFor)?.click();
     });
-    for (const id of ["jumpBookmarkBtn", "reciteBtn"]) document.getElementById(id)?.addEventListener("click", closeReaderMenu, { capture: true });
+    document.getElementById("jumpBookmarkBtn")?.addEventListener("click", closeReaderMenu, { capture: true });
     const dl = document.getElementById("readerDownloadsBtn");
     if (dl) dl.onclick = () => {
       closeReaderMenu();

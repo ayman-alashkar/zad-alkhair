@@ -1,6 +1,6 @@
 /* التسميع: تُخفى كلمات الآيات وتبقى أرقامها وأسطرها في أماكنها، فيقرأ الحافظ من حفظه، ولمس الآية
-   يكشفها أو يعيد إخفاءها. «اكشف الكل» و«أخفِ الكل» في شريط أعلى الصفحة، و«إنهاء» يعيد الصفحة.
-   يبدأ من «قائمة المصحف». يعمل في كل الروايات: المحرّكان يضعان data-ayah وdata-gi على كل كلمة.
+   يكشفها أو يعيد إخفاءها. يُشغَّل ويُطفأ من زر العين بجانب رقم الصفحة (كما في «مصحف المدينة»)، أو من
+   مفتاحه في «قائمة المصحف». يعمل في كل الروايات: المحرّكان يضعان data-ayah وdata-gi على كل كلمة.
    الحالة للجلسة (sessionStorage): تبقى عند تقليب الصفحات وإعادة التحميل، وتنتهي بإغلاق التطبيق.
    الإخفاء طبقة صفحة (page-layers.mjs): html[data-recite="on"] يخفي الكلمات، و.rc-shown على كلمات
    الآيات المكشوفة. جلسة التحفيظ (لاحقًا) تستعمل startRecite بآيات محددة. */
@@ -27,20 +27,22 @@ function restore() {
 
 export const reciteOn = () => state.on;
 
-/* الطبقة: تكشف كلمات الآيات المكشوفة في الصفحة، وتخفي البقية. */
+const EYE = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12C2 12 5.5 5 12 5C18.5 5 22 12 22 12C22 12 18.5 19 12 19C5.5 19 2 12 2 12Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/><path class="rc-slash" d="M3 3L21 21" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+
+/* الطبقة: زر العين في تذييل الصفحة، وكشف كلمات الآيات المكشوفة وإخفاء البقية. */
 addPageLayer("recite", root => {
+  const foot = root.querySelector(".page-footer");
+  if (foot && !foot.querySelector(".rc-eye"))
+    foot.insertAdjacentHTML("beforeend", `<button type="button" class="rc-eye">${EYE}</button>`);
+  const eye = foot?.querySelector(".rc-eye");
+  if (eye) { eye.setAttribute("aria-pressed", String(state.on)); eye.setAttribute("aria-label", state.on ? "إنهاء التسميع" : "التسميع: إخفاء الآيات"); }
   for (const w of root.querySelectorAll("[data-gi][data-ayah]"))
     w.classList.toggle("rc-shown", state.on && visible(w.dataset.ayah));
 });
 
 function render() {
   document.documentElement.dataset.recite = state.on ? "on" : "off";
-  const bar = document.getElementById("reciteBar");
-  if (bar) {
-    bar.hidden = !state.on;
-    const t = bar.querySelector("[data-rc=all]");
-    if (t) t.textContent = state.all || state.flip.size ? "أخفِ الكل" : "اكشف الكل";
-  }
+  document.getElementById("reciteBtn")?.setAttribute("aria-pressed", String(state.on));
   refreshPageLayer("recite");
   save();
 }
@@ -59,19 +61,15 @@ export function toggleRecitedAyah(key) {
   if (state.flip.has(key)) state.flip.delete(key); else state.flip.add(key);
   render();
 }
-function toggleAll() {
-  state.all = !(state.all || state.flip.size > 0); state.flip.clear();
-  render();
-}
+export const toggleRecite = () => (state.on ? endRecite() : startRecite());
 
 export function initRecite() {
   restore();
-  document.getElementById("reciteBtn")?.addEventListener("click", startRecite);
-  const bar = document.getElementById("reciteBar");
-  bar?.addEventListener("click", e => {
-    const b = e.target.closest("[data-rc]");
-    if (b?.dataset.rc === "all") toggleAll();
-    else if (b?.dataset.rc === "end") endRecite();
-  });
+  document.getElementById("reciteBtn")?.addEventListener("click", toggleRecite);
+  /* زر العين في التذييل: في مرحلة الالتقاط، قبل معالج القارئ الذي يُظهر الأدوات ويخفيها (كرقم الصفحة). */
+  document.addEventListener("click", e => {
+    if (!e.target.closest?.(".rc-eye")) return;
+    e.stopPropagation(); e.preventDefault(); toggleRecite();
+  }, true);
   render();
 }

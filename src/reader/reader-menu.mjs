@@ -1,5 +1,5 @@
 /* القائمة (≡) في رأس القارئ: ما ليس قراءة في مكان واحد، فتبقى الصفحة هادئة.
-   الأزرار فيها بمعرّفاتها القديمة (themeBtn وtajweedBtn وgharibBtn وjumpBookmarkBtn)، فوحداتها
+   الأزرار فيها بمعرّفاتها (themeBtn وtajweedBtn وgharibBtn وreciteBtn وjumpBookmarkBtn)، فوحداتها
    (appearance وqcf-palettes وgharib وreading-tools) تربطها كما كانت، وهذه الوحدة تفتح اللوحة وتغلقها فقط.
    أزرار التبديل تُرسم مفاتيح (.rm-sw)، ولمس السطر كله يضغط مفتاحه. */
 import { openDownloads } from "./offline-packs.mjs";
@@ -27,8 +27,8 @@ export function initReaderMenu() {
     const row = e.target.closest(".rm-row[data-rm-for]");
     if (row && !e.target.closest(".rm-sw")) document.getElementById(row.dataset.rmFor)?.click();
   });
-  /* الانتقال إلى العلامة والتسميع والتنزيل تنقل إلى شيء آخر: تُغلق القائمة قبلها. */
-  for (const id of ["jumpBookmarkBtn", "reciteBtn"]) document.getElementById(id)?.addEventListener("click", closeReaderMenu, { capture: true });
+  /* الانتقال إلى العلامة والتنزيل يفتحان شيئًا آخر: تُغلق القائمة قبلهما. */
+  document.getElementById("jumpBookmarkBtn")?.addEventListener("click", closeReaderMenu, { capture: true });
   const dl = document.getElementById("readerDownloadsBtn");
   if (dl) dl.onclick = () => { closeReaderMenu(); openDownloads(); };
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeReaderMenu(); });
