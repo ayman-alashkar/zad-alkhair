@@ -115,9 +115,9 @@ export function openMemorize() {
   const showQari = () => { $("#mzQari span").textContent = reciter.name; };
   showQari();
   $("#mzQari").onclick = () => openReciterSheet({
-    current: reciter.id,
+    current: reciter.id, riwayas: false,  // جلسة التحفيظ برواية حفص وحدها
     blocked: r => isSurahOnly(r) ? "لا يصلح للتحفيظ: السورة كاملة دون توقيت للآيات" : null,
-    onPick: id => { reciter = list.find(r => r.id === id) || reciter; showQari(); },
+    onPick: r => { reciter = r; showQari(); },
   });
   const fill = (s, from, to) => {
     $("#mzFrom").innerHTML = audioAyahOptions(s, from);

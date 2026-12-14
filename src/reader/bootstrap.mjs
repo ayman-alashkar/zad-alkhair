@@ -3,6 +3,7 @@
 /* إحصاءات الاستعمال (src/shared/usage.mjs): الظاهر من الفهرس أو المشغّل أو المصحف،
    فكلاهما يُضاف إلى body ويُزال منه، وثواني الاستماع ومنها ثواني «ما تيسّر». */
 import { ayahElements } from "./ayah-marks.mjs";
+import { resolveReciter } from "./riwaya-player.mjs";
 import { juzStartPage, openQuranIndex, prepareSurahFromDeepLink, pruneRetiredAudioPackages } from "./library.mjs";
 import { openListenPage } from "./listen.mjs";
 import { buildPageShells, ensurePage, getVersePage, loadQcfMeta, prefetchAround, trimPageDom, validateMetadataConsistency, validateStaticData } from "./mushaf.mjs";
@@ -43,7 +44,7 @@ export function initBootstrap(){
           const saved=Number(storageJsonGet(STORAGE_KEYS.lastPosition,null)?.page);
           if(saved>=1&&saved<=TOTAL_PAGES)reading.currentPage=saved;
           loading.classList.add("hide");
-          if(early.surah)playback.listenTarget={surah:early.surah,reciter:RECITERS.find(r=>r.id===early.qari)||playback.reciter};
+          if(early.surah)playback.listenTarget={surah:early.surah,reciter:await resolveReciter(early.qari)||playback.reciter};
           openListenPage();
           earlyIndexOpened=true;
         }else if(plainHome){
