@@ -39,7 +39,7 @@
 <meta name="twitter:image" content="https://zad-alkhair.net/social/surah/surah-025-read-v2.jpg">
 
 
-<link rel="stylesheet" href="/quran/runtime/reader.css?v=2279f6a405eb">
+<link rel="stylesheet" href="/quran/runtime/reader.css?v=5fdc07e3f20d">
 </head>
 <body class="hidden-tools zad-identity">
 <div class="reader" id="reader">
@@ -109,11 +109,12 @@
 <!-- شريط القراءة التلقائية (auto-read.mjs) -->
 <div class="auto-read-bar" id="autoReadBar" role="toolbar" aria-label="القراءة التلقائية" data-state="running" hidden>
   <button type="button" data-ar="toggle" class="ar-main" aria-label="إيقاف القراءة التلقائية"><svg class="ar-pause" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8.5 5.5V18.5M15.5 5.5V18.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><svg class="ar-play" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18.89 12.85C18.54 14.19 16.87 15.13 13.53 17.02C10.3 18.85 8.69 19.76 7.39 19.39C6.85 19.24 6.36 18.95 5.97 18.55C5 17.58 5 15.72 5 12C5 8.28 5 6.42 5.97 5.45C6.36 5.05 6.85 4.76 7.39 4.61C8.69 4.24 10.3 5.15 13.53 6.98C16.87 8.87 18.54 9.81 18.89 11.15C19.04 11.71 19.04 12.29 18.89 12.85Z" fill="currentColor"/></svg></button>
+  <button type="button" data-ar="settings" class="ar-mini" aria-label="سرعة القراءة التلقائية" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15.5 12C15.5 13.933 13.933 15.5 12 15.5C10.067 15.5 8.5 13.933 8.5 12C8.5 10.067 10.067 8.5 12 8.5C13.933 8.5 15.5 10.067 15.5 12Z" stroke="currentColor" stroke-width="1.6"/><path d="M21.011 14.097C21.533 13.956 21.794 13.885 21.897 13.751C22 13.616 22 13.4 22 12.967V11.033C22 10.6 22 10.384 21.897 10.249C21.794 10.115 21.533 10.044 21.011 9.904C19.061 9.378 17.84 7.339 18.343 5.401C18.482 4.868 18.551 4.602 18.485 4.446C18.419 4.29 18.229 4.182 17.85 3.967L16.126 2.988C15.754 2.777 15.568 2.672 15.401 2.694C15.234 2.717 15.046 2.904 14.669 3.28C13.21 4.736 10.792 4.736 9.333 3.28C8.956 2.904 8.768 2.716 8.601 2.694C8.434 2.672 8.248 2.777 7.876 2.988L6.152 3.967C5.773 4.182 5.583 4.29 5.517 4.446C5.451 4.602 5.52 4.868 5.659 5.401C6.162 7.339 4.94 9.378 2.989 9.904C2.467 10.044 2.206 10.115 2.103 10.249C2 10.384 2 10.6 2 11.033V12.967C2 13.4 2 13.616 2.103 13.751C2.206 13.885 2.467 13.956 2.989 14.097C4.939 14.622 6.16 16.661 5.657 18.599C5.518 19.132 5.449 19.398 5.515 19.554C5.581 19.71 5.771 19.818 6.15 20.033L7.874 21.012C8.246 21.223 8.432 21.328 8.599 21.306C8.766 21.283 8.954 21.096 9.331 20.719C10.791 19.262 13.211 19.262 14.671 20.719C15.048 21.096 15.236 21.283 15.403 21.306C15.57 21.328 15.756 21.223 16.128 21.012L17.852 20.033C18.231 19.818 18.421 19.71 18.487 19.554C18.553 19.398 18.484 19.132 18.345 18.599C17.841 16.661 19.062 14.622 21.011 14.097Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <button type="button" data-ar="close" class="ar-mini" aria-label="إنهاء القراءة التلقائية"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M17 7L7 17M7 7L17 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
   <div class="ar-panel">
-    <button type="button" data-ar="faster" aria-label="أسرع"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5V19M19 12H5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button type="button" data-ar="more" aria-label="دقائق أكثر للجزء (أبطأ)"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5V19M19 12H5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     <span class="ar-speed" aria-live="polite"><b></b> دقيقة للجزء</span>
-    <button type="button" data-ar="slower" aria-label="أبطأ"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-    <button type="button" data-ar="close" class="ar-close" aria-label="إنهاء القراءة التلقائية"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M17 7L7 17M7 7L17 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button type="button" data-ar="less" aria-label="دقائق أقل للجزء (أسرع)"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
   </div>
 </div>
 
@@ -184,7 +185,7 @@
 
 <!-- التفسير الوجيز: بيانات الإنتاج المحققة مضمّنة محليًا للاختبار Offline -->
 
-<script src="/quran/runtime/reader.js?v=2279f6a405eb"></script>
+<script src="/quran/runtime/reader.js?v=5fdc07e3f20d"></script>
 <noscript><p>فعّل JavaScript لفتح المصحف ومشغّل التلاوة. <a href="/quran-index/">فهرس القرآن</a></p></noscript>
 </body>
 </html>

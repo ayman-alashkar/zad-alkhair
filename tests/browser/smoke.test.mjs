@@ -1876,6 +1876,11 @@ test("recitation hides the ayahs from the eye beside the page number, and a tap 
     assert.equal(await page.locator(".selected").count(), 0, "and does not select");
     await end.click();
     assert.equal(await root.locator(".rc-shown").count(), 0, "a second tap hides it again");
+    /* الضغطة المطوّلة لا أثر لها في التسميع */
+    const w = await root.locator(".word:not(.end)").nth(5).boundingBox();
+    await page.mouse.move(w.x + w.width / 2, w.y + w.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+    assert.equal(await page.locator(".ayah-menu.show").count(), 0, "no menu");
+    assert.equal(await page.locator(".selected").count(), 0, "no selection");
     await page.reload();
     await root.locator(".word.end").first().waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.dataset.recite), "on", "the session survives a reload");
@@ -1972,20 +1977,28 @@ test("auto reading is its own option: it turns on the vertical view, scrolls, pa
     const top = await page.evaluate(() => document.getElementById("track").scrollTop);
     await page.waitForFunction(t => document.getElementById("track").scrollTop > t + 3, top);
     await page.locator("#autoReadBar .ar-main").click();
+    await page.locator('#autoReadBar [data-ar="settings"]').waitFor();
+    assert.equal(await page.locator("#autoReadBar .ar-panel").isVisible(), false, "pausing alone does not open the speed");
+    await page.locator('#autoReadBar [data-ar="settings"]').click();
     await page.locator("#autoReadBar .ar-panel").waitFor();
     assert.match(await page.locator("#autoReadBar .ar-speed").textContent(), /٢٠\s*دقيقة للجزء/);
     const held = await page.evaluate(() => document.getElementById("track").scrollTop);
     await page.waitForTimeout(400);
     assert.equal(await page.evaluate(() => document.getElementById("track").scrollTop), held, "a pause holds the page");
-    await page.locator('#autoReadBar [data-ar="faster"]').click();
+    /* «−» ينقص الدقائق و«+» يزيدها، كما يقرأ الرقم */
+    await page.locator('#autoReadBar [data-ar="less"]').click();
     assert.equal(await page.evaluate(() => localStorage.getItem("zad:auto-read-minutes")), "18");
-    await page.evaluate(() => { const b = document.querySelector('#autoReadBar [data-ar="faster"]'); for (let i = 0; i < 9 && !b.disabled; i++) b.click(); });
-    assert.equal(await page.evaluate(() => localStorage.getItem("zad:auto-read-minutes")), "10", "ten minutes is the fastest");
-    for (let i = 0; i < 4; i++) await page.locator('#autoReadBar [data-ar="slower"]').click();
+    await page.evaluate(() => { const b = document.querySelector('#autoReadBar [data-ar="less"]'); for (let i = 0; i < 9 && !b.disabled; i++) b.click(); });
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:auto-read-minutes")), "10", "ten minutes is the least");
+    await page.evaluate(() => { const b = document.querySelector('#autoReadBar [data-ar="more"]'); for (let i = 0; i < 15 && !b.disabled; i++) b.click(); });
+    assert.equal(await page.evaluate(() => localStorage.getItem("zad:auto-read-minutes")), "60", "sixty minutes is the most");
+    await page.evaluate(() => localStorage.setItem("zad:auto-read-minutes", "10"));
+    for (let i = 0; i < 11; i++) await page.locator('#autoReadBar [data-ar="less"]').click();
     await page.locator("#autoReadBar .ar-main").click();
     await page.waitForFunction(t => document.getElementById("track").scrollTop > t + 2, held);
+    await page.locator("#autoReadBar .ar-panel").waitFor({ state: "hidden" });   // المتابعة تطوي السرعة
     await page.mouse.move(200, 400); await page.mouse.down(); await page.mouse.up();
-    await page.locator("#autoReadBar .ar-panel").waitFor();
+    await page.locator('#autoReadBar[data-state="paused"]').waitFor();
     const at = await page.evaluate(() => JSON.parse(localStorage.getItem("zad:qcf4:last-position")).page);
     await page.locator('#autoReadBar [data-ar="close"]').click();
     assert.equal(await page.locator("#autoReadBar").isVisible(), false);
@@ -1997,6 +2010,35 @@ test("auto reading is its own option: it turns on the vertical view, scrolls, pa
     await page.evaluate(() => { localStorage.setItem("zad:auto-read-minutes", "10"); document.getElementById("readerMenuBtn").click(); });
     await page.locator("#autoReadBtn").click();
     await page.locator("#toast", { hasText: "عند آخر المصحف" }).waitFor({ timeout: 15000 });
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+/* القائمة العائمة لا تغطي الآية: فوقها إن اتسع، وإلا تحتها. */
+test("the long-press menu never covers its ayah, even at the top of the page", async () => {
+  const { page, errors, context } = await readerPage();
+  try {
+    await page.goto(BASE + "/quran-read/?page=9");
+    const root = page.locator('.page[data-page="9"]');
+    await root.locator(".word.end").first().waitFor();
+    for (const pick of ["first", "last"]) {
+      const word = root.locator(".word:not(.end)")[pick]();
+      const key = await word.getAttribute("data-ayah"), w = await word.boundingBox();
+      await page.mouse.move(w.x + w.width / 2, w.y + w.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+      await page.locator(".ayah-menu.show").waitFor();
+      const overlap = await page.evaluate(k => {
+        const m = document.querySelector(".ayah-menu.show").getBoundingClientRect();
+        return [...document.querySelectorAll(`.page[data-page="9"] [data-ayah="${k}"]`)].some(el => {
+          const r = el.getBoundingClientRect();
+          return r.height && r.top < m.bottom - 1 && r.bottom > m.top + 1 && r.left < m.right && r.right > m.left;
+        }) || m.top < 0 || m.bottom > innerHeight;
+      }, key);
+      assert.equal(overlap, false, `the menu stays clear of the ${pick} ayah and on screen`);
+      await page.keyboard.press("Escape");
+      await page.mouse.click(5, 420);
+    }
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

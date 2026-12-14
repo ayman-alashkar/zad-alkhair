@@ -3079,15 +3079,26 @@ html.auto-reading .track .page[data-loaded="1"]{transform:translateY(var(--ar-sh
 .auto-read-bar[data-state="running"] .ar-main svg{width:17px;height:17px}
 .ar-play,.auto-read-bar[data-state="paused"] .ar-pause{display:none}
 .auto-read-bar[data-state="paused"] .ar-play{display:block}
-.ar-panel{display:flex;align-items:center;gap:2px;height:46px;padding:0 4px;border-radius:999px;overflow:hidden;
+/* عند الإيقاف: زرّا الإعدادات والإنهاء صغيران بجانب المتابعة، والسرعة لا تظهر إلا من الإعدادات. */
+.ar-mini{width:36px;height:36px;border-radius:50%;flex:none;background:var(--reader-surface);color:var(--reader-ink);
+  border:1px solid var(--reader-line)!important;box-shadow:0 4px 14px var(--reader-shadow);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.ar-mini svg{width:18px;height:18px}
+.ar-mini[aria-expanded="true"]{color:var(--reader-gold);border-color:var(--reader-gold)!important}
+.auto-read-bar[data-state="running"] .ar-mini{display:none}
+.ar-panel{display:flex;align-items:center;gap:2px;height:42px;padding:0 4px;border-radius:999px;overflow:hidden;
   background:var(--reader-surface);border:1px solid var(--reader-line);box-shadow:0 6px 18px var(--reader-shadow);
   backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-  transition:max-width .3s cubic-bezier(.2,.8,.2,1),opacity .2s;max-width:320px}
-.auto-read-bar[data-state="running"] .ar-panel{max-width:0;opacity:0;padding:0;border-width:0;pointer-events:none;visibility:hidden;
+  transition:max-width .3s cubic-bezier(.2,.8,.2,1),opacity .2s;max-width:260px}
+.auto-read-bar:not(.panel) .ar-panel{max-width:0;opacity:0;padding:0;border-width:0;pointer-events:none;visibility:hidden;
   transition:max-width .3s cubic-bezier(.2,.8,.2,1),opacity .2s,visibility 0s .3s}
 .ar-panel button{width:36px;height:36px;border-radius:50%;background:none;color:var(--reader-ink)}
 .ar-panel button:disabled{opacity:.3;cursor:default}
 .ar-panel svg{width:18px;height:18px}
-.ar-panel .ar-close{color:var(--reader-muted);margin-inline-start:2px;border-inline-start:1px solid var(--reader-line);border-radius:0;width:40px}
 .ar-speed{padding:0 4px;text-align:center;font:500 12px Alexandria,system-ui,sans-serif;color:var(--reader-muted);white-space:nowrap}
 .ar-speed b{font:700 15px Alexandria,system-ui,sans-serif;color:var(--reader-gold)}
+
+/* القائمة العائمة تحت الآية حين لا يتسع ما فوقها (placeMenu في reading-tools.mjs). */
+.ayah-menu.below{transform:translate(-50%,16%)}
+.ayah-menu.below:after,html .ayah-menu.below:after{top:-8px;bottom:auto;border-top:0;border-bottom:8px solid var(--reader-surface)}
+/* أثناء القراءة التلقائية يعلو «جميع معاني الصفحة» فوق أزرارها، فلا يغطي أحدهما الآخر. */
+html.auto-reading .gh-all{bottom:calc(66px + env(safe-area-inset-bottom))}

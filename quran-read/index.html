@@ -3120,18 +3120,29 @@ html.auto-reading .track .page[data-loaded="1"]{transform:translateY(var(--ar-sh
 .auto-read-bar[data-state="running"] .ar-main svg{width:17px;height:17px}
 .ar-play,.auto-read-bar[data-state="paused"] .ar-pause{display:none}
 .auto-read-bar[data-state="paused"] .ar-play{display:block}
-.ar-panel{display:flex;align-items:center;gap:2px;height:46px;padding:0 4px;border-radius:999px;overflow:hidden;
+/* عند الإيقاف: زرّا الإعدادات والإنهاء صغيران بجانب المتابعة، والسرعة لا تظهر إلا من الإعدادات. */
+.ar-mini{width:36px;height:36px;border-radius:50%;flex:none;background:var(--reader-surface);color:var(--reader-ink);
+  border:1px solid var(--reader-line)!important;box-shadow:0 4px 14px var(--reader-shadow);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.ar-mini svg{width:18px;height:18px}
+.ar-mini[aria-expanded="true"]{color:var(--reader-gold);border-color:var(--reader-gold)!important}
+.auto-read-bar[data-state="running"] .ar-mini{display:none}
+.ar-panel{display:flex;align-items:center;gap:2px;height:42px;padding:0 4px;border-radius:999px;overflow:hidden;
   background:var(--reader-surface);border:1px solid var(--reader-line);box-shadow:0 6px 18px var(--reader-shadow);
   backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-  transition:max-width .3s cubic-bezier(.2,.8,.2,1),opacity .2s;max-width:320px}
-.auto-read-bar[data-state="running"] .ar-panel{max-width:0;opacity:0;padding:0;border-width:0;pointer-events:none;visibility:hidden;
+  transition:max-width .3s cubic-bezier(.2,.8,.2,1),opacity .2s;max-width:260px}
+.auto-read-bar:not(.panel) .ar-panel{max-width:0;opacity:0;padding:0;border-width:0;pointer-events:none;visibility:hidden;
   transition:max-width .3s cubic-bezier(.2,.8,.2,1),opacity .2s,visibility 0s .3s}
 .ar-panel button{width:36px;height:36px;border-radius:50%;background:none;color:var(--reader-ink)}
 .ar-panel button:disabled{opacity:.3;cursor:default}
 .ar-panel svg{width:18px;height:18px}
-.ar-panel .ar-close{color:var(--reader-muted);margin-inline-start:2px;border-inline-start:1px solid var(--reader-line);border-radius:0;width:40px}
 .ar-speed{padding:0 4px;text-align:center;font:500 12px Alexandria,system-ui,sans-serif;color:var(--reader-muted);white-space:nowrap}
 .ar-speed b{font:700 15px Alexandria,system-ui,sans-serif;color:var(--reader-gold)}
+
+/* القائمة العائمة تحت الآية حين لا يتسع ما فوقها (placeMenu في reading-tools.mjs). */
+.ayah-menu.below{transform:translate(-50%,16%)}
+.ayah-menu.below:after,html .ayah-menu.below:after{top:-8px;bottom:auto;border-top:0;border-bottom:8px solid var(--reader-surface)}
+/* أثناء القراءة التلقائية يعلو «جميع معاني الصفحة» فوق أزرارها، فلا يغطي أحدهما الآخر. */
+html.auto-reading .gh-all{bottom:calc(66px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body class="hidden-tools zad-identity">
@@ -3202,11 +3213,12 @@ html.auto-reading .track .page[data-loaded="1"]{transform:translateY(var(--ar-sh
 <!-- شريط القراءة التلقائية (auto-read.mjs) -->
 <div class="auto-read-bar" id="autoReadBar" role="toolbar" aria-label="القراءة التلقائية" data-state="running" hidden>
   <button type="button" data-ar="toggle" class="ar-main" aria-label="إيقاف القراءة التلقائية"><svg class="ar-pause" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8.5 5.5V18.5M15.5 5.5V18.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><svg class="ar-play" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18.89 12.85C18.54 14.19 16.87 15.13 13.53 17.02C10.3 18.85 8.69 19.76 7.39 19.39C6.85 19.24 6.36 18.95 5.97 18.55C5 17.58 5 15.72 5 12C5 8.28 5 6.42 5.97 5.45C6.36 5.05 6.85 4.76 7.39 4.61C8.69 4.24 10.3 5.15 13.53 6.98C16.87 8.87 18.54 9.81 18.89 11.15C19.04 11.71 19.04 12.29 18.89 12.85Z" fill="currentColor"/></svg></button>
+  <button type="button" data-ar="settings" class="ar-mini" aria-label="سرعة القراءة التلقائية" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15.5 12C15.5 13.933 13.933 15.5 12 15.5C10.067 15.5 8.5 13.933 8.5 12C8.5 10.067 10.067 8.5 12 8.5C13.933 8.5 15.5 10.067 15.5 12Z" stroke="currentColor" stroke-width="1.6"/><path d="M21.011 14.097C21.533 13.956 21.794 13.885 21.897 13.751C22 13.616 22 13.4 22 12.967V11.033C22 10.6 22 10.384 21.897 10.249C21.794 10.115 21.533 10.044 21.011 9.904C19.061 9.378 17.84 7.339 18.343 5.401C18.482 4.868 18.551 4.602 18.485 4.446C18.419 4.29 18.229 4.182 17.85 3.967L16.126 2.988C15.754 2.777 15.568 2.672 15.401 2.694C15.234 2.717 15.046 2.904 14.669 3.28C13.21 4.736 10.792 4.736 9.333 3.28C8.956 2.904 8.768 2.716 8.601 2.694C8.434 2.672 8.248 2.777 7.876 2.988L6.152 3.967C5.773 4.182 5.583 4.29 5.517 4.446C5.451 4.602 5.52 4.868 5.659 5.401C6.162 7.339 4.94 9.378 2.989 9.904C2.467 10.044 2.206 10.115 2.103 10.249C2 10.384 2 10.6 2 11.033V12.967C2 13.4 2 13.616 2.103 13.751C2.206 13.885 2.467 13.956 2.989 14.097C4.939 14.622 6.16 16.661 5.657 18.599C5.518 19.132 5.449 19.398 5.515 19.554C5.581 19.71 5.771 19.818 6.15 20.033L7.874 21.012C8.246 21.223 8.432 21.328 8.599 21.306C8.766 21.283 8.954 21.096 9.331 20.719C10.791 19.262 13.211 19.262 14.671 20.719C15.048 21.096 15.236 21.283 15.403 21.306C15.57 21.328 15.756 21.223 16.128 21.012L17.852 20.033C18.231 19.818 18.421 19.71 18.487 19.554C18.553 19.398 18.484 19.132 18.345 18.599C17.841 16.661 19.062 14.622 21.011 14.097Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <button type="button" data-ar="close" class="ar-mini" aria-label="إنهاء القراءة التلقائية"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M17 7L7 17M7 7L17 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
   <div class="ar-panel">
-    <button type="button" data-ar="faster" aria-label="أسرع"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5V19M19 12H5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button type="button" data-ar="more" aria-label="دقائق أكثر للجزء (أبطأ)"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5V19M19 12H5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     <span class="ar-speed" aria-live="polite"><b></b> دقيقة للجزء</span>
-    <button type="button" data-ar="slower" aria-label="أبطأ"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-    <button type="button" data-ar="close" class="ar-close" aria-label="إنهاء القراءة التلقائية"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M17 7L7 17M7 7L17 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button type="button" data-ar="less" aria-label="دقائق أقل للجزء (أسرع)"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
   </div>
 </div>
 
@@ -9580,9 +9592,29 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function placeMenu(anchor) {
     const r = anchor.getBoundingClientRect();
     menu.classList.add("show");
-    const half = Math.max(128, menu.offsetWidth / 2 + 8), tall = Math.max(100, menu.offsetHeight + 24);
+    menu.classList.remove("below");
+    const key = anchor.dataset?.ayah || anchor.closest?.("[data-ayah]")?.dataset.ayah, page = anchor.closest?.(".page");
+    let top = r.top, bottom = r.bottom;
+    if (key && page) for (const el3 of page.querySelectorAll(`[data-ayah="${String(key).replace(/[^0-9:]/g, "")}"]`)) {
+      const b = el3.getBoundingClientRect();
+      if (b.height) {
+        top = Math.min(top, b.top);
+        bottom = Math.max(bottom, b.bottom);
+      }
+    }
+    const half = Math.max(128, menu.offsetWidth / 2 + 8), need = menu.offsetHeight * 1.16 + 14;
     const x = Math.max(half, Math.min(innerWidth - half, r.left + r.width / 2));
-    const y = Math.max(tall, r.top);
+    let y, below = false;
+    if (top >= need) y = top;
+    else if (innerHeight - bottom >= need) {
+      y = bottom;
+      below = true;
+    } else if (r.top >= need) y = r.top;
+    else {
+      y = r.bottom;
+      below = true;
+    }
+    menu.classList.toggle("below", below);
     menu.style.left = x + "px";
     menu.style.top = y + "px";
   }
@@ -10037,6 +10069,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       if (on) showToolsFor(2800);
     });
     onGesture("longPress", ({ ayah, anchor, gi, point, event }) => {
+      if (reciteOn()) return;
       clearTimeout(reading.toolsTimer);
       clearWordPick();
       const end = event?.target?.closest?.(".dk-end,.word.end");
@@ -12099,7 +12132,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   var PAGES_PER_JUZ = 20;
   var MINUTES_KEY = "zad:auto-read-minutes";
   var ar2 = (n) => n.toLocaleString("ar-EG");
-  var run2 = { on: false, paused: false, minutes: 20, pos: 0, last: 0, raf: 0, lock: null, switched: false, ahead: 0 };
+  var run2 = { on: false, paused: false, panel: false, minutes: 20, pos: 0, last: 0, raf: 0, lock: null, switched: false, ahead: 0 };
   var isHafs2 = () => (document.documentElement.dataset.riwaya || "hafs") === "hafs";
   var bar = () => document.getElementById("autoReadBar");
   function render3() {
@@ -12107,9 +12140,11 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     if (!b) return;
     b.hidden = !run2.on;
     b.dataset.state = run2.paused ? "paused" : "running";
+    b.classList.toggle("panel", run2.paused && run2.panel);
+    b.querySelector('[data-ar="settings"]').setAttribute("aria-expanded", String(run2.paused && run2.panel));
     b.querySelector(".ar-speed b").textContent = ar2(run2.minutes);
-    b.querySelector('[data-ar="faster"]').disabled = run2.minutes <= MINUTES[0];
-    b.querySelector('[data-ar="slower"]').disabled = run2.minutes >= MINUTES[MINUTES.length - 1];
+    b.querySelector('[data-ar="less"]').disabled = run2.minutes <= MINUTES[0];
+    b.querySelector('[data-ar="more"]').disabled = run2.minutes >= MINUTES[MINUTES.length - 1];
     b.querySelector('[data-ar="toggle"]').setAttribute("aria-label", run2.paused ? "متابعة القراءة التلقائية" : "إيقاف القراءة التلقائية");
     document.documentElement.classList.toggle("auto-reading", run2.on);
   }
@@ -12161,6 +12196,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function setPaused(p) {
     if (!run2.on || run2.paused === p) return;
     run2.paused = p;
+    if (!p) run2.panel = false;
     cancelAnimationFrame(run2.raf);
     setShift(0);
     run2.pos = track.scrollTop;
@@ -12200,8 +12236,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     if (run2.switched && isScrollView()) setScrollView(false, { remember: false });
     run2.switched = false;
   }
-  function changeSpeed(faster) {
-    const i = MINUTES.indexOf(run2.minutes) + (faster ? -1 : 1);
+  function changeMinutes(d) {
+    const i = MINUTES.indexOf(run2.minutes) + d;
     run2.minutes = MINUTES[Math.max(0, Math.min(MINUTES.length - 1, i))];
     storageSet(MINUTES_KEY, String(run2.minutes));
     render3();
@@ -12209,9 +12245,12 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function initAutoRead() {
     bar()?.addEventListener("click", (e) => {
       const a = e.target.closest("[data-ar]")?.dataset.ar;
-      if (a === "faster") changeSpeed(true);
-      else if (a === "slower") changeSpeed(false);
-      else if (a === "toggle") setPaused(!run2.paused);
+      if (a === "more") changeMinutes(1);
+      else if (a === "less") changeMinutes(-1);
+      else if (a === "settings") {
+        run2.panel = !run2.panel;
+        render3();
+      } else if (a === "toggle") setPaused(!run2.paused);
       else if (a === "close") stopAutoRead();
     });
     document.getElementById("autoReadBtn")?.addEventListener("click", startAutoRead);

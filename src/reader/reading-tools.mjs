@@ -495,12 +495,23 @@ async function openGharibSheet(page){
 }
 
 /* ---------- floating ayah menu ---------- */
+/* القائمة لا تغطي الآية: فوقها إن اتسع ما فوقها، وإلا تحتها (.below)، وإن لم يتسع هذا ولا ذاك (آية أطول
+   من الشاشة) فحول الكلمة المضغوطة. حدود الآية من كل أجزائها في الصفحة، لا من الكلمة وحدها. */
 function placeMenu(anchor){
   const r=anchor.getBoundingClientRect();
   menu.classList.add("show");
-  const half=Math.max(128,menu.offsetWidth/2+8),tall=Math.max(100,menu.offsetHeight+24);
+  menu.classList.remove("below");
+  const key=anchor.dataset?.ayah||anchor.closest?.("[data-ayah]")?.dataset.ayah,page=anchor.closest?.(".page");
+  let top=r.top,bottom=r.bottom;
+  if(key&&page)for(const el of page.querySelectorAll(`[data-ayah="${String(key).replace(/[^0-9:]/g,"")}"]`)){const b=el.getBoundingClientRect();if(b.height){top=Math.min(top,b.top);bottom=Math.max(bottom,b.bottom)}}
+  const half=Math.max(128,menu.offsetWidth/2+8),need=menu.offsetHeight*1.16+14;
   const x=Math.max(half,Math.min(innerWidth-half,r.left+r.width/2));
-  const y=Math.max(tall,r.top);
+  let y,below=false;
+  if(top>=need)y=top;
+  else if(innerHeight-bottom>=need){y=bottom;below=true}
+  else if(r.top>=need)y=r.top;
+  else{y=r.bottom;below=true}
+  menu.classList.toggle("below",below);
   menu.style.left=x+"px";menu.style.top=y+"px";
 }
 export function closeMenu(){menu.classList.remove("show","word");if(!document.body.classList.contains("hidden-tools"))showToolsFor(2800)}
@@ -896,6 +907,8 @@ export function initReadingTools(){
     const on=selectVerse(ayah,anchor,false,point);if(on)showToolsFor(2800);
   });
   onGesture("longPress",({ayah,anchor,gi,point,event})=>{
+    /* في التسميع لا أثر للضغطة المطوّلة: القارئ يسمّع فقط، واللمسة تكشف الآية (recite.mjs). */
+    if(reciteOn())return;
     clearTimeout(reading.toolsTimer);clearWordPick();
     /* على علامة الآية: نافذة رقمها في عدّ الرواية وسبب اختلافه عن حفص. */
     const end=event?.target?.closest?.(".dk-end,.word.end");

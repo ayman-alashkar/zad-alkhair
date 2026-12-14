@@ -6301,9 +6301,29 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function placeMenu(anchor) {
     const r = anchor.getBoundingClientRect();
     menu.classList.add("show");
-    const half = Math.max(128, menu.offsetWidth / 2 + 8), tall = Math.max(100, menu.offsetHeight + 24);
+    menu.classList.remove("below");
+    const key = anchor.dataset?.ayah || anchor.closest?.("[data-ayah]")?.dataset.ayah, page = anchor.closest?.(".page");
+    let top = r.top, bottom = r.bottom;
+    if (key && page) for (const el3 of page.querySelectorAll(`[data-ayah="${String(key).replace(/[^0-9:]/g, "")}"]`)) {
+      const b = el3.getBoundingClientRect();
+      if (b.height) {
+        top = Math.min(top, b.top);
+        bottom = Math.max(bottom, b.bottom);
+      }
+    }
+    const half = Math.max(128, menu.offsetWidth / 2 + 8), need = menu.offsetHeight * 1.16 + 14;
     const x = Math.max(half, Math.min(innerWidth - half, r.left + r.width / 2));
-    const y = Math.max(tall, r.top);
+    let y, below = false;
+    if (top >= need) y = top;
+    else if (innerHeight - bottom >= need) {
+      y = bottom;
+      below = true;
+    } else if (r.top >= need) y = r.top;
+    else {
+      y = r.bottom;
+      below = true;
+    }
+    menu.classList.toggle("below", below);
     menu.style.left = x + "px";
     menu.style.top = y + "px";
   }
@@ -6758,6 +6778,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       if (on) showToolsFor(2800);
     });
     onGesture("longPress", ({ ayah, anchor, gi, point, event }) => {
+      if (reciteOn()) return;
       clearTimeout(reading.toolsTimer);
       clearWordPick();
       const end = event?.target?.closest?.(".dk-end,.word.end");
@@ -8820,7 +8841,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   var PAGES_PER_JUZ = 20;
   var MINUTES_KEY = "zad:auto-read-minutes";
   var ar2 = (n) => n.toLocaleString("ar-EG");
-  var run2 = { on: false, paused: false, minutes: 20, pos: 0, last: 0, raf: 0, lock: null, switched: false, ahead: 0 };
+  var run2 = { on: false, paused: false, panel: false, minutes: 20, pos: 0, last: 0, raf: 0, lock: null, switched: false, ahead: 0 };
   var isHafs2 = () => (document.documentElement.dataset.riwaya || "hafs") === "hafs";
   var bar = () => document.getElementById("autoReadBar");
   function render3() {
@@ -8828,9 +8849,11 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     if (!b) return;
     b.hidden = !run2.on;
     b.dataset.state = run2.paused ? "paused" : "running";
+    b.classList.toggle("panel", run2.paused && run2.panel);
+    b.querySelector('[data-ar="settings"]').setAttribute("aria-expanded", String(run2.paused && run2.panel));
     b.querySelector(".ar-speed b").textContent = ar2(run2.minutes);
-    b.querySelector('[data-ar="faster"]').disabled = run2.minutes <= MINUTES[0];
-    b.querySelector('[data-ar="slower"]').disabled = run2.minutes >= MINUTES[MINUTES.length - 1];
+    b.querySelector('[data-ar="less"]').disabled = run2.minutes <= MINUTES[0];
+    b.querySelector('[data-ar="more"]').disabled = run2.minutes >= MINUTES[MINUTES.length - 1];
     b.querySelector('[data-ar="toggle"]').setAttribute("aria-label", run2.paused ? "متابعة القراءة التلقائية" : "إيقاف القراءة التلقائية");
     document.documentElement.classList.toggle("auto-reading", run2.on);
   }
@@ -8882,6 +8905,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function setPaused(p) {
     if (!run2.on || run2.paused === p) return;
     run2.paused = p;
+    if (!p) run2.panel = false;
     cancelAnimationFrame(run2.raf);
     setShift(0);
     run2.pos = track.scrollTop;
@@ -8921,8 +8945,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     if (run2.switched && isScrollView()) setScrollView(false, { remember: false });
     run2.switched = false;
   }
-  function changeSpeed(faster) {
-    const i = MINUTES.indexOf(run2.minutes) + (faster ? -1 : 1);
+  function changeMinutes(d) {
+    const i = MINUTES.indexOf(run2.minutes) + d;
     run2.minutes = MINUTES[Math.max(0, Math.min(MINUTES.length - 1, i))];
     storageSet(MINUTES_KEY, String(run2.minutes));
     render3();
@@ -8930,9 +8954,12 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function initAutoRead() {
     bar()?.addEventListener("click", (e) => {
       const a = e.target.closest("[data-ar]")?.dataset.ar;
-      if (a === "faster") changeSpeed(true);
-      else if (a === "slower") changeSpeed(false);
-      else if (a === "toggle") setPaused(!run2.paused);
+      if (a === "more") changeMinutes(1);
+      else if (a === "less") changeMinutes(-1);
+      else if (a === "settings") {
+        run2.panel = !run2.panel;
+        render3();
+      } else if (a === "toggle") setPaused(!run2.paused);
       else if (a === "close") stopAutoRead();
     });
     document.getElementById("autoReadBtn")?.addEventListener("click", startAutoRead);

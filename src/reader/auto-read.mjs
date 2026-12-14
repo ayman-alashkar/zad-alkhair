@@ -4,8 +4,9 @@
    خطوط الصفحات كلها على الجهاز، فلا تنتظر الشبكة وسط الانزلاق.
 
    السرعة بالدقائق للجزء (عشرون صفحة)، كما يقيس القرّاء أورادهم، ومحفوظة (zad:auto-read-minutes).
-   أثناء الانزلاق لا يظهر إلا زر صغير للإيقاف؛ والإيقاف (منه أو بلمس الصفحة) يفتح الشريط: السرعة،
-   والمتابعة، والإنهاء. وتبقى الشاشة مضاءة (Wake Lock حيث يدعمه المتصفح).
+   «+» يزيد الدقائق و«−» ينقصها، كما يقرأ الرقم.
+   أثناء الانزلاق لا يظهر إلا زر صغير للإيقاف. عند الإيقاف (منه أو بلمس الصفحة): متابعة، وزر الإعدادات،
+   وإنهاء؛ والإعدادات وحدها تفتح السرعة. وتبقى الشاشة مضاءة (Wake Lock حيث يدعمه المتصفح).
 
    السلاسة: المتصفح يقرّب scrollTop إلى بكسل كامل، فالتمرير البطيء وحده يتقدم بقفزات. فالموضع يُحسب
    كسرًا من الوقت المنقضي: جزؤه الصحيح في scrollTop، وكسره إزاحة (transform) على الصفحات المرسومة
@@ -20,13 +21,13 @@ import { reading } from "./reader-state.mjs";
 import { isScrollView, setScrollView } from "./scroll-view.mjs";
 import { storageGet, storageSet } from "./storage.mjs";
 
-/* الدقائق للجزء، من الأسرع إلى الأبطأ. «أسرع» ينقص الدقائق، و«أبطأ» يزيدها. */
+/* الدقائق للجزء، من الأسرع إلى الأبطأ. */
 const MINUTES = [10, 12, 15, 18, 20, 25, 30, 35, 40, 45, 50, 60];   // من ١٠ إلى ٦٠ (قرار أيمن)
 const PAGES_PER_JUZ = 20;
 const MINUTES_KEY = "zad:auto-read-minutes";
 const ar = n => n.toLocaleString("ar-EG");
 
-const run = { on: false, paused: false, minutes: 20, pos: 0, last: 0, raf: 0, lock: null, switched: false, ahead: 0 };
+const run = { on: false, paused: false, panel: false, minutes: 20, pos: 0, last: 0, raf: 0, lock: null, switched: false, ahead: 0 };
 const isHafs = () => (document.documentElement.dataset.riwaya || "hafs") === "hafs";
 const bar = () => document.getElementById("autoReadBar");
 
@@ -35,9 +36,11 @@ function render() {
   if (!b) return;
   b.hidden = !run.on;
   b.dataset.state = run.paused ? "paused" : "running";
+  b.classList.toggle("panel", run.paused && run.panel);
+  b.querySelector('[data-ar="settings"]').setAttribute("aria-expanded", String(run.paused && run.panel));
   b.querySelector(".ar-speed b").textContent = ar(run.minutes);
-  b.querySelector('[data-ar="faster"]').disabled = run.minutes <= MINUTES[0];
-  b.querySelector('[data-ar="slower"]').disabled = run.minutes >= MINUTES[MINUTES.length - 1];
+  b.querySelector('[data-ar="less"]').disabled = run.minutes <= MINUTES[0];
+  b.querySelector('[data-ar="more"]').disabled = run.minutes >= MINUTES[MINUTES.length - 1];
   b.querySelector('[data-ar="toggle"]').setAttribute("aria-label", run.paused ? "متابعة القراءة التلقائية" : "إيقاف القراءة التلقائية");
   document.documentElement.classList.toggle("auto-reading", run.on);
 }
@@ -83,6 +86,7 @@ async function keepAwake(on) {
 function setPaused(p) {
   if (!run.on || run.paused === p) return;
   run.paused = p;
+  if (!p) run.panel = false;
   cancelAnimationFrame(run.raf);
   /* عند الإيقاف يُثبَّت الكسر في الموضع الصحيح، فلا تقفز الصفحة نصف بكسل. */
   setShift(0); run.pos = track.scrollTop; run.last = 0;
@@ -123,8 +127,8 @@ export function stopAutoRead() {
 
 export const autoReading = () => run.on;
 
-function changeSpeed(faster) {
-  const i = MINUTES.indexOf(run.minutes) + (faster ? -1 : 1);
+function changeMinutes(d) {
+  const i = MINUTES.indexOf(run.minutes) + d;
   run.minutes = MINUTES[Math.max(0, Math.min(MINUTES.length - 1, i))];
   storageSet(MINUTES_KEY, String(run.minutes));
   render();
@@ -133,8 +137,9 @@ function changeSpeed(faster) {
 export function initAutoRead() {
   bar()?.addEventListener("click", e => {
     const a = e.target.closest("[data-ar]")?.dataset.ar;
-    if (a === "faster") changeSpeed(true);
-    else if (a === "slower") changeSpeed(false);
+    if (a === "more") changeMinutes(1);
+    else if (a === "less") changeMinutes(-1);
+    else if (a === "settings") { run.panel = !run.panel; render(); }
     else if (a === "toggle") setPaused(!run.paused);
     else if (a === "close") stopAutoRead();
   });
