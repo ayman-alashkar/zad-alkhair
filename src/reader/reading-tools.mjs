@@ -358,7 +358,7 @@ function snapBack(){
 function bindPageSwipe(){
   let s=null;   // {id, x, y, dx, horiz, recent:[{x,t}]}
   track.addEventListener("pointerdown",e=>{
-    if(s||isScrollView()||(e.pointerType==="mouse"&&e.button!==0))return;   // في العرض الشاقولي لا تقليب بالسحب
+    if(s||isScrollView()||document.documentElement.classList.contains("guide-on")||(e.pointerType==="mouse"&&e.button!==0))return;   // في العرض الشاقولي وفي دليل الاستخدام لا تقليب بالسحب
     s={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,horiz:null,recent:[{x:e.clientX,t:e.timeStamp}]};
   });
   track.addEventListener("pointermove",e=>{

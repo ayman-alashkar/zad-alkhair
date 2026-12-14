@@ -6181,7 +6181,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function bindPageSwipe() {
     let s = null;
     track.addEventListener("pointerdown", (e) => {
-      if (s || isScrollView() || e.pointerType === "mouse" && e.button !== 0) return;
+      if (s || isScrollView() || document.documentElement.classList.contains("guide-on") || e.pointerType === "mouse" && e.button !== 0) return;
       s = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, horiz: null, recent: [{ x: e.clientX, t: e.timeStamp }] };
     });
     track.addEventListener("pointermove", (e) => {
@@ -9312,6 +9312,16 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   var g = null;
   function layout() {
     if (!g) return;
+    if (reading.currentPage !== PAGE && !document.querySelector(".ps-sheet") && !g.returning) {
+      g.returning = true;
+      go(PAGE).finally(() => {
+        if (g) {
+          g.returning = false;
+          requestAnimationFrame(layout);
+        }
+      });
+      return;
+    }
     const s = STEPS[g.i], t = s.target(), r = rectOf(t);
     const pad4 = 8, el3 = g.el;
     if (!r) return;
@@ -9392,6 +9402,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     hideTools();
     if (reciteOn() && !saved.recite) endRecite();
     setStopMark(saved.stop);
+    if (saved.tajweed) setTajweed(true);
+    if (saved.scroll) setScrollView(true, { remember: false });
     if (saved.riwaya !== riwaya()) await setRiwaya(saved.riwaya);
     try {
       localStorage.removeItem(RESTORE);
@@ -9401,12 +9413,21 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
   async function openGuide() {
     if (g) return;
-    const saved = { page: reading.currentPage, riwaya: riwaya(), stop: stopMark(), recite: reciteOn() };
+    const saved = {
+      page: reading.currentPage,
+      riwaya: riwaya(),
+      stop: stopMark(),
+      recite: reciteOn(),
+      tajweed: document.documentElement.dataset.tajweed === "on",
+      scroll: isScrollView()
+    };
     try {
       localStorage.setItem(RESTORE, JSON.stringify(saved));
     } catch {
     }
     if (saved.recite) endRecite();
+    if (saved.tajweed) setTajweed(false);
+    if (saved.scroll) setScrollView(false, { remember: false });
     if (saved.riwaya !== "hafs") await setRiwaya("hafs");
     await go(PAGE);
     await new Promise((r) => {
@@ -9451,13 +9472,23 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       if (left) {
         localStorage.removeItem(RESTORE);
         setStopMark(left.stop);
+        if (left.tajweed) setTajweed(true);
         if (left.riwaya && left.riwaya !== riwaya()) setRiwaya(left.riwaya);
       }
     } catch {
     }
-    if (storageGet(DONE, "") !== "1") setTimeout(() => {
-      if (!document.querySelector(".backdrop")) openGuide();
-    }, 900);
+    if (storageGet(DONE, "") !== "1") {
+      let t = 0;
+      const start = () => {
+        clearTimeout(t);
+        t = setTimeout(() => {
+          document.removeEventListener("zad:page-changed", start);
+          if (!document.querySelector(".backdrop")) openGuide();
+        }, 1200);
+      };
+      document.addEventListener("zad:page-changed", start);
+      start();
+    }
   }
 
   // src/reader/offline.mjs

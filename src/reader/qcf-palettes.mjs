@@ -42,7 +42,7 @@ const TAJWEED_LEGEND=[
   ["المدود",[["tj8","مدّ ٦ حركات لزوماً"],["tj7","مدّ واجب ٤ أو ٥ حركات"],["tj6","مدّ ٢ أو ٤ أو ٦ جوازاً"],["tj5","مدّ حركتان"]]],
   ["أحكام الحروف",[["tj1","إخفاء، ومواقع الغنّة (حركتان)"],["tj3","إدغام، وما لا يُلفظ"],["tj2","تفخيم"],["tj4","قلقلة"]]]
 ];
-function setTajweed(on,announce=false){
+export function setTajweed(on,announce=false){
   document.documentElement.dataset.tajweed=on?"on":"off";
   storageSet(TAJWEED_KEY,on?"1":"0");
   const btn=document.getElementById("tajweedBtn");
