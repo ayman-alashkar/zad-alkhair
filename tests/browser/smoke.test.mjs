@@ -63,7 +63,9 @@ async function appPage({ profile = PHONE, rpc = {}, storage = {}, realtime = () 
   });
   const page = await context.newPage();
   const errors = [];
-  page.on("pageerror", e => errors.push(String(e)));
+  /* WebKit يعلن طلبًا ألغاه انتقالٌ أو إعادة تحميل خطأً في الصفحة («due to access control checks»)، ولو
+     التقطه الكود (getJson في card/data.mjs يعيد null). ليس خطأً من التطبيق، فلا يُعدّ. */
+  page.on("pageerror", e => { const m = String(e); if (!(m.includes("due to access control checks") && m.includes(new URL(BASE).host))) errors.push(m); });
   return { page, errors, context };
 }
 
@@ -313,15 +315,21 @@ test("usage stats count the riwaya, tajweed, card sections and the chosen tafsir
     await page.waitForTimeout(300);
     await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
     await page.waitForTimeout(400);
-    assert.equal(sent.length, 1);
-    const f = sent[0].p_features;
+    /* الإرسال الأول بعد ٤ ثوانٍ من الفتح (usage.mjs)، فإن كان المتصفح بطيئًا وصل ما بعده في إرسال ثانٍ عند
+       pagehide. المهم مجموع ما وصل، لا عدد الطلبات. */
+    assert.ok(sent.length >= 1 && sent.length <= 2, `one or two reports (${sent.length})`);
+    const f = {}, c = {};
+    for (const b of sent) {
+      for (const [k, n] of Object.entries(b.p_features || {})) f[k] = (f[k] || 0) + n;
+      for (const [k, n] of Object.entries(b.p_counts || {})) c[k] = (c[k] || 0) + n;
+    }
     assert.equal(f["riwaya.hafs"], 1);
     assert.equal(f.tajweed, 1);
     assert.equal(f["card.tafsir"], 1);
     assert.equal(f["tafsir.al-qurtubi"], 1);
     assert.equal(f["card.more"], 1);
-    assert.equal(sent[0].p_counts.reader, 1);
-    assert.equal(sent[0].p_counts["card.tafsir"], undefined, "features are not mixed into the base counts");
+    assert.equal(c.reader, 1);
+    assert.equal(c["card.tafsir"], undefined, "features are not mixed into the base counts");
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
