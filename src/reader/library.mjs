@@ -209,7 +209,7 @@ export async function openDeleteSurahAudio(s,btn=null){
   if(!rows.length){if(btn)setAudioDownloadButton(btn,"available");window.dispatchEvent(new CustomEvent("zad:audio-downloads"));return}
   if(rows.length===1){
     const name=reading.chapterMap.get(Number(s))?.name_arabic||ar(s),r=rows[0].r;
-    const c=sheet("حذف التنزيل",`<div class="audio-offline-message">حذف سورة ${escapeHtml(name)} بصوت ${escapeHtml(r.name)} من التنزيلات؟</div><div class="audio-offline-actions"><button type="button" class="ok">إلغاء</button><button type="button" class="delete">حذف</button></div>`);
+    const c=sheet("حذف التنزيل",`<div class="audio-offline-message">حذف تنزيل سورة ${escapeHtml(name)} بصوت ${escapeHtml(r.name)}؟ يمكنك تنزيلها مرة أخرى متى شئت.</div><div class="audio-offline-actions"><button type="button" class="ok">إلغاء</button><button type="button" class="delete">حذف</button></div>`);
     c.querySelector(".ok").onclick=()=>c.remove();
     c.querySelector(".delete").onclick=async()=>{c.remove();await deleteSurahAudioPackages(s,[r.id],btn)};
     return;

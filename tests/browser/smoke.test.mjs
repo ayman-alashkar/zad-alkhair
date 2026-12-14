@@ -2639,7 +2639,7 @@ test("the listen tab picks a riwaya reciter without touching the mushaf, and rea
   }
 });
 
-/* «المنزّلة»: زر حذف لكل سورة، يحذفها بعد التأكيد فتختفي من القائمة. */
+/* «المنزّلة»: زر «حذف» لكل سورة، يحذف تنزيلها بعد التأكيد فتختفي من القائمة. */
 test("a downloaded surah can be deleted from the downloaded list", async () => {
   const { page, errors, context } = await readerPage();
   try {
