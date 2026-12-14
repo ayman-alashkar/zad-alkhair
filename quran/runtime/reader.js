@@ -9313,6 +9313,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function layout() {
     if (!g) return;
     if (reading.currentPage !== PAGE && !document.querySelector(".ps-sheet") && !g.returning) {
+      g.saved.page = reading.currentPage;
       g.returning = true;
       go(PAGE).finally(() => {
         if (g) {
@@ -9479,11 +9480,16 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     }
     if (storageGet(DONE, "") !== "1") {
       let t = 0;
+      const ready2 = () => !document.querySelector(".backdrop, .quran-index, .zad-listen");
       const start = () => {
         clearTimeout(t);
         t = setTimeout(() => {
+          if (!ready2()) {
+            start();
+            return;
+          }
           document.removeEventListener("zad:page-changed", start);
-          if (!document.querySelector(".backdrop")) openGuide();
+          openGuide();
         }, 1200);
       };
       document.addEventListener("zad:page-changed", start);

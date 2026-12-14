@@ -2266,6 +2266,30 @@ test("the guide stays on its page through tajweed, the vertical view, swipes and
     await page.locator(".guide").waitFor({ state: "detached" });
     await page.waitForFunction(() => document.documentElement.dataset.tajweed === "on" && document.documentElement.dataset.view === "scroll");
     assert.equal(await page.evaluate(() => localStorage.getItem("zad:view")), "scroll");
+    /* ويعود إلى الصفحة التي انتقل إليها القارئ أثناءه (زر التالي من الصفحة ٣: الرابعة)، لا إلى ما قبلها. */
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:qcf4:last-position")).page), 4);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+/* الدليل لا يبدأ فوق الصفحة الرئيسية؛ يبدأ حين يفتح المستخدم سورة، وبعده يعود إليها لا إلى الفاتحة. (بلاغ أيمن) */
+test("the guide waits for the reader and then returns to the surah the user opened", async () => {
+  const { page, errors, context } = await readerPage({ guide: true });
+  try {
+    await page.goto(BASE + "/quran-read/");
+    const index = page.locator('.quran-index[data-home-mode="1"]');
+    await index.waitFor();
+    await page.waitForTimeout(2500);
+    assert.equal(await page.locator(".guide").count(), 0, "not over the home index");
+    await index.locator(".quran-index-row-main", { hasText: "الكهف" }).first().click();
+    const card = page.locator(".gd-card.in");
+    await card.waitFor({ timeout: 10000 });
+    await page.locator(".gd-skip").click();
+    await page.locator(".guide").waitFor({ state: "detached" });
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("zad:qcf4:last-position") || "{}").page === 293);
+    await page.waitForFunction(() => Math.abs(document.querySelector('.page[data-page="293"]').getBoundingClientRect().left) < 2, null, { timeout: 5000 });   // على الكهف، لا الفاتحة
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
