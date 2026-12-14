@@ -3031,12 +3031,12 @@ html body .bottom .tj-strip{grid-column:1/-1}
 .rm-row>span{display:flex;flex-direction:column;gap:2px;flex:1}
 .rm-row small{font-size:10.5px;color:var(--ui-muted);font-weight:400}
 .rm-row:active{background:var(--reader-selected)}
-html .rm-row .rm-sw{flex:none;width:46px;height:28px;border-radius:999px;border:0;padding:0;font-size:0;position:relative;
+html :is(.rm-row,.mz-row) .rm-sw{flex:none;width:46px;height:28px;border-radius:999px;border:0;padding:0;font-size:0;position:relative;
   background:var(--ui-line);box-shadow:none;transition:background .18s}
-html .rm-row .rm-sw[hidden]{display:block}
+html :is(.rm-row,.mz-row) .rm-sw[hidden]{display:block}
 .rm-sw>*{display:none}
 .rm-sw::after{content:"";position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:right .18s}
-html .rm-row .rm-sw[aria-pressed="true"],html[data-theme="dark"] .rm-row #themeBtn{background:var(--ui-accent)}
+html :is(.rm-row,.mz-row) .rm-sw[aria-pressed="true"],html[data-theme="dark"] .rm-row #themeBtn{background:var(--ui-accent)}
 .rm-sw[aria-pressed="true"]::after,html[data-theme="dark"] #themeBtn::after{right:21px}
 html[data-riwaya]:not([data-riwaya="hafs"]) .rm-row[data-rm-for="tajweedBtn"],
 html[data-riwaya]:not([data-riwaya="hafs"]) .rm-row[data-rm-for="gharibBtn"]{opacity:.45}
@@ -3107,3 +3107,20 @@ html.auto-reading .gh-all{bottom:calc(66px + env(safe-area-inset-bottom))}
 .gh-row p{flex:1;min-width:0}
 .gh-row .zc-rep{align-self:center}
 .gh-row .zc-repform,.gh-row .zc-repdone{flex-basis:100%}
+
+/* جلسة التحفيظ (memorize.mjs): لوحة من لوحات القارئ؛ عدّادات «+ القيمة −» كأزرار السرعة في القراءة التلقائية. */
+.mz-head{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.mz-head h4{margin:0;font:700 14px Alexandria,system-ui,sans-serif;color:var(--ui-text)}
+.mz-help-btn{border:1px solid var(--ui-line);background:none;color:var(--reader-gold);border-radius:999px;height:30px;padding:0 12px;font:500 12px Alexandria,system-ui,sans-serif;cursor:pointer}
+.mz-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:0 12px;border-radius:14px;background:var(--ui-surface-2,rgba(0,0,0,.03))}
+.mz-row>span{font-size:13.5px;color:var(--ui-text);display:grid;gap:2px}
+.mz-row small{font-size:11px;color:var(--ui-muted,#786C59)}
+.mz-step{display:flex;align-items:center;gap:4px}
+.mz-step button{width:34px;height:34px;border-radius:50%;border:1px solid var(--ui-line);background:var(--ui-surface);color:var(--ui-text);font:600 18px/1 system-ui;cursor:pointer}
+.mz-step button:disabled{opacity:.3;cursor:default}
+.mz-step b{min-width:64px;text-align:center;font:600 13px Alexandria,system-ui,sans-serif;color:var(--reader-gold)}
+
+.mz-help{display:grid;gap:10px;margin-top:10px}
+.mz-help section{padding:12px 14px;border-radius:14px;background:var(--ui-surface-2,rgba(0,0,0,.03))}
+.mz-help h4{margin:0 0 4px;font:700 13.5px Alexandria,system-ui,sans-serif;color:var(--ui-text)}
+.mz-help p{margin:0;font-size:13px;line-height:1.8;color:var(--ui-text)}

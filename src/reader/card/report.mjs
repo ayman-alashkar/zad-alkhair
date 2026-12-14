@@ -42,6 +42,15 @@ export const reportTarget = {
   },
 };
 
+/** تنبيه وضع الإبلاغ، واحد في كل مكان: البطاقة و«معاني الصفحة» وما يأتي بعدهما. */
+export function reportHint() {
+  const d = document.createElement("div");
+  d.className = "zc-hint zc-rephint";
+  d.setAttribute("role", "status");
+  d.innerHTML = `<span>للإبلاغ عن خطأ، اضغط العلامة</span>${icon("warn", 15)}<span>بجانب النص الذي فيه الخطأ</span>`;
+  return d;
+}
+
 export function reportButton(ctx, section, target) {
   const b = document.createElement("button");
   b.type = "button";
@@ -85,6 +94,8 @@ export function reportToggle(root, section, ctxOf) {
   const label = () => { const t = on ? "إنهاء الإبلاغ" : "الإبلاغ عن خطأ"; b.title = t; b.setAttribute("aria-label", t); b.classList.toggle("on", on); };
   b.onclick = () => {
     on = !on; label();
+    root.querySelector(".zc-rephint")?.remove();
+    if (on) root.prepend(reportHint());
     for (const t of root.querySelectorAll("[data-report]")) {
       t.querySelectorAll(".zc-rep,.zc-repform,.zc-repdone").forEach(x => x.remove());
       if (on) t.appendChild(reportButton(ctxOf(t), section, t));

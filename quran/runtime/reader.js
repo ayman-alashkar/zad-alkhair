@@ -1315,6 +1315,7 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
 .zc-act{width:38px;height:38px;border:0;border-radius:12px;background:transparent;color:var(--ui-accent);display:inline-flex;align-items:center;justify-content:center}
 .zc-act.on{background:color-mix(in srgb,#B3261E 14%,transparent);color:#C6413A}
 .zc-more{height:34px;border:1px solid var(--ui-line);border-radius:999px;background:var(--ui-surface-2);color:var(--ui-accent);display:inline-flex;align-items:center;gap:5px;padding:0 12px;font:600 11px Alexandria,system-ui,sans-serif}
+.zc-rephint{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:9px 12px;margin:8px 0;border-radius:12px;background:color-mix(in srgb,#B3261E 9%,transparent);color:var(--ui-text);font-size:12.5px}.zc-rephint svg{color:#C6413A;flex:none}
 .zc-rep{width:26px;height:26px;border:0;border-radius:999px;background:var(--ui-surface-3);color:var(--ui-text);display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin-inline-start:6px}
 .zc-occ .zc-rep,.zc-grp .zc-rep,.zc-counts .zc-rep{align-self:flex-start}
 .zc-rep.sent{background:var(--ui-accent);color:#FFF9EA}
@@ -1397,6 +1398,13 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
       savePending(left);
     }
   };
+  function reportHint() {
+    const d = document.createElement("div");
+    d.className = "zc-hint zc-rephint";
+    d.setAttribute("role", "status");
+    d.innerHTML = `<span>للإبلاغ عن خطأ، اضغط العلامة</span>${icon("warn", 15)}<span>بجانب النص الذي فيه الخطأ</span>`;
+    return d;
+  }
   function reportButton(ctx, section, target) {
     const b = document.createElement("button");
     b.type = "button";
@@ -1441,7 +1449,7 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
     b.className = "zc-act";
     b.innerHTML = icon("warn", 19);
     let on = false;
-    const label2 = () => {
+    const label3 = () => {
       const t = on ? "إنهاء الإبلاغ" : "الإبلاغ عن خطأ";
       b.title = t;
       b.setAttribute("aria-label", t);
@@ -1449,13 +1457,15 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
     };
     b.onclick = () => {
       on = !on;
-      label2();
+      label3();
+      root.querySelector(".zc-rephint")?.remove();
+      if (on) root.prepend(reportHint());
       for (const t of root.querySelectorAll("[data-report]")) {
         t.querySelectorAll(".zc-rep,.zc-repform,.zc-repdone").forEach((x) => x.remove());
         if (on) t.appendChild(reportButton(ctxOf(t), section, t));
       }
     };
-    label2();
+    label3();
     return b;
   }
 
@@ -1564,8 +1574,8 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
     const { ctx } = C, seq = ++C.seq;
     const secs = await availableSections(C.level, ctx);
     if (C !== current2 || seq !== C.seq) return;
-    const active = secs.find((s) => s.id === C.tab[C.level]) || secs[0];
-    if (active) C.tab[C.level] = active.id;
+    const active2 = secs.find((s) => s.id === C.tab[C.level]) || secs[0];
+    if (active2) C.tab[C.level] = active2.id;
     const sw = el2("div", "zc-switch");
     if (C.full) {
       const seg = el2("div", "zc-levels");
@@ -1583,10 +1593,10 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
         const tabs = el2("div", "zc-tabs");
         tabs.setAttribute("role", "tablist");
         for (const s of secs) {
-          const b = el2("button", "zc-tab" + (s === active ? " on" : ""), s.label);
+          const b = el2("button", "zc-tab" + (s === active2 ? " on" : ""), s.label);
           b.type = "button";
           b.setAttribute("role", "tab");
-          b.setAttribute("aria-selected", String(s === active));
+          b.setAttribute("aria-selected", String(s === active2));
           b.onclick = () => {
             C.tab[C.level] = s.id;
             render();
@@ -1597,50 +1607,50 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
       }
     }
     const body = el2("div", "zc-body" + (C.report ? " reporting" : ""));
-    if (active) {
-      body.appendChild(await active.render(ctx));
-      if (C.report) for (const t of body.querySelectorAll("[data-report]")) t.appendChild(reportButton(ctx, active, t));
+    if (active2) {
+      body.appendChild(await active2.render(ctx));
+      if (C.report) for (const t of body.querySelectorAll("[data-report]")) t.appendChild(reportButton(ctx, active2, t));
     } else body.appendChild(el2("div", "zc-none", "لا شيء هنا لهذه الكلمة"));
-    if (C.report) body.prepend(el2("div", "zc-hint", "اضغط العلامة بجانب النص الذي فيه الخطأ"));
-    for (const key of [active && "card." + active.id, active && active.usageKey && active.usageKey(), C.full && "card.more"]) {
+    if (C.report) body.prepend(reportHint());
+    for (const key of [active2 && "card." + active2.id, active2 && active2.usageKey && active2.usageKey(), C.full && "card.more"]) {
       if (key && !C.counted.has(key)) {
         C.counted.add(key);
         zuFeature(key);
       }
     }
     const foot = el2("div", "zc-foot");
-    if (active && active.nav !== "none") {
-      const [p, n] = NAV[active.nav || active.level] || NAV.word;
+    if (active2 && active2.nav !== "none") {
+      const [p, n] = NAV[active2.nav || active2.level] || NAV.word;
       const nav = el2("div", "tafsir-nav");
-      for (const [d, label2] of [[-1, "‹ " + p], [1, n + " ›"]]) {
-        const b = el2("button", "tafsir-nav-btn", escText(label2));
+      for (const [d, label3] of [[-1, "‹ " + p], [1, n + " ›"]]) {
+        const b = el2("button", "tafsir-nav-btn", escText(label3));
         b.type = "button";
-        b.onclick = () => step(active, d);
+        b.onclick = () => step(active2, d);
         nav.appendChild(b);
       }
       foot.appendChild(nav);
     }
     const src = el2("div", "source zc-source");
     const line = el2("div", "source-line");
-    const srcText = active && active.source ? active.source(ctx) : "";
+    const srcText = active2 && active2.source ? active2.source(ctx) : "";
     if (srcText) line.appendChild(el2("span", "", "المصدر: " + escText(srcText)));
-    if (active && active.sourceMore) {
-      const m = el2("button", "tafsir-more", escText(active.sourceMore.label));
+    if (active2 && active2.sourceMore) {
+      const m = el2("button", "tafsir-more", escText(active2.sourceMore.label));
       m.type = "button";
-      m.onclick = () => active.sourceMore.run(ctx);
+      m.onclick = () => active2.sourceMore.run(ctx);
       line.appendChild(m);
     }
     src.appendChild(line);
     const acts = el2("div", "zc-acts");
-    const act = (k, label2, fn, on) => {
+    const act = (k, label3, fn, on) => {
       const b = el2("button", "zc-act" + (on ? " on" : ""), icon(k, 19));
       b.type = "button";
-      b.title = label2;
-      b.setAttribute("aria-label", label2);
+      b.title = label3;
+      b.setAttribute("aria-label", label3);
       b.onclick = fn;
       acts.appendChild(b);
     };
-    if (active && active.shareText) act("share", "مشاركة", () => share(active));
+    if (active2 && active2.shareText) act("share", "مشاركة", () => share(active2));
     act("warn", C.report ? "إنهاء الإبلاغ" : "الإبلاغ عن خطأ", () => {
       C.report = !C.report;
       render();
@@ -1657,7 +1667,7 @@ html[data-theme="dark"] .zc-sheet{--c1:#C39BFF;--c2:#FF7AC6;--c3:#8AA4FF;--c4:#4
     src.appendChild(acts);
     foot.appendChild(src);
     if (C !== current2 || seq !== C.seq) return;
-    const title = active ? typeof active.title === "function" ? await active.title(ctx) : active.title || active.label : "";
+    const title = active2 ? typeof active2.title === "function" ? await active2.title(ctx) : active2.title || active2.label : "";
     if (C !== current2 || seq !== C.seq) return;
     C.sheet.querySelector(".sheethead h3").textContent = title;
     C.sheet.querySelector(".zc-switch").replaceWith(sw);
@@ -1882,10 +1892,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     }
   });
   var PARTS = [["meaning", "المعنى", 20], ["sarf", "التصريف", 22], ["irab", "الإعراب", 24]];
-  for (const [f, label2, order] of PARTS) registerSection({
+  for (const [f, label3, order] of PARTS) registerSection({
     id: f,
     level: "word",
-    label: label2,
+    label: label3,
     order,
     nav: "word",
     async available(ctx) {
@@ -1895,7 +1905,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     source: () => SOURCE_CENTER,
     async render(ctx) {
       const L = await wordLayers(ctx.page, ctx.gi);
-      const box = node(`<div class="zc-stack">${isFull() ? "" : '<div class="zc-chips"></div>'}<div class="zc-word">${esc2(L.text)}</div><div class="ref">${esc2(await ref(ctx))}</div>${para(esc2(L[f]), label2)}</div>`);
+      const box = node(`<div class="zc-stack">${isFull() ? "" : '<div class="zc-chips"></div>'}<div class="zc-word">${esc2(L.text)}</div><div class="ref">${esc2(await ref(ctx))}</div>${para(esc2(L[f]), label3)}</div>`);
       const chips = box.querySelector(".zc-chips");
       if (chips) for (const [g, name] of PARTS) {
         if (!L[g]) continue;
@@ -1907,7 +1917,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     },
     async shareText(ctx) {
       const L = await wordLayers(ctx.page, ctx.gi);
-      return shareBlock(`${label2} «${L.text}»`, L[f], SOURCE_CENTER, ctx);
+      return shareBlock(`${label3} «${L.text}»`, L[f], SOURCE_CENTER, ctx);
     }
   });
 
@@ -2084,7 +2094,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     },
     async render(ctx) {
       const rec = await tafsirRecord(book, ctx.surah, ctx.ayah), text = rec && rec.text;
-      const label2 = TAFSIRS.find((t) => t.id === book).label;
+      const label3 = TAFSIRS.find((t) => t.id === book).label;
       const range = rec && rec.to > rec.from ? `<div class="zc-note">تفسير الآيات ${AR(rec.from)}–${AR(rec.to)} معًا</div>` : "";
       let fadl = "";
       if (book === "al-wajeez") {
@@ -2097,7 +2107,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const box = node(`<div class="zc-stack">
       <div class="zc-chips"></div>
       <div class="ref">${esc2(await ref(ctx))}</div>
-      ${range}${text ? paras(text, `التفسير: ${label2}`, rich, "tafsir") : `<div class="zc-none">${offlineBlocked(BOOK_PACK[book] || "base") ? "هذا التفسير غير منزّل، ولا يوجد اتصال الآن. نزّله من «التنزيل للقراءة دون اتصال» في خيارات الفهرس." : "تعذّر تحميل التفسير الآن"}</div>`}
+      ${range}${text ? paras(text, `التفسير: ${label3}`, rich, "tafsir") : `<div class="zc-none">${offlineBlocked(BOOK_PACK[book] || "base") ? "هذا التفسير غير منزّل، ولا يوجد اتصال الآن. نزّله من «التنزيل للقراءة دون اتصال» في خيارات الفهرس." : "تعذّر تحميل التفسير الآن"}</div>`}
       ${fadl}</div>`);
       const chips = box.querySelector(".zc-chips");
       for (const t of TAFSIRS) {
@@ -2459,6 +2469,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
 
   // src/reader/player-state.mjs
+  var playbackHooks = { afterAyah: null, rangeEnd: null };
   var playback = {
     reciter: null,
     /* القارئ المختار */
@@ -3071,6 +3082,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
   async function finishCurrentAyah() {
     if (stopAtTimerBoundary()) return;
+    if (playbackHooks.afterAyah && !await playbackHooks.afterAyah()) return;
     if (playback.continuousMode && atSurahEnd() && playback.repeatMode === "one") {
       playback.play.current = playback.play.from = playback.play.to = 1;
       playback.pendingSurahBasmala = playback.play.surah !== 1 && playback.play.surah !== 9;
@@ -3142,6 +3154,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     audio.pause();
     syncPlay();
     completeAudioProgress();
+    playbackHooks.rangeEnd?.();
   }
   function reconcileTimedPosition(ended = false) {
     if (audio.dataset.playMode !== "gapless" || !playback.activeTimingRows || !playback.continuousMode || playback.play.repeatAyah > 1 || playback.play.repeatGroup > 1) return;
@@ -3154,6 +3167,26 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     syncPlaybackSelectionInBackground(++playback.playbackRequestId);
   }
   var progressSeek = document.getElementById("progressSeek");
+  async function playRange({ reciter, surah, start, to, each = 1, group = 1, speed = playback.play.speed || 1 }) {
+    playback.reciter = reciter || defaultReciter();
+    playback.playbackRequestId++;
+    audio.pause();
+    playback.activeSegment = null;
+    playback.activeTimingRows = null;
+    releaseAudioPreload();
+    playback.basmalaFallbackTarget = null;
+    delete audio.dataset.source;
+    delete audio.dataset.playMode;
+    audio.removeAttribute("src");
+    audio.load();
+    storageJsonSet(STORAGE_KEYS.qari, playback.reciter);
+    detachQueue();
+    playback.repeatMode = "off";
+    playback.pendingSurahBasmala = start.basmala;
+    playback.continuousStopRef = null;
+    playback.play = { surah, from: start.ayah, to, current: start.ayah, repeatAyah: each, repeatAyahLeft: each, repeatGroup: group, repeatGroupLeft: group, repeatSurah: 1, repeatSurahLeft: 1, speed };
+    await playCurrent(true);
+  }
   function opts(max, sel) {
     let s = "";
     for (let i = 1; i <= max; i++) s += `<option value="${i}" ${i === sel ? "selected" : ""}>${ar(i)}</option>`;
@@ -3373,30 +3406,14 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       b.querySelector("#each").value = String(playback.play.repeatAyah);
       b.querySelector("#speed").value = String(playback.play.speed);
       b.querySelector("#applyAudio").onclick = async () => {
-        playback.reciter = RECITERS.find((r) => r.id === b.querySelector("#qari").value) || defaultReciter();
-        playback.playbackRequestId++;
-        audio.pause();
-        playback.activeSegment = null;
-        playback.activeTimingRows = null;
-        releaseAudioPreload();
-        playback.basmalaFallbackTarget = null;
-        delete audio.dataset.source;
-        delete audio.dataset.playMode;
-        audio.removeAttribute("src");
-        audio.load();
-        storageJsonSet(STORAGE_KEYS.qari, playback.reciter);
-        const start = isSurahOnly() ? { ayah: 1, basmala: false } : audioStartSelection(s, b.querySelector("#from").value), f = start.ayah, t = isSurahOnly() ? 1 : +b.querySelector("#to").value;
-        if (t < f) {
+        const reciter = RECITERS.find((r) => r.id === b.querySelector("#qari").value) || defaultReciter(), whole = isSurahOnly(reciter);
+        const start = whole ? { ayah: 1, basmala: false } : audioStartSelection(s, b.querySelector("#from").value), t = whole ? 1 : +b.querySelector("#to").value;
+        if (t < start.ayah) {
           showToast("اختر نهاية بعد البداية");
           return;
         }
-        detachQueue();
-        playback.repeatMode = "off";
-        playback.pendingSurahBasmala = start.basmala;
-        playback.continuousStopRef = null;
-        playback.play = { surah: s, from: f, to: t, current: f, repeatAyah: +b.querySelector("#each").value, repeatAyahLeft: +b.querySelector("#each").value, repeatGroup: +b.querySelector("#grp").value, repeatGroupLeft: +b.querySelector("#grp").value, repeatSurah: 1, repeatSurahLeft: 1, speed: +b.querySelector("#speed").value };
         b.remove();
-        await playCurrent(true);
+        await playRange({ reciter, surah: s, start, to: t, each: +b.querySelector("#each").value, group: +b.querySelector("#grp").value, speed: +b.querySelector("#speed").value });
       };
     };
     document.addEventListener("visibilitychange", () => {
@@ -3931,9 +3948,9 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     return name.charAt(0) || "ق";
   }
   function listenLabelDownload(btn) {
-    const label2 = btn.parentElement?.querySelector(".zl-dl-label");
-    if (!label2) return;
-    label2.textContent = btn.classList.contains("downloaded") ? "منزّلة" : btn.classList.contains("downloading") ? "جارٍ التنزيل" : "تنزيل";
+    const label3 = btn.parentElement?.querySelector(".zl-dl-label");
+    if (!label3) return;
+    label3.textContent = btn.classList.contains("downloaded") ? "منزّلة" : btn.classList.contains("downloading") ? "جارٍ التنزيل" : "تنزيل";
   }
   function bindListenDownload(btn, s) {
     bindSurahDownloadButton(btn, s);
@@ -4050,7 +4067,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     if (a !== playback.play.current) await movePlayerTo({ s: playback.play.surah, a });
   }
   function listenBindArc(svg) {
-    const label2 = () => listenPanel?.querySelector(".zl-ayah");
+    const label3 = () => listenPanel?.querySelector(".zl-ayah");
     svg.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       svg.setPointerCapture?.(e.pointerId);
@@ -4062,7 +4079,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       if (!listenDrag) return;
       listenDrag.f = listenArcFraction(e, svg);
       listenPaintArc(listenDrag.f);
-      const el3 = label2();
+      const el3 = label3();
       if (el3 && !listenActive()) {
         el3.textContent = listenIdleLabel(listenCardState(), listenDrag.f);
         return;
@@ -4591,16 +4608,16 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     q.innerHTML = RECITERS.map((r) => `<option value="${escapeHtml(r.id)}" ${r.id === playback.reciter.id ? "selected" : ""}>${escapeHtml(r.name)}</option>`).join("");
   }
   function updateReciterMarquee() {
-    const label2 = document.getElementById("qariName"), wrap2 = label2.parentElement;
-    if (label2.textContent !== playback.reciter.name) {
-      label2.textContent = playback.reciter.name;
+    const label3 = document.getElementById("qariName"), wrap2 = label3.parentElement;
+    if (label3.textContent !== playback.reciter.name) {
+      label3.textContent = playback.reciter.name;
       wrap2.classList.remove("moving");
     }
     document.getElementById("panelQari").title = playback.reciter.name;
     requestAnimationFrame(() => {
-      const distance = Math.max(0, label2.scrollWidth - wrap2.clientWidth);
-      label2.style.setProperty("--qari-distance", distance + "px");
-      label2.style.setProperty("--qari-duration", Math.max(12, distance / 22 + 6) + "s");
+      const distance = Math.max(0, label3.scrollWidth - wrap2.clientWidth);
+      label3.style.setProperty("--qari-distance", distance + "px");
+      label3.style.setProperty("--qari-duration", Math.max(12, distance / 22 + 6) + "s");
       wrap2.classList.toggle("moving", distance > 2);
     });
   }
@@ -5595,11 +5612,11 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
 
   // src/reader/recite.mjs
   var KEY4 = "zad:recite";
-  var state = { on: false, all: false, flip: /* @__PURE__ */ new Set() };
-  var visible = (key) => state.all !== state.flip.has(key);
+  var state = { on: false, all: false, flip: /* @__PURE__ */ new Set(), scope: null };
+  var visible = (key) => state.scope && !state.scope.has(key) || state.all !== state.flip.has(key);
   function save2() {
     try {
-      if (state.on) sessionStorage.setItem(KEY4, JSON.stringify({ all: state.all, flip: [...state.flip] }));
+      if (state.on) sessionStorage.setItem(KEY4, JSON.stringify({ all: state.all, flip: [...state.flip], scope: state.scope ? [...state.scope] : null }));
       else sessionStorage.removeItem(KEY4);
     } catch {
     }
@@ -5611,10 +5628,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       state.on = true;
       state.all = !!v.all;
       state.flip = new Set(Array.isArray(v.flip) ? v.flip : []);
+      state.scope = Array.isArray(v.scope) ? new Set(v.scope) : null;
     } catch {
     }
   }
-  var reciteOn = () => state.on;
   var EYE = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12C2 12 5.5 5 12 5C18.5 5 22 12 22 12C22 12 18.5 19 12 19C5.5 19 2 12 2 12Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/><path class="rc-slash" d="M3 3L21 21" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
   addPageLayer("recite", (root) => {
     const foot = root.querySelector(".page-footer");
@@ -5634,16 +5651,18 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     refreshPageLayer("recite");
     save2();
   }
-  function startRecite() {
+  function startRecite(keys = null) {
     state.on = true;
     state.all = false;
     state.flip.clear();
+    state.scope = Array.isArray(keys) && keys.length ? new Set(keys) : null;
     render2();
   }
   function endRecite() {
     state.on = false;
     state.all = false;
     state.flip.clear();
+    state.scope = null;
     render2();
   }
   function toggleRecitedAyah(key) {
@@ -5653,6 +5672,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     render2();
   }
   var toggleRecite = () => state.on ? endRecite() : startRecite();
+  var reciteCovers = (key) => state.on && (!state.scope || state.scope.has(key));
   function initRecite() {
     restore();
     document.getElementById("reciteBtn")?.addEventListener("click", toggleRecite);
@@ -5950,7 +5970,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     let color = m.c || 0;
     const k = at?.ayah || m.k || reading.selectedKey || "", v = k ? verseParts(k) : null;
     const when = m.t && m.n ? new Intl.DateTimeFormat("ar", { day: "numeric", month: "long", year: "numeric" }).format(new Date(m.t)) : "";
-    const sw = (id, label2) => `<button type="button" class="hz-swatch${color === id ? " on" : ""}" data-c="${id}" aria-label="${label2}" aria-pressed="${color === id}">${id ? `<i class="hz-sw hz-c${id}"></i>` : '<i class="hz-sw hz-none"></i>'}<span>${label2}</span></button>`;
+    const sw = (id, label3) => `<button type="button" class="hz-swatch${color === id ? " on" : ""}" data-c="${id}" aria-label="${label3}" aria-pressed="${color === id}">${id ? `<i class="hz-sw hz-c${id}"></i>` : '<i class="hz-sw hz-none"></i>'}<span>${label3}</span></button>`;
     const b = sheet(m.n ? "تعليقك" : "تعليق جديد", `<div class="hz-note-view">
     <div class="hz-note-head"><div class="hz-note-word"></div>${v ? `<div class="ref">سورة ${escapeHtml(v.sname)} · الآية ${ar(shownAyah(v.s, v.a))}</div>` : ""}</div>
     <div class="hz-label">التظليل</div>
@@ -6374,7 +6394,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     <button type="button" class="menu-btn play" data-act="listen"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7Z"/></svg><span class="menu-label">${isSurahOnly() ? "استماع للسورة" : "استماع"}</span></button>
     <button type="button" class="menu-btn" data-act="tafsir"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path d="M5.333 3c2.46-.003 4.836.887 6.667 2.5V21a10.07 10.07 0 0 0-6.667-2.5c-1.562 0-2.343 0-2.688-.22a1.160 1.160 0 0 1-.424-.425C2 17.51 2 16.895 2 15.663v-9.26c0-1.428 0-2.141.549-2.72c.548-.579 1.11-.609 2.234-.668Q5.056 3 5.333 3m13.334 0A10.07 10.07 0 0 0 12 5.5V21a10.07 10.07 0 0 1 6.667-2.5c1.562 0 2.343 0 2.688-.22c.207-.133.291-.218.424-.425c.221-.345.221-.96.221-2.192v-9.26c0-1.428 0-2.141-.549-2.72s-1.11-.609-2.234-.668Q18.944 3 18.667 3"/></g></svg><span class="menu-label">التفسير</span></button>
     <button type="button" class="menu-btn" data-act="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.4"/><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="19" r="2.4"/><path d="M8.2 10.9l7.6-4.7M8.2 13.1l7.6 4.7"/></svg><span class="menu-label">مشاركة</span></button></div>`;
-    const wordBtn = (k, label2) => `<button type="button" class="menu-btn" data-word="${k}"><svg viewBox="0 0 24 24">${WORD_ICONS[k]}</svg><span class="menu-label">${label2}</span></button>`;
+    const wordBtn = (k, label3) => `<button type="button" class="menu-btn" data-word="${k}"><svg viewBox="0 0 24 24">${WORD_ICONS[k]}</svg><span class="menu-label">${label3}</span></button>`;
     const wordRow = gi == null ? "" : `<div class="menu-row word-row">${wordBtn("qiraat", "القراءات")}${wordBtn("meaning", "المعنى")}${wordBtn("highlight", "تظليل")}${wordBtn("note", "تعليق")}${wordBtn("more", "المزيد")}</div>`;
     menu.classList.toggle("word", gi != null);
     menu.classList.toggle("op-off", offlineBlocked("base"));
@@ -6601,16 +6621,16 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   var ribbon = (kind) => `<svg class="mk-ribbon mk-${kind}" viewBox="0 0 24 32" aria-hidden="true"><path d="M3 0h18v30l-9-6-9 6Z"/></svg>`;
   function openMarksPicker() {
     const marks2 = loadPageBookmarks(), page = reading.currentPage;
-    const b = sheet("العلامات", `<div class="mk-list">${MARK_KINDS.map(([k, label2]) => {
+    const b = sheet("العلامات", `<div class="mk-list">${MARK_KINDS.map(([k, label3]) => {
       const m = marks2.find((x) => x.kind === k), here = m && Number(m.page) === Number(page);
       const where = !m ? "لم تُضف بعد" : here ? "على هذه الصفحة" : `الآن على الصفحة ${ar(m.page)}`;
-      return `<button type="button" class="mk-row${here ? " on" : ""}" data-kind="${k}">${ribbon(k)}<span><b>${label2}</b><small>${where}</small></span><em>${here ? "إزالة" : m ? "انقلها إلى هنا" : "ضعها هنا"}</em></button>`;
+      return `<button type="button" class="mk-row${here ? " on" : ""}" data-kind="${k}">${ribbon(k)}<span><b>${label3}</b><small>${where}</small></span><em>${here ? "إزالة" : m ? "انقلها إلى هنا" : "ضعها هنا"}</em></button>`;
     }).join("")}</div>`);
     b.querySelectorAll(".mk-row").forEach((r) => r.onclick = () => {
-      const k = r.dataset.kind, here = r.classList.contains("on"), label2 = MARK_KINDS.find(([x]) => x === k)[1];
+      const k = r.dataset.kind, here = r.classList.contains("on"), label3 = MARK_KINDS.find(([x]) => x === k)[1];
       b.remove();
       const before = loadPageBookmarks();
-      if (setPageBookmark(page, !here, k)) showToast(here ? `أُزيلت ${label2}` : `${label2} على الصفحة ${ar(page)}`, { action: "تراجع", run: () => {
+      if (setPageBookmark(page, !here, k)) showToast(here ? `أُزيلت ${label3}` : `${label3} على الصفحة ${ar(page)}`, { action: "تراجع", run: () => {
         if (saveList(STORAGE_KEYS.pageBookmarks, before)) refreshPageBookmarks();
       } });
     });
@@ -6790,12 +6810,12 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       clearWordPick();
       const dismissed = ghDismiss && performance.now() - ghDismiss.t < 1200 ? ghDismiss : null;
       ghDismiss = null;
-      if (dismissed && !reciteOn()) {
+      if (dismissed && !reciteCovers(ayah)) {
         const other = gharibAt(pageOfElement(anchor), gi);
         if (other && String(other.from) !== dismissed.from) openGharibPop(other, word || anchor, pageOfElement(anchor));
         return;
       }
-      if (reciteOn()) {
+      if (reciteCovers(ayah)) {
         toggleRecitedAyah(ayah);
         return;
       }
@@ -6820,7 +6840,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       if (on) showToolsFor(2800);
     });
     onGesture("longPress", ({ ayah, anchor, gi, point, event }) => {
-      if (reciteOn()) return;
+      if (reciteCovers(ayah)) return;
       clearTimeout(reading.toolsTimer);
       clearWordPick();
       const end = event?.target?.closest?.(".dk-end,.word.end");
@@ -8890,7 +8910,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const row = e.target.closest(".rm-row[data-rm-for]");
       if (row && !e.target.closest(".rm-sw")) document.getElementById(row.dataset.rmFor)?.click();
     });
-    for (const id of ["jumpBookmarkBtn", "autoReadBtn"]) document.getElementById(id)?.addEventListener("click", closeReaderMenu, { capture: true });
+    for (const id of ["jumpBookmarkBtn", "autoReadBtn", "memorizeBtn"]) document.getElementById(id)?.addEventListener("click", closeReaderMenu, { capture: true });
     const dl = document.getElementById("readerDownloadsBtn");
     if (dl) dl.onclick = () => {
       closeReaderMenu();
@@ -9041,6 +9061,140 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       if (run2.on && !run2.paused) keepAwake(true);
     });
     render3();
+  }
+
+  // src/reader/memorize.mjs
+  var KEY7 = "zad:memorize";
+  var LIMITS = { group: [1, 10], each: [1, 10], silence: [0, 4] };
+  var session = null;
+  var isHafs3 = () => (document.documentElement.dataset.riwaya || "hafs") === "hafs";
+  var perAyahReciters = () => RECITERS.filter((r) => !isSurahOnly(r));
+  var times = (n) => n === 1 ? "مرة" : n === 2 ? "مرتان" : `${ar(n)} مرات`;
+  var label2 = { group: (n) => times(n), each: (n) => n === 1 ? "بدون" : times(n), silence: (n) => n === 0 ? "بدون" : times(n) };
+  function suggestedRange() {
+    const root = document.querySelector(`.page[data-page="${reading.currentPage}"]`);
+    const keys = [...new Set([...root?.querySelectorAll("[data-ayah]") || []].map((e) => e.dataset.ayah))];
+    const first = reading.selectedKey || keys[0] || "1:1";
+    const v = verseParts(first);
+    const same2 = keys.map(verseParts).filter((k) => k.s === v.s && k.a >= v.a);
+    return { s: v.s, from: v.a, to: same2.length ? Math.max(...same2.map((k) => k.a)) : v.a };
+  }
+  async function afterAyah() {
+    if (!active()) return true;
+    if (!session.silence) return true;
+    const seg = playback.activeSegment;
+    const seconds = seg ? seg.end - seg.start : Number.isFinite(audio.duration) ? audio.duration : 0;
+    if (!(seconds > 0)) return true;
+    const id = playback.playbackRequestId;
+    audio.pause();
+    await new Promise((r) => setTimeout(r, seconds * 1e3 * session.silence / (playback.play.speed || 1)));
+    return id === playback.playbackRequestId && playback.playbackWanted !== false;
+  }
+  function active() {
+    if (!session) return false;
+    const p = playback.play;
+    if (p.surah === session.s && p.from === session.from && p.to === session.to) return true;
+    endSession();
+    return false;
+  }
+  function endSession() {
+    session = null;
+    playbackHooks.afterAyah = null;
+    playbackHooks.rangeEnd = null;
+  }
+  async function rangeEnd() {
+    if (!active()) return;
+    const { s, from, to, test } = session;
+    endSession();
+    if (!test) {
+      showToast("انتهت جلسة التحفيظ");
+      return;
+    }
+    const keys = [];
+    for (let a = from; a <= to; a++) keys.push(`${s}:${a}`);
+    const p = await getVersePage(keys[0]).catch(() => null);
+    if (p) await go(p);
+    startRecite(keys);
+    showToast("انتهت الجلسة، فسمّع: المس الآية لتكشفها");
+  }
+  function helpSheet() {
+    sheet("أنواع التكرار", `<div class="mz-help">
+    <section><h4>تكرار نطاق الآيات</h4><p>تُتلى آيات النطاق من أولها إلى آخرها، ثم يُعاد النطاق كله بعدد المرات التي تختارها.</p></section>
+    <section><h4>تكرار الآية الواحدة</h4><p>تُعاد كل آية قبل الانتقال إلى التي بعدها، حتى تثبت في الذهن.</p></section>
+    <section><h4>السكتة بقدر الآية</h4><p>بعد كل آية يتوقف القارئ مدةً بطولها (أو ضعفيها…) لتردّدها بنفسك قبل الآية التالية.</p></section>
+    <section><h4>اختبار بعد الجلسة</h4><p>حين تنتهي الجلسة تُخفى آياتها في المصحف، والمس أي آية لتكشفها أو تخفيها.</p></section>
+  </div>`);
+  }
+  function openMemorize() {
+    if (!isHafs3()) {
+      showToast("جلسة التحفيظ لرواية حفص الآن");
+      return;
+    }
+    const list = perAyahReciters();
+    const saved = storageJsonGet(KEY7, {}) || {};
+    const r0 = list.find((r) => r.id === saved.reciter) || list.find((r) => r.id === playback.reciter?.id) || list[0];
+    const range = suggestedRange();
+    const val = { group: saved.group || 3, each: saved.each || 1, silence: saved.silence ?? 1, test: saved.test !== false };
+    const stepper = (k) => `<div class="mz-row"><span>${{ group: "تكرار نطاق الآيات", each: "تكرار الآية الواحدة", silence: "السكتة بقدر الآية" }[k]}</span>
+    <div class="mz-step" data-k="${k}"><button type="button" data-d="1" aria-label="زيادة">+</button><b></b><button type="button" data-d="-1" aria-label="إنقاص">−</button></div></div>`;
+    const b = sheet("جلسة التحفيظ", `<div class="settings mz">
+    <div class="field"><label>القارئ</label><select id="mzQari">${list.map((r) => `<option value="${escapeHtml(r.id)}" ${r === r0 ? "selected" : ""}>${escapeHtml(r.name)}</option>`).join("")}</select></div>
+    <div class="field"><label>السورة</label><select id="mzSurah">${playerSurahOptions(range.s)}</select></div>
+    <div class="grid2"><div class="field"><label>من الآية</label><select id="mzFrom"></select></div><div class="field"><label>إلى الآية</label><select id="mzTo"></select></div></div>
+    <div class="mz-head"><h4>التكرار</h4><button type="button" class="mz-help-btn">ما هذه؟</button></div>
+    ${stepper("group")}${stepper("each")}${stepper("silence")}
+    <div class="mz-row mz-test"><span>اختبار بعد الجلسة<small>تُخفى آيات الجلسة حين تنتهي لتسمّعها</small></span><button type="button" class="iconbtn rm-sw" id="mzTest" aria-label="اختبار بعد الجلسة" aria-pressed="false"></button></div>
+    <button type="button" class="apply" id="mzStart">ابدأ جلسة التحفيظ</button>
+  </div>`);
+    b.classList.add("player-backdrop");
+    const $ = (s) => b.querySelector(s);
+    const fill = (s, from, to) => {
+      $("#mzFrom").innerHTML = audioAyahOptions(s, from);
+      $("#mzTo").innerHTML = opts(maxAyah(s), Math.min(to, maxAyah(s)));
+    };
+    fill(range.s, range.from, range.to);
+    $("#mzSurah").onchange = () => {
+      const s = Number($("#mzSurah").value) || 1;
+      fill(s, 1, maxAyah(s));
+    };
+    const paint = () => b.querySelectorAll(".mz-step").forEach((el3) => {
+      const k = el3.dataset.k, [lo, hi] = LIMITS[k];
+      el3.querySelector("b").textContent = label2[k](val[k]);
+      el3.querySelector('[data-d="-1"]').disabled = val[k] <= lo;
+      el3.querySelector('[data-d="1"]').disabled = val[k] >= hi;
+    });
+    b.querySelectorAll(".mz-step button").forEach((btn) => btn.onclick = () => {
+      const k = btn.closest(".mz-step").dataset.k, [lo, hi] = LIMITS[k];
+      val[k] = Math.max(lo, Math.min(hi, val[k] + Number(btn.dataset.d)));
+      paint();
+    });
+    paint();
+    const test = $("#mzTest");
+    test.setAttribute("aria-pressed", String(val.test));
+    b.querySelector(".mz-test").onclick = () => {
+      val.test = !val.test;
+      test.setAttribute("aria-pressed", String(val.test));
+    };
+    $(".mz-help-btn").onclick = helpSheet;
+    $("#mzStart").onclick = async () => {
+      const s = Number($("#mzSurah").value) || 1, start = audioStartSelection(s, $("#mzFrom").value), to = Number($("#mzTo").value);
+      if (to < start.ayah) {
+        showToast("اختر نهاية بعد البداية");
+        return;
+      }
+      const reciter = list.find((r) => r.id === $("#mzQari").value) || list[0];
+      storageJsonSet(KEY7, { reciter: reciter.id, group: val.group, each: val.each, silence: val.silence, test: val.test });
+      b.remove();
+      const p = await getVersePage(`${s}:${start.ayah}`).catch(() => null);
+      if (p && p !== reading.currentPage) await go(p);
+      session = { s, from: start.ayah, to, silence: val.silence, test: val.test };
+      playbackHooks.afterAyah = afterAyah;
+      playbackHooks.rangeEnd = rangeEnd;
+      await playRange({ reciter, surah: s, start, to, each: val.each, group: val.group });
+    };
+  }
+  function initMemorize() {
+    document.getElementById("memorizeBtn")?.addEventListener("click", openMemorize);
   }
 
   // src/reader/offline.mjs
@@ -9586,9 +9740,9 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     for (const [id, e] of Object.entries(map)) if (e.v != null) out[id] = e.v;
     return out;
   };
-  function stateFor(session) {
+  function stateFor(session2) {
     const s = json(STATE_KEY, null);
-    const owner = session.user_id;
+    const owner = session2.user_id;
     return s && s.owner === owner && isObj(s.groups) ? s : { owner, since: null, groups: {} };
   }
   var saveState = (s) => {
@@ -9609,9 +9763,9 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     return running;
   }
   async function syncOnce({ keepalive = false } = {}) {
-    const session = accountSession();
-    if (!session || document.prerendering) return false;
-    const state2 = stateFor(session), now = Date.now();
+    const session2 = accountSession();
+    if (!session2 || document.prerendering) return false;
+    const state2 = stateFor(session2), now = Date.now();
     const pulled = await call("account_pull", { p_since: state2.since }, keepalive);
     if (!pulled) return false;
     if (pulled.gone) {
@@ -9636,10 +9790,10 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     }
     state2.since = pulled.now;
     saveState(state2);
-    await pushPlan(session, state2, plan, now, keepalive);
+    await pushPlan(session2, state2, plan, now, keepalive);
     return true;
   }
-  async function pushPlan(session, state2, plan, now, keepalive) {
+  async function pushPlan(session2, state2, plan, now, keepalive) {
     for (let round = 0; plan.length && round < 3; round++) {
       const items = plan.map(({ g, remote }) => ({ key: g.key, value: state2.groups[g.key].map, base: remote.at }));
       let res = await call("account_push", { p_items: items }, keepalive);
@@ -9696,6 +9850,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   initReaderMenu();
   initRecite();
   initAutoRead();
+  initMemorize();
   initReadingTools();
   initLibrary();
   initPlayerUi();

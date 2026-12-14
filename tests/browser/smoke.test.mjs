@@ -1845,6 +1845,7 @@ test("gharib words show their meaning, and tapping an ayah number sets the stop 
   await page.route("**/functions/v1/report-notify", route => route.fulfill({ json: {} }));
   await page.locator('.backdrop .zc-source [aria-label="الإبلاغ عن خطأ"]').click();
   assert.equal(await page.locator(".backdrop .gh-row .zc-rep").count(), await page.locator(".backdrop .gh-row").count(), "a report mark beside every meaning");
+  assert.match(await page.locator(".backdrop .zc-rephint").textContent(), /للإبلاغ عن خطأ، اضغط العلامة\s*بجانب النص الذي فيه الخطأ/, "the same hint as in the cards");
   await page.locator(".backdrop .gh-row .zc-rep").first().click();
   await page.locator(".backdrop .zc-repform textarea").fill("المعنى ناقص");
   await page.locator(".backdrop .zc-repform button").click();
@@ -2103,6 +2104,60 @@ test("the stop mark is listed first under «الانتقال إلى» in the ind
     await page.locator(".ref-stop .quran-bookmark-del").click();
     await page.locator(".ref-stop").waitFor({ state: "detached" });
     assert.equal(await page.evaluate(() => localStorage.getItem("zad:stop-mark")), null);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+/* جلسة التحفيظ: من «قائمة المصحف». النطاق يُقترح من الصفحة، والعدّادات محدودة، والسكتة تُنتظر بعد كل آية
+   بقدرها، وحين تنتهي الجلسة مع «اختبار بعد الجلسة» تُخفى آياتها وحدها للتسميع. */
+test("a memorization session plays its range with a pause after each ayah, then hides only its ayahs for recitation", async () => {
+  const { page, errors, context } = await readerPage();
+  try {
+    await page.addInitScript(() => {
+      localStorage.setItem("zad:qcf4:qari", JSON.stringify({ id: "Ayman_Sowaid_64kbps" }));
+      const paused = new WeakMap();
+      Object.defineProperty(HTMLMediaElement.prototype, "paused", { get() { return paused.get(this) !== false; } });
+      Object.defineProperty(HTMLMediaElement.prototype, "duration", { get() { return .4; } });
+      HTMLMediaElement.prototype.play = async function () { paused.set(this, false); window.__plays = (window.__plays || []).concat([[this.id, this.getAttribute("src"), performance.now()]]); };
+      HTMLMediaElement.prototype.pause = function () { paused.set(this, true); };
+    });
+    await page.goto(BASE + "/quran-read/?page=3");
+    await page.locator('.page[data-page="3"] .word.end').first().waitFor();
+    await page.evaluate(() => document.getElementById("readerMenuBtn").click());
+    await page.locator("#memorizeBtn").click();
+    const sh = page.locator(".backdrop", { hasText: "جلسة التحفيظ" });
+    await sh.waitFor();
+    assert.equal(await sh.locator("#mzSurah").inputValue(), "2");
+    assert.equal(await sh.locator("#mzFrom").inputValue(), "6", "the range starts at the page's first ayah");
+    assert.equal(await sh.locator("#mzTo").inputValue(), "16", "and ends at its last");
+    const step = k => sh.locator(`.mz-step[data-k="${k}"]`);
+    assert.equal(await step("group").locator("b").textContent(), "٣ مرات");
+    await step("group").locator('[data-d="-1"]').click(); await step("group").locator('[data-d="-1"]').click();
+    assert.equal(await step("group").locator("b").textContent(), "مرة");
+    assert.equal(await step("group").locator('[data-d="-1"]').isDisabled(), true, "at least once");
+    assert.equal(await step("each").locator("b").textContent(), "بدون");
+    assert.equal(await step("silence").locator("b").textContent(), "مرة");
+    await sh.locator("#mzTo").selectOption("7");
+    assert.equal(await sh.locator("#mzTest").getAttribute("aria-pressed"), "true");
+    await sh.locator(".mz-help-btn").click();
+    await page.locator(".backdrop", { hasText: "أنواع التكرار" }).locator(".close-sheet").click();
+    await sh.locator("#mzStart").click();
+    await page.waitForFunction(() => (window.__plays || []).some(p => p[0] === "audio" && /002006\.mp3$/.test(p[1])));
+    /* نهاية الآية الأولى: سكتة بقدرها (٠٫٤ ث) ثم الثانية */
+    const ended = await page.evaluate(() => { document.getElementById("audio").dispatchEvent(new Event("ended")); return performance.now(); });
+    await page.waitForFunction(() => window.__plays.some(p => p[0] === "audio" && /002007\.mp3$/.test(p[1])));
+    const gap = await page.evaluate(t => window.__plays.find(p => p[0] === "audio" && /002007\.mp3$/.test(p[1]))[2] - t, ended);
+    assert.ok(gap >= 380, `the second ayah waits for the pause (${Math.round(gap)}ms)`);
+    await page.evaluate(() => document.getElementById("audio").dispatchEvent(new Event("ended")));
+    await page.waitForFunction(() => document.documentElement.dataset.recite === "on");
+    const root = page.locator('.page[data-page="3"]');
+    assert.equal(await root.locator('[data-ayah="2:6"][data-gi]:not(.rc-shown)').count() > 0, true, "the session's ayahs are hidden");
+    assert.equal(await root.locator('[data-ayah="2:8"][data-gi]:not(.rc-shown)').count(), 0, "others stay");
+    await root.locator('.word.end[data-ayah="2:6"]').click();
+    assert.ok(await root.locator('[data-ayah="2:6"].rc-shown').count() > 0, "a tap reveals a session ayah");
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("zad:memorize")).group), 1, "the settings are kept");
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

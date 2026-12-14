@@ -16,7 +16,7 @@ import { shownAyah } from "./riwaya-player.mjs";
 import { riwaya } from "./riwaya.mjs";
 import { STORAGE_KEYS, storageJsonGet, storageJsonSet, storageSet } from "./storage.mjs";
 import { setStopMark, stopMark } from "./stop-mark.mjs";
-import { reciteOn, toggleRecitedAyah } from "./recite.mjs";
+import { reciteCovers, toggleRecitedAyah } from "./recite.mjs";
 import { initScrollView, isScrollView, showPage } from "./scroll-view.mjs";
 import { GHARIB_SOURCE, gharibAt, gharibOfPage } from "./gharib.mjs";
 import { tafsirAyahRecord, tafsirFadlForSurah } from "./tafsir.mjs";
@@ -905,13 +905,13 @@ export function initReadingTools(){
     clearWordPick();
     /* لمسة أغلقت فقاعة المعنى: لا تفعل غير الإغلاق، إلا على كلمة غريبة أخرى فتفتح معناها. */
     const dismissed=ghDismiss&&performance.now()-ghDismiss.t<1200?ghDismiss:null;ghDismiss=null;
-    if(dismissed&&!reciteOn()){
+    if(dismissed&&!reciteCovers(ayah)){
       const other=gharibAt(pageOfElement(anchor),gi);
       if(other&&String(other.from)!==dismissed.from)openGharibPop(other,word||anchor,pageOfElement(anchor));
       return;
     }
     /* التسميع: اللمسة تكشف الآية أو تخفيها، ولا شيء غير ذلك (recite.mjs). */
-    if(reciteOn()){toggleRecitedAyah(ayah);return}
+    if(reciteCovers(ayah)){toggleRecitedAyah(ayah);return}
     /* لمسة على رقم الآية في حفص: علامة التوقف عندها، أو إزالتها إن كانت هنا. في الروايات تحدد الآية كبقية اللمسات. */
     if(event?.target?.closest?.(".word.end")){toggleStopMark(ayah,pageOfElement(anchor));return}
     if(gi!=null&&markOf(gi)?.n){openNote(gi,anchor);return}
@@ -926,7 +926,7 @@ export function initReadingTools(){
   });
   onGesture("longPress",({ayah,anchor,gi,point,event})=>{
     /* في التسميع لا أثر للضغطة المطوّلة: القارئ يسمّع فقط، واللمسة تكشف الآية (recite.mjs). */
-    if(reciteOn())return;
+    if(reciteCovers(ayah))return;
     clearTimeout(reading.toolsTimer);clearWordPick();
     /* على علامة الآية: نافذة رقمها في عدّ الرواية وسبب اختلافه عن حفص. */
     const end=event?.target?.closest?.(".dk-end,.word.end");
