@@ -105,7 +105,7 @@ function quranPage(surahs,juz){
   const surahLinks=surahs.map(s=>`<a class="item" href="${readSurahPath(s.n)}"><span>سورة ${esc(s.name)}</span><small>آياتها: ${arNum(s.verses)}</small></a>`).join("");
   const juzLinks=juz.map(j=>`<a class="item" href="/juz/${j.n}/">${esc(j.title)}</a>`).join("");
   const shareDescription="اقرأ القرآن العظيم واستمع إليه بصوت نخبة من القراء، مع التفسير الوجيز للدكتور الزحيلي.";
-  return `${head({title,description,shareDescription,canonical,image:"/social/zad-alkhair-reader-share-v2.jpg",jsonLd:schema,socialOrigin:shareOrigin})}<body>${siteHead}${crumbs([["زاد الخير","/"],["الفهرس والقراء"]])}<main><h1>القرآن العظيم في زاد الخير</h1><p class="lead">اقرأ القرآن العظيم في مصحف المدينة، مع التفسير الوجيز للدكتور وهبة الزحيلي، وإمكانية الاستماع إلى تلاوات نخبة من القراء.</p><div class="actions"><a class="btn primary" href="/quran-read/">افتح المصحف الشريف</a><a class="btn secondary" href="/quran-listen/">مشغّل التلاوة</a><a class="btn secondary" href="/quran/player-guide/">دليل مشغّل التلاوة</a></div><h2>الاستماع إلى القرآن بصوت القراء:</h2><div class="reciter-grid">${reciterCards}</div><h2 id="surahs">سور القرآن الكريم</h2><p>اختر سورة لقراءتها، أو الاستماع إليها، أو معرفة تفسير آياتها.</p><nav class="link-grid surah-grid" aria-label="فهرس سور القرآن">${surahLinks}</nav><h2 id="ajzaa">أجزاء القرآن الكريم</h2><nav class="link-grid" aria-label="فهرس أجزاء القرآن">${juzLinks}</nav><h2>القراءة والاستماع دون اتصال</h2><p>يمكن تنزيل القرآن الكريم والتفسير كاملين للقراءة دون اتصال، كما يمكن تنزيل التلاوات التي تختارها سورةً سورةً للاستماع إليها لاحقًا.</p></main>${footer}</body></html>`;
+  return `${head({title,description,shareDescription,canonical,image:"/social/zad-alkhair-reader-share-v2.jpg",jsonLd:schema,socialOrigin:shareOrigin})}<body>${siteHead}${crumbs([["زاد الخير","/"],["الفهرس والقراء"]])}<main><h1>القرآن العظيم في زاد الخير</h1><p class="lead">اقرأ القرآن العظيم في مصحف المدينة، مع التفسير الوجيز للدكتور وهبة الزحيلي، وإمكانية الاستماع إلى تلاوات نخبة من القراء.</p><div class="actions"><a class="btn primary" href="/quran-read/">افتح المصحف الشريف</a><a class="btn secondary" href="/quran-listen/">مشغّل التلاوة</a></div><h2>الاستماع إلى القرآن بصوت القراء:</h2><div class="reciter-grid">${reciterCards}</div><h2 id="surahs">سور القرآن الكريم</h2><p>اختر سورة لقراءتها، أو الاستماع إليها، أو معرفة تفسير آياتها.</p><nav class="link-grid surah-grid" aria-label="فهرس سور القرآن">${surahLinks}</nav><h2 id="ajzaa">أجزاء القرآن الكريم</h2><nav class="link-grid" aria-label="فهرس أجزاء القرآن">${juzLinks}</nav><h2>القراءة والاستماع دون اتصال</h2><p>يمكن تنزيل القرآن الكريم والتفسير كاملين للقراءة دون اتصال، كما يمكن تنزيل التلاوات التي تختارها سورةً سورةً للاستماع إليها لاحقًا.</p></main>${footer}</body></html>`;
 }
 function reciterPage(r,surahs){
   const title=`القرآن الكريم بصوت ${r.display} — استماع وقراءة | زاد الخير`,canonical=`/quran/reciters/${r.slug}/`;
@@ -146,7 +146,6 @@ for(const page of require("../src/home/adhkar-pages.json")){
 </html>
 `);
 }
-write("quran/player-guide/index.html",shareShell(fs.readFileSync(path.join(root,"quran/player-guide/index.html"),"utf8")));
 for(const relative of ["about/index.html","khatmahs/index.html","privacy/index.html"]){
   const html=shareShell(fs.readFileSync(path.join(root,"src/discovery",relative.replace("/index.html",".html")),"utf8"));
   write(relative,html);
@@ -155,7 +154,7 @@ const swSource=fs.readFileSync(path.join(root,"sw.js"),"utf8");
 const swAssets=/"\.\/seo-pages\.css\?v=[^"]+","\.\/seo-pages\.js\?v=[^"]+","\.\/seo-install\.js\?v=[^"]+"/;
 if(!swAssets.test(swSource))throw new Error("sw.js: guide asset list not found");
 write("sw.js",swSource.replace(swAssets,`"./seo-pages.css?v=${assetVersion}","./seo-pages.js?v=${assetVersion}","./seo-install.js?v=${assetVersion}"`));
-const urls=["/",indexPath,"/quran/player-guide/","/khatmahs/","/about/","/privacy/","/install/",...reciters.map(r=>`/quran/reciters/${r.slug}/`),...surahs.map(s=>readSurahPath(s.n)),...juz.map(j=>`/juz/${j.n}/`)];
+const urls=["/",indexPath,"/khatmahs/","/about/","/privacy/","/install/",...reciters.map(r=>`/quran/reciters/${r.slug}/`),...surahs.map(s=>readSurahPath(s.n)),...juz.map(j=>`/juz/${j.n}/`)];
 // Preserve dates and ordering for unchanged pages; rebuilding alone is not a modification.
 const previous=fs.existsSync(path.join(root,"sitemap.xml"))?fs.readFileSync(path.join(root,"sitemap.xml"),"utf8"):"";
 const dates=new Map([...previous.matchAll(/<url><loc>([^<]+)<\/loc><lastmod>([^<]+)<\/lastmod><\/url>/g)].map(m=>[m[1],m[2]]));

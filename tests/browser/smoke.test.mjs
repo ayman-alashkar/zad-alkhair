@@ -2296,6 +2296,28 @@ test("the guide waits for the reader and then returns to the surah the user open
   }
 });
 
+/* «قائمة الأدوات» في الفهرس: الاسم نفسه الذي في المصحف، و«دليل الاستخدام» بدل دليل المشغّل القديم (حُذف). */
+test("the index's tools menu is named like the reader's and opens the usage guide", async () => {
+  const { page, errors, context } = await readerPage();
+  try {
+    await page.goto(BASE + "/quran-read/?page=40");
+    await page.locator('.page[data-page="40"] .word.end').first().waitFor();
+    await page.evaluate(() => document.querySelector('.page[data-page="40"] .page-meta-link[data-index-tab]').click());
+    await page.locator('[data-hub-action="more"]').click();
+    const sh = page.locator(".backdrop", { hasText: "قائمة الأدوات" });
+    await sh.waitFor();
+    assert.equal(await sh.locator("text=دليل مشغّل التلاوة").count(), 0, "the old player guide is gone");
+    await sh.locator('[data-hub="guide"]').click();
+    await page.locator(".gd-card.in").waitFor();
+    await page.locator(".gd-skip").click();
+    await page.locator(".guide").waitFor({ state: "detached" });
+    await page.waitForFunction(() => Math.abs(document.querySelector('.page[data-page="40"]').getBoundingClientRect().left) < 2, null, { timeout: 5000 });
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 /* ربط تيليغرام بحساب دخل بـGoogle: زر البوت نفسه، ثم رمز الهوية مع link_identity بجلسة الحساب،
    فتظهر طريقتا الدخول ويختفي زر الربط. */
 /* «التذكيرات» في «حسابي»: مخفي حتى تُضبط مفاتيح الإشعارات في الخادم، ثم يقول أين تصل التذكيرات

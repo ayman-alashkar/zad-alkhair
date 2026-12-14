@@ -7097,6 +7097,346 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     window.visualViewport?.addEventListener("resize", () => refitIfResized(150), { passive: true });
   }
 
+  // src/reader/qcf-palettes.mjs
+  var QCF_PALETTE_ORDER = ["lt", "la", "lj", "dt", "da", "dj"];
+  var qcfPaletteStyles = /* @__PURE__ */ new Map();
+  function removeQcfPalettes(fam) {
+    qcfPaletteStyles.get(fam)?.remove();
+    qcfPaletteStyles.delete(fam);
+  }
+  function addQcfPalettes(fam) {
+    removeQcfPalettes(fam);
+    const n = fam.slice(7), page = `.page[data-qfont="${fam}"]`, css = [];
+    QCF_PALETTE_ORDER.forEach((key, index) => css.push(`@font-palette-values --q${n}${key}{font-family:"${fam}";base-palette:${index}}`));
+    css.push(
+      `${page} .word{font-palette:--q${n}lt}`,
+      `${page} .word.allah{font-palette:--q${n}la}`,
+      `html[data-theme="dark"] ${page} .word{font-palette:--q${n}dt}`,
+      `html[data-theme="dark"] ${page} .word.allah{font-palette:--q${n}da}`,
+      /* التجويد يغلب لون لفظ الجلالة، كما في مصحف التجويد. */
+      `html[data-tajweed="on"] ${page} .word,html[data-tajweed="on"] ${page} .word.allah{font-palette:--q${n}lj}`,
+      `html[data-theme="dark"][data-tajweed="on"] ${page} .word,html[data-theme="dark"][data-tajweed="on"] ${page} .word.allah{font-palette:--q${n}dj}`
+    );
+    const style = document.createElement("style");
+    style.dataset.qfont = fam;
+    style.textContent = css.join("\n");
+    document.head.appendChild(style);
+    qcfPaletteStyles.set(fam, style);
+  }
+  var TAJWEED_KEY = "zad:mushaf-tajweed";
+  var TAJWEED_LEGEND = [
+    ["المدود", [["tj8", "مدّ ٦ حركات لزوماً"], ["tj7", "مدّ واجب ٤ أو ٥ حركات"], ["tj6", "مدّ ٢ أو ٤ أو ٦ جوازاً"], ["tj5", "مدّ حركتان"]]],
+    ["أحكام الحروف", [["tj1", "إخفاء، ومواقع الغنّة (حركتان)"], ["tj3", "إدغام، وما لا يُلفظ"], ["tj2", "تفخيم"], ["tj4", "قلقلة"]]]
+  ];
+  function setTajweed(on, announce = false) {
+    document.documentElement.dataset.tajweed = on ? "on" : "off";
+    storageSet(TAJWEED_KEY, on ? "1" : "0");
+    const btn = document.getElementById("tajweedBtn");
+    if (btn) {
+      btn.setAttribute("aria-pressed", String(on));
+      btn.classList.toggle("active", on);
+    }
+    if (announce) showToast(on ? "تم تفعيل وضع التجويد" : "تم إيقاف وضع التجويد");
+    if (announce && on) zuFeature("tajweed");
+  }
+  function initQcfPalettes() {
+    {
+      const btn = document.getElementById("tajweedBtn");
+      const strip = document.getElementById("tajweedStrip");
+      if (strip) strip.innerHTML = TAJWEED_LEGEND.map(([title, items]) => `<div class="tj-col"><b>${title}</b>${items.map(([c, name]) => `<span><i class="tj-swatch ${c}"></i>${name}</span>`).join("")}</div>`).join("");
+      if (btn) {
+        btn.hidden = false;
+        btn.onclick = () => {
+          const r = document.documentElement.dataset.riwaya;
+          if (r && r !== "hafs") {
+            showToast("ألوان التجويد لرواية حفص فقط");
+            return;
+          }
+          setTajweed(document.documentElement.dataset.tajweed !== "on", true);
+        };
+      }
+      setTajweed(storageGet(TAJWEED_KEY, "0") === "1");
+    }
+  }
+
+  // src/reader/guide.mjs
+  var DONE = "zad:guide-v3";
+  var RESTORE = "zad:guide-restore";
+  var PAGE = 3;
+  var P = () => document.querySelector(`.page[data-page="${PAGE}"]`);
+  var closeAll = () => {
+    closeGharibPop();
+    closeMenu();
+    document.querySelector(".ps-sheet")?._close?.();
+    clearVerseSelection();
+  };
+  var STEPS = [
+    {
+      title: "اضغط على أي كلمة غير ملوّنة بالذهبي",
+      text: "سيتم تحديد الآية كاملةً، وتظهر لك أدوات القراءة: التفسير، والاستماع، والعلامة.",
+      target: () => ayahParts("2:9"),
+      done: () => !!P()?.querySelector('[data-ayah="2:9"].selected')
+    },
+    {
+      title: "اضغط مطوّلًا على أي كلمة",
+      text: "اضغط مطوّلًا على أي كلمة، فتظهر لك قائمة الآية والكلمة: الاستماع والتفسير والمشاركة للآية، والمعنى والتظليل والتعليق للكلمة.",
+      target: () => wordByText("2:10", "قلوبهم"),
+      done: () => !!document.querySelector(".ayah-menu.show"),
+      after: () => closeMenu()
+    },
+    {
+      title: "معاني الكلمات",
+      text: "الكلمات الملوّنة بالذهبي هي الكلمات ذات المعاني المشروحة وفق كتاب «السراج في بيان غريب القرآن»، وضغطة واحدة تعرض لك المعنى.",
+      target: () => P()?.querySelector(".word.gharib"),
+      done: () => !!document.querySelector(".gh-pop"),
+      after: () => closeGharibPop(),
+      skip: () => !P()?.querySelector(".word.gharib")
+    },
+    {
+      title: "علامة التوقف",
+      text: "اضغط على رقم الآية لتضع عندها علامة التوقف، ويمكنك العودة إليها من تبويب «الانتقال إلى» الموجود في الفهرس.",
+      target: () => P()?.querySelector('.word.end[data-ayah="2:8"]'),
+      done: () => !!P()?.querySelector(".stop-mark")
+    },
+    {
+      title: "التسميع",
+      text: "اضغط على رمز العين بجانب رقم الصفحة لحجب الآيات والمساعدة على التسميع. الضغط على مكان الآية يُظهرها، والضغط عليها مرة أخرى يحجبها مجددًا.",
+      target: () => P()?.querySelector(".rc-eye"),
+      done: () => reciteOn(),
+      after: () => endRecite()
+    },
+    {
+      title: "الروايات",
+      text: "اضغط هنا لتختار الرواية: حفص أو ورش أو قالون أو غيرها. والاختلاف في كل الروايات هو اختلاف عن رواية حفص، مميّز بلون معيّن، والضغط عليه يفتح بطاقة الاختلاف.",
+      target: () => P()?.querySelector(".riwaya-btn"),
+      done: () => !!document.querySelector(".riwaya-sheet"),
+      view: true,
+      after: () => document.querySelector(".riwaya-sheet")?._close?.()
+    },
+    {
+      title: "الانتقال إلى صفحة",
+      text: "اضغط على رقم الصفحة لتنتقل إلى أي صفحة أو جزء بسرعة وسهولة.",
+      target: () => P()?.querySelector(".page-no"),
+      done: () => !!document.querySelector(".ps-sheet"),
+      view: true,
+      after: () => document.querySelector(".ps-sheet")?._close?.()
+    },
+    {
+      title: "قائمة الأدوات",
+      text: "اضغط على زر القائمة لترى بقية الأدوات: جلسة التحفيظ، والعرض الشاقولي، والقراءة التلقائية، والتجويد، والمعاني، والوضع الليلي، ودليل الاستخدام.",
+      target: () => document.getElementById("readerMenuBtn"),
+      tools: true,
+      done: () => !!document.querySelector(".reader-menu:not([hidden])"),
+      view: true,
+      after: () => document.getElementById("readerMenu")?._close?.()
+    }
+  ];
+  function wordByText(key, plain) {
+    const strip = (t) => (t || "").replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "").replace(/[أإآٱ]/g, "ا");
+    const ws = [...P()?.querySelectorAll(`.word[data-ayah="${key}"]:not(.end)`) || []];
+    return ws.find((w) => strip(w.dataset.text || w.getAttribute("aria-label") || w.textContent).includes(plain)) || ws.find((w) => !w.classList.contains("gharib"));
+  }
+  function ayahParts(key) {
+    return [...P()?.querySelectorAll(`[data-ayah="${key}"]`) || []];
+  }
+  function rectOf(t) {
+    const els = (Array.isArray(t) ? t : [t]).filter(Boolean);
+    let r = null;
+    for (const e of els) {
+      const b = e.getBoundingClientRect();
+      if (!b.width) continue;
+      r = r ? { left: Math.min(r.left, b.left), top: Math.min(r.top, b.top), right: Math.max(r.right, b.right), bottom: Math.max(r.bottom, b.bottom) } : { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
+    }
+    return r;
+  }
+  var g = null;
+  function layout() {
+    if (!g) return;
+    if (reading.currentPage !== PAGE && !document.querySelector(".ps-sheet") && !g.returning) {
+      g.saved.page = reading.currentPage;
+      g.returning = true;
+      go(PAGE).finally(() => {
+        if (g) {
+          g.returning = false;
+          requestAnimationFrame(layout);
+        }
+      });
+      return;
+    }
+    const s = STEPS[g.i], t = s.target(), r = rectOf(t);
+    const pad4 = 8, el3 = g.el;
+    if (!r) return;
+    const hole = { l: Math.max(4, r.left - pad4), t: Math.max(4, r.top - pad4), r: Math.min(innerWidth - 4, r.right + pad4), b: Math.min(innerHeight - 4, r.bottom + pad4) };
+    const [top, right, bottom, left] = el3.querySelectorAll(".gd-block");
+    Object.assign(top.style, { left: "0", top: "0", width: "100%", height: hole.t + "px" });
+    Object.assign(bottom.style, { left: "0", top: hole.b + "px", width: "100%", height: Math.max(0, innerHeight - hole.b) + "px" });
+    Object.assign(left.style, { left: "0", top: hole.t + "px", width: hole.l + "px", height: hole.b - hole.t + "px" });
+    Object.assign(right.style, { left: hole.r + "px", top: hole.t + "px", width: Math.max(0, innerWidth - hole.r) + "px", height: hole.b - hole.t + "px" });
+    Object.assign(el3.querySelector(".gd-hole").style, { left: hole.l + "px", top: hole.t + "px", width: hole.r - hole.l + "px", height: hole.b - hole.t + "px" });
+    const pulse = el3.querySelector(".gd-pulse");
+    pulse.hidden = !s.done;
+    Object.assign(pulse.style, { left: (Array.isArray(t) ? r.right - 22 : (r.left + r.right) / 2) + "px", top: (r.top + r.bottom) / 2 + "px" });
+    const card = el3.querySelector(".gd-card"), below = innerHeight - hole.b > hole.t;
+    card.classList.toggle("below", below);
+    card.style.top = below ? hole.b + 14 + "px" : "";
+    card.style.bottom = below ? "" : innerHeight - hole.t + 14 + "px";
+  }
+  function render3() {
+    const s = STEPS[g.i], last = g.i === STEPS.length - 1, el3 = g.el;
+    el3.querySelector(".gd-count").textContent = `${ar(g.i + 1)} من ${ar(STEPS.length)}`;
+    el3.querySelector(".gd-dots").innerHTML = STEPS.map((_, i) => `<i class="${i === g.i ? "on" : i < g.i ? "done" : ""}"></i>`).join("");
+    el3.querySelector("h3").textContent = s.title;
+    el3.querySelector("p").textContent = s.text;
+    el3.querySelector(".gd-try").hidden = !s.done;
+    el3.querySelector(".gd-next").textContent = last ? "ابدأ القراءة" : "التالي";
+    const skip = el3.querySelector(".gd-skip");
+    skip.textContent = last ? "حسنًا" : "تخطي";
+    el3.querySelector(".gd-card").classList.remove("in");
+    if (s.tools) {
+      document.body.classList.remove("hidden-tools");
+      showToolsFor(6e5);
+    } else hideTools();
+    requestAnimationFrame(() => {
+      layout();
+      requestAnimationFrame(() => el3.querySelector(".gd-card").classList.add("in"));
+    });
+  }
+  function goto(i) {
+    STEPS[g.i]?.after?.();
+    let n = i;
+    while (n < STEPS.length && STEPS[n].skip?.()) n++;
+    if (n >= STEPS.length) {
+      finish();
+      return;
+    }
+    g.i = n;
+    g.doneAt = 0;
+    render3();
+  }
+  function check() {
+    if (!g || g.doneAt) return;
+    const s = STEPS[g.i];
+    if (s.done?.()) {
+      g.doneAt = Date.now();
+      g.el.querySelector(".gd-card").classList.add("ok");
+      setTimeout(() => {
+        if (g) {
+          g.el.querySelector(".gd-card").classList.remove("ok");
+          goto(g.i + 1);
+        }
+      }, s.view ? 3200 : 1300);
+    }
+  }
+  async function finish() {
+    if (!g) return;
+    const { saved, el: el3, obs } = g;
+    STEPS[g.i]?.after?.();
+    obs.disconnect();
+    removeEventListener("resize", layout);
+    clearInterval(g.timer);
+    el3.classList.remove("in");
+    setTimeout(() => el3.remove(), 260);
+    document.documentElement.classList.remove("guide-on");
+    g = null;
+    storageSet(DONE, "1");
+    closeAll();
+    hideTools();
+    if (reciteOn() && !saved.recite) endRecite();
+    setStopMark(saved.stop);
+    if (saved.tajweed) setTajweed(true);
+    if (saved.scroll) setScrollView(true, { remember: false });
+    if (saved.riwaya !== riwaya()) await setRiwaya(saved.riwaya);
+    try {
+      localStorage.removeItem(RESTORE);
+    } catch {
+    }
+    if (saved.page !== PAGE) await go(saved.page);
+  }
+  async function openGuide() {
+    if (g) return;
+    const saved = {
+      page: reading.currentPage,
+      riwaya: riwaya(),
+      stop: stopMark(),
+      recite: reciteOn(),
+      tajweed: document.documentElement.dataset.tajweed === "on",
+      scroll: isScrollView()
+    };
+    try {
+      localStorage.setItem(RESTORE, JSON.stringify(saved));
+    } catch {
+    }
+    if (saved.recite) endRecite();
+    if (saved.tajweed) setTajweed(false);
+    if (saved.scroll) setScrollView(false, { remember: false });
+    if (saved.riwaya !== "hafs") await setRiwaya("hafs");
+    await go(PAGE);
+    await new Promise((r) => {
+      const t = setInterval(() => {
+        if (P()?.dataset.loaded === "1" && P().querySelector(".word.end")) {
+          clearInterval(t);
+          r();
+        }
+      }, 60);
+      setTimeout(() => {
+        clearInterval(t);
+        r();
+      }, 6e3);
+    });
+    await new Promise((r) => setTimeout(r, 250));
+    const el3 = document.createElement("div");
+    el3.className = "guide";
+    el3.setAttribute("role", "dialog");
+    el3.setAttribute("aria-label", "دليل الاستخدام");
+    el3.innerHTML = `<div class="gd-block"></div><div class="gd-block"></div><div class="gd-block"></div><div class="gd-block"></div>
+    <div class="gd-hole"></div><i class="gd-pulse"></i>
+    <div class="gd-top"><span class="gd-brand">دليل الاستخدام</span><button type="button" class="gd-skip">تخطي</button></div>
+    <div class="gd-card"><div class="gd-head"><span class="gd-count"></span><span class="gd-dots"></span></div>
+      <h3></h3><p></p>
+      <div class="gd-foot"><span class="gd-try">جرّبها الآن</span><button type="button" class="gd-next">التالي</button></div></div>`;
+    document.body.appendChild(el3);
+    document.documentElement.classList.add("guide-on");
+    el3.querySelector(".gd-skip").onclick = finish;
+    el3.querySelector(".gd-next").onclick = () => goto(g.i + 1);
+    const obs = new MutationObserver(check);
+    obs.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-recite"] });
+    g = { i: 0, el: el3, obs, saved, doneAt: 0, timer: setInterval(layout, 400) };
+    addEventListener("resize", layout);
+    requestAnimationFrame(() => el3.classList.add("in"));
+    render3();
+  }
+  function initGuide() {
+    document.getElementById("guideBtn")?.addEventListener("click", openGuide);
+    try {
+      const left = JSON.parse(localStorage.getItem(RESTORE) || "null");
+      if (left) {
+        localStorage.removeItem(RESTORE);
+        setStopMark(left.stop);
+        if (left.tajweed) setTajweed(true);
+        if (left.riwaya && left.riwaya !== riwaya()) setRiwaya(left.riwaya);
+      }
+    } catch {
+    }
+    if (storageGet(DONE, "") !== "1") {
+      let t = 0;
+      const ready2 = () => !document.querySelector(".backdrop, .quran-index, .zad-listen");
+      const start = () => {
+        clearTimeout(t);
+        t = setTimeout(() => {
+          if (!ready2()) {
+            start();
+            return;
+          }
+          document.removeEventListener("zad:page-changed", start);
+          openGuide();
+        }, 1200);
+      };
+      document.addEventListener("zad:page-changed", start);
+      start();
+    }
+  }
+
   // src/reader/page-scrubber.mjs
   function surahNameOfPage(p) {
     let best = null, bestId = Infinity;
@@ -7920,11 +8260,11 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const dark = document.documentElement.dataset.theme === "dark";
     const themeIcon = dark ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.5 1.5M17.6 17.6l1.5 1.5M2 12h2M20 12h2M4.9 19.1l1.5-1.5M17.6 6.4l1.5-1.5"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></svg>';
     const arrow = '<span class="quran-option-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></span>';
-    const b = sheet("خيارات", `<div class="quran-options-intro">إعدادات سريعة للقارئ</div><div class="quran-hub-menu">
+    const b = sheet("قائمة الأدوات", `<div class="quran-options-intro">إعدادات سريعة للقارئ</div><div class="quran-hub-menu">
     <button type="button" data-hub="jump"><span class="quran-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h10M5 12h7M5 18h10"/><path d="m16 10 3 2-3 2"/></svg></span><span class="quran-option-copy"><strong>انتقل إلى</strong><small>سورة وآية</small></span>${arrow}</button>
     <button type="button" data-hub="offline"><span class="quran-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19h14"/></svg></span><span class="quran-option-copy"><strong>التنزيل للقراءة دون اتصال</strong><small>اختر ما يعمل على جهازك دون إنترنت</small></span>${arrow}</button>
     <button type="button" data-hub="theme"><span class="quran-option-icon gold">${themeIcon}</span><span class="quran-option-copy"><strong>${dark ? "الوضع النهاري" : "الوضع الليلي"}</strong><small>تغيير مظهر القارئ</small></span>${arrow}</button>
-    <button type="button" data-hub="guide"><span class="quran-option-icon gold"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="m10 8 6 4-6 4Z"/></svg></span><span class="quran-option-copy"><strong>دليل مشغّل التلاوة</strong><small>شاهد الشرح بالفيديو · يتطلب الإنترنت</small></span>${arrow}</button>
+    <button type="button" data-hub="guide"><span class="quran-option-icon gold"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.2-.9 1.8-1.7 2.3-.5.3-.8.7-.8 1.3v.4M12 16.8v.2"/></svg></span><span class="quran-option-copy"><strong>دليل الاستخدام</strong><small>جولة قصيرة في إيماءات القارئ وأدواته</small></span>${arrow}</button>
   </div>`);
     b.querySelector(".sheet")?.classList.add("quran-options-sheet");
     b.querySelector('[data-hub="jump"]').onclick = () => {
@@ -7940,7 +8280,9 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       b.remove();
     };
     b.querySelector('[data-hub="guide"]').onclick = () => {
-      location.href = "/quran/player-guide/";
+      b.remove();
+      closeHub();
+      openGuide();
     };
   }
   var READER_APP_TABS = `<nav class="reader-app-tabs" aria-label="الأقسام" style="--app-tab-i:1"><span class="reader-app-dot" aria-hidden="true"></span>
@@ -7961,7 +8303,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     panel.setAttribute("aria-label", "القرآن العظيم");
     panel.dataset.homeMode = homeMode ? "1" : "0";
     const firstIcon = homeMode ? '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="m19.648 5.437-.659-1.043c-.364-.577-.546-.866-.785-.892-.238-.027-.505.247-1.038.795-1.722 1.77-3.444 1.508-5.166 4.691-1.722-3.183-3.444-2.921-5.166-4.691-.533-.548-.8-.822-1.038-.795-.239.026-.421.315-.785.892l-.658 1.043c-.255.402-.382.604-.347.816.034.212.217.357.584.647l6.182 4.898c.591.468.887.702 1.228.702s.637-.234 1.228-.702L19.41 6.9c.367-.29.55-.435.584-.647.035-.212-.092-.414-.346-.816M22 8.5l-16 12v-4.696M2 8.5l16 12v-4.696"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l7 7-7 7"/></svg>';
-    panel.innerHTML = `<div class="quran-index-head"><div class="quran-index-title">القرآن العظيم</div><div class="quran-index-head-actions"><button class="quran-index-head-action" type="button" data-hub-action="resume" aria-label="${homeMode ? "متابعة القراءة" : "العودة إلى المصحف"}">${firstIcon}</button><button class="quran-index-head-action" type="button" data-hub-action="search" aria-label="البحث"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></button><button class="quran-index-head-action" type="button" data-hub-action="more" aria-label="المزيد"><svg viewBox="0 0 24 24" aria-hidden="true" class="quran-more-icon"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button></div></div>
+    panel.innerHTML = `<div class="quran-index-head"><div class="quran-index-title">القرآن العظيم</div><div class="quran-index-head-actions"><button class="quran-index-head-action" type="button" data-hub-action="resume" aria-label="${homeMode ? "متابعة القراءة" : "العودة إلى المصحف"}">${firstIcon}</button><button class="quran-index-head-action" type="button" data-hub-action="search" aria-label="البحث"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></button><button class="quran-index-head-action" type="button" data-hub-action="more" aria-label="قائمة الأدوات"><svg viewBox="0 0 24 24" aria-hidden="true" class="quran-more-icon"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button></div></div>
     <div class="quran-index-tabs" role="tablist"><button class="quran-index-tab active" type="button" data-tab="s">السور</button><button class="quran-index-tab" type="button" data-tab="j">الأجزاء</button><button class="quran-index-tab" type="button" data-tab="m">الانتقال إلى</button></div>
     <div class="quran-index-viewport" id="quranIndexViewport"><div class="quran-index-track" id="quranIndexTrack"><div class="quran-index-pane" data-pane="m"><div class="quran-index-scroll quran-index-bookmarks" id="quranBookmarkList"></div></div><div class="quran-index-pane" data-pane="j">${JUZ_COLUMN_HEAD}<div class="quran-index-scroll quran-index-juz-list" id="quranJuzList"></div></div><div class="quran-index-pane" data-pane="s">${SURAH_COLUMN_HEAD}<div class="quran-index-scroll" id="quranSurahList"></div></div></div></div>${READER_APP_TABS}`;
     document.body.appendChild(panel);
@@ -8235,68 +8577,6 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function initLibrary() {
     if (!Array.isArray(quranSearchIndex)) quranSearchIndex = null;
     document.getElementById("quranHomeBtn").onclick = () => openQuranIndex("s", { home: false });
-  }
-
-  // src/reader/qcf-palettes.mjs
-  var QCF_PALETTE_ORDER = ["lt", "la", "lj", "dt", "da", "dj"];
-  var qcfPaletteStyles = /* @__PURE__ */ new Map();
-  function removeQcfPalettes(fam) {
-    qcfPaletteStyles.get(fam)?.remove();
-    qcfPaletteStyles.delete(fam);
-  }
-  function addQcfPalettes(fam) {
-    removeQcfPalettes(fam);
-    const n = fam.slice(7), page = `.page[data-qfont="${fam}"]`, css = [];
-    QCF_PALETTE_ORDER.forEach((key, index) => css.push(`@font-palette-values --q${n}${key}{font-family:"${fam}";base-palette:${index}}`));
-    css.push(
-      `${page} .word{font-palette:--q${n}lt}`,
-      `${page} .word.allah{font-palette:--q${n}la}`,
-      `html[data-theme="dark"] ${page} .word{font-palette:--q${n}dt}`,
-      `html[data-theme="dark"] ${page} .word.allah{font-palette:--q${n}da}`,
-      /* التجويد يغلب لون لفظ الجلالة، كما في مصحف التجويد. */
-      `html[data-tajweed="on"] ${page} .word,html[data-tajweed="on"] ${page} .word.allah{font-palette:--q${n}lj}`,
-      `html[data-theme="dark"][data-tajweed="on"] ${page} .word,html[data-theme="dark"][data-tajweed="on"] ${page} .word.allah{font-palette:--q${n}dj}`
-    );
-    const style = document.createElement("style");
-    style.dataset.qfont = fam;
-    style.textContent = css.join("\n");
-    document.head.appendChild(style);
-    qcfPaletteStyles.set(fam, style);
-  }
-  var TAJWEED_KEY = "zad:mushaf-tajweed";
-  var TAJWEED_LEGEND = [
-    ["المدود", [["tj8", "مدّ ٦ حركات لزوماً"], ["tj7", "مدّ واجب ٤ أو ٥ حركات"], ["tj6", "مدّ ٢ أو ٤ أو ٦ جوازاً"], ["tj5", "مدّ حركتان"]]],
-    ["أحكام الحروف", [["tj1", "إخفاء، ومواقع الغنّة (حركتان)"], ["tj3", "إدغام، وما لا يُلفظ"], ["tj2", "تفخيم"], ["tj4", "قلقلة"]]]
-  ];
-  function setTajweed(on, announce = false) {
-    document.documentElement.dataset.tajweed = on ? "on" : "off";
-    storageSet(TAJWEED_KEY, on ? "1" : "0");
-    const btn = document.getElementById("tajweedBtn");
-    if (btn) {
-      btn.setAttribute("aria-pressed", String(on));
-      btn.classList.toggle("active", on);
-    }
-    if (announce) showToast(on ? "تم تفعيل وضع التجويد" : "تم إيقاف وضع التجويد");
-    if (announce && on) zuFeature("tajweed");
-  }
-  function initQcfPalettes() {
-    {
-      const btn = document.getElementById("tajweedBtn");
-      const strip = document.getElementById("tajweedStrip");
-      if (strip) strip.innerHTML = TAJWEED_LEGEND.map(([title, items]) => `<div class="tj-col"><b>${title}</b>${items.map(([c, name]) => `<span><i class="tj-swatch ${c}"></i>${name}</span>`).join("")}</div>`).join("");
-      if (btn) {
-        btn.hidden = false;
-        btn.onclick = () => {
-          const r = document.documentElement.dataset.riwaya;
-          if (r && r !== "hafs") {
-            showToast("ألوان التجويد لرواية حفص فقط");
-            return;
-          }
-          setTajweed(document.documentElement.dataset.tajweed !== "on", true);
-        };
-      }
-      setTajweed(storageGet(TAJWEED_KEY, "0") === "1");
-    }
   }
 
   // src/reader/reader-config.mjs
@@ -8939,7 +9219,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   var run2 = { on: false, paused: false, panel: false, minutes: 20, pos: 0, last: 0, raf: 0, lock: null, switched: false, ahead: 0 };
   var isHafs2 = () => (document.documentElement.dataset.riwaya || "hafs") === "hafs";
   var bar = () => document.getElementById("autoReadBar");
-  function render3() {
+  function render4() {
     const b = bar();
     if (!b) return;
     b.hidden = !run2.on;
@@ -9007,7 +9287,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     run2.last = 0;
     if (!p) run2.raf = requestAnimationFrame(step2);
     keepAwake(!p);
-    render3();
+    render4();
   }
   function startAutoRead() {
     if (!isHafs2()) {
@@ -9026,7 +9306,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     run2.paused = true;
     run2.ahead = 0;
     hideTools();
-    render3();
+    render4();
     setPaused(false);
     return true;
   }
@@ -9036,7 +9316,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     cancelAnimationFrame(run2.raf);
     setShift(0);
     keepAwake(false);
-    render3();
+    render4();
     if (run2.switched && isScrollView()) setScrollView(false, { remember: false });
     run2.switched = false;
   }
@@ -9044,7 +9324,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const i = MINUTES.indexOf(run2.minutes) + d;
     run2.minutes = MINUTES[Math.max(0, Math.min(MINUTES.length - 1, i))];
     storageSet(MINUTES_KEY, String(run2.minutes));
-    render3();
+    render4();
   }
   function initAutoRead() {
     bar()?.addEventListener("click", (e) => {
@@ -9053,7 +9333,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       else if (a === "less") changeMinutes(-1);
       else if (a === "settings") {
         run2.panel = !run2.panel;
-        render3();
+        render4();
       } else if (a === "toggle") setPaused(!run2.paused);
       else if (a === "close") stopAutoRead();
     });
@@ -9070,7 +9350,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     document.addEventListener("visibilitychange", () => {
       if (run2.on && !run2.paused) keepAwake(true);
     });
-    render3();
+    render4();
   }
 
   // src/reader/memorize.mjs
@@ -9217,284 +9497,6 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
   function initMemorize() {
     document.getElementById("memorizeBtn")?.addEventListener("click", openMemorize);
-  }
-
-  // src/reader/guide.mjs
-  var DONE = "zad:guide-v3";
-  var RESTORE = "zad:guide-restore";
-  var PAGE = 3;
-  var P = () => document.querySelector(`.page[data-page="${PAGE}"]`);
-  var closeAll = () => {
-    closeGharibPop();
-    closeMenu();
-    document.querySelector(".ps-sheet")?._close?.();
-    clearVerseSelection();
-  };
-  var STEPS = [
-    {
-      title: "اضغط على أي كلمة غير ملوّنة بالذهبي",
-      text: "سيتم تحديد الآية كاملةً، وتظهر لك أدوات القراءة: التفسير، والاستماع، والعلامة.",
-      target: () => ayahParts("2:9"),
-      done: () => !!P()?.querySelector('[data-ayah="2:9"].selected')
-    },
-    {
-      title: "اضغط مطوّلًا على أي كلمة",
-      text: "اضغط مطوّلًا على أي كلمة، فتظهر لك قائمة الآية والكلمة: الاستماع والتفسير والمشاركة للآية، والمعنى والتظليل والتعليق للكلمة.",
-      target: () => wordByText("2:10", "قلوبهم"),
-      done: () => !!document.querySelector(".ayah-menu.show"),
-      after: () => closeMenu()
-    },
-    {
-      title: "معاني الكلمات",
-      text: "الكلمات الملوّنة بالذهبي هي الكلمات ذات المعاني المشروحة وفق كتاب «السراج في بيان غريب القرآن»، وضغطة واحدة تعرض لك المعنى.",
-      target: () => P()?.querySelector(".word.gharib"),
-      done: () => !!document.querySelector(".gh-pop"),
-      after: () => closeGharibPop(),
-      skip: () => !P()?.querySelector(".word.gharib")
-    },
-    {
-      title: "علامة التوقف",
-      text: "اضغط على رقم الآية لتضع عندها علامة التوقف، ويمكنك العودة إليها من تبويب «الانتقال إلى» الموجود في الفهرس.",
-      target: () => P()?.querySelector('.word.end[data-ayah="2:8"]'),
-      done: () => !!P()?.querySelector(".stop-mark")
-    },
-    {
-      title: "التسميع",
-      text: "اضغط على رمز العين بجانب رقم الصفحة لحجب الآيات والمساعدة على التسميع. الضغط على مكان الآية يُظهرها، والضغط عليها مرة أخرى يحجبها مجددًا.",
-      target: () => P()?.querySelector(".rc-eye"),
-      done: () => reciteOn(),
-      after: () => endRecite()
-    },
-    {
-      title: "الروايات",
-      text: "اضغط هنا لتختار الرواية: حفص أو ورش أو قالون أو غيرها. والاختلاف في كل الروايات هو اختلاف عن رواية حفص، مميّز بلون معيّن، والضغط عليه يفتح بطاقة الاختلاف.",
-      target: () => P()?.querySelector(".riwaya-btn"),
-      done: () => !!document.querySelector(".riwaya-sheet"),
-      view: true,
-      after: () => document.querySelector(".riwaya-sheet")?._close?.()
-    },
-    {
-      title: "الانتقال إلى صفحة",
-      text: "اضغط على رقم الصفحة لتنتقل إلى أي صفحة أو جزء بسرعة وسهولة.",
-      target: () => P()?.querySelector(".page-no"),
-      done: () => !!document.querySelector(".ps-sheet"),
-      view: true,
-      after: () => document.querySelector(".ps-sheet")?._close?.()
-    },
-    {
-      title: "قائمة الأدوات",
-      text: "اضغط على زر القائمة لترى بقية الأدوات: جلسة التحفيظ، والعرض الشاقولي، والقراءة التلقائية، والتجويد، والمعاني، والوضع الليلي، ودليل الاستخدام.",
-      target: () => document.getElementById("readerMenuBtn"),
-      tools: true,
-      done: () => !!document.querySelector(".reader-menu:not([hidden])"),
-      view: true,
-      after: () => document.getElementById("readerMenu")?._close?.()
-    }
-  ];
-  function wordByText(key, plain) {
-    const strip = (t) => (t || "").replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "").replace(/[أإآٱ]/g, "ا");
-    const ws = [...P()?.querySelectorAll(`.word[data-ayah="${key}"]:not(.end)`) || []];
-    return ws.find((w) => strip(w.dataset.text || w.getAttribute("aria-label") || w.textContent).includes(plain)) || ws.find((w) => !w.classList.contains("gharib"));
-  }
-  function ayahParts(key) {
-    return [...P()?.querySelectorAll(`[data-ayah="${key}"]`) || []];
-  }
-  function rectOf(t) {
-    const els = (Array.isArray(t) ? t : [t]).filter(Boolean);
-    let r = null;
-    for (const e of els) {
-      const b = e.getBoundingClientRect();
-      if (!b.width) continue;
-      r = r ? { left: Math.min(r.left, b.left), top: Math.min(r.top, b.top), right: Math.max(r.right, b.right), bottom: Math.max(r.bottom, b.bottom) } : { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
-    }
-    return r;
-  }
-  var g = null;
-  function layout() {
-    if (!g) return;
-    if (reading.currentPage !== PAGE && !document.querySelector(".ps-sheet") && !g.returning) {
-      g.saved.page = reading.currentPage;
-      g.returning = true;
-      go(PAGE).finally(() => {
-        if (g) {
-          g.returning = false;
-          requestAnimationFrame(layout);
-        }
-      });
-      return;
-    }
-    const s = STEPS[g.i], t = s.target(), r = rectOf(t);
-    const pad4 = 8, el3 = g.el;
-    if (!r) return;
-    const hole = { l: Math.max(4, r.left - pad4), t: Math.max(4, r.top - pad4), r: Math.min(innerWidth - 4, r.right + pad4), b: Math.min(innerHeight - 4, r.bottom + pad4) };
-    const [top, right, bottom, left] = el3.querySelectorAll(".gd-block");
-    Object.assign(top.style, { left: "0", top: "0", width: "100%", height: hole.t + "px" });
-    Object.assign(bottom.style, { left: "0", top: hole.b + "px", width: "100%", height: Math.max(0, innerHeight - hole.b) + "px" });
-    Object.assign(left.style, { left: "0", top: hole.t + "px", width: hole.l + "px", height: hole.b - hole.t + "px" });
-    Object.assign(right.style, { left: hole.r + "px", top: hole.t + "px", width: Math.max(0, innerWidth - hole.r) + "px", height: hole.b - hole.t + "px" });
-    Object.assign(el3.querySelector(".gd-hole").style, { left: hole.l + "px", top: hole.t + "px", width: hole.r - hole.l + "px", height: hole.b - hole.t + "px" });
-    const pulse = el3.querySelector(".gd-pulse");
-    pulse.hidden = !s.done;
-    Object.assign(pulse.style, { left: (Array.isArray(t) ? r.right - 22 : (r.left + r.right) / 2) + "px", top: (r.top + r.bottom) / 2 + "px" });
-    const card = el3.querySelector(".gd-card"), below = innerHeight - hole.b > hole.t;
-    card.classList.toggle("below", below);
-    card.style.top = below ? hole.b + 14 + "px" : "";
-    card.style.bottom = below ? "" : innerHeight - hole.t + 14 + "px";
-  }
-  function render4() {
-    const s = STEPS[g.i], last = g.i === STEPS.length - 1, el3 = g.el;
-    el3.querySelector(".gd-count").textContent = `${ar(g.i + 1)} من ${ar(STEPS.length)}`;
-    el3.querySelector(".gd-dots").innerHTML = STEPS.map((_, i) => `<i class="${i === g.i ? "on" : i < g.i ? "done" : ""}"></i>`).join("");
-    el3.querySelector("h3").textContent = s.title;
-    el3.querySelector("p").textContent = s.text;
-    el3.querySelector(".gd-try").hidden = !s.done;
-    el3.querySelector(".gd-next").textContent = last ? "ابدأ القراءة" : "التالي";
-    const skip = el3.querySelector(".gd-skip");
-    skip.textContent = last ? "حسنًا" : "تخطي";
-    el3.querySelector(".gd-card").classList.remove("in");
-    if (s.tools) {
-      document.body.classList.remove("hidden-tools");
-      showToolsFor(6e5);
-    } else hideTools();
-    requestAnimationFrame(() => {
-      layout();
-      requestAnimationFrame(() => el3.querySelector(".gd-card").classList.add("in"));
-    });
-  }
-  function goto(i) {
-    STEPS[g.i]?.after?.();
-    let n = i;
-    while (n < STEPS.length && STEPS[n].skip?.()) n++;
-    if (n >= STEPS.length) {
-      finish();
-      return;
-    }
-    g.i = n;
-    g.doneAt = 0;
-    render4();
-  }
-  function check() {
-    if (!g || g.doneAt) return;
-    const s = STEPS[g.i];
-    if (s.done?.()) {
-      g.doneAt = Date.now();
-      g.el.querySelector(".gd-card").classList.add("ok");
-      setTimeout(() => {
-        if (g) {
-          g.el.querySelector(".gd-card").classList.remove("ok");
-          goto(g.i + 1);
-        }
-      }, s.view ? 3200 : 1300);
-    }
-  }
-  async function finish() {
-    if (!g) return;
-    const { saved, el: el3, obs } = g;
-    STEPS[g.i]?.after?.();
-    obs.disconnect();
-    removeEventListener("resize", layout);
-    clearInterval(g.timer);
-    el3.classList.remove("in");
-    setTimeout(() => el3.remove(), 260);
-    document.documentElement.classList.remove("guide-on");
-    g = null;
-    storageSet(DONE, "1");
-    closeAll();
-    hideTools();
-    if (reciteOn() && !saved.recite) endRecite();
-    setStopMark(saved.stop);
-    if (saved.tajweed) setTajweed(true);
-    if (saved.scroll) setScrollView(true, { remember: false });
-    if (saved.riwaya !== riwaya()) await setRiwaya(saved.riwaya);
-    try {
-      localStorage.removeItem(RESTORE);
-    } catch {
-    }
-    if (saved.page !== PAGE) await go(saved.page);
-  }
-  async function openGuide() {
-    if (g) return;
-    const saved = {
-      page: reading.currentPage,
-      riwaya: riwaya(),
-      stop: stopMark(),
-      recite: reciteOn(),
-      tajweed: document.documentElement.dataset.tajweed === "on",
-      scroll: isScrollView()
-    };
-    try {
-      localStorage.setItem(RESTORE, JSON.stringify(saved));
-    } catch {
-    }
-    if (saved.recite) endRecite();
-    if (saved.tajweed) setTajweed(false);
-    if (saved.scroll) setScrollView(false, { remember: false });
-    if (saved.riwaya !== "hafs") await setRiwaya("hafs");
-    await go(PAGE);
-    await new Promise((r) => {
-      const t = setInterval(() => {
-        if (P()?.dataset.loaded === "1" && P().querySelector(".word.end")) {
-          clearInterval(t);
-          r();
-        }
-      }, 60);
-      setTimeout(() => {
-        clearInterval(t);
-        r();
-      }, 6e3);
-    });
-    await new Promise((r) => setTimeout(r, 250));
-    const el3 = document.createElement("div");
-    el3.className = "guide";
-    el3.setAttribute("role", "dialog");
-    el3.setAttribute("aria-label", "دليل الاستخدام");
-    el3.innerHTML = `<div class="gd-block"></div><div class="gd-block"></div><div class="gd-block"></div><div class="gd-block"></div>
-    <div class="gd-hole"></div><i class="gd-pulse"></i>
-    <div class="gd-top"><span class="gd-brand">دليل الاستخدام</span><button type="button" class="gd-skip">تخطي</button></div>
-    <div class="gd-card"><div class="gd-head"><span class="gd-count"></span><span class="gd-dots"></span></div>
-      <h3></h3><p></p>
-      <div class="gd-foot"><span class="gd-try">جرّبها الآن</span><button type="button" class="gd-next">التالي</button></div></div>`;
-    document.body.appendChild(el3);
-    document.documentElement.classList.add("guide-on");
-    el3.querySelector(".gd-skip").onclick = finish;
-    el3.querySelector(".gd-next").onclick = () => goto(g.i + 1);
-    const obs = new MutationObserver(check);
-    obs.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-recite"] });
-    g = { i: 0, el: el3, obs, saved, doneAt: 0, timer: setInterval(layout, 400) };
-    addEventListener("resize", layout);
-    requestAnimationFrame(() => el3.classList.add("in"));
-    render4();
-  }
-  function initGuide() {
-    document.getElementById("guideBtn")?.addEventListener("click", openGuide);
-    try {
-      const left = JSON.parse(localStorage.getItem(RESTORE) || "null");
-      if (left) {
-        localStorage.removeItem(RESTORE);
-        setStopMark(left.stop);
-        if (left.tajweed) setTajweed(true);
-        if (left.riwaya && left.riwaya !== riwaya()) setRiwaya(left.riwaya);
-      }
-    } catch {
-    }
-    if (storageGet(DONE, "") !== "1") {
-      let t = 0;
-      const ready2 = () => !document.querySelector(".backdrop, .quran-index, .zad-listen");
-      const start = () => {
-        clearTimeout(t);
-        t = setTimeout(() => {
-          if (!ready2()) {
-            start();
-            return;
-          }
-          document.removeEventListener("zad:page-changed", start);
-          openGuide();
-        }, 1200);
-      };
-      document.addEventListener("zad:page-changed", start);
-      start();
-    }
   }
 
   // src/reader/offline.mjs
