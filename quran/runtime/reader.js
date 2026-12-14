@@ -5651,10 +5651,11 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   var recheck = 0;
   var isScrollView = () => document.documentElement.dataset.view === "scroll";
   var SHAPE = 1.42;
-  var CHROME_PX = 89;
+  var CHROME_PX = 113;
   function sizePages() {
     const w = Math.min(innerWidth * 0.992, 780);
-    track.style.setProperty("--vpage-core", Math.round(w * SHAPE + CHROME_PX) + "px");
+    const h = Math.max(Math.round(track.clientHeight || innerHeight), Math.round(w * SHAPE + CHROME_PX));
+    track.style.setProperty("--vpage-h", h + "px");
   }
   var pageHeight = () => track.querySelector(".page")?.offsetHeight || innerHeight;
   var pageAt = (y) => Math.max(1, Math.min(TOTAL_PAGES, Math.floor(y / pageHeight()) + 1));

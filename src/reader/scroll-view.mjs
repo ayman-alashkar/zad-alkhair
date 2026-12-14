@@ -4,7 +4,7 @@
    الهندسة: لا يُعاد بناء القارئ. الصفحات نفسها (.page في #track) ورسمها وملاءمتها وطبقاتها كما هي، ويتغير
    ثلاثة أشياء فقط:
    - التخطيط (styles.css، html[data-view="scroll"]): #track عمود يُمرَّر، وارتفاع كل صفحة ثابت يُحسب من
-     عرض عمود المصحف (sizePages)، فتتسع الكلمات للعرض كله، وتتساوى الصفحات
+     ارتفاع الشاشة (sizePages)، فتبدو كل صفحة كما في التقليب، وتتساوى الصفحات
      فيُعرف موضع أي صفحة بالحساب، ولا يقفز التمرير حين تُفرَّغ صفحة بعيدة.
    - الموضع: showPage(p) يمرّر إليها بدل تحريك المسار أفقيًا (updatePage في reading-tools.mjs).
    - الصفحة الحالية: يعرفها التمرير نفسه (الصفحة التي تحت ثلث الشاشة الأعلى)، فيُبلَّغ القارئ عبر
@@ -25,13 +25,15 @@ let raf = 0, settling = 0, recheck = 0;
 
 export const isScrollView = () => document.documentElement.dataset.view === "scroll";
 
-/* ارتفاع الصفحة بالبكسل الصحيح: عرض عمود المصحف (min(99.2vw,780px) في .mushaf) × ١٫٤٢ يتسع لخمسة عشر سطرًا
-   بالعرض كله، ثم ٨٩ للرأس والتذييل. يُحسب هنا عددًا صحيحًا (--vpage-core) لأن كسر البكسل يتراكم على
-   ستمئة صفحة فيبتعد موضع الصفحة عن حسابه. حافتا الشاشة الآمنتان تضيفهما CSS. */
-const SHAPE = 1.42, CHROME_PX = 89;
+/* ارتفاع الصفحة: ارتفاع الشاشة نفسه، فتبدو الصفحة كما في التقليب تمامًا (الملاءمة والمسافات واحدة). وإن
+   كانت الشاشة أقصر من أن تتسع لصفحة بعرضها كله (الهاتف أفقيًا) طالت الصفحة إلى ما يتسع لخمسة عشر سطرًا
+   بعرض عمود المصحف (min(99.2vw,780px) × ١٫٤٢ + الرأس والتذييل والهوامش)، فتُقرأ بالتمرير بخط كبير.
+   الارتفاع عدد صحيح (--vpage-h) لأن كسر البكسل يتراكم على ستمئة صفحة فيبتعد موضع الصفحة عن حسابه. */
+const SHAPE = 1.42, CHROME_PX = 113;
 function sizePages() {
   const w = Math.min(innerWidth * .992, 780);
-  track.style.setProperty("--vpage-core", Math.round(w * SHAPE + CHROME_PX) + "px");
+  const h = Math.max(Math.round(track.clientHeight || innerHeight), Math.round(w * SHAPE + CHROME_PX));
+  track.style.setProperty("--vpage-h", h + "px");
 }
 const pageHeight = () => track.querySelector(".page")?.offsetHeight || innerHeight;
 const pageAt = y => Math.max(1, Math.min(TOTAL_PAGES, Math.floor(y / pageHeight()) + 1));

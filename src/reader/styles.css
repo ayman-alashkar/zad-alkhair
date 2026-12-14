@@ -3055,14 +3055,11 @@ html[data-recite="on"] .page .line,html[data-recite="on"] .page .dk-line{backgro
 .rc-eye[aria-pressed="false"] .rc-slash{display:none}
 .rc-eye[aria-pressed="true"]{color:var(--reader-gold);opacity:1}
 
-/* العرض الشاقولي (scroll-view.mjs): المسار عمود يُمرَّر والصفحات بارتفاع واحد صحيح (--vpage-core) يحسبه
-   sizePages من عرض عمود المصحف، فيُعرف موضع كل صفحة بالحساب، ولا يتغير ارتفاعها حين تُرسم أو تُفرَّغ.
+/* العرض الشاقولي (scroll-view.mjs): المسار عمود يُمرَّر والصفحات بارتفاع واحد صحيح (--vpage-h) يحسبه
+   sizePages: ارتفاع الشاشة، فالصفحة كما في التقليب؛ وأطول منه إن ضاقت الشاشة (الهاتف أفقيًا).
    بين الصفحتين خط باهت. */
 html[data-view="scroll"] .track{width:100%!important;height:100%;flex-direction:column;direction:ltr;
   overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;transform:none!important;transition:none!important;
   touch-action:pan-y;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 html[data-view="scroll"] .track::-webkit-scrollbar{display:none}
-html[data-view="scroll"] .page{flex:0 0 auto;width:100%;
-  height:calc(var(--vpage-core,640px) + env(safe-area-inset-top) + env(safe-area-inset-bottom));
-  padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:calc(6px + env(safe-area-inset-bottom));
-  box-shadow:inset 0 -1px 0 var(--reader-line)}
+html[data-view="scroll"] .page{flex:0 0 auto;width:100%;height:var(--vpage-h,100%);box-shadow:inset 0 -1px 0 var(--reader-line)}

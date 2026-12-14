@@ -1897,6 +1897,7 @@ test("the vertical view scrolls through pages, follows the reading position, and
   try {
     await page.goto(BASE + "/quran-read/?page=9");
     await page.locator('.page[data-page="9"] .word.end').first().waitFor();
+    const pagedSize = await page.locator('.page[data-page="9"] .line-inner').first().evaluate(el => el.style.fontSize);
     await page.evaluate(() => document.getElementById("readerMenuBtn").click());
     await page.locator('#readerMenu [data-rm-for="viewBtn"]').click();
     assert.equal(await page.locator("#viewBtn").getAttribute("aria-pressed"), "true");
@@ -1911,7 +1912,8 @@ test("the vertical view scrolls through pages, follows the reading position, and
     let g = await geo();
     assert.ok(g.same, "pages share one height");
     assert.ok(Math.abs(g.page9) <= 1, `page 9 opens at the top (${g.page9})`);
-    assert.ok(g.h < g.client * 1.2, "a portrait phone sees more than one page per two screens");
+    assert.equal(g.h, g.client, "each page is the screen's height, as in the paged view");
+    await page.waitForFunction(px => document.querySelector('.page[data-page="9"] .line-inner').style.fontSize === px, pagedSize);
     await page.evaluate(() => document.getElementById("track").scrollBy(0, document.querySelector(".page").offsetHeight));
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("zad:qcf4:last-position")).page === 10);
     await page.locator('.page[data-page="10"] .word.end').first().waitFor();
