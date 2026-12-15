@@ -2660,3 +2660,32 @@ test("a downloaded surah can be deleted from the downloaded list", async () => {
     await context.close();
   }
 });
+
+/* في الشاشات الكبيرة ترتفع حروف السطر الأدنى فوق صندوق كلمتها وتغطي أسفل كلمات السطر الذي
+   فوقه؛ الضغطة هناك كانت تحدد الآية التالية. الضغطة تُنسب إلى الكلمة التي يحويها صندوقها. */
+test("on a laptop-sized window a click low on a word selects that word's own ayah", async () => {
+  const { page, errors, context } = await appPage({ profile: { viewport: { width: 742, height: 1040 } } });
+  try {
+    await page.goto(BASE + "/quran-read/?page=107");
+    await page.locator('.page[data-page="107"] .word').first().waitFor();
+    await page.waitForTimeout(600);
+    /* كلمة ليست ملوّنة ولا رقم آية، وتحتها سطر من آية أخرى. */
+    const probe = await page.evaluate(() => {
+      const words = [...document.querySelectorAll('.page[data-page="107"] .word:not(.gharib):not(.end)')];
+      for (const w of words) {
+        const r = w.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height * 0.85;
+        const under = document.elementFromPoint(x, y)?.closest(".word");
+        if (under && under !== w && under.dataset.ayah !== w.dataset.ayah) return { x, y, ayah: w.dataset.ayah, covered: true };
+      }
+      const w = words[0], r = w.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height * 0.85, ayah: w.dataset.ayah, covered: false };
+    });
+    await page.mouse.click(probe.x, probe.y);
+    await page.waitForFunction(() => document.querySelector('.page[data-page="107"] [data-ayah].selected'));
+    const selected = await page.evaluate(() => [...new Set([...document.querySelectorAll('.page[data-page="107"] [data-ayah].selected')].map(x => x.dataset.ayah))]);
+    assert.deepEqual(selected, [probe.ayah]);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
