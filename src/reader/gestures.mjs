@@ -4,8 +4,9 @@
      doubleTap  ضغطتان سريعتان على الآية نفسها (لا تُعلن إلا إن سُجّل لها مستجيب؛
                 وإلا فالثانية ضغطة قصيرة كما كانت)
      longPress  ضغطة مطوّلة
-   تصل كل دالة بـ {ayah, gi, anchor, word, point, event}. ayah «سورة:آية»، وgi رقم
-   الكلمة الثابت أو null، وanchor عنصر الآية للتظليل وتموضع الأدوات (ayah-marks.mjs). */
+   تصل كل دالة بـ {ayah, gi, anchor, word, target, point, event}. ayah «سورة:آية»، وgi رقم
+   الكلمة الثابت أو null، وanchor عنصر الآية للتظليل وتموضع الأدوات (ayah-marks.mjs)،
+   وtarget العنصر الذي تحت الإصبع فعلًا (pointTarget). */
 import { ayahAt } from "./ayah-marks.mjs";
 
 const LONG_PRESS_MS=520;
@@ -19,10 +20,26 @@ export function onGesture(type,fn){
 }
 function emit(type,detail){ for(const fn of listeners[type])fn(detail); }
 
+/* العنصر الذي تحت نقطة الضغط. حروف خط المصحف في الشاشات الكبيرة ترتفع قليلًا فوق صندوق
+   كلمتها، فتغطي أسفل كلمات السطر الذي فوقها، والمتصفح يعطي الضغطة لكلمة السطر الأدنى (كانت
+   الضغطة على آية تحدد الآية التي تحتها). فإن لم يحوِ صندوقُ الكلمة المعلنة النقطةَ، تؤخذ الكلمة
+   التي يحويها صندوقها من بين العناصر تحت النقطة. */
+const wordOf=n=>n?.closest?.("[data-gi]")||n?.closest?.("[data-ayah]")||null;
+function pointTarget(e){
+  const t=e.target,word=wordOf(t);
+  if(!word?.getBoundingClientRect||typeof document==="undefined"||!document.elementsFromPoint)return t;
+  const holds=el=>{const r=el.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom};
+  if(holds(word))return t;
+  for(const el of document.elementsFromPoint(e.clientX,e.clientY)){
+    const w=wordOf(el);
+    if(w&&w!==word&&holds(w))return el;
+  }
+  return t;
+}
 /* يربط الضغطات بعنصر يحوي الصفحات (المسار)، مرة واحدة. */
 export function bindGestures(root){
   let start=null,moved=false,longTriggered=false,longTimer=null,lastTap=null;
-  const hit=(e,point)=>{const at=ayahAt(e.target);return at&&{...at,point,event:e}};
+  const hit=(e,point)=>{const target=pointTarget(e),at=ayahAt(target);return at&&{...at,target,point,event:e}};
   root.addEventListener("pointerdown",e=>{
     const at=hit(e,{x:e.clientX,y:e.clientY});
     clearTimeout(longTimer);moved=false;longTriggered=false;start=at&&at.point;

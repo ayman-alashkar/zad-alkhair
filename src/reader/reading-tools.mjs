@@ -903,7 +903,7 @@ export function initReadingTools(){
      ضغطة مطوّلة: القائمة العائمة، وفيها سطر للآية (استماع، تفسير، مشاركة) وسطر للكلمة التي تحت
      الإصبع (القراءات، المعنى، تظليل، تعليق، والمتشابهات إن وُجدت). كل زر يفتح نافذة لموضوعه،
      وفي كل نافذة «المزيد» لبقية الأقسام (src/reader/card). */
-  onGesture("tap",({ayah,anchor,gi,point,event,word})=>{
+  onGesture("tap",({ayah,anchor,gi,point,target,word})=>{
     clearWordPick();
     /* لمسة أغلقت فقاعة المعنى: لا تفعل غير الإغلاق، إلا على كلمة غريبة أخرى فتفتح معناها. */
     const dismissed=ghDismiss&&performance.now()-ghDismiss.t<1200?ghDismiss:null;ghDismiss=null;
@@ -915,7 +915,7 @@ export function initReadingTools(){
     /* التسميع: اللمسة تكشف الآية أو تخفيها، ولا شيء غير ذلك (recite.mjs). */
     if(reciteCovers(ayah)){toggleRecitedAyah(ayah);return}
     /* لمسة على رقم الآية في حفص: علامة التوقف عندها، أو إزالتها إن كانت هنا. في الروايات تحدد الآية كبقية اللمسات. */
-    if(event?.target?.closest?.(".word.end")){toggleStopMark(ayah,pageOfElement(anchor));return}
+    if(target?.closest?.(".word.end")){toggleStopMark(ayah,pageOfElement(anchor));return}
     if(gi!=null&&markOf(gi)?.n){openNote(gi,anchor);return}
     /* كلمة غريبة ملوّنة: معناها في فقاعة، بدل تحديد الآية. */
     const gh=gharibAt(pageOfElement(anchor),gi);
@@ -926,12 +926,12 @@ export function initReadingTools(){
     /* غير ذلك: اللمسة تحدد الآية وتُظهر الأدوات، ولمسة ثانية تلغي التحديد. */
     const on=selectVerse(ayah,anchor,false,point);if(on)showToolsFor(2800);
   });
-  onGesture("longPress",({ayah,anchor,gi,point,event})=>{
+  onGesture("longPress",({ayah,anchor,gi,point,target})=>{
     /* في التسميع لا أثر للضغطة المطوّلة: القارئ يسمّع فقط، واللمسة تكشف الآية (recite.mjs). */
     if(reciteCovers(ayah))return;
     clearTimeout(reading.toolsTimer);clearWordPick();
     /* على علامة الآية: نافذة رقمها في عدّ الرواية وسبب اختلافه عن حفص. */
-    const end=event?.target?.closest?.(".dk-end,.word.end");
+    const end=target?.closest?.(".dk-end,.word.end");
     if(end){selectVerse(ayah,anchor,true,point);if(openMarkerCard(end,ayah))return}
     /* على كلمة: تتحدد الآية كلها كما في الضغطة القصيرة، والكلمة نفسها بذهبي زاد الخير. */
     else if(gi!=null)pickWord(ayah,anchor,gi,point);

@@ -8694,11 +8694,26 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   function emit(type, detail) {
     for (const fn of listeners3[type]) fn(detail);
   }
+  var wordOf = (n) => n?.closest?.("[data-gi]") || n?.closest?.("[data-ayah]") || null;
+  function pointTarget(e) {
+    const t = e.target, word = wordOf(t);
+    if (!word?.getBoundingClientRect || typeof document === "undefined" || !document.elementsFromPoint) return t;
+    const holds = (el3) => {
+      const r = el3.getBoundingClientRect();
+      return e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom;
+    };
+    if (holds(word)) return t;
+    for (const el3 of document.elementsFromPoint(e.clientX, e.clientY)) {
+      const w = wordOf(el3);
+      if (w && w !== word && holds(w)) return el3;
+    }
+    return t;
+  }
   function bindGestures(root) {
     let start = null, moved = false, longTriggered = false, longTimer = null, lastTap = null;
     const hit = (e, point) => {
-      const at = ayahAt(e.target);
-      return at && { ...at, point, event: e };
+      const target = pointTarget(e), at = ayahAt(target);
+      return at && { ...at, target, point, event: e };
     };
     root.addEventListener("pointerdown", (e) => {
       const at = hit(e, { x: e.clientX, y: e.clientY });
@@ -9935,7 +9950,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     zadReturnHoldTimer = null;
   }
   function initReadingTools() {
-    onGesture("tap", ({ ayah, anchor, gi, point, event, word }) => {
+    onGesture("tap", ({ ayah, anchor, gi, point, target, word }) => {
       clearWordPick();
       const dismissed = ghDismiss && performance.now() - ghDismiss.t < 1200 ? ghDismiss : null;
       ghDismiss = null;
@@ -9948,7 +9963,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         toggleRecitedAyah(ayah);
         return;
       }
-      if (event?.target?.closest?.(".word.end")) {
+      if (target?.closest?.(".word.end")) {
         toggleStopMark(ayah, pageOfElement(anchor));
         return;
       }
@@ -9968,11 +9983,11 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const on = selectVerse(ayah, anchor, false, point);
       if (on) showToolsFor(2800);
     });
-    onGesture("longPress", ({ ayah, anchor, gi, point, event }) => {
+    onGesture("longPress", ({ ayah, anchor, gi, point, target }) => {
       if (reciteCovers(ayah)) return;
       clearTimeout(reading.toolsTimer);
       clearWordPick();
-      const end = event?.target?.closest?.(".dk-end,.word.end");
+      const end = target?.closest?.(".dk-end,.word.end");
       if (end) {
         selectVerse(ayah, anchor, true, point);
         if (openMarkerCard(end, ayah)) return;
