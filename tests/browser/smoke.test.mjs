@@ -187,7 +187,9 @@ test("a late font clean-up for a page left behind never empties or unfonts the p
 });
 
 /* خط كل صفحة ملوّن. تراكمها كلها أثناء التقليب كان يبطئ كل إعادة رسم حتى انهار Chromium
-   على Windows (٢٦ نوفمبر)، فلا يبقى إلا خطوط الصفحات القريبة وألوانها. */
+   على Windows (٢٦ نوفمبر)، فلا يبقى إلا خطوط الصفحات القريبة وألوانها. وتُضاف الخطوط دفعات
+   وتُحذف دفعات (mushaf.mjs) لأن كل إضافة أو حذف يعيد ترتيب الصفحات المرسومة: فالسقف حدّ الحذف
+   (٢٤) ودفعة واحدة فوقه، لا ٦٠٤. */
 test("paging through the mushaf keeps only nearby page fonts and their colours", async () => {
   const { page, errors, context } = await readerPage();
   await page.goto(BASE + "/quran-read/?page=20");
@@ -206,11 +208,41 @@ test("paging through the mushaf keeps only nearby page fonts and their colours",
     fonts: [...document.fonts].filter(f => /^QCFV4_P\d{3}$/.test(f.family)).map(f => Number(f.family.slice(7))),
     palettes: [...document.querySelectorAll("style[data-qfont]")].map(s => Number(s.dataset.qfont.slice(7))),
   }));
-  assert.ok(kept.fonts.length <= 13, `only nearby page fonts stay loaded, got ${kept.fonts.length}`);
-  assert.ok(Math.max(...kept.fonts) - Math.min(...kept.fonts) <= 12, `kept fonts form a small window: ${kept.fonts}`);
+  assert.ok(kept.fonts.length <= 32, `only nearby page fonts stay loaded, got ${kept.fonts.length}`);
+  assert.ok(Math.max(...kept.fonts) - Math.min(...kept.fonts) <= 32, `kept fonts form a small window: ${kept.fonts}`);
   assert.ok(kept.fonts.includes(44), `the current page keeps its font: ${kept.fonts}`);
   assert.ok(kept.palettes.every(n => kept.fonts.includes(n)), `colours only for loaded fonts: ${kept.palettes}`);
   assert.ok(kept.palettes.includes(44), "the current page keeps its colours");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+/* بلاغ ١٧ ديسمبر: عند التقليب السريع ظهرت الصفحة لحظةً بخط صغير ثم كبرت. الصفحة المرسومة تبقى
+   مخفية حتى يُضبط مقاس خطها، فلا يُرى في أي إطار نصٌّ لم يُضبط. */
+test("fast page turns never show a page before its text is fitted", async () => {
+  const { page, errors, context } = await readerPage();
+  await page.goto(BASE + "/quran-read/?page=100");
+  await page.locator('.page[data-page="100"] .word').first().waitFor();
+  await page.evaluate(() => {
+    window.__unfitted = 0;
+    const tick = () => {
+      for (const p of document.querySelectorAll('.page[data-loaded="1"]')) {
+        const r = p.getBoundingClientRect();
+        if (r.right <= 0 || r.left >= innerWidth) continue;
+        const line = p.querySelector(".line-inner:not(.surah-line):not(.bismillah-line)");
+        const mushaf = p.querySelector(".mushaf");
+        if (line && !line.style.fontSize && mushaf && getComputedStyle(mushaf).visibility !== "hidden") window.__unfitted++;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  for (let i = 0; i < 10; i++) {
+    await page.evaluate(() => document.getElementById("nextBtn").click());
+    await page.waitForTimeout(90);
+  }
+  await page.waitForTimeout(1500);
+  assert.equal(await page.evaluate(() => window.__unfitted), 0, "no frame shows an unfitted page");
   assert.deepEqual(errors, []);
   await context.close();
 });

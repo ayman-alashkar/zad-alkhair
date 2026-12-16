@@ -30,7 +30,7 @@ function fixture({width=400,height=800,columnWidth=width,page=42,headerCount=0,n
   const host={style:{},clientWidth:columnWidth,get clientHeight(){return stage.clientHeight-chromeHeight},widthFit,children:rows,querySelectorAll(selector){
     return selector.includes(":not")?normals:selector===".surah-line"?surahs:selector===".bismillah-line"?basmalas:[];
   }};
-  const root={isConnected:true,querySelector(selector){return selector===".page-stage"?stage:selector===".mushaf"?host:null}};
+  const root={isConnected:true,dataset:{},querySelector(selector){return selector===".page-stage"?stage:selector===".mushaf"?host:null}};
   const ctx=vm.createContext({
     document:{querySelector:()=>root},requestAnimationFrame:fn=>frames.push(fn),
     getComputedStyle:()=>({marginTop:"0",marginBottom:"0",getPropertyValue:()=>host.widthFit?"1":"0"}),

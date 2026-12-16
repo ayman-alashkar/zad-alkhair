@@ -3045,6 +3045,8 @@ html[data-view="scroll"] .track{width:100%!important;height:100%;flex-direction:
   touch-action:pan-y;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 html[data-view="scroll"] .track::-webkit-scrollbar{display:none}
 html[data-view="scroll"] .page{flex:0 0 auto;width:100%;height:var(--vpage-h,100%);box-shadow:inset 0 -1px 0 var(--reader-line)}
+/* الصفحة لا تُرى قبل أن يُضبط مقاس خطها (page-fit.mjs): لولا هذا ظهرت لحظةً بخط صغير ثم كبرت. */
+.page[data-loaded="1"]:not([data-fit]) .mushaf{visibility:hidden}
 
 /* القراءة التلقائية (auto-read.mjs). أثناء الانزلاق: زر إيقاف صغير في زاوية الشاشة فقط. عند الإيقاف يمتد منه
    شريط: أسرع، الدقائق للجزء، أبطأ، إنهاء. وكسر البكسل من الموضع إزاحةٌ على الصفحات المرسومة (--ar-shift). */
@@ -9266,6 +9268,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const milestone = pageMilestoneLabel(reading.currentPage);
     if (milestone) showNotice(milestone);
   }
+  var PREFETCH_AFTER_TURN_MS = 350;
   async function go(p) {
     if (!reading.readerBooted) {
       reading.readerGoPending = true;
@@ -9293,7 +9296,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         const s = document.querySelector(`.page[data-page="${target}"] .page-stage`);
         if (s) s.scrollTop = 0;
       });
-      prefetchAround(target).then(() => trimPageDom(target));
+      setTimeout(() => prefetchAround(target).then(() => trimPageDom(target)), PREFETCH_AFTER_TURN_MS);
     } catch (e) {
       console.error("QCF page load failed", target, e);
       showToast("تعذّر تحميل الصفحة " + ar(target));
@@ -10062,11 +10065,20 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   var pageFitJobs = /* @__PURE__ */ new WeakMap();
   function fitPage(p) {
     const root = document.querySelector(`.page[data-page="${p}"]`);
-    if (!root) return;
+    if (!root) return Promise.resolve();
+    const shown = () => {
+      root.dataset.fit = "1";
+    };
     const stage = root.querySelector(".page-stage"), host = root.querySelector(".mushaf");
-    if (!stage || !host) return;
+    if (!stage || !host) {
+      shown();
+      return Promise.resolve();
+    }
     const normal = [...host.querySelectorAll(".line-inner:not(.surah-line):not(.bismillah-line)")];
-    if (!normal.length) return;
+    if (!normal.length) {
+      shown();
+      return Promise.resolve();
+    }
     const base = p <= 2 ? 112 : 104;
     const surahBase = p <= 2 ? 116 : 108;
     const basBase = p <= 2 ? 102 : 96;
@@ -10075,8 +10087,16 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const job2 = {};
     pageFitJobs.set(root, job2);
     const isCurrent = () => pageFitJobs.get(root) === job2 && root.isConnected && root.querySelector(".mushaf") === host;
-    requestAnimationFrame(() => {
-      if (!isCurrent() || stage.clientWidth <= 0 || stage.clientHeight <= 0) return;
+    return new Promise((resolve) => requestAnimationFrame(() => {
+      if (!isCurrent()) {
+        resolve();
+        return;
+      }
+      if (stage.clientWidth <= 0 || stage.clientHeight <= 0) {
+        shown();
+        resolve();
+        return;
+      }
       const scrollTop = stage.scrollTop;
       normal.forEach((x) => x.style.fontSize = base + "px");
       surahs.forEach((x) => x.style.fontSize = surahBase + "px");
@@ -10143,12 +10163,14 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         host.style.gap = gap.toFixed(2) + "px";
       }
       stage.scrollTop = overflows ? scrollTop : 0;
+      shown();
+      resolve();
       if (typeof afterPageFit === "function") afterPageFit(root);
       requestAnimationFrame(() => {
         if (!isCurrent()) return;
         banners.forEach(({ banner }) => renderSurahHeaderCanvas(banner, banner.dataset.glyph));
       });
-    });
+    }));
   }
 
   // src/reader/appearance.mjs
@@ -11823,6 +11845,36 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     qcfFontLoads.set(name, job2);
     return job2;
   }
+  var QCF_FONT_AHEAD = 5;
+  var qcfFontName = (p) => "QCFV4_P" + String(p).padStart(3, "0");
+  function warmQcfFonts(center) {
+    if (activeEngineId() !== "qcf") return;
+    const valid = (p) => p >= 1 && p <= TOTAL_PAGES;
+    if ([center - 1, center + 1, center + 2].filter(valid).every((p) => qcfFontLoads.has(qcfFontName(p)))) return;
+    const names = [];
+    for (let p = center - 2; p <= center + QCF_FONT_AHEAD; p++) if (valid(p) && !qcfFontLoads.has(qcfFontName(p))) names.push(qcfFontName(p));
+    if (!names.length) return;
+    const faces = names.map((name) => new FontFace(name, `url("${qcfFontUrl(name)}") format("${name === "QCFV4_P328" ? "woff" : "woff2"}")`));
+    const batch = Promise.allSettled(faces.map((f) => f.load())).then((results) => {
+      results.forEach((r, i) => {
+        if (r.status === "fulfilled") {
+          document.fonts.add(r.value);
+          addQcfPalettes(names[i]);
+        }
+      });
+      return results;
+    });
+    names.forEach((name, i) => {
+      const job2 = batch.then((results) => {
+        if (results[i].status === "fulfilled") return results[i].value;
+        qcfFontLoads.delete(name);
+        throw results[i].reason;
+      });
+      job2.catch(() => {
+      });
+      qcfFontLoads.set(name, job2);
+    });
+  }
   function qcfFontReady(name) {
     return !name || qcfFontLoads.has(name) || [...document.fonts].some((f) => f.family === name && f.status !== "error");
   }
@@ -11837,7 +11889,9 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     });
   }
   var QCF_FONT_KEEP = 6;
+  var QCF_FONT_LIMIT = 24;
   function releaseQcfFonts(center) {
+    if (qcfFontLoads.size <= QCF_FONT_LIMIT) return;
     for (const [name, job2] of [...qcfFontLoads]) {
       const p = Number(name.slice(7));
       if (Math.abs(p - center) <= QCF_FONT_KEEP || pageLoads.has(p)) continue;
@@ -12030,13 +12084,14 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const data = await getPageData(p);
       const engine = activeEngine();
       const prepared = await engine.prepare(p, data);
-      renderPage(data, engine, prepared);
+      await renderPage(data, engine, prepared);
       return data;
     })().finally(() => pageLoads.delete(p));
     pageLoads.set(p, job2);
     return job2;
   }
   async function prefetchAround(p) {
+    warmQcfFonts(p);
     const jobs = [p - 1, p + 1].filter((x) => x >= 1 && x <= TOTAL_PAGES).map((x) => ensurePage(x).catch(() => null));
     await Promise.all(jobs);
   }
@@ -12047,6 +12102,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       if (Math.abs(p - center) > 2) {
         root.innerHTML = "";
         delete root.dataset.loaded;
+        delete root.dataset.fit;
       }
     });
     prunePageDataCache(center);
@@ -12065,6 +12121,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const root = document.querySelector(`.page[data-page="${data.page}"]`);
     const surahId = surahIdFromPageData(data), juz = juzForPage(data.page);
     root.dataset.loaded = "1";
+    delete root.dataset.fit;
     root.dataset.qfont = data.font || "";
     root.innerHTML = `<div class="page-stage ${data.page <= 2 ? "special" : "full"}">
     <div class="page-meta"><button class="page-meta-link" type="button" data-index-tab="s" aria-label="فتح فهرس السور">سورة ${escapeHtml(reading.chapterMap.get(surahId)?.name_arabic || data.surahs[0]?.name_arabic || "")}</button><button class="page-meta-link" type="button" data-index-tab="j" aria-label="فتح فهرس الأجزاء">الجزء ${ar(juz)}</button></div>
@@ -12081,7 +12138,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     applyPageLayers(root);
     if (reading.selectedKey) highlightAyah(reading.selectedKey, root);
     renderPageBookmark(root);
-    requestAnimationFrame(() => fitPage(data.page));
+    return new Promise((resolve) => requestAnimationFrame(() => fitPage(data.page).then(resolve)));
   }
   var qcfLineEnv = {
     surahName: (sid) => reading.chapterMap.get(sid)?.name_arabic || "",

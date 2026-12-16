@@ -21,13 +21,16 @@ const FLOOR_TOLERANCE=.90;
 const MIN_LINE_GAP=6;
 
 const pageFitJobs=new WeakMap();
+/* يعيد وعدًا يتم حين تُضبط الصفحة. والصفحة المرسومة تبقى مخفية حتى ذلك (data-fit في styles.css)؛
+   فكل خروج من هنا يُظهرها، ولو لم يكن فيها ما يُضبط، لئلا تبقى مخفية. */
 export function fitPage(p){
   const root=document.querySelector(`.page[data-page="${p}"]`);
-  if(!root)return;
+  if(!root)return Promise.resolve();
+  const shown=()=>{root.dataset.fit="1"};
   const stage=root.querySelector(".page-stage"),host=root.querySelector(".mushaf");
-  if(!stage||!host)return;
+  if(!stage||!host){shown();return Promise.resolve()}
   const normal=[...host.querySelectorAll(".line-inner:not(.surah-line):not(.bismillah-line)")];
-  if(!normal.length)return;
+  if(!normal.length){shown();return Promise.resolve()}
 
   // Preserve the stable QCF4 composition first. Surah banners are overlays and
   // are deliberately excluded from the Quran text fit; they can never shrink ayat.
@@ -41,8 +44,11 @@ export function fitPage(p){
   pageFitJobs.set(root,job);
   const isCurrent=()=>pageFitJobs.get(root)===job&&root.isConnected&&root.querySelector(".mushaf")===host;
 
-  requestAnimationFrame(()=>{
-    if(!isCurrent()||stage.clientWidth<=0||stage.clientHeight<=0)return;
+  return new Promise(resolve=>requestAnimationFrame(()=>{
+    /* ضبطٌ أحدث حلّ محلّ هذا: هو الذي يُظهر الصفحة. */
+    if(!isCurrent()){resolve();return}
+    /* القارئ مخفي (خلف مشغّل التلاوة): لا يُقاس، ويُضبط عند العودة (readerAfterListen). */
+    if(stage.clientWidth<=0||stage.clientHeight<=0){shown();resolve();return}
     const scrollTop=stage.scrollTop;
     // Reset and measure in the same frame. Superseded fits must never measure
     // a previous fit's scaled text as though it still had the base font size.
@@ -158,6 +164,7 @@ export function fitPage(p){
     // Resetting to the measuring grid can clamp the old offset. Restore it
     // only after the scrolling content has its final height and spacing.
     stage.scrollTop=overflows?scrollTop:0;
+    shown();resolve();
     // Reading tools may be waiting for this page's final height (see revealVerse).
     if(typeof afterPageFit==="function")afterPageFit(root);
 
@@ -170,5 +177,5 @@ export function fitPage(p){
       // Drawing into the canvas does not change the layout set above.
       banners.forEach(({banner})=>renderSurahHeaderCanvas(banner,banner.dataset.glyph));
     });
-  });
+  }));
 }
