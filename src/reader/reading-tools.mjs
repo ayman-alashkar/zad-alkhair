@@ -300,9 +300,7 @@ export function updatePage(animate=true,savePosition=true){
   pageChanged(savePosition);
 }
 function placeCurrentPage(animate){
-  if(isScrollView()){showPage(reading.currentPage,animate);return}
-  track.style.transition=animate?"transform .31s cubic-bezier(.2,.78,.2,1)":"none";
-  track.style.transform=`translateX(${-(TOTAL_PAGES-reading.currentPage)*100}vw)`;
+  showPage(reading.currentPage,animate);
 }
 function pageChanged(savePosition){
   document.dispatchEvent(new CustomEvent("zad:page-changed",{detail:reading.currentPage}));   // للتلميحات وغيرها
@@ -344,59 +342,48 @@ export async function go(p){
 }
 
 /* ---------- التقليب بالسحب ----------
-   الصفحة تتبع الإصبع لحظة بلحظة (كتقليب الورق)، ثم تكمل إلى الصفحة المجاورة إن تجاوز السحب
-   خُمس الشاشة أو كان سريعًا، وإلا ترتد إلى مكانها. الاتجاه يُحسم من أول ١٠ بكسل: الأفقي تقليب،
-   والرأسي يبقى لتمرير الصفحات الطويلة (touch-action: pan-y على المسار). الصفحتان المجاورتان
-   محمّلتان مسبقًا (prefetchAround)، فلا فراغ خلف الصفحة المسحوبة.
-   كتاب عربي: السحب إلى اليمين يُظهر الصفحة التالية من اليسار. */
-const SWIPE_DECIDE_PX=10;      // قبلها لا نعرف أهو سحب أفقي أم رأسي أم ضغطة
+   على اللمس يقلّب المتصفح نفسه: المسار تمريرٌ أفقي يتوقف عند كل صفحة (styles.css)، والصفحة الجديدة
+   يبلّغ عنها التمرير (scroll-view.mjs) كما في العرض الشاقولي. فلا يبقى هنا إلا سحب الفأرة على الحاسوب،
+   إذ لا تمرّر الفأرة بالسحب: تتبع الصفحة المؤشر، ثم تكمل إلى المجاورة إن تجاوز السحب خُمس الشاشة أو
+   كان سريعًا، وإلا ترتد. كتاب عربي: السحب إلى اليمين يُظهر الصفحة التالية من اليسار. */
+const SWIPE_DECIDE_PX=10;      // قبلها لا نعرف أهو سحب أم ضغطة
 const SWIPE_COMMIT_RATIO=.2;   // نسبة عرض الشاشة التي تكفي لإكمال التقليب
 const SWIPE_FLICK=.45;         // سرعة (بكسل/ملّي ثانية) تكفي لإكماله وإن كان السحب قصيرًا
-const trackBase=()=>-(TOTAL_PAGES-reading.currentPage)*100;
-function snapBack(){
-  track.style.transition="transform .26s cubic-bezier(.2,.78,.2,1)";
-  track.style.transform=`translateX(${trackBase()}vw)`;
-}
 function bindPageSwipe(){
-  let s=null;   // {id, x, y, dx, horiz, recent:[{x,t}]}
+  let s=null;   // {id, x, left, dx, active, recent:[{x,t}]}
   track.addEventListener("pointerdown",e=>{
-    if(s||isScrollView()||document.documentElement.classList.contains("guide-on")||(e.pointerType==="mouse"&&e.button!==0))return;   // في العرض الشاقولي وفي دليل الاستخدام لا تقليب بالسحب
-    s={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,horiz:null,recent:[{x:e.clientX,t:e.timeStamp}]};
+    if(e.pointerType!=="mouse"||e.button!==0||s||isScrollView()||document.documentElement.classList.contains("guide-on"))return;
+    s={id:e.pointerId,x:e.clientX,left:track.scrollLeft,dx:0,active:false,recent:[{x:e.clientX,t:e.timeStamp}]};
   });
   track.addEventListener("pointermove",e=>{
     if(!s||e.pointerId!==s.id)return;
-    const dx=e.clientX-s.x,dy=e.clientY-s.y;
-    if(s.horiz===null){
-      if(Math.hypot(dx,dy)<SWIPE_DECIDE_PX)return;
-      s.horiz=Math.abs(dx)>Math.abs(dy)*1.15&&!reading.navigationBusy;
-      if(!s.horiz)return;
-      /* يبدأ تتبع الصفحة من هذه النقطة، فلا تقفز بمقدار عتبة الحسم. */
-      s.x=e.clientX;
-      track.style.transition="none";
+    const dx=e.clientX-s.x;
+    if(!s.active){
+      if(Math.abs(dx)<SWIPE_DECIDE_PX)return;
+      s.active=true;s.x=e.clientX;
+      track.classList.add("dragging");
       try{track.setPointerCapture(e.pointerId)}catch(_){}
       closeMenu();
       return;
     }
-    if(!s.horiz)return;
-    /* عند أول المصحف وآخره تقاوم الصفحة السحب ولا تنتقل. */
-    const edge=(dx>0&&reading.currentPage>=TOTAL_PAGES)||(dx<0&&reading.currentPage<=1);
-    s.dx=edge?dx/3:dx;
+    s.dx=dx;
     s.recent.push({x:e.clientX,t:e.timeStamp});if(s.recent.length>5)s.recent.shift();
-    track.style.transform=`translateX(calc(${trackBase()}vw + ${s.dx}px))`;
+    track.scrollLeft=s.left-dx;   // rtl: السحب إلى اليمين يكشف ما عن اليسار (الصفحة التالية)
   });
   const end=e=>{
     if(!s||e.pointerId!==s.id)return;
     const st=s;s=null;
-    if(!st.horiz)return;
+    if(!st.active)return;
+    track.classList.remove("dragging");
     const a=st.recent[0],b=st.recent[st.recent.length-1];
-    /* إصبع توقف ثم رُفع ليس دفعة سريعة، وإن كان قد أسرع قبل توقفه. */
+    /* مؤشر توقف ثم رُفع ليس دفعة سريعة، وإن كان قد أسرع قبل توقفه. */
     const v=b.t>a.t&&e.timeStamp-b.t<90?(b.x-a.x)/(b.t-a.t):0;
     const dir=Math.sign(st.dx),target=reading.currentPage+dir;
     const far=Math.abs(st.dx)>innerWidth*SWIPE_COMMIT_RATIO;
     const flick=Math.abs(v)>SWIPE_FLICK&&Math.sign(v)===dir&&Math.abs(st.dx)>24;
-    if(e.type==="pointercancel"||!dir||!(far||flick)||target<1||target>TOTAL_PAGES){snapBack();return}
+    if(e.type==="pointercancel"||!dir||!(far||flick)||target<1||target>TOTAL_PAGES){showPage(reading.currentPage,true);return}
     const before=reading.currentPage;
-    go(target).then(()=>{if(reading.currentPage===before)snapBack()});
+    go(target).then(()=>{if(reading.currentPage===before)showPage(before,true)});
   };
   track.addEventListener("pointerup",end);
   track.addEventListener("pointercancel",end);
@@ -946,8 +933,17 @@ export function initReadingTools(){
   bindPageSwipe();
   /* العرض الشاقولي: التمرير يبلغ صفحة جديدة فتُعامَل كالتقليب (حفظ الموضع والعلامة ودورات الرجوع). */
   initScrollView({
-    onPage:p=>{const from=reading.currentPage;reading.currentPage=p;noteReturnPoint(from,p,false);pageChanged(true)},
-    reposition:()=>{placeCurrentPage(false);if(!isScrollView())track.scrollTop=0}
+    onPage:p=>{
+      const from=reading.currentPage;
+      /* تقليبٌ بالسحب الأفقي: كالتقليب بالأزرار (go)، يُلغى تحديد الآية وتُفتح الصفحة من أعلاها. */
+      if(!isScrollView()){
+        clearVerseSelection();
+        const stage=document.querySelector(`.page[data-page="${p}"] .page-stage`);
+        if(stage)stage.scrollTop=0;
+      }
+      reading.currentPage=p;noteReturnPoint(from,p,false);pageChanged(true);
+    },
+    reposition:()=>placeCurrentPage(false)
   });
   document.addEventListener?.("pointerdown",e=>{
     if(!ghPop||e.target.closest?.(".gh-pop,.gh-all"))return;

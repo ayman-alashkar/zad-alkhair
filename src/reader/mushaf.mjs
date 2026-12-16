@@ -63,7 +63,6 @@ export function validateMetadataConsistency(){
 }
 export function buildPageShells(){
   track.innerHTML=Array.from({length:TOTAL_PAGES},(_,i)=>`<section class="page" data-page="${i+1}"></section>`).join("");
-  track.style.width=(TOTAL_PAGES*100)+"vw";
 }
 export async function loadQcfMeta(){
   if(reading.qcfMeta)return reading.qcfMeta;
@@ -106,33 +105,49 @@ async function ensureQcfFont(name){
   qcfFontLoads.set(name,job);
   return job;
 }
-/* خطوط الصفحات القادمة دفعةً واحدة. إضافة خطٍّ إلى المستند (وقاعدة ألوانه) تُلزم المتصفح بإعادة
-   ترتيب كل الصفحات المرسومة من أولها، وهي أثقل ما في التقليب. فبدل خطٍّ مع كل تقليبة تُحمَّل خطوط
-   الصفحات من center-2 إلى center+QCF_FONT_AHEAD معًا، وتُضاف إلى المستند في لحظة واحدة، فيقع هذا
-   العمل مرة كل بضع صفحات. ولا يبدأ إلا حين ينقص خطُّ صفحةٍ مجاورة. */
+/* خطوط الصفحات القادمة تُطلب معًا، الأقرب أولًا. إضافة خطٍّ إلى المستند (وقاعدة ألوانه) تُلزم المتصفح
+   بإعادة ترتيب كل الصفحات المرسومة، فلا يُضاف كل خطٍّ وحده: ما يصل منها في اللحظة نفسها يُضاف معًا
+   (flushQcfFonts)، فإن كانت محفوظة على الجهاز وصلت كلها معًا فكانت إعادة ترتيب واحدة كل بضع صفحات.
+   ولا ينتظر خطٌّ غيره: على شبكة بطيئة تظهر كل صفحة حين يصل خطها هي، لا حين تصل خطوط الدفعة كلها
+   (كان هذا يترك الصفحة ورقًا فارغًا ثواني). ولا يبدأ الطلب إلا حين ينقص خطُّ صفحةٍ مجاورة. */
 const QCF_FONT_AHEAD=5;
 const qcfFontName=p=>"QCFV4_P"+String(p).padStart(3,"0");
+let qcfFontQueue=[],qcfFlushTimer=0;
+function flushQcfFonts(){
+  qcfFlushTimer=0;
+  const ready=qcfFontQueue;qcfFontQueue=[];
+  ready.forEach(({name,face})=>{document.fonts.add(face);addQcfPalettes(name)});
+  ready.forEach(({resolve,face})=>resolve(face));
+}
 function warmQcfFonts(center){
   if(activeEngineId()!=="qcf")return;
   const valid=p=>p>=1&&p<=TOTAL_PAGES;
   if([center-1,center+1,center+2].filter(valid).every(p=>qcfFontLoads.has(qcfFontName(p))))return;
-  const names=[];
-  for(let p=center-2;p<=center+QCF_FONT_AHEAD;p++)if(valid(p)&&!qcfFontLoads.has(qcfFontName(p)))names.push(qcfFontName(p));
-  if(!names.length)return;
-  const faces=names.map(name=>new FontFace(name,`url("${qcfFontUrl(name)}") format("${name==="QCFV4_P328"?"woff":"woff2"}")`));
-  const batch=Promise.allSettled(faces.map(f=>f.load())).then(results=>{
-    results.forEach((r,i)=>{if(r.status==="fulfilled"){document.fonts.add(r.value);addQcfPalettes(names[i])}});
-    return results;
-  });
-  names.forEach((name,i)=>{
-    const job=batch.then(results=>{
-      if(results[i].status==="fulfilled")return results[i].value;
-      qcfFontLoads.delete(name);throw results[i].reason;
+  const pages=[];
+  for(let p=center-2;p<=center+QCF_FONT_AHEAD;p++)if(valid(p)&&!qcfFontLoads.has(qcfFontName(p)))pages.push(p);
+  /* الأقرب أولًا: التالية، فالسابقة، فما بعدهما. */
+  pages.sort((a,b)=>Math.abs(a-center-.5)-Math.abs(b-center-.5));
+  /* على شبكة الجوال تتقاسم الطلبات المتزامنة السرعة: الثلاثة الأقرب تُطلب أولًا، والبقية بعد وصولها. */
+  let firstWave=Promise.resolve();
+  const waves=[];
+  pages.map(qcfFontName).forEach((name,i)=>{
+    const face=new FontFace(name,`url("${qcfFontUrl(name)}") format("${name==="QCFV4_P328"?"woff":"woff2"}")`);
+    const start=i<QCF_FIRST_WAVE?Promise.resolve():firstWave;
+    const job=new Promise((resolve,reject)=>{
+      const loading=start.then(()=>face.load());
+      if(i<QCF_FIRST_WAVE)waves.push(loading.catch(()=>{}));
+      loading.then(()=>{
+        qcfFontQueue.push({name,face,resolve});
+        if(!qcfFlushTimer)qcfFlushTimer=setTimeout(flushQcfFonts,QCF_FLUSH_MS);
+      },err=>{qcfFontLoads.delete(name);reject(err)});
     });
     job.catch(()=>{});
     qcfFontLoads.set(name,job);
+    if(i===QCF_FIRST_WAVE-1)firstWave=Promise.all(waves);
   });
 }
+const QCF_FLUSH_MS=30;   // ما يصل خلالها يُضاف معًا
+const QCF_FIRST_WAVE=3;
 /* صفحة رُسمت وخطها غير محمّل (انقطع الاتصال أثناء تحميله، أو حُذف ما نُزّل): تظهر حروف
    بديلة لا تُقرأ. عند عودة الاتصال أو الرجوع إلى التطبيق تُعاد هذه الصفحات وحدها. */
 /* الخط جاهز إن كان محمّلًا، أو طلبه جاريًا (qcfFontLoads): أثناء التحميل ليس في document.fonts بعد،
@@ -309,9 +324,13 @@ export async function ensurePage(p){
   })().finally(()=>pageLoads.delete(p));
   pageLoads.set(p,job);return job;
 }
+/* القراءة تمضي إلى الأمام غالبًا، والتقليب السريع يصل إلى الصفحة التي بعد التالية قبل أن تُجهَّز إن لم
+   تُجهَّز إلا التالية. فتُرسم السابقة والتاليتان، وتُجلب بيانات الثالثة دون رسمها (صغيرة)، فإذا وصلها
+   القارئ لم يبق إلا رسمها. والحذف يُبقي ما بعُد صفحتين (trimPageDom)، فلا يُحذف ما جُهّز هنا. */
 export async function prefetchAround(p){
   warmQcfFonts(p);
-  const jobs=[p-1,p+1].filter(x=>x>=1&&x<=TOTAL_PAGES).map(x=>ensurePage(x).catch(()=>null));
+  const jobs=[p+1,p-1,p+2].filter(x=>x>=1&&x<=TOTAL_PAGES).map(x=>ensurePage(x).catch(()=>null));
+  if(p+3<=TOTAL_PAGES)getPageData(p+3).catch(()=>null);
   await Promise.all(jobs);
 }
 export function trimPageDom(center){
@@ -321,6 +340,9 @@ export function trimPageDom(center){
   document.querySelectorAll('.page[data-loaded="1"]').forEach(root=>{
     const p=Number(root.dataset.page);
     if(Math.abs(p-center)>2){root.innerHTML="";delete root.dataset.loaded;delete root.dataset.fit;}
+    /* الصفحة الحالية وجارتاها طبقاتٌ مستقلة (styles.css: .page.near)، فيرسم المتصفح نصّ الجارة مسبقًا
+       ولا تصل في السحب ورقةً فارغة يُرسم فيها النص بعد لحظة. */
+    root.classList.toggle("near",Math.abs(p-center)<=1);
   });
   prunePageDataCache(center);
   releaseQcfFonts(center);

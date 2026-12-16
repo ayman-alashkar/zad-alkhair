@@ -1804,6 +1804,24 @@ test("jumping from the index records the place left in recent visits", async () 
   await context.close();
 });
 
+/* المسار تمريرٌ أفقي اتجاهه rtl (scroll-view.mjs): الصفحة المفتوحة على الشاشة فعلًا، لا في الصفحة فقط،
+   عند الفتح وبعد التقليب بالزر. «ظاهرة» عند Playwright لا تعني أنها داخل الشاشة، فيُقاس موضعها. */
+test("the open page sits on screen at open and after a turn", async () => {
+  const { page, errors, context } = await readerPage();
+  await page.goto(BASE + "/quran-read/?page=300");
+  await page.locator('.page[data-page="300"] .word').first().waitFor();
+  const left = n => page.evaluate(p => Math.round(document.querySelector(`.page[data-page="${p}"]`).getBoundingClientRect().left), n);
+  const state = () => page.evaluate(() => { const t = document.getElementById("track"); return JSON.stringify({ left: t.scrollLeft, width: t.clientWidth }); });
+  await page.waitForFunction(() => Math.abs(document.querySelector('.page[data-page="300"]').getBoundingClientRect().left) < 2, null, { timeout: 5000 }).catch(() => {});
+  assert.ok(Math.abs(await left(300)) < 2, `page 300 on screen (left ${await left(300)}, ${await state()})`);
+  await page.evaluate(() => document.getElementById("nextBtn").click());
+  await page.locator('.page[data-page="301"] .word').first().waitFor();
+  await page.waitForFunction(() => Math.abs(document.querySelector('.page[data-page="301"]').getBoundingClientRect().left) < 2, null, { timeout: 5000 }).catch(() => {});
+  assert.ok(Math.abs(await left(301)) < 2, `page 301 on screen after the turn (left ${await left(301)}, ${await state()})`);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 /* التقليب بالسحب: الصفحة تتبع الإصبع أثناء السحب، والسحب القصير يرتد، والطويل يقلب. ثم القفزة
    من الفهرس تُظهر «الرجوع إلى صفحة …» الذي يعيد إلى الموضع المتروك ويختفي. */
 test("the page follows a swipe, a short one springs back, and a jump offers the way back", async () => {
@@ -1811,14 +1829,22 @@ test("the page follows a swipe, a short one springs back, and a jump offers the 
   await page.goto(BASE + "/quran-read/?page=300");
   await page.locator('.page[data-page="300"] .word').first().waitFor();
   await page.locator('.page[data-page="301"] .word').first().waitFor();
-  const transform = () => page.evaluate(() => document.getElementById("track").style.transform);
-  const atPage = p => page.waitForFunction(n => document.getElementById("track").style.transform === `translateX(${-(604 - n) * 100}vw)`, p);
+  /* المسار تمريرٌ أفقي اتجاهه rtl: الصفحة p عند scrollLeft = -(p-1) × العرض. */
+  const offset = () => page.evaluate(() => { const t = document.getElementById("track"); return Math.abs(t.scrollLeft) / t.clientWidth + 1; });
+  const atPage = async p => {
+    try { await page.waitForFunction(n => { const t = document.getElementById("track"); return Math.abs(Math.abs(t.scrollLeft) - (n - 1) * t.clientWidth) < 1; }, p, { timeout: 10000 }); }
+    catch (e) {
+      const st = await page.evaluate(() => { const t = document.getElementById("track"); return { left: t.scrollLeft, width: t.clientWidth, snap: getComputedStyle(t).scrollSnapType, cls: t.className, url: location.search }; });
+      throw new Error(`track not at page ${p}: ${JSON.stringify(st)}`);
+    }
+  };
   const y = 420;
   await page.mouse.move(150, y);
   await page.mouse.down();
   await page.mouse.move(170, y, { steps: 3 });
   await page.mouse.move(200, y, { steps: 3 });
-  assert.match(await transform(), /calc\(.*px/, "the page moves with the finger before it is lifted");
+  const mid = await offset();
+  assert.ok(mid > 300.02 && mid < 301, `the page moves with the finger before it is lifted (${mid})`);
   await page.waitForTimeout(200);   // توقف الإصبع قبل رفعه: ليس دفعة
   await page.mouse.up();
   await atPage(300);
