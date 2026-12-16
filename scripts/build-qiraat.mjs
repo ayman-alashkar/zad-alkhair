@@ -92,7 +92,15 @@ for (const r of RIWAYAT) {
   for (let i = 0; i < words.length; i++) {
     const P = parsed[i];
     const wd = differs(P.word, r), wl = differs(P.wasl, r);
-    const bw = buildWord(words[i].text, wd, wl, words[i + 1] ? words[i + 1].text : null, prevWasl, P.word && P.word.hafs, P.wasl && P.wasl.hafs);
+    // النقل يأخذ حركة الكلمة التالية كما تقرؤها الرواية لا كما في حفص: «أَفَمَنۡ أُسِّسَ» لنافع (التوبة 109)
+    let next = null;
+    if (words[i + 1]) {
+      const Q = parsed[i + 1];
+      const nb = buildWord(words[i + 1].text, differs(Q.word, r), differs(Q.wasl, r), null, null, Q.word && Q.word.hafs, Q.wasl && Q.wasl.hafs);
+      // ولو لم يُفهم وصفها كله: حركة همزتها تأتي من وصف صريح («بضم الهمزة»)
+      next = nb.segs ? nb.segs.map(([t]) => t).join('') : words[i + 1].text;
+    }
+    const bw = buildWord(words[i].text, wd, wl, next, prevWasl, P.word && P.word.hafs, P.wasl && P.wasl.hafs);
     prevWasl = bw.wasl;
     const waqf = [[wd, P.word], [wl, P.wasl]].some(([x, full]) => x && waqfPart(x) !== waqfPart(full ? full.hafs : ''));
     // خلاف عند المركز لم يُنتج البرنامج له علامة (فُهم الوصف ولا أثر له في الكتابة، كـ«بالإظهار»):

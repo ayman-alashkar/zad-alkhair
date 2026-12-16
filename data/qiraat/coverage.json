@@ -3,167 +3,167 @@
  "riwayat": {
   "qalun": {
    "diffs": 7687,
-   "coloured": 7281,
-   "sound": 7,
-   "waqf": 1,
-   "unknown": 398,
-   "silent": 248
+   "coloured": 7290,
+   "sound": 5,
+   "waqf": 0,
+   "unknown": 392,
+   "silent": 241
   },
   "warsh": {
    "diffs": 11906,
-   "coloured": 7973,
-   "sound": 3066,
-   "waqf": 243,
-   "unknown": 624,
-   "silent": 267
+   "coloured": 7982,
+   "sound": 3065,
+   "waqf": 236,
+   "unknown": 623,
+   "silent": 262
   },
   "bazzi": {
    "diffs": 8585,
-   "coloured": 8035,
-   "sound": 10,
-   "waqf": 90,
-   "unknown": 450,
-   "silent": 261
+   "coloured": 8062,
+   "sound": 7,
+   "waqf": 89,
+   "unknown": 427,
+   "silent": 248
   },
   "qunbul": {
    "diffs": 8540,
-   "coloured": 7986,
-   "sound": 10,
-   "waqf": 63,
-   "unknown": 481,
-   "silent": 283
+   "coloured": 8010,
+   "sound": 7,
+   "waqf": 62,
+   "unknown": 461,
+   "silent": 272
   },
   "duri": {
    "diffs": 3248,
-   "coloured": 2731,
-   "sound": 5,
-   "waqf": 150,
-   "unknown": 362,
-   "silent": 210
+   "coloured": 2761,
+   "sound": 2,
+   "waqf": 148,
+   "unknown": 337,
+   "silent": 191
   },
   "susi": {
    "diffs": 5388,
-   "coloured": 4801,
-   "sound": 9,
-   "waqf": 140,
-   "unknown": 438,
-   "silent": 263
+   "coloured": 4831,
+   "sound": 6,
+   "waqf": 138,
+   "unknown": 413,
+   "silent": 245
   },
   "hisham": {
    "diffs": 2447,
-   "coloured": 719,
-   "sound": 70,
+   "coloured": 734,
+   "sound": 68,
    "waqf": 1238,
-   "unknown": 420,
-   "silent": 223
+   "unknown": 407,
+   "silent": 214
   },
   "dhakwan": {
    "diffs": 1286,
-   "coloured": 921,
-   "sound": 9,
-   "waqf": 7,
-   "unknown": 349,
-   "silent": 217
+   "coloured": 936,
+   "sound": 8,
+   "waqf": 6,
+   "unknown": 336,
+   "silent": 209
   },
   "shubah": {
    "diffs": 644,
-   "coloured": 426,
-   "sound": 2,
+   "coloured": 442,
+   "sound": 1,
    "waqf": 2,
-   "unknown": 214,
-   "silent": 133
+   "unknown": 199,
+   "silent": 126
   },
   "khalaf": {
    "diffs": 17293,
-   "coloured": 7192,
-   "sound": 3225,
+   "coloured": 7208,
+   "sound": 3224,
    "waqf": 5829,
-   "unknown": 1047,
-   "silent": 588
+   "unknown": 1032,
+   "silent": 581
   },
   "khallad": {
    "diffs": 13610,
-   "coloured": 4272,
-   "sound": 48,
+   "coloured": 4288,
+   "sound": 47,
    "waqf": 8248,
-   "unknown": 1042,
-   "silent": 629
+   "unknown": 1027,
+   "silent": 622
   },
   "harith": {
    "diffs": 5473,
-   "coloured": 2608,
-   "sound": 276,
+   "coloured": 2623,
+   "sound": 275,
    "waqf": 2057,
-   "unknown": 532,
-   "silent": 190
+   "unknown": 518,
+   "silent": 182
   },
   "durik": {
    "diffs": 5811,
-   "coloured": 2935,
-   "sound": 276,
+   "coloured": 2950,
+   "sound": 275,
    "waqf": 2057,
-   "unknown": 543,
-   "silent": 198
+   "unknown": 529,
+   "silent": 190
   },
   "wardan": {
    "diffs": 9116,
-   "coloured": 8328,
-   "sound": 228,
-   "waqf": 5,
-   "unknown": 555,
-   "silent": 266
+   "coloured": 8342,
+   "sound": 226,
+   "waqf": 4,
+   "unknown": 544,
+   "silent": 259
   },
   "jammaz": {
    "diffs": 9101,
-   "coloured": 8320,
-   "sound": 228,
-   "waqf": 5,
-   "unknown": 548,
-   "silent": 265
+   "coloured": 8334,
+   "sound": 226,
+   "waqf": 4,
+   "unknown": 537,
+   "silent": 258
   },
   "ruwais": {
    "diffs": 2720,
-   "coloured": 1355,
-   "sound": 75,
-   "waqf": 875,
-   "unknown": 415,
-   "silent": 217
+   "coloured": 1376,
+   "sound": 73,
+   "waqf": 874,
+   "unknown": 397,
+   "silent": 206
   },
   "rawh": {
    "diffs": 2262,
-   "coloured": 1052,
-   "sound": 5,
-   "waqf": 872,
-   "unknown": 333,
-   "silent": 155
+   "coloured": 1073,
+   "sound": 3,
+   "waqf": 871,
+   "unknown": 315,
+   "silent": 144
   },
   "ishaq": {
    "diffs": 3033,
-   "coloured": 2475,
-   "sound": 21,
-   "waqf": 253,
-   "unknown": 284,
-   "silent": 166
+   "coloured": 2493,
+   "sound": 19,
+   "waqf": 252,
+   "unknown": 269,
+   "silent": 157
   },
   "idris": {
    "diffs": 3033,
-   "coloured": 2475,
-   "sound": 21,
-   "waqf": 253,
-   "unknown": 284,
-   "silent": 166
+   "coloured": 2493,
+   "sound": 19,
+   "waqf": 252,
+   "unknown": 269,
+   "silent": 157
   }
  },
  "total": {
   "diffs": 121183,
-  "coloured": 81885,
-  "sound": 7591,
-  "waqf": 22388,
-  "unknown": 9319,
-  "silent": 4945
+  "coloured": 82228,
+  "sound": 7556,
+  "waqf": 22367,
+  "unknown": 9032,
+  "silent": 4764
  },
  "corrections": {
-  "entries": 116,
-  "words": 108
+  "entries": 123,
+  "words": 115
  }
 }
