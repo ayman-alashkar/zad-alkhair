@@ -172,7 +172,17 @@ test("a late font clean-up for a page left behind never empties or unfonts the p
   await openSurah("سورة الناس");
   await page.locator('.page[data-page="604"] .word').first().waitFor();
   await openSurah("سورة الفاتحة");
-  await page.locator('.page[data-page="1"] .word').first().waitFor({ timeout: 10000 });
+  try { await page.locator('.page[data-page="1"] .word').first().waitFor({ timeout: 10000 }); }
+  catch (e) {
+    console.log("DIAG errors", JSON.stringify(errors));
+    console.log("DIAG", JSON.stringify(await page.evaluate(() => ({
+      href: location.href,
+      pages: [...document.querySelectorAll('.page[data-loaded]')].map(p => p.dataset.page + (p.dataset.fit ? "f" : "")),
+      fonts: [...document.fonts].filter(f => /QCFV4/.test(f.family)).map(f => f.family.slice(7) + ":" + f.status),
+      index: !!document.querySelector(".quran-index.open,.quran-index[aria-hidden=false]"),
+    }))));
+    throw e;
+  }
   await page.waitForTimeout(1500);
   const state = await page.evaluate(() => ({
     loaded: document.querySelector('.page[data-page="1"]').dataset.loaded,
