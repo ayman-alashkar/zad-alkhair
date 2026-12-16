@@ -110,3 +110,40 @@ test("ayah counts: known boundaries (الم، نذير، قريبا، مصلحو
   assert.ok(ac.riwayaEnds("ruwais").has(word(78, 40, 3)) && !ac.riwayaEnds("wardan").has(word(78, 40, 3)), "«قريبا» is Basri only");
   assert.ok(!ac.riwayaEnds("hisham").has(word(2, 11, 3)), "«مصلحون» is not an ayah for the Shami count");
 });
+
+/* فحص 2026-12: مقارنة ما يرسمه زاد بمصاحف المجمع المطبوعة للروايات السبع (ورش، قالون، الدوري،
+   السوسي، البزي، قنبل، شعبة)، والفروق التي ثبت أنها من البرنامج أو من موضع وصف المركز. */
+const drawn = (s, a, pos, r) => {
+  const { d, i } = find(s, a, pos);
+  const c = d.riwayat[r] && d.riwayat[r].c[i];
+  return c ? c.map(x => (typeof x === "string" ? x : x[0])).join("") : null;
+};
+test("printed-mushaf audit: the riwaya's word is drawn as printed", () => {
+  const cases = [
+    [9, 30, 3, "warsh", "عُزَيۡرُ"],             // «بترك التنوين» كان يُعدّ موافقًا لحفص
+    [2, 254, 16, "bazzi", "خُلَّةَ"],            // «بالفتح بلا تنوين»
+    [38, 46, 3, "qalun", "بِخَالِصَةِ"],
+    [52, 23, 8, "susi", "تَأۡثِيمَ"],
+    [20, 58, 14, "duri", "سِوًى"],              // «بكسر السين مع التقليل وقفا»: الكسر للحالين
+    [6, 109, 21, "khalaf", "تُؤۡمِنُونَ"],
+    [37, 126, 2, "qalun", "رَبُّكُمُۥ"],          // الإعراب قبل صلة ميم الجمع
+    [46, 25, 10, "bazzi", "مَسَٰكِنَهُمُۥ"],
+    [29, 25, 9, "qalun", "بَيۡنَكُمُۥ"],
+    [39, 38, 23, "duri", "ضُرَّهُۥٓ"],            // علامة المد بعد هاء الضمير
+    [9, 109, 1, "warsh", "أَفَمَنُ"],             // النقل بحركة «أُسِّسَ» عند نافع
+    [12, 56, 9, "bazzi", "نشَآءُ"],              // القاعدة: «نشاء» في يوسف لا في البقرة 284
+    [2, 102, 12, "hisham", "ٱلشَّيَٰطِينُ"],      // القاعدة: الرفع بعد «وَلَٰكِنِ»
+  ];
+  for (const [s, a, p, r, want] of cases) assert.equal((drawn(s, a, p, r) || "").normalize("NFC"), want.normalize("NFC"), `${s}:${a}:${p} ${r}`);
+});
+
+test("printed-mushaf audit: what cannot be drawn surely shows the whole word and the center's text", () => {
+  for (const [s, a, p, r] of [[46, 25, 8, "qalun"], [29, 28, 5, "shubah"], [30, 52, 6, "bazzi"]]) {
+    const { d, i } = find(s, a, p);
+    assert.deepEqual(marks(d, r, i), ["u"], `${s}:${a}:${p} ${r}`);
+  }
+  for (const [s, a, p, r] of [[2, 284, 23, "bazzi"], [30, 52, 3, "bazzi"], [2, 102, 4, "hisham"]]) {
+    const { d, i } = find(s, a, p);
+    assert.deepEqual(marks(d, r, i), [], `${s}:${a}:${p} ${r}: no reading here`);
+  }
+});

@@ -119,11 +119,11 @@ const FEATURES = [
   ['ya_ithbat', 'بإثبات الياء الزائدة|مع إثبات الياء'],
   ['hm_damm', 'بضم الهاء والميم'],
   ['hm_kasr', 'بكسر الهاء والميم'],
-  ['ghayb', 'بياء الغيب'],
-  ['khitab', 'بتاء الخطاب'],
+  ['ghayb', 'بياء الغيب|بالغيب'],
+  ['khitab', 'بتاء الخطاب|بالخطاب'],
   ['idgham_s', 'أدغم \\S+ في \\S+|بإدغام \\S+ في \\S+|بالإدغام(?! الكبير)(?! مع)'],
 ].map(([n, rx]) => [n, rx, new RegExp(rx)]);
-const NEUTRAL = /مع تحقيقها|مع تسهيلها|في الحالين|قرأ|قرؤوا|وصلاً|وصلا|ووقفا|ووقفاً|وقفا|في الحالين|بلا خلاف عنهم?|بخلف عنهم?|بلا خلاف|خلافا لجمهور القراء|باتفاق|وعدمه|مع|وله|وجه|،|\.|:|\(.*?\)/g;
+const NEUTRAL = /،? ?(?:بالبناء|على البناء) (?:لما لم يسم فاعله|للمفعول|للمجهول|للفاعل|للمعلوم)|مع تحقيقها|مع تسهيلها|في الحالين|قرأ|قرؤوا|وصلاً|وصلا|ووقفا|ووقفاً|وقفا|في الحالين|بلا خلاف عنهم?|بخلف عنهم?|بلا خلاف|خلافا لجمهور القراء|باتفاق|وعدمه|مع|وله|وجه|،|\.|:|\(.*?\)/g;
 const NEG = /(?:مع |و)?فتح هاء التأنيث|على الأصل|وله إبدالها[^،.]*|ويمتنع[^،.]*|ب?ترك [^،.]*|ب?تحقيق [^،.]*|بالفتح[^،.]*|بفتح هاء التأنيث|بالإظهار[^،.]*|بالإدغام مع (ترك )?الغنة|بقصر [^،.]*|بإسكان ميم الجمع[^،.]*|بضم ميم الجمع/g;
 const SOUND_RX = new RegExp(SOUND);
 const SOUND_STRIP = new RegExp(`[بو]?\\S*(?:${SOUND})[^،.]*`, 'g');
@@ -133,7 +133,13 @@ const FEATURE_STRIP = FEATURES.map(([, rx]) => new RegExp(`ب?(?:${rx})[^،.]*`,
 export function waslPart(d) {
   if (d.includes('السورتين')) return '';
   d = d.split(/،? ووقف (?=ب|على|من)|^وقف /)[0];   // «ووقف بالإبدال» جملة وقف، أما «وصلاً ووقفاً» فللحالين
-  return d.split(/،\s*/).filter((c) => !(/وقف/.test(c) && !/وصل|الحالين/.test(c))).join('، ');
+  // «بكسر السين مع التقليل وقفا»: الوقف يخص ما بعد «مع» وحده، وما قبله للحالين (طه 58)
+  const keep = (c) => {
+    if (!/وقف/.test(c) || /وصل|الحالين/.test(c)) return c;
+    const pre = c.split(' مع ')[0];
+    return pre !== c && !/وقف/.test(pre) && pre.replace(/قرأ|قرؤوا|[\s.،]/g, '') ? pre : null;
+  };
+  return d.split(/،\s*/).map(keep).filter((c) => c != null).join('، ');
 }
 
 /** ما يخص الوقف وحده (يقابل waslPart). «ترك» و«تحقيق» هما ما عليه حفص فلا يُعدّان. */
@@ -171,9 +177,15 @@ const OPS = [
     op: (m) => ({ kind: 'hamza', act: m[1], nth: 0, single: true }) },
   { rx: /(?:ب|مع )نون العظمة/g, op: () => ({ kind: 'prefix', to: 'ن' }) },
   { rx: /(?:ب|و|مع )?(ضم|كسر|فتح) التنوين/g, op: () => ({ kind: 'tanween' }) },
+  // «بترك التنوين»، «بالفتح بلا تنوين»: كانت تُحذف مع «بالترك» و«بالفتح» (ما عليه حفص)، فبقي التنوين
+  // في «عُزَيۡرٌ» (التوبة 30) و«خُلَّةࣱ» (البقرة 254) و«بِخَالِصَةࣲ» (ص 46). حذف التنوين يسبق علامة الإعراب.
+  { rx: /(?:ب|و|مع )?(?:ال(فتح|رفع|نصب|خفض|جر) )?(?:بلا|من غير|ب?ترك|ب?حذف) (?:ب?ال)?تنوين(?= |،|\.|$)/g,
+    op: (m) => [{ kind: 'notanween' }, ...(m[1] ? [{ kind: 'case', mark: { 'فتح': 'َ', 'رفع': 'ُ', 'نصب': 'َ', 'خفض': 'ِ', 'جر': 'ِ' }[m[1]] }] : [])] },
   // «بإدغام الذال في التاء»، «أدغم الثاء في التاء»
   { rx: new RegExp(`(?:ب|و|مع )?(?:إدغام|أدغم) (${LNAMES})(?: في (${LNAMES}))?`, 'g'), op: (m) => ({ kind: 'idgham', a: LETTERS[m[1]], b: m[2] ? LETTERS[m[2]] : null }) },
-  { rx: /ب?همزتين (?:محققتين )?على الاستفهام|بهمزة واحدة على الخبر|على الاستفهام|على الخبر/g, op: () => null },
+  // الاستفهام والخبر: لا نرسم الصيغة الأخرى، لكن لا نسكت عنها (العنكبوت 28 «إِنَّكُمۡ» لشعبة)
+  { rx: /ب?همزتين (?:محققتين )?على الاستفهام|بهمزة واحدة على الخبر|على الاستفهام|على الخبر/g,
+    op: (m) => ({ kind: 'qform', q: m[0].includes('الاستفهام') }) },
   // بكسر الباء، وفتح الياء الأولى، ويجوز «بفتح النون والزاي»
   { rx: new RegExp(`(?:ب|و|مع )?(كسر|فتح|ضم|إسكان) ((?:${LNAMES})(?: (?:${ORDS}))?(?:(?:،)? و(?:${LNAMES})(?: (?:${ORDS}))?)*)`, 'g'),
     op: (m) => [...m[2].matchAll(new RegExp(`(${LNAMES})(?: (${ORDS}))?`, 'g'))].map((x) => ({ kind: 'vowel', letter: LETTERS[x[1]], nth: x[2] ? ORD[x[2]] : 0, mark: VOWEL[m[1]] })) },
@@ -351,6 +363,7 @@ function tPrefixLetter(w, frm, to) {
   for (let i = 0; i < Math.min(3, w.c.length); i++) {
     const cl = w.c[i], b = [...cl][0];
     if (b === frm) { w.set(i, to + cl.slice(b.length), 'farsh'); return true; }
+    if (b === to) return true;                 // الحرف كما يقرأ (حمزة «بالخطاب» في «تُؤۡثِرُونَ» الأعلى 16)
     if (!'وفلأس'.includes(b)) break;
   }
   return false;
@@ -387,6 +400,22 @@ function setVowel(cl, mark) {
   // الشدة قبل الحركة كما في نص المجمع
   return kept.includes(SHADDA) ? b + SHADDA + m + kept.replace(SHADDA, '') : b + m + kept;
 }
+/** موضع علامة الإعراب: آخر حرف قبل لاحقة الضمير. يعيد [الموضع، اللاحقة]. */
+function caseIndex(w) {
+  // اللاحقة تُعرف بحروفها وحركاتها («هَا» لا «ها»)، فيُقارن النص بعلاماته. كان يُقارن الحروف
+  // وحدها فلا يطابق إلا «ي»، فوقعت علامة الإعراب على هاء الضمير: «وَيَتَّخِذَهُا» (لقمان 6).
+  const full = w.c.join('').replace(/[ٰۥۦٓ]/g, '');   // «ضُرِّهِۦٓ» (الزمر 38)
+  // لفظ الجلالة ليس فيه لاحقة: «ٱللَّهُ» الإعراب على هائه (النساء 34، النور 9)
+  const sm = w.c.map(baseOf).join('').endsWith('لله') ? null : full.match(SUFFIX_RX);
+  let end = w.c.length - 1;
+  if (!sm && w.base(end) === 'ا' && end > 0) end -= 1;     // ألف تنوين النصب
+  if (sm && end > 1) {
+    // تخطَّ حروف اللاحقة (بلا علامات المد الصغيرة)
+    let n = [...sm[1]].filter((c) => !isMark(c)).length;
+    while (n > 0 && end > 0) { if (!'ۥۦ'.includes(w.base(end))) n--; end--; }
+  }
+  return [end, sm];
+}
 function applyOp(w, op, feats, prevSide) {
   if (op.kind === 'hamza') {
     const idx = w.c.map((cl, i) => (isHamza(cl) ? i : -1)).filter((i) => i >= 0);
@@ -408,24 +437,16 @@ function applyOp(w, op, feats, prevSide) {
     return true;
   }
   if (op.kind === 'case') {
-    // اللاحقة تُعرف بحروفها وحركاتها («هَا» لا «ها»)، فيُقارن النص بعلاماته. كان يُقارن الحروف
-    // وحدها فلا يطابق إلا «ي»، فوقعت علامة الإعراب على هاء الضمير: «وَيَتَّخِذَهُا» (لقمان 6).
-    const full = w.c.join('').replace(/[ٰۥۦ]/g, '');
-    // لفظ الجلالة ليس فيه لاحقة: «ٱللَّهُ» الإعراب على هائه (النساء 34، النور 9)
-    const sm = w.c.map(baseOf).join('').endsWith('لله') ? null : full.match(SUFFIX_RX);
-    let end = w.c.length - 1;
-    if (!sm && w.base(end) === 'ا' && end > 0) end -= 1;       // ألف تنوين النصب
-    if (sm && end > 1) {
-      // تخطَّ حروف اللاحقة (بلا علامات المد الصغيرة)
-      let n = [...sm[1]].filter((c) => !isMark(c)).length;
-      while (n > 0 && end > 0) { if (!'ۥۦ'.includes(w.base(end))) n--; end--; }
-    }
+    const [end, sm] = caseIndex(w);
     if (end < 0) return false;
     if (![...w.c[end]].some((c) => /[\u064B-\u0650\u08F0-\u08F2]/.test(c))) return false;
-    w.set(end, setVowel(w.c[end], op.mark), 'farsh');
+    const mark = op.mark;
+    // ما يوافق حفصًا لا يُلوَّن («بالرفع بلا تنوين» في «جَزَآءُ» سبأ 37)
+    const nv = setVowel(w.c[end], mark);
+    if (nv !== w.c[end]) w.set(end, nv, 'farsh');
     // هاء الضمير تتبع ما قبلها: بعد الفتح والضم «ـهُۥ»، وبعد الكسر «ـهِۦ» («أَمۡرَهُۥ» الطلاق 3)
     if (sm && w.base(end + 1) === 'ه' && /[ُِ]/.test(w.c[end + 1])) {
-      const kasr = op.mark === 'ِ';
+      const kasr = mark === 'ِ';
       const was = w.c[end + 1], now = was.replace(/[ُِ]/, kasr ? 'ِ' : 'ُ').replace(/[ۥۦ]/, kasr ? 'ۦ' : 'ۥ');
       if (now !== was) w.set(end + 1, now, 'farsh');
       if (end + 2 < w.c.length && 'ۥۦ'.includes(w.base(end + 2))) w.c[end + 2] = w.c[end + 2].replace(/[ۥۦ]/, kasr ? 'ۦ' : 'ۥ');
@@ -439,6 +460,18 @@ function applyOp(w, op, feats, prevSide) {
       if (!'وفل'.includes(b)) break;
     }
     return false;
+  }
+  if (op.kind === 'notanween') {
+    let j = w.c.length - 1;
+    if (w.base(j) === 'ا' && j > 0) return false;      // تنوين نصب بألف: حذفه يغيّر الرسم، لا نخمّن
+    if (!/[\u064B-\u064D\u08F0-\u08F2]/.test(w.c[j])) return true;   // لا تنوين: كحفص
+    const plain = { '\u064B': FATHA, '\u08F0': FATHA, '\u064C': DAMMA, '\u08F1': DAMMA, '\u064D': KASRA, '\u08F2': KASRA };
+    w.set(j, w.c[j].replace(/[\u064B-\u064D\u08F0-\u08F2]/, (t) => plain[t]).replace(/[ۭۢ]/g, ''), 'farsh');
+    return true;
+  }
+  if (op.kind === 'qform') {
+    const isQ = /^[أء][َ]?[ءأإئآ]/.test(w.c.slice(0, 2).join('').replace(/[ُِّۡ]/g, '')) || /^[أء]َ?ءَا/.test(w.c.join(''));
+    return isQ === op.q;
   }
   if (op.kind === 'tanween') {
     let j = w.c.length - 1;
@@ -488,6 +521,7 @@ function formDiff(w, form) {
     else if (vowelsOf(F[i]) && vowelsOf(F[i]).replace('ّ', '') !== vowelsOf(w.o[i]).replace('ّ', '')) diff.push(i);
   }
   if (!diff.length || diff.length > 2) return false;
+  // حرف بلا حركة في الصيغة المقتبسة («(نشاء) بالنون»): الوصف لم يغيّر الحركة، فتبقى حركة حفص
   for (const i of diff) w.set(i, F[i].replace(/ْ/g, SUKUN), 'farsh');
   return true;
 }
@@ -522,8 +556,6 @@ export function buildWord(h, wordD, waslD, next = null, prevWasl = null, hafsWor
   let ok = U.ok && L.ok;
   const tries = [];
   const either = (f) => fw.has(f) || fl.has(f);
-  if (fl.has('silah_mim')) tries.push(tSilahMim(w, (waslD || '').includes('الإشباع')));
-  if (either('silah_ha')) tries.push(tSilahHa(w));
   if (fw.has('imala')) tries.push(tImala(w, 'imala'));
   if (fw.has('taqlil')) tries.push(tImala(w, 'taqlil'));
   if (fw.has('naql')) tries.push(tNaqlInword(w));
@@ -538,6 +570,9 @@ export function buildWord(h, wordD, waslD, next = null, prevWasl = null, hafsWor
   if (either('ya_fath')) tries.push(tYa(w, true));
   if (either('ya_sukun')) tries.push(tYa(w, false));
   if (either('ya_ithbat')) tries.push(tIthbat(w));
+  // حفص «بالياء المضمومة» وغيره «بتاء الخطاب» بلا حركة: لا نخمّن الحركة («تُرَىٰٓ» الأحقاف 25)
+  const VNAMED = /ب(?:ال)?(?:ياء|تاء|نون) ?(?:ال)?(?:مضمومة|مفتوحة|مكسورة)/;
+  if ((fw.has('ghayb') || fw.has('khitab')) && VNAMED.test(hafsWordD || '') && !VNAMED.test(wordD || '')) tries.push(false);
   if (fw.has('ghayb')) tries.push(tPrefixLetter(w, 'ت', 'ي'));
   if (fw.has('khitab')) tries.push(tPrefixLetter(w, 'ي', 'ت'));
   if (fl.has('idgham_k') || fl.has('idgham_s')) tries.push(tDropLastVowel(w, 'idgham'));
@@ -555,6 +590,9 @@ export function buildWord(h, wordD, waslD, next = null, prevWasl = null, hafsWor
   }
   for (const op of U.ops) tries.push(applyOp(w, op, fw, false));
   for (const op of L.ops) tries.push(applyOp(w, { ...op, side: 'wasl' }, fl, false));
+  // الصلة بعد الإعراب: بعدها تصير «كُمۡ» «كُمُۥ» فلا تُعرف اللاحقة، فتقع الحركة على الميم («رَبَّكُمَۥ» الصافات 126)
+  if (fl.has('silah_mim')) tries.push(tSilahMim(w, (waslD || '').includes('الإشباع')));
+  if (either('silah_ha')) tries.push(tSilahHa(w));
   if (prevWasl) for (const op of prevWasl.ops) if (op.kind === 'hamza' && (op.nth === 2 || op.single) && op.act !== 'تحقيق') applyOp(w, op, new Set(), true);
   if (prevWaslFeats) {
     if (prevWaslFeats.has('naql')) naqlFrom(w);
