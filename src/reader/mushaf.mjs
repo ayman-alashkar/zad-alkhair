@@ -334,6 +334,7 @@ export async function getVersePage(k){
 
 /* رقم الصفحة داخل كتاب مفتوح، يُظلَّل نصفه الذي فيه الصفحة: الفردية يمين والزوجية يسار
    (ترتيب مصحف المدينة: الفاتحة يمين). */
+const FIT_FALLBACK_MS=800;
 const PAGE_BOOK='<svg class="page-book" viewBox="0 0 72 40" aria-hidden="true"><path class="pb-r" d="M36 9c6-4 18-6 31-3v29c-13-3-25-1-31 3"/><path class="pb-l" d="M36 9C30 5 18 3 5 6v29c13-3 25-1 31 3"/></svg>';
 function renderPage(data,engine,prepared){
   const root=document.querySelector(`.page[data-page="${data.page}"]`);
@@ -358,6 +359,8 @@ function renderPage(data,engine,prepared){
 
   if(reading.selectedKey)highlightAyah(reading.selectedKey,root);
   renderPageBookmark(root);
+  /* احتياط: إن لم يصل الضبط لأي سبب، لا تبقى الصفحة مخفية أكثر من لحظة. */
+  setTimeout(()=>{if(root.dataset.loaded==="1")root.dataset.fit="1"},FIT_FALLBACK_MS);
   return new Promise(resolve=>requestAnimationFrame(()=>fitPage(data.page).then(resolve)));
 }
 
