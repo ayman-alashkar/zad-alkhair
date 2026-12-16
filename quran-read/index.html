@@ -11890,34 +11890,50 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
   var QCF_FONT_AHEAD = 5;
   var qcfFontName = (p) => "QCFV4_P" + String(p).padStart(3, "0");
+  var qcfFontQueue = [];
+  var qcfFlushTimer = 0;
+  function flushQcfFonts() {
+    qcfFlushTimer = 0;
+    const ready2 = qcfFontQueue;
+    qcfFontQueue = [];
+    ready2.forEach(({ name, face }) => {
+      document.fonts.add(face);
+      addQcfPalettes(name);
+    });
+    ready2.forEach(({ resolve, face }) => resolve(face));
+  }
   function warmQcfFonts(center) {
     if (activeEngineId() !== "qcf") return;
     const valid = (p) => p >= 1 && p <= TOTAL_PAGES;
     if ([center - 1, center + 1, center + 2].filter(valid).every((p) => qcfFontLoads.has(qcfFontName(p)))) return;
-    const names = [];
-    for (let p = center - 2; p <= center + QCF_FONT_AHEAD; p++) if (valid(p) && !qcfFontLoads.has(qcfFontName(p))) names.push(qcfFontName(p));
-    if (!names.length) return;
-    const faces = names.map((name) => new FontFace(name, `url("${qcfFontUrl(name)}") format("${name === "QCFV4_P328" ? "woff" : "woff2"}")`));
-    const batch = Promise.allSettled(faces.map((f) => f.load())).then((results) => {
-      results.forEach((r, i) => {
-        if (r.status === "fulfilled") {
-          document.fonts.add(r.value);
-          addQcfPalettes(names[i]);
-        }
-      });
-      return results;
-    });
-    names.forEach((name, i) => {
-      const job2 = batch.then((results) => {
-        if (results[i].status === "fulfilled") return results[i].value;
-        qcfFontLoads.delete(name);
-        throw results[i].reason;
+    const pages = [];
+    for (let p = center - 2; p <= center + QCF_FONT_AHEAD; p++) if (valid(p) && !qcfFontLoads.has(qcfFontName(p))) pages.push(p);
+    pages.sort((a, b) => Math.abs(a - center - 0.5) - Math.abs(b - center - 0.5));
+    let firstWave = Promise.resolve();
+    const waves = [];
+    pages.map(qcfFontName).forEach((name, i) => {
+      const face = new FontFace(name, `url("${qcfFontUrl(name)}") format("${name === "QCFV4_P328" ? "woff" : "woff2"}")`);
+      const start = i < QCF_FIRST_WAVE ? Promise.resolve() : firstWave;
+      const job2 = new Promise((resolve, reject) => {
+        const loading2 = start.then(() => face.load());
+        if (i < QCF_FIRST_WAVE) waves.push(loading2.catch(() => {
+        }));
+        loading2.then(() => {
+          qcfFontQueue.push({ name, face, resolve });
+          if (!qcfFlushTimer) qcfFlushTimer = setTimeout(flushQcfFonts, QCF_FLUSH_MS);
+        }, (err) => {
+          qcfFontLoads.delete(name);
+          reject(err);
+        });
       });
       job2.catch(() => {
       });
       qcfFontLoads.set(name, job2);
+      if (i === QCF_FIRST_WAVE - 1) firstWave = Promise.all(waves);
     });
   }
+  var QCF_FLUSH_MS = 30;
+  var QCF_FIRST_WAVE = 3;
   function qcfFontReady(name) {
     return !name || qcfFontLoads.has(name) || [...document.fonts].some((f) => f.family === name && f.status !== "error");
   }
