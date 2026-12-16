@@ -408,10 +408,13 @@ function applyOp(w, op, feats, prevSide) {
     return true;
   }
   if (op.kind === 'case') {
-    const base = w.c.map(baseOf).join('');
-    const sm = base.replace(/[ٰۥۦ]/g, '').match(SUFFIX_RX);
+    // اللاحقة تُعرف بحروفها وحركاتها («هَا» لا «ها»)، فيُقارن النص بعلاماته. كان يُقارن الحروف
+    // وحدها فلا يطابق إلا «ي»، فوقعت علامة الإعراب على هاء الضمير: «وَيَتَّخِذَهُا» (لقمان 6).
+    const full = w.c.join('').replace(/[ٰۥۦ]/g, '');
+    // لفظ الجلالة ليس فيه لاحقة: «ٱللَّهُ» الإعراب على هائه (النساء 34، النور 9)
+    const sm = w.c.map(baseOf).join('').endsWith('لله') ? null : full.match(SUFFIX_RX);
     let end = w.c.length - 1;
-    if (w.base(end) === 'ا' && end > 0) end -= 1;       // ألف تنوين النصب
+    if (!sm && w.base(end) === 'ا' && end > 0) end -= 1;       // ألف تنوين النصب
     if (sm && end > 1) {
       // تخطَّ حروف اللاحقة (بلا علامات المد الصغيرة)
       let n = [...sm[1]].filter((c) => !isMark(c)).length;
@@ -420,6 +423,13 @@ function applyOp(w, op, feats, prevSide) {
     if (end < 0) return false;
     if (![...w.c[end]].some((c) => /[\u064B-\u0650\u08F0-\u08F2]/.test(c))) return false;
     w.set(end, setVowel(w.c[end], op.mark), 'farsh');
+    // هاء الضمير تتبع ما قبلها: بعد الفتح والضم «ـهُۥ»، وبعد الكسر «ـهِۦ» («أَمۡرَهُۥ» الطلاق 3)
+    if (sm && w.base(end + 1) === 'ه' && /[ُِ]/.test(w.c[end + 1])) {
+      const kasr = op.mark === 'ِ';
+      const was = w.c[end + 1], now = was.replace(/[ُِ]/, kasr ? 'ِ' : 'ُ').replace(/[ۥۦ]/, kasr ? 'ۦ' : 'ۥ');
+      if (now !== was) w.set(end + 1, now, 'farsh');
+      if (end + 2 < w.c.length && 'ۥۦ'.includes(w.base(end + 2))) w.c[end + 2] = w.c[end + 2].replace(/[ۥۦ]/, kasr ? 'ۦ' : 'ۥ');
+    }
     return true;
   }
   if (op.kind === 'prefix') {
