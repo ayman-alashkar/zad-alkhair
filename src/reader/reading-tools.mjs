@@ -316,6 +316,7 @@ function pageChanged(savePosition){
   const milestone=pageMilestoneLabel(reading.currentPage);
   if(milestone)showNotice(milestone);
 }
+const PREFETCH_AFTER_TURN_MS=350;
 export async function go(p){
   /* لا ننتقل قبل اكتمال الإقلاع وخطوطه؛ وتبقى شاشة التحميل حتى نبلغ الصفحة المطلوبة. */
   if(!reading.readerBooted){reading.readerGoPending=true;await reading.readerBootReady}
@@ -336,7 +337,8 @@ export async function go(p){
       const s=document.querySelector(`.page[data-page="${target}"] .page-stage`);
       if(s)s.scrollTop=0;
     });
-    prefetchAround(target).then(()=>trimPageDom(target));
+    /* الجارتان بعد انتهاء حركة التقليب: إضافة خطّ صفحة إلى المستند تعيد ترتيب الصفحات المرسومة، فلا تقع في وسط الحركة. */
+    setTimeout(()=>prefetchAround(target).then(()=>trimPageDom(target)),PREFETCH_AFTER_TURN_MS);
   }catch(e){console.error("QCF page load failed",target,e);showToast("تعذّر تحميل الصفحة "+ar(target))}
   finally{reading.navigationBusy=false;if(reading.readerGoPending){reading.readerGoPending=false;loading.classList.add("hide")}}
 }

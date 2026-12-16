@@ -3004,6 +3004,8 @@ html[data-view="scroll"] .track{width:100%!important;height:100%;flex-direction:
   touch-action:pan-y;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 html[data-view="scroll"] .track::-webkit-scrollbar{display:none}
 html[data-view="scroll"] .page{flex:0 0 auto;width:100%;height:var(--vpage-h,100%);box-shadow:inset 0 -1px 0 var(--reader-line)}
+/* الصفحة لا تُرى قبل أن يُضبط مقاس خطها (page-fit.mjs): لولا هذا ظهرت لحظةً بخط صغير ثم كبرت. */
+.page[data-loaded="1"]:not([data-fit]) .mushaf{visibility:hidden}
 
 /* القراءة التلقائية (auto-read.mjs). أثناء الانزلاق: زر إيقاف صغير في زاوية الشاشة فقط. عند الإيقاف يمتد منه
    شريط: أسرع، الدقائق للجزء، أبطأ، إنهاء. وكسر البكسل من الموضع إزاحةٌ على الصفحات المرسومة (--ar-shift). */

@@ -5970,6 +5970,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const milestone = pageMilestoneLabel(reading.currentPage);
     if (milestone) showNotice(milestone);
   }
+  var PREFETCH_AFTER_TURN_MS = 350;
   async function go(p) {
     if (!reading.readerBooted) {
       reading.readerGoPending = true;
@@ -5997,7 +5998,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         const s = document.querySelector(`.page[data-page="${target}"] .page-stage`);
         if (s) s.scrollTop = 0;
       });
-      prefetchAround(target).then(() => trimPageDom(target));
+      setTimeout(() => prefetchAround(target).then(() => trimPageDom(target)), PREFETCH_AFTER_TURN_MS);
     } catch (e) {
       console.error("QCF page load failed", target, e);
       showToast("تعذّر تحميل الصفحة " + ar(target));
@@ -6764,13 +6765,22 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   var FLOOR_TOLERANCE = 0.9;
   var MIN_LINE_GAP = 6;
   var pageFitJobs = /* @__PURE__ */ new WeakMap();
-  function fitPage(p) {
+  function fitPage(p, { now = false } = {}) {
     const root = document.querySelector(`.page[data-page="${p}"]`);
-    if (!root) return;
+    if (!root) return Promise.resolve();
+    const shown = () => {
+      root.dataset.fit = "1";
+    };
     const stage = root.querySelector(".page-stage"), host = root.querySelector(".mushaf");
-    if (!stage || !host) return;
+    if (!stage || !host) {
+      shown();
+      return Promise.resolve();
+    }
     const normal = [...host.querySelectorAll(".line-inner:not(.surah-line):not(.bismillah-line)")];
-    if (!normal.length) return;
+    if (!normal.length) {
+      shown();
+      return Promise.resolve();
+    }
     const base = p <= 2 ? 112 : 104;
     const surahBase = p <= 2 ? 116 : 108;
     const basBase = p <= 2 ? 102 : 96;
@@ -6779,80 +6789,88 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const job2 = {};
     pageFitJobs.set(root, job2);
     const isCurrent = () => pageFitJobs.get(root) === job2 && root.isConnected && root.querySelector(".mushaf") === host;
-    requestAnimationFrame(() => {
-      if (!isCurrent() || stage.clientWidth <= 0 || stage.clientHeight <= 0) return;
-      const scrollTop = stage.scrollTop;
-      normal.forEach((x) => x.style.fontSize = base + "px");
-      surahs.forEach((x) => x.style.fontSize = surahBase + "px");
-      bases.forEach((x) => x.style.fontSize = basBase + "px");
-      stage.classList.remove("scrolls");
-      host.style.justifyContent = "center";
-      host.style.gap = "0px";
-      host.style.paddingTop = "";
-      host.style.paddingBottom = "";
-      surahs.forEach((x) => x.style.minHeight = "");
-      const targetW = Math.min(stage.clientWidth * 0.985, host.clientWidth * 0.995);
-      const widthFit = getComputedStyle(host).getPropertyValue("--mushaf-fit-width").trim() === "1";
-      const readingH = host.clientHeight;
-      const targetH = readingH * 0.955;
-      const maxW = Math.max(...normal.map((x) => x.getBoundingClientRect().width), 1);
-      const rows = [...host.children];
-      const rawH = Math.max(rows.reduce((sum, row) => {
-        const inner = row.querySelector(".line-inner");
-        if (!inner) return sum;
-        const box = inner.getBoundingClientRect(), cs = getComputedStyle(inner);
-        return sum + box.height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
-      }, 0), 1);
-      const banners = [];
-      let bannerExtra = 0;
-      surahs.forEach((line) => {
-        const banner = line.querySelector("canvas.surah-banner");
-        if (!banner) return;
-        const aspect = surahGlyphAspect(banner.dataset.glyph);
-        if (!(aspect > 0)) return;
-        const widthAtBase = maxW * 0.965;
-        banners.push({ line, banner, aspect });
-        bannerExtra += Math.max(0, widthAtBase / aspect - line.getBoundingClientRect().height);
-      });
-      const inkGuard = INK_GUARD * (normal[0].getBoundingClientRect().height || base * 1.33);
-      const pageH = rawH + bannerExtra + inkGuard;
-      const wScale = widthFit ? targetW / maxW : Math.min(1, targetW / maxW);
-      const floorScale = Math.min(MIN_LINE_PX / base, wScale);
-      const needsSpacing = widthFit || stage.clientWidth > readingH || targetH / pageH < floorScale * FLOOR_TOLERANCE;
-      const minGap = (p >= 3 || widthFit) && rows.length > 1 && needsSpacing ? widthFit ? Math.max(MIN_LINE_GAP, base * wScale * 0.15) : MIN_LINE_GAP : 0;
-      const gapHeight = minGap * Math.max(0, rows.length - 1);
-      const hScale = Math.max(0, (targetH - gapHeight) / pageH);
-      const scale = widthFit ? wScale : hScale < floorScale * FLOOR_TOLERANCE ? floorScale : Math.min(wScale, hScale);
-      const overflows = scale > hScale + 1e-4;
-      normal.forEach((x) => x.style.fontSize = base * scale + "px");
-      surahs.forEach((x) => x.style.fontSize = surahBase * scale + "px");
-      bases.forEach((x) => x.style.fontSize = basBase * scale + "px");
-      banners.forEach(({ line, banner, aspect }) => {
-        const w = Math.min(maxW * scale * 0.965, host.clientWidth * 0.96);
-        banner.style.width = w + "px";
-        line.style.minHeight = w / aspect + "px";
-      });
-      stage.classList.toggle("scrolls", overflows);
-      host.style.justifyContent = overflows ? "flex-start" : "center";
-      host.style.gap = minGap + "px";
-      if (widthFit && overflows) {
-        host.style.paddingTop = Math.ceil(Math.max(10, inkGuard * scale / 2)) + "px";
-        host.style.paddingBottom = Math.ceil(Math.max(26, inkGuard * scale)) + "px";
-      }
-      if (p >= 3 && !overflows && rows.length > 1) {
-        const rowHeight = rows.reduce((sum, row) => sum + row.getBoundingClientRect().height, 0);
-        const usable = readingH * 0.955;
-        const spare = Math.max(0, usable - rowHeight);
-        const gap = Math.max(minGap, Math.min(18, spare / (rows.length - 1)));
-        host.style.gap = gap.toFixed(2) + "px";
-      }
-      stage.scrollTop = overflows ? scrollTop : 0;
-      if (typeof afterPageFit === "function") afterPageFit(root);
-      requestAnimationFrame(() => {
+    const run3 = now ? (fn) => fn() : requestAnimationFrame;
+    return new Promise((resolve) => run3(() => {
+      try {
         if (!isCurrent()) return;
-        banners.forEach(({ banner }) => renderSurahHeaderCanvas(banner, banner.dataset.glyph));
-      });
-    });
+        if (stage.clientWidth <= 0 || stage.clientHeight <= 0) return;
+        const scrollTop = stage.scrollTop;
+        normal.forEach((x) => x.style.fontSize = base + "px");
+        surahs.forEach((x) => x.style.fontSize = surahBase + "px");
+        bases.forEach((x) => x.style.fontSize = basBase + "px");
+        stage.classList.remove("scrolls");
+        host.style.justifyContent = "center";
+        host.style.gap = "0px";
+        host.style.paddingTop = "";
+        host.style.paddingBottom = "";
+        surahs.forEach((x) => x.style.minHeight = "");
+        const targetW = Math.min(stage.clientWidth * 0.985, host.clientWidth * 0.995);
+        const widthFit = getComputedStyle(host).getPropertyValue("--mushaf-fit-width").trim() === "1";
+        const readingH = host.clientHeight;
+        const targetH = readingH * 0.955;
+        const maxW = Math.max(...normal.map((x) => x.getBoundingClientRect().width), 1);
+        const rows = [...host.children];
+        const rawH = Math.max(rows.reduce((sum, row) => {
+          const inner = row.querySelector(".line-inner");
+          if (!inner) return sum;
+          const box = inner.getBoundingClientRect(), cs = getComputedStyle(inner);
+          return sum + box.height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+        }, 0), 1);
+        const banners = [];
+        let bannerExtra = 0;
+        surahs.forEach((line) => {
+          const banner = line.querySelector("canvas.surah-banner");
+          if (!banner) return;
+          const aspect = surahGlyphAspect(banner.dataset.glyph);
+          if (!(aspect > 0)) return;
+          const widthAtBase = maxW * 0.965;
+          banners.push({ line, banner, aspect });
+          bannerExtra += Math.max(0, widthAtBase / aspect - line.getBoundingClientRect().height);
+        });
+        const inkGuard = INK_GUARD * (normal[0].getBoundingClientRect().height || base * 1.33);
+        const pageH = rawH + bannerExtra + inkGuard;
+        const wScale = widthFit ? targetW / maxW : Math.min(1, targetW / maxW);
+        const floorScale = Math.min(MIN_LINE_PX / base, wScale);
+        const needsSpacing = widthFit || stage.clientWidth > readingH || targetH / pageH < floorScale * FLOOR_TOLERANCE;
+        const minGap = (p >= 3 || widthFit) && rows.length > 1 && needsSpacing ? widthFit ? Math.max(MIN_LINE_GAP, base * wScale * 0.15) : MIN_LINE_GAP : 0;
+        const gapHeight = minGap * Math.max(0, rows.length - 1);
+        const hScale = Math.max(0, (targetH - gapHeight) / pageH);
+        const scale = widthFit ? wScale : hScale < floorScale * FLOOR_TOLERANCE ? floorScale : Math.min(wScale, hScale);
+        const overflows = scale > hScale + 1e-4;
+        normal.forEach((x) => x.style.fontSize = base * scale + "px");
+        surahs.forEach((x) => x.style.fontSize = surahBase * scale + "px");
+        bases.forEach((x) => x.style.fontSize = basBase * scale + "px");
+        banners.forEach(({ line, banner, aspect }) => {
+          const w = Math.min(maxW * scale * 0.965, host.clientWidth * 0.96);
+          banner.style.width = w + "px";
+          line.style.minHeight = w / aspect + "px";
+        });
+        stage.classList.toggle("scrolls", overflows);
+        host.style.justifyContent = overflows ? "flex-start" : "center";
+        host.style.gap = minGap + "px";
+        if (widthFit && overflows) {
+          host.style.paddingTop = Math.ceil(Math.max(10, inkGuard * scale / 2)) + "px";
+          host.style.paddingBottom = Math.ceil(Math.max(26, inkGuard * scale)) + "px";
+        }
+        if (p >= 3 && !overflows && rows.length > 1) {
+          const rowHeight = rows.reduce((sum, row) => sum + row.getBoundingClientRect().height, 0);
+          const usable = readingH * 0.955;
+          const spare = Math.max(0, usable - rowHeight);
+          const gap = Math.max(minGap, Math.min(18, spare / (rows.length - 1)));
+          host.style.gap = gap.toFixed(2) + "px";
+        }
+        stage.scrollTop = overflows ? scrollTop : 0;
+        shown();
+        if (typeof afterPageFit === "function") afterPageFit(root);
+        requestAnimationFrame(() => {
+          if (!isCurrent()) return;
+          banners.forEach(({ banner }) => renderSurahHeaderCanvas(banner, banner.dataset.glyph));
+        });
+      } finally {
+        if (pageFitJobs.get(root) === job2) shown();
+        resolve();
+      }
+    }));
   }
 
   // src/reader/appearance.mjs
@@ -8527,6 +8545,36 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     qcfFontLoads.set(name, job2);
     return job2;
   }
+  var QCF_FONT_AHEAD = 5;
+  var qcfFontName = (p) => "QCFV4_P" + String(p).padStart(3, "0");
+  function warmQcfFonts(center) {
+    if (activeEngineId() !== "qcf") return;
+    const valid = (p) => p >= 1 && p <= TOTAL_PAGES;
+    if ([center - 1, center + 1, center + 2].filter(valid).every((p) => qcfFontLoads.has(qcfFontName(p)))) return;
+    const names = [];
+    for (let p = center - 2; p <= center + QCF_FONT_AHEAD; p++) if (valid(p) && !qcfFontLoads.has(qcfFontName(p))) names.push(qcfFontName(p));
+    if (!names.length) return;
+    const faces = names.map((name) => new FontFace(name, `url("${qcfFontUrl(name)}") format("${name === "QCFV4_P328" ? "woff" : "woff2"}")`));
+    const batch = Promise.allSettled(faces.map((f) => f.load())).then((results) => {
+      results.forEach((r, i) => {
+        if (r.status === "fulfilled") {
+          document.fonts.add(r.value);
+          addQcfPalettes(names[i]);
+        }
+      });
+      return results;
+    });
+    names.forEach((name, i) => {
+      const job2 = batch.then((results) => {
+        if (results[i].status === "fulfilled") return results[i].value;
+        qcfFontLoads.delete(name);
+        throw results[i].reason;
+      });
+      job2.catch(() => {
+      });
+      qcfFontLoads.set(name, job2);
+    });
+  }
   function qcfFontReady(name) {
     return !name || qcfFontLoads.has(name) || [...document.fonts].some((f) => f.family === name && f.status !== "error");
   }
@@ -8541,7 +8589,9 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     });
   }
   var QCF_FONT_KEEP = 6;
+  var QCF_FONT_LIMIT = 24;
   function releaseQcfFonts(center) {
+    if (qcfFontLoads.size <= QCF_FONT_LIMIT) return;
     for (const [name, job2] of [...qcfFontLoads]) {
       const p = Number(name.slice(7));
       if (Math.abs(p - center) <= QCF_FONT_KEEP || pageLoads.has(p)) continue;
@@ -8734,13 +8784,14 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       const data = await getPageData(p);
       const engine = activeEngine();
       const prepared = await engine.prepare(p, data);
-      renderPage(data, engine, prepared);
+      await renderPage(data, engine, prepared);
       return data;
     })().finally(() => pageLoads.delete(p));
     pageLoads.set(p, job2);
     return job2;
   }
   async function prefetchAround(p) {
+    warmQcfFonts(p);
     const jobs = [p - 1, p + 1].filter((x) => x >= 1 && x <= TOTAL_PAGES).map((x) => ensurePage(x).catch(() => null));
     await Promise.all(jobs);
   }
@@ -8751,6 +8802,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       if (Math.abs(p - center) > 2) {
         root.innerHTML = "";
         delete root.dataset.loaded;
+        delete root.dataset.fit;
       }
     });
     prunePageDataCache(center);
@@ -8764,11 +8816,13 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
       return null;
     }
   }
+  var FIT_FALLBACK_MS = 800;
   var PAGE_BOOK = '<svg class="page-book" viewBox="0 0 72 40" aria-hidden="true"><path class="pb-r" d="M36 9c6-4 18-6 31-3v29c-13-3-25-1-31 3"/><path class="pb-l" d="M36 9C30 5 18 3 5 6v29c13-3 25-1 31 3"/></svg>';
   function renderPage(data, engine, prepared) {
     const root = document.querySelector(`.page[data-page="${data.page}"]`);
     const surahId = surahIdFromPageData(data), juz = juzForPage(data.page);
     root.dataset.loaded = "1";
+    delete root.dataset.fit;
     root.dataset.qfont = data.font || "";
     root.innerHTML = `<div class="page-stage ${data.page <= 2 ? "special" : "full"}">
     <div class="page-meta"><button class="page-meta-link" type="button" data-index-tab="s" aria-label="فتح فهرس السور">سورة ${escapeHtml(reading.chapterMap.get(surahId)?.name_arabic || data.surahs[0]?.name_arabic || "")}</button><button class="page-meta-link" type="button" data-index-tab="j" aria-label="فتح فهرس الأجزاء">الجزء ${ar(juz)}</button></div>
@@ -8785,7 +8839,11 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     applyPageLayers(root);
     if (reading.selectedKey) highlightAyah(reading.selectedKey, root);
     renderPageBookmark(root);
-    requestAnimationFrame(() => fitPage(data.page));
+    const fallback = new Promise((resolve) => setTimeout(() => {
+      if (root.dataset.loaded === "1") root.dataset.fit = "1";
+      resolve();
+    }, FIT_FALLBACK_MS));
+    return Promise.race([fitPage(data.page, { now: true }), fallback]);
   }
   var qcfLineEnv = {
     surahName: (sid) => reading.chapterMap.get(sid)?.name_arabic || "",

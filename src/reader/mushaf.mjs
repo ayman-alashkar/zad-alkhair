@@ -7,7 +7,7 @@ import "./gharib.mjs";
 import { addPageLayer, applyPageLayers, refreshPageLayer } from "./page-layers.mjs";
 import { openQuranIndex } from "./library.mjs";
 import { openListenPage } from "./listen.mjs";
-import { activeEngine, decoratePageHeader, onEngineChange, registerEngine } from "./page-engine.mjs";
+import { activeEngine, activeEngineId, decoratePageHeader, onEngineChange, registerEngine } from "./page-engine.mjs";
 import { fitPage } from "./page-fit.mjs";
 import { addQcfPalettes, removeQcfPalettes } from "./qcf-palettes.mjs";
 import { JUZ_PAGES, juzForPage, LOCAL_HIZB_QUARTERS, TOTAL_PAGES } from "./quran-structure.mjs";
@@ -106,6 +106,33 @@ async function ensureQcfFont(name){
   qcfFontLoads.set(name,job);
   return job;
 }
+/* خطوط الصفحات القادمة دفعةً واحدة. إضافة خطٍّ إلى المستند (وقاعدة ألوانه) تُلزم المتصفح بإعادة
+   ترتيب كل الصفحات المرسومة من أولها، وهي أثقل ما في التقليب. فبدل خطٍّ مع كل تقليبة تُحمَّل خطوط
+   الصفحات من center-2 إلى center+QCF_FONT_AHEAD معًا، وتُضاف إلى المستند في لحظة واحدة، فيقع هذا
+   العمل مرة كل بضع صفحات. ولا يبدأ إلا حين ينقص خطُّ صفحةٍ مجاورة. */
+const QCF_FONT_AHEAD=5;
+const qcfFontName=p=>"QCFV4_P"+String(p).padStart(3,"0");
+function warmQcfFonts(center){
+  if(activeEngineId()!=="qcf")return;
+  const valid=p=>p>=1&&p<=TOTAL_PAGES;
+  if([center-1,center+1,center+2].filter(valid).every(p=>qcfFontLoads.has(qcfFontName(p))))return;
+  const names=[];
+  for(let p=center-2;p<=center+QCF_FONT_AHEAD;p++)if(valid(p)&&!qcfFontLoads.has(qcfFontName(p)))names.push(qcfFontName(p));
+  if(!names.length)return;
+  const faces=names.map(name=>new FontFace(name,`url("${qcfFontUrl(name)}") format("${name==="QCFV4_P328"?"woff":"woff2"}")`));
+  const batch=Promise.allSettled(faces.map(f=>f.load())).then(results=>{
+    results.forEach((r,i)=>{if(r.status==="fulfilled"){document.fonts.add(r.value);addQcfPalettes(names[i])}});
+    return results;
+  });
+  names.forEach((name,i)=>{
+    const job=batch.then(results=>{
+      if(results[i].status==="fulfilled")return results[i].value;
+      qcfFontLoads.delete(name);throw results[i].reason;
+    });
+    job.catch(()=>{});
+    qcfFontLoads.set(name,job);
+  });
+}
 /* صفحة رُسمت وخطها غير محمّل (انقطع الاتصال أثناء تحميله، أو حُذف ما نُزّل): تظهر حروف
    بديلة لا تُقرأ. عند عودة الاتصال أو الرجوع إلى التطبيق تُعاد هذه الصفحات وحدها. */
 /* الخط جاهز إن كان محمّلًا، أو طلبه جاريًا (qcfFontLoads): أثناء التحميل ليس في document.fonts بعد،
@@ -122,9 +149,12 @@ function repairUnfontedPages(){
 /* لا يبقى في الذاكرة إلا خطوط الصفحات القريبة من الصفحة الحالية. خط كل صفحة ملوّن،
    وتراكمها كلها (حتى ٦٠٤ خطوط وأكثر من ٤٠٠٠ قاعدة ألوان) يبطئ كل إعادة رسم حتى ينهار
    Chromium على Windows. الصفحات أبعد من ±٢ تُفرَّغ أصلًا (trimPageDom)، فتحرير خطوط ما
-   بعد ±QCF_FONT_KEEP آمن؛ وإن عاد القارئ إليها حُمّل خطها من ذاكرة العمل دون اتصال. */
-const QCF_FONT_KEEP=6;
+   بعد ±QCF_FONT_KEEP آمن؛ وإن عاد القارئ إليها حُمّل خطها من ذاكرة العمل دون اتصال.
+   وحذف خطٍّ من المستند (أو قاعدة ألوانه) يُلزم المتصفح بإعادة ترتيب كل الصفحات المرسومة من أولها،
+   فلا يُحذف خطٌّ مع كل تقليبة، بل تُترك الخطوط حتى تبلغ QCF_FONT_LIMIT ثم يُحذف ما بعُد منها دفعةً واحدة. */
+const QCF_FONT_KEEP=6,QCF_FONT_LIMIT=24;
 function releaseQcfFonts(center){
+  if(qcfFontLoads.size<=QCF_FONT_LIMIT)return;
   for(const [name,job] of [...qcfFontLoads]){
     const p=Number(name.slice(7));
     /* صفحة يجري تحميلها الآن (انتقال لم يكتمل) تحتاج خطها، وإلا رُسمت به ثم حُذف. */
@@ -274,11 +304,13 @@ export async function ensurePage(p){
     const data=await getPageData(p);
     const engine=activeEngine();
     const prepared=await engine.prepare(p,data);
-    renderPage(data,engine,prepared);return data;
+    /* تُعاد الصفحة بعد ضبط مقاسها، فلا ينتقل إليها القارئ وهي بخط لم يُضبط بعد. */
+    await renderPage(data,engine,prepared);return data;
   })().finally(()=>pageLoads.delete(p));
   pageLoads.set(p,job);return job;
 }
 export async function prefetchAround(p){
+  warmQcfFonts(p);
   const jobs=[p-1,p+1].filter(x=>x>=1&&x<=TOTAL_PAGES).map(x=>ensurePage(x).catch(()=>null));
   await Promise.all(jobs);
 }
@@ -288,7 +320,7 @@ export function trimPageDom(center){
   if(center!==reading.currentPage)return;
   document.querySelectorAll('.page[data-loaded="1"]').forEach(root=>{
     const p=Number(root.dataset.page);
-    if(Math.abs(p-center)>2){root.innerHTML="";delete root.dataset.loaded;}
+    if(Math.abs(p-center)>2){root.innerHTML="";delete root.dataset.loaded;delete root.dataset.fit;}
   });
   prunePageDataCache(center);
   releaseQcfFonts(center);
@@ -302,11 +334,13 @@ export async function getVersePage(k){
 
 /* رقم الصفحة داخل كتاب مفتوح، يُظلَّل نصفه الذي فيه الصفحة: الفردية يمين والزوجية يسار
    (ترتيب مصحف المدينة: الفاتحة يمين). */
+const FIT_FALLBACK_MS=800;
 const PAGE_BOOK='<svg class="page-book" viewBox="0 0 72 40" aria-hidden="true"><path class="pb-r" d="M36 9c6-4 18-6 31-3v29c-13-3-25-1-31 3"/><path class="pb-l" d="M36 9C30 5 18 3 5 6v29c13-3 25-1 31 3"/></svg>';
 function renderPage(data,engine,prepared){
   const root=document.querySelector(`.page[data-page="${data.page}"]`);
   const surahId=surahIdFromPageData(data),juz=juzForPage(data.page);
   root.dataset.loaded="1";
+  delete root.dataset.fit;   // تبقى مخفية حتى يضبطها fitPage
   root.dataset.qfont=data.font||"";
   root.innerHTML=`<div class="page-stage ${data.page<=2?"special":"full"}">
     <div class="page-meta"><button class="page-meta-link" type="button" data-index-tab="s" aria-label="فتح فهرس السور">سورة ${escapeHtml(reading.chapterMap.get(surahId)?.name_arabic||data.surahs[0]?.name_arabic||"")}</button><button class="page-meta-link" type="button" data-index-tab="j" aria-label="فتح فهرس الأجزاء">الجزء ${ar(juz)}</button></div>
@@ -325,7 +359,10 @@ function renderPage(data,engine,prepared){
 
   if(reading.selectedKey)highlightAyah(reading.selectedKey,root);
   renderPageBookmark(root);
-  requestAnimationFrame(()=>fitPage(data.page));
+  /* يُضبط مقاس الصفحة في الحال، وهي مخفية حتى ذلك. واحتياطًا: لا تبقى الصفحة مخفية، ولا ينتظر
+     الانتقالُ إليها، أكثر من FIT_FALLBACK_MS لأي سبب. */
+  const fallback=new Promise(resolve=>setTimeout(()=>{if(root.dataset.loaded==="1")root.dataset.fit="1";resolve()},FIT_FALLBACK_MS));
+  return Promise.race([fitPage(data.page,{now:true}),fallback]);
 }
 
 /* محرّك QCF (حفص): بيانات الصفحة هي بيانات QCF نفسها، والتحضير تحميل خط الصفحة.
