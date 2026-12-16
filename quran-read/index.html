@@ -10063,7 +10063,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   var FLOOR_TOLERANCE = 0.9;
   var MIN_LINE_GAP = 6;
   var pageFitJobs = /* @__PURE__ */ new WeakMap();
-  function fitPage(p) {
+  function fitPage(p, { now = false } = {}) {
     const root = document.querySelector(`.page[data-page="${p}"]`);
     if (!root) return Promise.resolve();
     const shown = () => {
@@ -10087,7 +10087,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     const job2 = {};
     pageFitJobs.set(root, job2);
     const isCurrent = () => pageFitJobs.get(root) === job2 && root.isConnected && root.querySelector(".mushaf") === host;
-    return new Promise((resolve) => requestAnimationFrame(() => {
+    const run3 = now ? (fn) => fn() : requestAnimationFrame;
+    return new Promise((resolve) => run3(() => {
       try {
         if (!isCurrent()) return;
         if (stage.clientWidth <= 0 || stage.clientHeight <= 0) return;
@@ -12136,10 +12137,11 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     applyPageLayers(root);
     if (reading.selectedKey) highlightAyah(reading.selectedKey, root);
     renderPageBookmark(root);
-    setTimeout(() => {
+    const fallback = new Promise((resolve) => setTimeout(() => {
       if (root.dataset.loaded === "1") root.dataset.fit = "1";
-    }, FIT_FALLBACK_MS);
-    return new Promise((resolve) => requestAnimationFrame(() => fitPage(data.page).then(resolve)));
+      resolve();
+    }, FIT_FALLBACK_MS));
+    return Promise.race([fitPage(data.page, { now: true }), fallback]);
   }
   var qcfLineEnv = {
     surahName: (sid) => reading.chapterMap.get(sid)?.name_arabic || "",

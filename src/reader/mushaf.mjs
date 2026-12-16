@@ -359,9 +359,10 @@ function renderPage(data,engine,prepared){
 
   if(reading.selectedKey)highlightAyah(reading.selectedKey,root);
   renderPageBookmark(root);
-  /* احتياط: إن لم يصل الضبط لأي سبب، لا تبقى الصفحة مخفية أكثر من لحظة. */
-  setTimeout(()=>{if(root.dataset.loaded==="1")root.dataset.fit="1"},FIT_FALLBACK_MS);
-  return new Promise(resolve=>requestAnimationFrame(()=>fitPage(data.page).then(resolve)));
+  /* يُضبط مقاس الصفحة في الحال، وهي مخفية حتى ذلك. واحتياطًا: لا تبقى الصفحة مخفية، ولا ينتظر
+     الانتقالُ إليها، أكثر من FIT_FALLBACK_MS لأي سبب. */
+  const fallback=new Promise(resolve=>setTimeout(()=>{if(root.dataset.loaded==="1")root.dataset.fit="1";resolve()},FIT_FALLBACK_MS));
+  return Promise.race([fitPage(data.page,{now:true}),fallback]);
 }
 
 /* محرّك QCF (حفص): بيانات الصفحة هي بيانات QCF نفسها، والتحضير تحميل خط الصفحة.

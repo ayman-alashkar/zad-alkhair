@@ -23,7 +23,9 @@ const MIN_LINE_GAP=6;
 const pageFitJobs=new WeakMap();
 /* يعيد وعدًا يتم حين تُضبط الصفحة. والصفحة المرسومة تبقى مخفية حتى ذلك (data-fit في styles.css)؛
    فكل خروج من هنا يُظهرها، ولو لم يكن فيها ما يُضبط، لئلا تبقى مخفية. */
-export function fitPage(p){
+/* {now:true}: يُضبط في الحال بدل الإطار التالي، وهو ما يفعله رسم الصفحة (renderPage): القياس يُلزم المتصفح
+   بالترتيب فورًا، فلا حاجة إلى انتظار إطار، ولا يتعلّق الانتقال إلى الصفحة بإطار قد يتأخر. */
+export function fitPage(p,{now=false}={}){
   const root=document.querySelector(`.page[data-page="${p}"]`);
   if(!root)return Promise.resolve();
   const shown=()=>{root.dataset.fit="1"};
@@ -46,7 +48,8 @@ export function fitPage(p){
 
   /* الصفحة تظهر بعد الضبط أيًّا كانت نهايته، ولو تعذّر القياس لخطأ: لا تبقى صفحة مخفية.
      إلا ضبطًا حلّ محلّه ضبطٌ أحدث، فذاك هو الذي يُظهرها. */
-  return new Promise(resolve=>requestAnimationFrame(()=>{try{
+  const run=now?fn=>fn():requestAnimationFrame;
+  return new Promise(resolve=>run(()=>{try{
     if(!isCurrent())return;
     /* القارئ مخفي (خلف مشغّل التلاوة): لا يُقاس، ويُضبط عند العودة (readerAfterListen). */
     if(stage.clientWidth<=0||stage.clientHeight<=0)return;
