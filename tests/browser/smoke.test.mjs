@@ -1811,14 +1811,16 @@ test("the page follows a swipe, a short one springs back, and a jump offers the 
   await page.goto(BASE + "/quran-read/?page=300");
   await page.locator('.page[data-page="300"] .word').first().waitFor();
   await page.locator('.page[data-page="301"] .word').first().waitFor();
-  const transform = () => page.evaluate(() => document.getElementById("track").style.transform);
-  const atPage = p => page.waitForFunction(n => document.getElementById("track").style.transform === `translateX(${-(604 - n) * 100}vw)`, p);
+  /* المسار تمريرٌ أفقي اتجاهه rtl: الصفحة p عند scrollLeft = -(p-1) × العرض. */
+  const offset = () => page.evaluate(() => { const t = document.getElementById("track"); return Math.abs(t.scrollLeft) / t.clientWidth + 1; });
+  const atPage = p => page.waitForFunction(n => { const t = document.getElementById("track"); return Math.abs(Math.abs(t.scrollLeft) - (n - 1) * t.clientWidth) < 1; }, p);
   const y = 420;
   await page.mouse.move(150, y);
   await page.mouse.down();
   await page.mouse.move(170, y, { steps: 3 });
   await page.mouse.move(200, y, { steps: 3 });
-  assert.match(await transform(), /calc\(.*px/, "the page moves with the finger before it is lifted");
+  const mid = await offset();
+  assert.ok(mid > 300.02 && mid < 301, `the page moves with the finger before it is lifted (${mid})`);
   await page.waitForTimeout(200);   // توقف الإصبع قبل رفعه: ليس دفعة
   await page.mouse.up();
   await atPage(300);

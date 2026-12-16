@@ -63,7 +63,6 @@ export function validateMetadataConsistency(){
 }
 export function buildPageShells(){
   track.innerHTML=Array.from({length:TOTAL_PAGES},(_,i)=>`<section class="page" data-page="${i+1}"></section>`).join("");
-  track.style.width=(TOTAL_PAGES*100)+"vw";
 }
 export async function loadQcfMeta(){
   if(reading.qcfMeta)return reading.qcfMeta;

@@ -5548,36 +5548,66 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     track.style.setProperty("--vpage-h", h + "px");
   }
   var pageHeight = () => track.querySelector(".page")?.offsetHeight || innerHeight;
-  var pageAt = (y) => Math.max(1, Math.min(TOTAL_PAGES, Math.floor(y / pageHeight()) + 1));
+  var pageSize = () => isScrollView() ? pageHeight() : track.clientWidth || innerWidth;
+  var scrollPos = () => isScrollView() ? track.scrollTop : Math.abs(track.scrollLeft);
+  var pageAt = (y) => Math.max(1, Math.min(TOTAL_PAGES, Math.floor(y / pageSize()) + 1));
+  function scrollToPos(pos, behavior) {
+    if (isScrollView()) track.scrollTo({ top: pos, behavior });
+    else track.scrollTo({ left: -pos, behavior });
+  }
   function showPage(p, animate = true) {
-    const top = (p - 1) * pageHeight();
-    const near = Math.abs(track.scrollTop - top) <= pageHeight() * 1.5;
+    const pos = (p - 1) * pageSize();
+    const near = Math.abs(scrollPos() - pos) <= pageSize() * 1.5;
     settling = performance.now() + (animate && near ? 700 : 120);
-    track.scrollTo({ top, behavior: animate && near ? "smooth" : "auto" });
+    scrollToPos(pos, animate && near ? "smooth" : "instant");
   }
   function onScroll() {
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => {
-      if (!isScrollView()) return;
-      const top = track.scrollTop, h = track.clientHeight;
-      const first = pageAt(top), last = pageAt(top + h - 1);
-      for (let p2 = Math.max(1, first - 1); p2 <= Math.min(TOTAL_PAGES, last + 1); p2++) ensurePage(p2).catch(() => {
+      const vertical = isScrollView();
+      const pos = scrollPos(), size = vertical ? track.clientHeight : pageSize();
+      const first = pageAt(pos), last = pageAt(pos + size - 1), pad4 = vertical ? 1 : 0;
+      for (let p = Math.max(1, first - pad4); p <= Math.min(TOTAL_PAGES, last + pad4); p++) ensurePage(p).catch(() => {
       });
-      const p = pageAt(top + h * READ_AT);
-      if (p === reading.currentPage) return;
-      const wait = settling - performance.now();
-      if (wait > 0) {
-        clearTimeout(recheck);
-        recheck = setTimeout(onScroll, wait + 16);
+      if (vertical) {
+        reportPage(pageAt(pos + size * READ_AT));
         return;
       }
-      hooks.onPage(p);
-      prefetchAround(p).then(() => trimPageDom(p));
+      clearTimeout(endTimer);
+      endTimer = setTimeout(() => settle(), 140);
     });
+  }
+  var endTimer = 0;
+  var touching = false;
+  var hasScrollEnd = typeof window !== "undefined" && "onscrollend" in window;
+  function settle(final = !hasScrollEnd) {
+    if (isScrollView() || touching) return;
+    const size = pageSize(), pos = scrollPos(), at = Math.round(pos / size);
+    if (Math.abs(pos - at * size) >= 1) {
+      if (final) scrollToPos(at * size, "smooth");
+      return;
+    }
+    reportPage(at + 1);
+  }
+  function reportPage(p) {
+    p = Math.max(1, Math.min(TOTAL_PAGES, p));
+    if (p === reading.currentPage) return;
+    const wait = settling - performance.now();
+    if (wait > 0) {
+      clearTimeout(recheck);
+      recheck = setTimeout(isScrollView() ? onScroll : settle, wait + 16);
+      return;
+    }
+    hooks.onPage(p);
+    prefetchAround(p).then(() => trimPageDom(p));
   }
   var refit = () => requestAnimationFrame(() => loadedPages().forEach((root) => fitPage(Number(root.dataset.page))));
   function onResize() {
-    if (!isScrollView()) return;
+    if (!isScrollView()) {
+      settling = performance.now() + 200;
+      scrollToPos((reading.currentPage - 1) * pageSize(), "instant");
+      return;
+    }
     const h = pageHeight(), at = track.scrollTop / h;
     sizePages();
     settling = performance.now() + 200;
@@ -5601,6 +5631,21 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     hooks = { ...hooks, ...h };
     apply(storageGet(KEY5, "pages") === "scroll", { keepPage: false });
     track.addEventListener("scroll", onScroll, { passive: true });
+    track.addEventListener("scrollend", () => {
+      clearTimeout(endTimer);
+      settle(true);
+    }, { passive: true });
+    track.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse") touching = true;
+    }, { passive: true });
+    const lift = () => {
+      if (!touching) return;
+      touching = false;
+      clearTimeout(endTimer);
+      endTimer = setTimeout(() => settle(), 140);
+    };
+    track.addEventListener("pointerup", lift, { passive: true });
+    track.addEventListener("pointercancel", lift, { passive: true });
     addEventListener("resize", onResize, { passive: true });
     const sw = document.getElementById("viewBtn");
     if (sw) sw.onclick = () => setScrollView(!isScrollView());
@@ -5951,12 +5996,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     pageChanged(savePosition);
   }
   function placeCurrentPage(animate) {
-    if (isScrollView()) {
-      showPage(reading.currentPage, animate);
-      return;
-    }
-    track.style.transition = animate ? "transform .31s cubic-bezier(.2,.78,.2,1)" : "none";
-    track.style.transform = `translateX(${-(TOTAL_PAGES - reading.currentPage) * 100}vw)`;
+    showPage(reading.currentPage, animate);
   }
   function pageChanged(savePosition) {
     document.dispatchEvent(new CustomEvent("zad:page-changed", { detail: reading.currentPage }));
@@ -6013,26 +6053,20 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   var SWIPE_DECIDE_PX = 10;
   var SWIPE_COMMIT_RATIO = 0.2;
   var SWIPE_FLICK = 0.45;
-  var trackBase = () => -(TOTAL_PAGES - reading.currentPage) * 100;
-  function snapBack() {
-    track.style.transition = "transform .26s cubic-bezier(.2,.78,.2,1)";
-    track.style.transform = `translateX(${trackBase()}vw)`;
-  }
   function bindPageSwipe() {
     let s = null;
     track.addEventListener("pointerdown", (e) => {
-      if (s || isScrollView() || document.documentElement.classList.contains("guide-on") || e.pointerType === "mouse" && e.button !== 0) return;
-      s = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, horiz: null, recent: [{ x: e.clientX, t: e.timeStamp }] };
+      if (e.pointerType !== "mouse" || e.button !== 0 || s || isScrollView() || document.documentElement.classList.contains("guide-on")) return;
+      s = { id: e.pointerId, x: e.clientX, left: track.scrollLeft, dx: 0, active: false, recent: [{ x: e.clientX, t: e.timeStamp }] };
     });
     track.addEventListener("pointermove", (e) => {
       if (!s || e.pointerId !== s.id) return;
-      const dx = e.clientX - s.x, dy = e.clientY - s.y;
-      if (s.horiz === null) {
-        if (Math.hypot(dx, dy) < SWIPE_DECIDE_PX) return;
-        s.horiz = Math.abs(dx) > Math.abs(dy) * 1.15 && !reading.navigationBusy;
-        if (!s.horiz) return;
+      const dx = e.clientX - s.x;
+      if (!s.active) {
+        if (Math.abs(dx) < SWIPE_DECIDE_PX) return;
+        s.active = true;
         s.x = e.clientX;
-        track.style.transition = "none";
+        track.classList.add("dragging");
         try {
           track.setPointerCapture(e.pointerId);
         } catch (_) {
@@ -6040,30 +6074,29 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         closeMenu();
         return;
       }
-      if (!s.horiz) return;
-      const edge = dx > 0 && reading.currentPage >= TOTAL_PAGES || dx < 0 && reading.currentPage <= 1;
-      s.dx = edge ? dx / 3 : dx;
+      s.dx = dx;
       s.recent.push({ x: e.clientX, t: e.timeStamp });
       if (s.recent.length > 5) s.recent.shift();
-      track.style.transform = `translateX(calc(${trackBase()}vw + ${s.dx}px))`;
+      track.scrollLeft = s.left - dx;
     });
     const end = (e) => {
       if (!s || e.pointerId !== s.id) return;
       const st = s;
       s = null;
-      if (!st.horiz) return;
+      if (!st.active) return;
+      track.classList.remove("dragging");
       const a = st.recent[0], b = st.recent[st.recent.length - 1];
       const v = b.t > a.t && e.timeStamp - b.t < 90 ? (b.x - a.x) / (b.t - a.t) : 0;
       const dir = Math.sign(st.dx), target = reading.currentPage + dir;
       const far = Math.abs(st.dx) > innerWidth * SWIPE_COMMIT_RATIO;
       const flick = Math.abs(v) > SWIPE_FLICK && Math.sign(v) === dir && Math.abs(st.dx) > 24;
       if (e.type === "pointercancel" || !dir || !(far || flick) || target < 1 || target > TOTAL_PAGES) {
-        snapBack();
+        showPage(reading.currentPage, true);
         return;
       }
       const before = reading.currentPage;
       go(target).then(() => {
-        if (reading.currentPage === before) snapBack();
+        if (reading.currentPage === before) showPage(before, true);
       });
     };
     track.addEventListener("pointerup", end);
@@ -6707,14 +6740,16 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     initScrollView({
       onPage: (p) => {
         const from = reading.currentPage;
+        if (!isScrollView()) {
+          clearVerseSelection();
+          const stage = document.querySelector(`.page[data-page="${p}"] .page-stage`);
+          if (stage) stage.scrollTop = 0;
+        }
         reading.currentPage = p;
         noteReturnPoint(from, p, false);
         pageChanged(true);
       },
-      reposition: () => {
-        placeCurrentPage(false);
-        if (!isScrollView()) track.scrollTop = 0;
-      }
+      reposition: () => placeCurrentPage(false)
     });
     document.addEventListener?.("pointerdown", (e) => {
       if (!ghPop || e.target.closest?.(".gh-pop,.gh-all")) return;
@@ -8491,7 +8526,6 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
   function buildPageShells() {
     track.innerHTML = Array.from({ length: TOTAL_PAGES }, (_, i) => `<section class="page" data-page="${i + 1}"></section>`).join("");
-    track.style.width = TOTAL_PAGES * 100 + "vw";
   }
   async function loadQcfMeta() {
     if (reading.qcfMeta) return reading.qcfMeta;

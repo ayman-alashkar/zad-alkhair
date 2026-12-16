@@ -62,13 +62,21 @@ button{cursor:pointer}
 
 /* ---------- Mushaf ---------- */
 .reader{position:fixed;inset:0;background:var(--paper);overflow:hidden}
+/* التقليب الأفقي تمريرٌ أصيل يتوقف عند كل صفحة (scroll-snap)، كالعرض الشاقولي: المتصفح نفسه يحرّك
+   الصفحة مع الإصبع، فلا تتقطع الحركة إن انشغل الكود بتحميل صفحة. اتجاه المسار rtl: الصفحة الأولى
+   يمينًا والتالية عن يسارها، وموضع الصفحة p هو scrollLeft = -(p-1) × العرض (scroll-view.mjs). */
 .track{
-  position:absolute;left:0;top:0;width:60400vw;height:100%;
-  display:flex;flex-direction:row-reverse;direction:ltr;
-  will-change:transform;transition:transform .31s cubic-bezier(.2,.78,.2,1);
-  touch-action:pan-y;
+  position:absolute;left:0;top:0;width:100%;height:100%;
+  display:flex;flex-direction:row;direction:rtl;
+  overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior:contain;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;
 }
+.track::-webkit-scrollbar{display:none}
+/* سحب الفأرة على الحاسوب يحرّك التمرير بنفسه (bindPageSwipe)، فيُوقف التوقف عند الصفحات حتى يُرفع الزر. */
+.track.dragging{scroll-snap-type:none;cursor:grabbing}
+html.guide-on .track{overflow:hidden}
 .page{
+  scroll-snap-align:start;scroll-snap-stop:always;
   flex:0 0 100vw;width:100vw;height:100%;direction:rtl;position:relative;
   background:var(--paper);color:var(--quran);overflow:hidden;
   padding:calc(18px + env(safe-area-inset-top)) 2px calc(18px + env(safe-area-inset-bottom));
@@ -172,7 +180,8 @@ html[data-theme="dark"] .surah-line{color:#57b7a0}
 .bismillah-original,.bismillah-desktop{-webkit-text-stroke:var(--quran-stroke) currentColor}
 .verse-segment{
   display:inline-flex;direction:rtl;align-items:center;
-  user-select:none;-webkit-user-select:none;touch-action:pan-y;
+  /* السحب الأفقي على الكلمات يقلّب الصفحة (تمرير المسار)، والرأسي يمرّر الصفحة الطويلة. */
+  user-select:none;-webkit-user-select:none;touch-action:pan-x pan-y;
   border-radius:.18em;box-shadow:0 0 0 1px transparent inset;
   transition:background .13s,box-shadow .13s;
 }
@@ -3000,10 +3009,10 @@ html[data-recite="on"] .page .line,html[data-recite="on"] .page .dk-line{backgro
    sizePages: ارتفاع الشاشة، فالصفحة كما في التقليب؛ وأطول منه إن ضاقت الشاشة (الهاتف أفقيًا).
    بين الصفحتين خط باهت. */
 html[data-view="scroll"] .track{width:100%!important;height:100%;flex-direction:column;direction:ltr;
-  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;transform:none!important;transition:none!important;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:none;
   touch-action:pan-y;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 html[data-view="scroll"] .track::-webkit-scrollbar{display:none}
-html[data-view="scroll"] .page{flex:0 0 auto;width:100%;height:var(--vpage-h,100%);box-shadow:inset 0 -1px 0 var(--reader-line)}
+html[data-view="scroll"] .page{flex:0 0 auto;width:100%;height:var(--vpage-h,100%);box-shadow:inset 0 -1px 0 var(--reader-line);scroll-snap-align:none}
 /* الصفحة لا تُرى قبل أن يُضبط مقاس خطها (page-fit.mjs): لولا هذا ظهرت لحظةً بخط صغير ثم كبرت. */
 .page[data-loaded="1"]:not([data-fit]) .mushaf{visibility:hidden}
 
