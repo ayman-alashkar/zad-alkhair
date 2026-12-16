@@ -308,9 +308,13 @@ export async function ensurePage(p){
   })().finally(()=>pageLoads.delete(p));
   pageLoads.set(p,job);return job;
 }
+/* القراءة تمضي إلى الأمام غالبًا، والتقليب السريع يصل إلى الصفحة التي بعد التالية قبل أن تُجهَّز إن لم
+   تُجهَّز إلا التالية. فتُرسم السابقة والتاليتان، وتُجلب بيانات الثالثة دون رسمها (صغيرة)، فإذا وصلها
+   القارئ لم يبق إلا رسمها. والحذف يُبقي ما بعُد صفحتين (trimPageDom)، فلا يُحذف ما جُهّز هنا. */
 export async function prefetchAround(p){
   warmQcfFonts(p);
-  const jobs=[p-1,p+1].filter(x=>x>=1&&x<=TOTAL_PAGES).map(x=>ensurePage(x).catch(()=>null));
+  const jobs=[p+1,p-1,p+2].filter(x=>x>=1&&x<=TOTAL_PAGES).map(x=>ensurePage(x).catch(()=>null));
+  if(p+3<=TOTAL_PAGES)getPageData(p+3).catch(()=>null);
   await Promise.all(jobs);
 }
 export function trimPageDom(center){
@@ -320,6 +324,9 @@ export function trimPageDom(center){
   document.querySelectorAll('.page[data-loaded="1"]').forEach(root=>{
     const p=Number(root.dataset.page);
     if(Math.abs(p-center)>2){root.innerHTML="";delete root.dataset.loaded;delete root.dataset.fit;}
+    /* الصفحة الحالية وجارتاها طبقاتٌ مستقلة (styles.css: .page.near)، فيرسم المتصفح نصّ الجارة مسبقًا
+       ولا تصل في السحب ورقةً فارغة يُرسم فيها النص بعد لحظة. */
+    root.classList.toggle("near",Math.abs(p-center)<=1);
   });
   prunePageDataCache(center);
   releaseQcfFonts(center);

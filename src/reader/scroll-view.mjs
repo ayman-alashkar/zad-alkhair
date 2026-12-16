@@ -59,15 +59,15 @@ export function showPage(p, animate = true) {
   scrollToPos(pos, animate && near ? "smooth" : "instant");
 }
 
-/* بعد كل تمرير: تُرسم الصفحات الظاهرة (وجاراتها في العرض الشاقولي)، وتُبلَّغ الصفحة الحالية إن تغيّرت.
-   في التقليب الأفقي لا تُرسم الجارات أثناء السحب، فهي مرسومة قبله (prefetchAround)، ولا يُعلن تغيّر
-   الصفحة إلا بعد الاستقرار (onScrollEnd). */
+/* بعد كل تمرير: تُرسم الصفحات الظاهرة وجاراتها، وتُبلَّغ الصفحة الحالية إن تغيّرت. وفي التقليب الأفقي
+   لا يُعلن تغيّر الصفحة إلا بعد الاستقرار (settle). */
 function onScroll() {
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(() => {
     const vertical = isScrollView();
     const pos = scrollPos(), size = vertical ? track.clientHeight : pageSize();
-    const first = pageAt(pos), last = pageAt(pos + size - 1), pad = vertical ? 1 : 0;
+    /* في التقليب الأفقي تُجهَّز أيضًا الصفحة التي بعد الظاهرة ما إن يبدأ السحب، لا بعد استقراره. */
+    const first = pageAt(pos), last = pageAt(pos + size - 1), pad = 1;
     for (let p = Math.max(1, first - pad); p <= Math.min(TOTAL_PAGES, last + pad); p++) ensurePage(p).catch(() => {});
     if (vertical) { reportPage(pageAt(pos + size * READ_AT)); return; }
     clearTimeout(endTimer); endTimer = setTimeout(() => settle(), 140);

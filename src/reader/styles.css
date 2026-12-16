@@ -74,6 +74,8 @@ button{cursor:pointer}
 .track::-webkit-scrollbar{display:none}
 /* سحب الفأرة على الحاسوب يحرّك التمرير بنفسه (bindPageSwipe)، فيُوقف التوقف عند الصفحات حتى يُرفع الزر. */
 .track.dragging{scroll-snap-type:none;cursor:grabbing}
+.page.near{will-change:transform}
+html[data-view="scroll"] .page.near{will-change:auto}
 html.guide-on .track{overflow:hidden}
 .page{
   scroll-snap-align:start;scroll-snap-stop:always;

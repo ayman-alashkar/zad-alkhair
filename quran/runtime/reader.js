@@ -5566,7 +5566,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
     raf = requestAnimationFrame(() => {
       const vertical = isScrollView();
       const pos = scrollPos(), size = vertical ? track.clientHeight : pageSize();
-      const first = pageAt(pos), last = pageAt(pos + size - 1), pad4 = vertical ? 1 : 0;
+      const first = pageAt(pos), last = pageAt(pos + size - 1), pad4 = 1;
       for (let p = Math.max(1, first - pad4); p <= Math.min(TOTAL_PAGES, last + pad4); p++) ensurePage(p).catch(() => {
       });
       if (vertical) {
@@ -8826,7 +8826,8 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
   }
   async function prefetchAround(p) {
     warmQcfFonts(p);
-    const jobs = [p - 1, p + 1].filter((x) => x >= 1 && x <= TOTAL_PAGES).map((x) => ensurePage(x).catch(() => null));
+    const jobs = [p + 1, p - 1, p + 2].filter((x) => x >= 1 && x <= TOTAL_PAGES).map((x) => ensurePage(x).catch(() => null));
+    if (p + 3 <= TOTAL_PAGES) getPageData(p + 3).catch(() => null);
     await Promise.all(jobs);
   }
   function trimPageDom(center) {
@@ -8838,6 +8839,7 @@ ${ayahLink(ctx.surah, ctx.ayah)}`;
         delete root.dataset.loaded;
         delete root.dataset.fit;
       }
+      root.classList.toggle("near", Math.abs(p - center) <= 1);
     });
     prunePageDataCache(center);
     releaseQcfFonts(center);
